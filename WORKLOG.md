@@ -27828,6 +27828,13 @@ the authorized remote push.
   4,670 tests, 11 failures + 11 errors, 0 kernel crashes. All 22 read files this worktree does not have (untracked
   `results/`, checkpoints under `runs/`, the untracked local `paper/*.docx`) or need `OMP/MKL_NUM_THREADS=1`; the
   11-28 run in the main checkout had 4 failures. None touches the new files. `tests/test_field_data.py` 10 OK.
+- **First dry runs of the committed script** (`~/motar_tmp/daily_publish/publish.log`):
+  1. DEFERRED_GPU_BUSY: RustDesk holds a permanent CUDA context; the guard now counts Python CUDA jobs only (b2b2c64).
+  2. CHECKS_FAILED: `.gitignore` (`*.npz`, `*.log`) had silently dropped 16 package files from the commit, so the clean
+     clone failed `field_data_check` and 4 field tests. `!field_data/**` added; new test that every `SHA256SUMS` path is
+     tracked (f3eb502). The relative suite gate worked: only those 4 tests were new failures against origin/main.
+  3. DRY_RUN_PASS at f3eb502 (4 commits over a6a428c): gate PASS (144 files), all checks PASS, no new PUBLIC_CPU
+     failure, crash count unchanged.
 - **Also answered (no change):** S3-W renders its camera with the yaw-only vehicle quaternion
   (`navrl_task.py` `_process_obs_perception`, `navrl_detector.py` `_render`) although the body tilts up to 45 deg; the
   flight runtime rectifies the body-fixed OAK-D into that level camera. S3-W in-flight tilt is NOT_RECORDED in CAM-S3-E.
