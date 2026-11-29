@@ -584,3 +584,38 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     (`EXCLUDED.json`).
 - **Consequence.** A commit on `camonly/s2b` reaches the public site within about a day without a separate review;
   anything not meant to be public must not be committed to that branch.
+
+## D-2026-11-30-1 — MOTAR vNext lineage: hidden-drone search and non-contact observation, local branch, Gazebo stack
+
+- **Source (user, 2026-11-30).**
+  - Asked for a repository-grounded vNext spec covering RGB-D spatial perception and non-contact navigation.
+  - Excluded: contact guidance with people or vehicles, subduing a vehicle, and tactical interception or collision
+    optimisation against an evader. Moving objects are dynamic objects for perception evaluation or avoidance.
+  - Mission: "목표 지점이 아니라 가려진 곳에 있는 드론을 탐지해서 비접촉으로 항법하는거지." Then: "탐지 후: 접촉 없이
+    안전거리를 지키며 그 드론을 계속 관측합니다. 최종은 0.5M이내로 최종 접근해서 종료하기."
+  - On the spec's questions: "2번 승인, 3번 디스크랑 설치 승인할게. 기체 팀 측정 전에 가능한 부분 다 진행해. 학습도
+    사실 가능하잖아."
+- **Decision.**
+  - **New lineage MOTAR vNext**, separate from the S3-W Transformer line. For vNext only, it supersedes D-2026-11-13-1's
+    "do not change the agreed camera-only architecture". Frozen Policy F and the camera-only records are unchanged.
+  - **Mission:** search for a drone hidden behind obstacles, confirm detection, observe it at a standoff without
+    contact, and finally approach to a centre distance of 0.5 m or less and end.
+    - The target is cooperative (scripted or hovering) and never evasive.
+    - Contact is a failure.
+    - There is no fixed goal point.
+    - The proposed numbers (standoff d_min 2.0 m, terminal closing speed <= 0.3 m/s, contact < 0.40 m) are fixed in
+      each preregistration, not here.
+  - **Branch:** work happens on the local branch `vnext/dev` (worktree `src/MOTAR-vnext`, created from `camonly/s2b`
+    `b2b2c64`).
+    - `tools/daily_publish.sh` pushes `camonly/s2b` only, so vNext commits are not published automatically.
+    - Pushing or merging vNext needs its own approval.
+  - **Gazebo validation stack:** the user approved disk use and the installation of PX4 v1.17.0 SITL (the vehicle's
+    version) plus ROS 1 Noetic and MAVROS.
+    - The existing v1.14.3 PX4 checkout and its build stay as they are; earlier SITL evidence cites them.
+    - Deleting anything still needs a per-item approval.
+  - **Scope before vehicle measurements:** everything that does not need the vehicle team's measurements may proceed,
+    including training.
+    - Every GPU run still needs a committed preregistration and the independent review rule of AGENTS.md.
+    - Measurement-dependent values (dynamics, latency, intrinsics) are randomised around the current DECLARED values
+      and revalidated once measured.
+- **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md`; evidence `docs/evidence/vnext_2026-11-30/`.

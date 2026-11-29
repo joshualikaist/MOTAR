@@ -1,0 +1,889 @@
+# MOTAR vNext 설계 명세: RGB-D 공간 인지와 비접촉 항법
+
+작성일: 2026-11-30.
+
+**버전 이력**
+- v1: 초안.
+- v2: 같은 날 사용자 결정을 반영했다.
+  - 임무를 "가려진 드론 탐색·탐지 후 비접촉 관측"으로 정했다.
+  - 새 계보 `vnext/dev`를 승인받았다.
+  - Gazebo 스택 설치를 승인받았다.
+  - 필터 재설계(§4A)를 추가했다.
+
+독립 검토 전 상태다.
+
+**표기 규칙**
+- **근거 상태:** 모든 사실에 하나를 붙인다.
+  - MEASURED: 측정 자료와 측정 조건이 이 작업장에 있다.
+  - IMPLEMENTED: 실행 코드나 설정에서 확인했다. 실기 검증을 뜻하지 않는다.
+  - DECLARED: 사용자, 기체 팀, 장비 문서에 적혀 있다. 원자료는 여기에 없다.
+  - INFERRED: 다른 자료에서 추정했다.
+  - PROPOSED: 이번에 제안한다.
+  - UNKNOWN: 확인하지 못했다.
+- **명세 항목의 지위:** **[확정]**은 사용자 요구나 저장소 결정으로 이미 정해진 것, **[제안]**은 근거를 들어 권하는 것, **[미정]**은 사용자 결정이나 측정이 필요한 것이다.
+- **근거 파일:** `docs/evidence/vnext_2026-11-30/`의 다섯 파일이다(작성 원본: `~/motar_tmp/vnext_20261130/evidence/`).
+  - `01_docs_decisions.md`: 문서와 결정, 충돌 14건
+  - `02_hardware_measured.md`: 기체·센서·지연·데이터 실측표
+  - `03_pipeline_audit.md`: 코드 경로 감사
+  - `04_sim_infra.md`: 설치 버전과 처리량
+  - `05_local_memory_literature.md`: 국소 기억과 월드모델 문헌 36편 검증
+  - 이 문서는 그 결론만 옮긴다. 줄 번호가 있는 원 근거는 각 파일에 있다.
+- **경로 별칭:** `WT` = `/home/fair/workspaces/aerial_gym_ws/src/MOTAR-camonly-s2b`, `FD` = `WT/field_data/oakd_2026-11-26`.
+
+---
+
+## 0. 범위
+
+**[확정] 포함:**
+- 실제 기체 자세와 카메라 기하를 반영한 RGB-D 관측
+- VIO/IMU 자기 운동 추정
+- 해석 가능한 국소 3D 기억
+- 불확실성과 실행 가능성을 고려한 비접촉 항법
+- 독립 비행제어기를 쓰는 velocity 명령
+- 월드모델 확장
+- 새 장애물 배치와 외형에 대한 일반화
+- 실측 FOV·지연을 이용한 시뮬레이션 정합
+
+**[확정] 제외:** 사람이나 기체와의 접촉 유도, 상대 기체 제압, 회피하는 상대에 대한 요격이나 충돌 최적화. 이동 물체는 인지·상태추정 평가 대상이거나 회피해야 할 동적 객체로만 다룬다.
+
+**[확정, 사용자 2026-11-30] 임무: 가려진 드론의 탐색과 탐지, 그리고 비접촉 관측.** 고정된 목표 지점은 없다.
+
+| 단계 | 정의 |
+|---|---|
+| SEARCH | 드론이 장애물 뒤에 가려져 처음에는 보이지 않는다. 드론이 있을 수 있는 공간을 안전하게 관측한다 |
+| DETECT | 연속 프레임 확인으로 탐지를 확정한다. 오탐은 별도 집계한다 |
+| OBSERVE | 안전거리 d_min ≤ d ≤ d_max를 지키며 드론이 계속 관측되도록 유지한다. 드론에 다가가는 것 자체는 목적이 아니다 |
+| RE-SEARCH | 관측을 잃으면 다시 탐색한다 |
+| FINAL_APPROACH → 종료 | **[확정, 사용자 2026-11-30] 최종적으로 0.5 m 이내로 근접한 뒤 종료한다.** [제안] 성공은 중심 거리 ≤ 0.5 m + 접근 속도 ≤ v_term(초기값 0.3 m/s) + 그 step에 탐지 유지 + 접촉 없음. 실패는 접촉(기존 계보 기준 0.4 m 미만, IMPLEMENTED `navrl_cams2.py`)과 충돌이다. 실기에서는 성공 뒤 HOLD하고 안전거리로 후퇴한다 |
+
+**최종 접근에서 계산으로 나온 설계 제약 (INFERRED, DECLARED 값의 산술)**
+- **depth로 표적을 볼 수 없다.** 중심 거리 0.5 m에서 카메라(중심에서 +0.075 m) 기준 표적 앞면 거리는 약 0.5 − 0.075 − 0.15 ≈ 0.27 m다. MinZ 0.315 m보다 가까워 depth가 invalid가 된다. 실측에서도 얇은 표적의 depth가 35–50 % 멀게 읽혔다(투과, MEASURED). → 최종 구간의 거리는 RGB 검출 크기(기지 크기 0.165–0.222 m 정면 폭) + track 예측으로 추정한다.
+- **여유가 작다.** 0.5 m 성공과 0.4 m 충돌 사이가 0.1 m다. 지연 p95 185 ms 동안 0.3 m/s면 약 0.056 m를 더 간다. → 지연을 보정한 감속 법칙이 필수다. 후보:
+  - 거리 기반 상한 ḋ ≤ √(v_term² + 2a_f(d_eff − 0.5)), d_eff = d − ḋ·t_ℓ
+  - tau-dot 일정 법칙(종료 반경 오프셋)
+  - 협조 표적과의 근접 종료이므로 요격·회피 대응이 아니며, §0 제외 항목에 해당하지 않는다.
+- **[미정, 실기 위험] 근접 시 하강기류 상호작용.** 0.5 m에서 두 기체의 프롭 하강기류 영향은 시뮬에 없다(UNKNOWN). 실기 승인 때 별도로 다룬다.
+
+- **표적 설정:** 드론은 협조형(스크립트 운동 또는 정지 hover)이다. 회피 기동은 다루지 않는다.
+- **[제안] 안전거리 초기값:** d_min = 2.0 m, d_max = 검출기 신뢰 거리. 검출기 신뢰 거리는 측정 전이라 UNKNOWN이다. 이전 계보에서는 0.4 m 미만을 표적 충돌로 셌다.
+- **설계상 귀결:** "목표"는 위치가 아니라 정보가 된다. 3D 기억의 미관측·가려진 공간 위에 드론 존재 확률을 두고, 그 확률 질량을 안전하게 드러내는 시점을 고른다. 따라서 월드모델의 관측 예측 기능(§8)이 핵심 부품이 된다.
+- **기존 근거:** S3-W에서 막대 충돌 에피소드의 29 %가 표적을 한 번도 탐지하지 못한 채 일어났다(독립 검토 r1). 이 수치가 이 임무의 탐색 단계 안전 문제를 직접 보여 준다.
+
+**이 범위 때문에 바뀌는 것**
+- **포획 목표 폐기:** 기존 camera-only 계열의 과제 정의는 거리 ≤ 1.0 m, 접근 속도 ≤ 1.0 m/s, 표적 검출 시 포획이었다(D-2026-11-23-3, IMPLEMENTED `WT/aerial_gym/task/navrl_task/navrl_cams2.py`). vNext는 이 포획 목표를 쓰지 않는다.
+- **S3-W 비교 불가:** S3-W는 목표 입력이 없는 포획 정책이다. 따라서 vNext의 비교 기준선이 될 수 없고 역사적 참고로만 남는다.
+- **후보 제외:** 2026-11-29 조사 보고서의 tau-dot 포획 제동, 매형 추격 유도, 숨는 적대 표적은 범위 밖이므로 뺀다.
+- **[확정] 동적 객체 모델:** 동적 객체는 실제와 같은 쿼드로터 형상을 쓴다. 빨간 구는 쓰지 않는다(사용자 규칙, 2026-11-23).
+
+---
+
+## 1. 확인된 사실과 중요한 불일치
+
+### 1.1 저장소 상태 (2026-11-30 확인)
+
+| 항목 | 값 | 상태 | 근거 |
+|---|---|---|---|
+| remote | `origin = git@github.com:joshualikaist/MOTAR.git` | MEASURED | `git remote -v` |
+| 원격 main | `git fetch origin`을 실행했고 갱신은 없었다. origin/main = `a6a428c` | MEASURED | fetch 출력, `git rev-parse origin/main` |
+| 연구 브랜치 | `camonly/s2b` HEAD `b2b2c64`로, origin/main보다 3커밋 앞선다(2026-11-26 현장 자료 패키지 3e90a7d 포함) | MEASURED | `git rev-list --left-right --count` = 0/3 |
+| 작업 트리 | 7개 worktree 모두 tracked 변경 0. main checkout에 untracked `results/sitl_ref_v1_r2/` 1개 | MEASURED | `git status` |
+| 실행 중 작업 | GPU 학습·평가 없음. D-2026-11-29-1 자동 일일 publish가 별도 clone(`~/motar_tmp/daily_publish/clone_b2b2c647dda3`)에서 PUBLIC_CPU 테스트를 돌리는 중 | MEASURED | `pgrep`, `/proc/<pid>/cwd` |
+| 자동 공개 규칙 | `camonly/s2b`의 커밋은 검사를 통과하면 하루 안에 GitHub main으로 fast-forward push된다 | DECLARED (D-2026-11-29-1) | `WT/docs/DECISIONS.md:564-` |
+| 적용 규칙 | `WT/AGENTS.md`: GPU 실행마다 승인과 커밋된 사전등록, 독립 검토, 결과·체크포인트 불변 | IMPLEMENTED (문서) | `WT/AGENTS.md` |
+
+**규칙상 주의:** D-2026-11-13-1은 "합의된 camera-only 구조를 바꾸지 말라"고 적고 있다(`WT/docs/DECISIONS.md:452`). vNext를 시작하려면 이것을 대체하는 새 사용자 결정 기록이 필요하다(evidence/01 §1).
+
+### 1.2 기체·센서·연산·지연 기준표 (요약, 전체는 evidence/02)
+
+| 구분 | 항목 | 값 | 상태 | 근거 |
+|---|---|---|---|---|
+| 기체 | 등급, 질량 | 250급, 이륙중량 1.1 kg. 배터리 포함 여부는 사용자 발언 메모뿐이고 DECISIONS는 미결로 둠. 계량 기록 없음 | DECLARED | `DECISIONS.md:428-441, 478` |
+| 기체 | 모터·프롭·배터리 | Velox 2550KV ×4, 5×4.3×3, 4S(용량 미설정) | DECLARED / 파라미터 IMPLEMENTED | `DECISIONS.md:428-431`; param dump |
+| 기체 | 외형 | 모터 대각 약 235–240 mm, 프롭 포함 폭 약 0.30 m | INFERRED (사진 판독) | evidence/02 §4.1-A |
+| 기체 | 질량중심, 관성 | 측정·CAD 없음 | UNKNOWN | — |
+| 기체 | 추력 대 무게 | 약 3.5. 2024-12 hover throttle 0.287의 역수이고, 당시 설정은 THR_MDL_FAC 0.3, 현재는 0.0 | INFERRED | `~/motar_tmp/jetson_data_20261123/` DYN |
+| 기체 | 현재 설정의 hover, 속도·yaw 응답 | 측정 없음. 11-26 ULog는 이륙 직후 roll 38.8°와 배터리 오류로 중단 | UNKNOWN | FLT(`FD/outdoor_20261126/flight/`) |
+| 시뮬 기체 | navrl_quad | 0.25 kg, 모터 대각 0.368 m, Lee 속도 게인 2.0–3.0, 추력을 T/W 3.5 ±15 %로 환산, 모터 τ 0.02–0.04 s | IMPLEMENTED | `navrl_vehicle_rand.py`, `lee_controller_config.py:20-43` |
+| FC | 하드웨어 | Pixhawk 6C | MEASURED (ULog 헤더) | FLT |
+| FC | 펌웨어 | **PX4 v1.17.0.** ULog 해시 `d6f12ad1c4`가 v1.17.0 태그와 동일 | MEASURED (외부 대조) | evidence/02 §4.1-E F6 |
+| FC | 제어 파라미터 | MPC_XY_VEL_P_ACC 1.8, MC_YAWRATE_MAX 200°/s, tilt 45°, EKF2가 VIO 위치·속도·yaw·높이를 융합, GNSS 없음 | IMPLEMENTED (param dump) | `FD/outdoor_20261126/px4/px4_params_20261126_070248.params` |
+| 카메라 | 장치 | OAK-D-PRO-FF: 컬러 IMX378, 스테레오 OV9282, IMU BNO086 | DECLARED (EEPROM 판독 보고) | evidence/02 §4.2-A |
+| 카메라 | 사용 스트림("setting D") | 컬러 624×468 30 fps, depth 400P 스테레오를 장치에서 컬러 좌표계로 정렬(16UC1 mm, 0 = invalid) | DECLARED | `FD/outdoor_20261126/00_outdoor_KO.md:54-62` |
+| 카메라 | intrinsics (충돌) | 드라이버 camera_info fx 500.47(MEASURED 메시지) 대 기체 팀 정정값 fx = fy 473.8, cx 309.5, cy 246.7 → 66.7°×52.6°(DECLARED). 보정 파일 없음 | 충돌 | `FD/*/camera_info/*.yaml`; CPT |
+| 카메라 | depth 유효 영역 | 0–18행은 4,685프레임 전부 invalid. invalid의 64–95 %가 큰 덩어리. 오른쪽 가장자리 손실이 더 큼. 하늘 픽셀 76.9 %에 가짜 depth | MEASURED | `FD/*/*/stats.json`, `masks.npz` |
+| 카메라 | MinZ, 분해능 | MinZ 0.315 m, 5 m에서 0.105 m, 10 m에서 0.42 m | DECLARED | evidence/02 §4.2-A |
+| 카메라 | 기체 장착 | FLU (0.075, 0, 0.025) m, 수평(사진 추정). 2.5° pitch 의심이 미해결. 학습은 (0.08, 0, 0.03), yaw-only | DECLARED / IMPLEMENTED | evidence/02 §4.2-B |
+| VIO | 구성 | OpenVINS, OAK-D 스테레오 mono 640×400 30 Hz + BNO086 400 Hz. 하나의 ROS1 depthai 드라이버가 스트림 공유 | DECLARED | evidence/02 §4.2-B |
+| VIO | 품질 | 손에 든 시험만 있음: 드리프트 약 0.4–0.7 %, 발산 2회, 점프 0.73 m와 1.19 m. 비행 중 진동 영향은 미측정 | DECLARED / UNKNOWN | evidence/02 §4.2-B |
+| 연산 | Jetson | Orin NX, JetPack 5.1.3, ROS1 Noetic, MAVROS 1.20, PX4와 USB 연결 | DECLARED | evidence/02 §4.2-C |
+| 명령 경로 | MAVROS setpoint plugin | 로드 안 됨. policy → PX4 명령 경로가 없다 | DECLARED | evidence/02 §4.2-C |
+| 명령 경로 | 계획된 명령 | `/mavros/setpoint_raw/local`, type_mask 1507(vx, vy, z = 1.5 m, yaw_rate), 20 Hz | DECLARED (설계만) | `~/motar_tmp/ros1_port_20261124/DESIGN.md` |
+| 지연 | 캡처 → Orin 도착 | setting D 기준 depth 77, 컬러 73, mono 43 ms | DECLARED | CPT |
+| 지연 | 캡처 → 계산 시작 | p50 76.5 / p95 107.3 ms | DECLARED | WL:27368 |
+| 지연 | 계산(재투영 + 인지 + actor) | p50 69.1 / p95 74.3 ms | DECLARED | WL:27364 |
+| 지연 | 캡처 → 제안 발행(종단) | p50 153.7 / p95 185.2 / max 366.4 ms, 12,010 step, shadow mode | DECLARED (원자료 없음) | WL:27362-27365 |
+| 지연 | 노출, 명령 전달, PX4 응답 | 측정 없음 | UNKNOWN | — |
+| 데이터 | Git 안 | invalid mask(npz), 통계, 10 Hz VIO·50 Hz IMU CSV, param dump, camera_info. 원시 RGB-D 없음 | MEASURED (inventory) | `FD/README.md:41-46` |
+| 데이터 | 로컬(Git 밖) | 실외 RGB-D 239쌍(145 MB), 드론 정지 이미지 84장, ULog 6개 | MEASURED (inventory) | evidence/02 §4.4 |
+| 데이터 | rosbag | 이 작업장에는 없고 Jetson에만 있다 | MEASURED (inventory) | evidence/02 §4.4 |
+
+**요약 통계만으로 가능한 분석**
+- invalid depth의 행·열 구조와 덩어리 통계, 그리고 그 마스크의 학습 주입
+- 손에 든 VIO의 드리프트와 점프, 회전률
+- 파라미터 diff
+
+**원시 자료가 필요한 분석**
+- depth 오차, 얇은 물체 투과
+- intrinsics, extrinsics, 정렬 정확도 재보정
+- 단계별 지연 분포
+- PX4 응답과 hover 동정
+- 비행 중 VIO
+
+### 1.3 설계에 영향을 주는 불일치 (우선순위순)
+
+1. **카메라 자세.** 시뮬레이션은 카메라를 yaw-only 수평 자세로 렌더링한다(IMPLEMENTED `navrl_detector.py:820-831`, `math.py:176-180`). 실기 OAK-D는 기체에 고정되어 roll과 pitch를 그대로 받는다. 런타임은 추정 자세로 재투영해 수평 카메라를 다시 만들고, 기울기 때문에 생긴 빈 띠를 "반사 없음"(20 m)으로 채운다(IMPLEMENTED `camera_policy_runtime.py:786-823, 889-946`). 학습은 이 빈 띠를 경험하지 않는다.
+2. **invalid = free.** invalid 픽셀, 미관측 픽셀, 바닥 제거 영역, 렌더러 no-hit, 표적 carve 영역이 모두 "반사 없음", 즉 자유 공간으로 인코딩된다. 시뮬과 런타임이 같다(IMPLEMENTED `navrl_depth_model.py:29-31`, `navrl_perception.py:216-229`). 관측에 validity 채널이 없다.
+3. **장애물 depth 해상도.** 장애물 depth를 40×24로 광선 투사한 뒤 bilinear 보간으로 312×234까지 키운다(IMPLEMENTED `navrl_detector.py:334-338, 927-938`). 얇은 막대 누락과 경계의 중간 거리 픽셀은 의심 단계이고 확인되지 않았다(evidence/03 S1).
+4. **바닥과 천장.** 시뮬에는 바닥과 천장이 없다(IMPLEMENTED `navrl_bars_env.py:60`). 실기는 바닥과 하늘의 가짜 depth를 본다(MEASURED, 하늘 픽셀 76.9 %).
+5. **기체 동역학.** 시뮬 0.25 kg + Lee 제어기 대 실기 1.1 kg + PX4 v1.17 cascade다. 양쪽 모두 관성과 응답을 모델링하지 않았다.
+6. **PX4 버전.** 실기 v1.17.0 대 SITL·ROS2 바인딩 v1.14.3(IMPLEMENTED, `~/workspaces/px4_ws/PX4-Autopilot` `1dacb4cd`). DECISIONS는 아직 v1.14.3로 적혀 있다.
+7. **명령 회전 시점.** 시뮬 제어기는 100 Hz로 현재 yaw를 써서 회전한다. 런타임과 SITL 경로는 캡처 시점 yaw로 한 번만 회전한다(IMPLEMENTED `sitl_camera.py:236-241`). ROS1 설계는 20 Hz로 최신 yaw를 쓴다.
+8. **안전 계층 적용 시점.** 시뮬은 지연된 명령을 최신 프레임으로 감속한다. 런타임은 캡처 시점에 감속한다(DECLARED P2-4).
+9. **ego 상태.** 시뮬은 노이즈 없는 정답 ego 상태를 쓰고, 표적 검출 지연(P9)은 99.5 % 이상이 0 step이다. 실기는 VIO/EKF 추정치에 점프가 있다.
+10. **문서 노후화.** ARCHITECTURE.md는 LiDAR를 필수로 적고 있다(`:16, 31, 37-42`). PROJECT.md는 camera-only가 철회됐고 GPU 작업이 금지라고 적고 있다. README.md:122는 `ros2/`를 탑재 런타임이라 부르지만, 결정 기록은 ROS1이다. 이 목록은 evidence/01 K1–K14에서 골랐다.
+11. **표적 크기.** 시뮬은 0.30 m를 가정한다. 실측 정면 폭은 0.165–0.222 m이고, depth가 35–50 % 멀게 읽힌다(얇은 기체를 투과).
+12. **intrinsics와 장착값.** fx는 500.47과 473.8이 충돌한다. 장착값은 8/3, 7.5/2.5, 10/3 cm 세 가지가 있다.
+
+---
+
+## 2. 기존 시스템 감사
+
+**시뮬 경로** (`navrl_task.py`)
+- `step` → 정책 행동 → 행동 지연 버퍼(cams2, k ∈ {1, 2} step)
+- → `transform_action_to_command`: clamp → riskcap 감속기(카메라 sector 여유) → 시야 밖 1 m/s cap(camsafe) → z는 고도 PI가 덮어씀 → yaw rate × 1.5708
+- → Lee 제어기 100 Hz(45° tilt) → PhysX
+- → yaw-only 카메라 렌더(40×24 → 312×234) → perception(검출, KF, sector 축소) → 898-D 관측 → 다음 정책 입력
+
+**실기 경로**
+- OAK-D → ROS1 driver → (미구현) → 재투영 → 같은 perception → actor → 제안만 내보낸다(`command_sent: False`). PX4 명령 경로는 없다.
+
+| 질문 | 답 | 상태 | 근거 |
+|---|---|---|---|
+| Q1 실제 자세 = 렌더 자세? | 아니다. 기체는 전체 자세, 센서는 yaw-only다. 관측의 yaw·속도·각속도는 위치보다 10 ms 늦다 | IMPLEMENTED (영향은 의심) | `navrl_detector.py:820-831`; `math.py:176-180` |
+| Q2 yaw-only 가상 카메라 생성 위치 | 시뮬: 검출기 카메라 자체가 수평. 런타임: 재투영으로 생성 | IMPLEMENTED | `camera_policy_runtime.py:786-823, 889-946` (CUDA `:956`) |
+| Q3 재투영 입력 | 추정기 quaternion(roll·pitch만), 프레임별 장착 회전과 이동, 프레임별 rectified intrinsics(왜곡 모델 없음) → 312×234 fx 237. 상태를 캡처 시각으로 보간하지 않는다(skew ≤ 25 ms) | IMPLEMENTED | 같은 파일 |
+| Q4 미관측 표시 | 기울기 띠, 가림 해제 영역, 테두리를 20 m "반사 없음"으로 채운다. 내부 구멍이 있으면 프레임을 거부한다 | IMPLEMENTED | 같은 파일 |
+| Q5 invalid와 free 혼동 | 혼동한다. 시뮬과 런타임 모두 같다 | IMPLEMENTED | §1.3-2 |
+| Q6 시각 정렬 | 시뮬: RGB, depth, 상태가 같은 순간. 런타임: skew ≤ 25 ms, 캡처 나이 ≤ 0.35 s, 0.25 s 이상이면 step 거부 | IMPLEMENTED | `camera_policy_contract_cams2.py:17, 35-38` |
+| Q7 좌표계 | 관측 속도는 수평 차량 좌표계(vz 포함), 각속도는 body z. 행동 xy는 수평 차량 좌표계, yaw는 Euler yaw rate | IMPLEMENTED | `base_lee_controller.py:141-143` |
+| Q8 덮어쓰기 | vz는 고도 PI가 항상 덮어씀. xy는 riskcap(최대 2.0–2.5 m/s), blind cap(±33.35° 밖에서 1 m/s), tilt 45°로 제한. 4축 모두 1–2 step 지연. 이전 행동 채널은 지연된 xy와 현재 z·yaw가 섞여 있다 | IMPLEMENTED | `navrl_task.py:4953-5057` |
+| Q9 리셋 | 시뮬: tracker, history, 지연 버퍼, 적분기를 리셋. 런타임: `reset()`은 있으나 비행 중 호출 시점은 설계에만 있다 | IMPLEMENTED / DECLARED | `navrl_task.py:4890-4902`; `navrl_perception.py:1193-1219` |
+| Q10 GT의 actor 누출 | S3-W 경로에서는 발견하지 못했다. r_ss 보상은 360° 시뮬 광선을 읽고(학습 전용), critic은 GT 8차원을 받는다. 레거시 1265-D 경로는 actor에 LiDAR 표적 mask를 넣으므로 재사용하면 안 된다 | IMPLEMENTED | `navrl_camsafe.py:190-200`; `navrl_task.py:6408-6428, 6520-6540` |
+
+**vNext 설계 영향**
+1. 관측에 validity·unknown을 별도 상태로 넣는다.
+2. 카메라를 전체 자세로 렌더링하고, 지도는 중력 정렬 좌표계에서 만든다. 재투영 띠 문제가 없어진다.
+3. 바닥, 하늘, 벽이 있는 장면을 쓴다.
+4. 고해상도 depth 렌더링이나 측정 mask 주입을 쓴다.
+5. ego 추정 노이즈와 지연 모델을 넣는다.
+6. 명령 회전은 최신 yaw로 통일한다.
+7. 실제 적용된 명령을 피드백한다.
+8. 런타임 세션 상태기계와 리셋을 결합한다.
+9. ROS1 gateway를 구현한다.
+
+---
+
+## 3. 추천 구조와 가장 강한 대안
+
+### 3.1 [제안] 추천 R: "명시적 국소 3D 기억 중심의 모듈 계층"
+
+```
+OAK-D RGB/depth ─┐            ┌─ D 상위 판단(규칙 상태기계: PROGRESS / OBSERVE / HOLD / RECOVER)
+VIO+IMU(PX4 EKF2)┼─ A 인지 ─┐ │        ▲ 실행가능성·정보부족·피드백
+                 │          ├─ C 국소 3D 기억(프레임 버퍼 + 링 버퍼 voxel) ─┤
+                 └─ B 상태추정(ego 품질, 동적객체 track) ┘ │        ▼ 목적(goal dir, 관측 요구)
+                                                         E 국소 운동 생성 ── F 실행 감시 ── G PX4 velocity
+                                                         (A안: 표본 기반 primitive 평가 / C안: 학습 정책)  ▲
+                                                                      ▲─────── 추종오차·stale·위반·재계획 사유 ┘
+```
+
+**이 구조를 권하는 이유**
+1. **감사에서 찾은 실패를 구조로 막는다.** §1.3의 불일치 1–4(자세, invalid = free, 해상도, 바닥)는 정책 내부가 아니라 인지·기억 계층의 계약 문제다. 명시적 상태(occupied / free / unknown / stale / dynamic)를 두면 각각을 독립적으로 시험할 수 있다.
+2. **좁은 FOV에서 가장 큰 효과는 "무엇을 기억하는가"를 정해 준 기억에서 나왔다.**
+   - Malczyk·Kulkarni·Alexis, ICRA 2026, arXiv 2602.01266(전문 확인): 고정 카메라에 3상태 격자를 넣자 충돌이 32.4 %에서 4.8 %로 줄었다. 대신 시간초과가 2.3 %에서 9.7 %로 늘었다(시뮬).
+   - 순환망만으로는 공간 기억이 약했다(2026-11-29 보고서). 과제가 달라서 우리 효과 크기로 옮길 수는 없다(INFERRED).
+3. **VIO 점프에 대응할 수단이 생긴다.** NanoMap(Florence 외, ICRA 2018, arXiv 1802.09076, 전문 확인) 시뮬 결과다.
+   - 0.5 m 자세 점프를 무시하면 충돌이 18 %, 2 m 이상이면 50 %를 넘었다.
+   - 저장된 depth 프레임의 자세를 다시 잡으면 5 % 미만이었다.
+   - 우리 VIO는 손에 든 시험에서 0.73 m와 1.19 m 점프가 있었다(DECLARED). 프레임 버퍼를 두면 지도를 다시 만들 수 있다.
+4. **학습 위치를 실험으로 정할 수 있다.** E 계층을 A안(비학습 표본 평가)과 C안(학습 정책)으로 바꿔 끼워도 나머지는 같다. 그래서 "학습이 실제로 필요한가"를 같은 정보 조건에서 비교할 수 있다(§9).
+5. **월드모델 확장의 검증 경로가 분명하다.** 예측은 별도 층에 둔다. 관측 증거와 섞지 않고, 관측된 voxel에 대해서만 채점한다(§8).
+
+**R 안의 기본 학습 위치 [제안]**
+- A안(비학습)을 먼저 완성한다. 기준선이면서 안전 envelope 검사기이기도 하다.
+- C안(국소 운동 학습)은 A안의 실패 유형이 측정된 뒤에 학습한다.
+- B안(상위 판단 학습)은 상태 분기(save/restore)가 필요하다. Isaac에서 현재 지원되지 않으므로(IMPLEMENTED, 이전 감사) 가장 늦게 둔다.
+
+### 3.2 [제안] 가장 강한 대안 S: "정답으로 지도한 latent 기억을 가진 단일 학습 정책"
+
+**구성:** depth(+mask) CNN + GRU latent → velocity·yaw rate. 학습 중에만 latent에서 occupancy·visibility 격자, 동적 객체 상대 상태, 지연 후 상태를 디코딩하게 지도한다(MAD arXiv 2606.04534, SkyDreamer arXiv 2510.14783 계열, 전문 확인). 해석 가능성은 디코딩된 격자로 확보한다.
+
+**S가 이기는 조건 [INFERRED]**
+- 명시 지도 갱신이 얇은 막대, invalid depth, 측정 잡음에 취약해 오경보나 누락이 많을 때
+- 같은 정보 조건에서 학습 정책이 규칙 판단보다 크게 나을 때
+- VIO 정합 비용이나 위험이 latent 쪽에서 더 작을 때
+
+**S가 지는 조건**
+- 해석 가능한 3D 기억이 요구 사항일 때. 디코딩된 격자는 행동에 쓰인 증거임이 보장되지 않는다. MAD에는 지도 수치 지표와 안전 검사가 없다(evidence/05).
+- 분포 밖 배치일 때
+- 실패 원인을 분리해야 할 때
+
+**판별:** §17의 X3–X4. 같은 정보와 예산에서 R(A안 또는 C안)과 S를 보류 배치, VIO 드리프트·점프 조건으로 비교한다.
+
+---
+
+## 4. 모듈 명세 (기능 책임이며, 별도 신경망을 뜻하지 않는다) [제안]
+
+| 모듈 | 책임 / 책임 밖 | 입력 → 출력 | 상태 | 주기, stale 판정 | 좌표계 | 실패 상태 | 피드백 | 학습 | 독립 지표 |
+|---|---|---|---|---|---|---|---|---|---|
+| A 인지 | depth 유효성 분류(valid, invalid, MinZ 미만, 하늘·가짜 의심, 바닥), 동적 객체 검출과 3D 측정, 정적 점군 / 지도 갱신·경로 판단은 하지 않음 | SensorPacket → 분류된 depth, ObjectMeasurement[] | 없음(프레임 단위) | 30 Hz 입력, 10 Hz 처리. 캡처 나이 > T_stale_A(제안 0.25 s, 기존 runtime 값)면 거부 | C(광학), 출력 점은 B 경유 O | 프레임 거부, 검출기 실패 | 거부율, invalid 비율을 F에 | 검출기만 학습(사전학습 + 실사 미세조정). depth 분류는 규칙 | 클래스별 정밀도·재현율(실측 mask 대조), 검출 재현율·위치 오차 |
+| B 상태추정 | ego pose·속도와 품질(공분산, 점프 감지, 지연), 동적 객체 track / VIO 자체는 외부(OpenVINS + EKF2) | EKF2 odom, IMU, ObjectMeasurement → EgoState, ObjectEstimate[] | track 목록, VIO 점프 이력 | odom 30–50 Hz, IMU 200 Hz. odom 나이 > 50 ms 또는 점프 감지 시 품질 저하 | O(중력 정렬 VIO 좌표계, ENU) | VIO 발산, 점프, track 유실 | 품질 등급, 점프 이벤트를 C·D·F에 | 없음(KF). 필요 시 동적 객체 운동 모델만 학습 | ego 오차(시뮬 GT 또는 실측 루프), 점프 감지 지연, track 위치 RMSE, 공분산 보정 |
+| C 국소 3D 기억 | 관측 증거의 유지, 감쇠, 재정합, 클래스 질의 / 미래 예측은 별도 층(§8) | 분류된 depth + EgoState + ObjectEstimate → LocalMapState | 프레임 버퍼(N개 depth + 상대 자세), 링 버퍼 voxel | 10 Hz 통합. voxel별 마지막 관측 시각으로 stale 판정 | M(O 축과 평행, 기체 중심, voxel 단위 이동) | 통합 시간 초과, 점프로 무효화 | 클래스 질의, 정보 부족 영역, 기억 품질을 D·E에 | 없음(명시). 예측 head는 §8 | 클래스 정확도, 시야 밖 재현율 대 경과시간, 위험 오판(false-free), 갱신 시간 |
+| D 상위 판단 | 목적 진행, 관측 필요, 실행 가능성으로 모드 선택 / 연속 명령은 만들지 않음 | DecisionContext → 모드, 하위 목적(goal dir, 관측 요구 yaw 범위) | 현재 모드, 체류시간, 실패 이력 | 사건 구동 + 최소 0.1 s 주기. 하위 피드백 나이 > 0.3 s면 HOLD | H(heading) | 실행 가능 후보 없음 → HOLD/RECOVER | 모드와 사유를 기록 | 처음엔 규칙. B안은 필요성이 입증된 뒤 | 모드별 결과, 불필요한 전환 빈도, 판단 후회값(분기 가능 시) |
+| E 국소 운동 생성 | 목적을 실행 가능한 velocity·yaw rate로 변환 / 장기 경로 탐색은 하지 않음 | 모드, 목적, LocalMapState, EgoState, 동적 객체 → MotionReference | (C안) 정책 hidden state | 10 Hz. 입력 지도 나이 > 0.2 s면 무효 | H에서 생성, 명령은 H 또는 O로 표시 | 실행 가능 primitive 없음, 추론 시간 초과 | 실행 가능성 점수, 여유, 예상 정보 이득을 D에 | A안 비학습 / C안 학습 | envelope 여유, 시간당 진척, 추론 지연 |
+| F 실행 감시 | 명령 유효기간, stale 입력, 추종 오차, 제약 위반, 계산 실패 감시와 대체 행동(감속, hover) / 경로 설계는 하지 않음 | MotionReference, EgoState, LocalMapState, 타이밍 → 최종 명령, ExecutionFeedback | 위반 이력, 대체 행동 상태기계 | 20–50 Hz(gateway 주기). 명령 나이 > 유효기간이면 대체 행동 | O(PX4 송신) | 대체 행동 진입 | 모든 실패 사유를 D·E에 | 없음 | 개입률, 대체 행동 진입 원인 분포, 감지 지연 |
+| G 비행제어 | velocity·yaw rate 추종(PX4 v1.17 offboard) / 상위 판단은 없음 | 최종 명령 → 모터 | PX4 내부 | 수백 Hz | O(NED, MAVROS가 변환) | offboard 이탈, 추력 포화 | 추종 오차와 모드를 F에 | 없음 | 계단 응답(지연, 상승시간, 오버슈트), 추종 RMSE |
+
+**피드백 경로 [제안]**
+- E가 실행 가능 후보를 못 찾으면 사유와 함께 D에 알리고, D는 HOLD나 OBSERVE로 바꾼다.
+- F의 추종 오차 초과, 명령 stale, 지연 초과는 E에 알려 속도 상한을 낮추게 하고, D에는 모드 재판단을 요청한다.
+- B가 VIO 점프를 감지하면 C를 재정합하거나 무효화하고, D에는 정보 부족(지도 불신)을 알린다.
+- 계산 실패(E 추론 시간 초과)가 나면 F가 직전 명령을 유효기간까지 유지한 뒤 감속한다.
+
+**[확정] 안전 계층의 지위:** 사용자 규칙(2026-11-25)에 따라 F의 감속과 개입은 보조 수단이다. 개입률을 지표로 보고하고, 시뮬 평가에는 F 개입을 끈 arm을 둔다.
+
+**[제안] D의 임무 모드:** SEARCH / DETECT_CONFIRM / OBSERVE / FINAL_APPROACH / RE-SEARCH와 안전 모드 HOLD / RECOVER로 둔다. FINAL_APPROACH는 다음 조건에서만 진입한다: track 확정, 지도상 가시선 확보, VIO 품질 정상, d ≤ d_start. D가 받는 목적 입력은 목표 지점이 아니라 다음 세 가지다.
+- **드론 존재 확률 층(TargetBelief, §6):** 시점 후보마다 "드러나는 확률 질량"을 매긴다.
+- **OBSERVE 중 관측 조건:** 거리 범위, 가시선 확보, 시야 중심 유지
+- **정보 부족 상태**
+
+---
+
+## 4A. 안전 필터 재설계: 속도 크기만 줄이는 방식에서 바꾼다
+
+**현행 (IMPLEMENTED)**
+- riskcap: 명령 방향의 카메라 sector 여유와 TTC로 속도 크기만 줄인다. 방향은 유지한다(`speed_governor.py:465-475`).
+- 시야 밖 cap: 기체 기준 ±33.35° 밖으로 향한 명령을 1 m/s로 줄인다(`navrl_camsafe.py:85-92`).
+- 둘 다 지연된 명령을 최신 프레임으로 다룬다(시뮬). 런타임은 캡처 시점에 적용한다.
+
+**한계**
+
+| # | 한계 | 결과 |
+|---|---|---|
+| L1 | 방향을 바꾸지 못하고 멈추기만 한다 | 비스듬한 접근에서 불필요하게 정지한다. 시간초과와 진동 |
+| L2 | 명령 방향만 검사하고 실제 미래 궤적(현재 속도 + 지연 + 응답)은 보지 않는다 | 방향을 바꾸라는 명령이 즉시 운동을 바꾸지 못한다. 지연 p95 약 185 ms(DECLARED) + 미측정 명령·응답 지연 |
+| L3 | invalid를 빈 공간으로 읽는 입력을 쓴다 | 가장 위험한 곳에서 필터가 눈이 멀어 있다 |
+| L4 | 시야 밖 cap은 "안 본 곳으로 움직이지 마라"의 각도 대리 규칙이다 | 기억된 빈 공간은 시야 밖이어도 안전하고, 처음 보는 공간은 1 m/s라도 위험하다. Malczyk ICRA 2026(시뮬, 다른 과제): 시야 내 이동 제한은 기억이 없을 때 충돌 32.4 % → 19.6 %. 격자 기억이 있을 때는 추가 효과 없음(4.8 % 대 5.1 %) |
+| L5 | 움직이는 객체의 안전거리를 표현하지 못한다 | 비접촉 조건(d ≥ d_min)을 보장할 수단이 없다 |
+| L6 | 조용히 줄인 명령이 정책의 이전 행동 채널에 섞인다 | 정책이 필터에 기대는지 측정할 수 없다. 개입량이 보이지 않는다 |
+
+**[제안] F의 안전 필터: 예측형, 방향 수정형, 지도 결합**
+1. **지연 보상:** 이미 보낸 명령과 지연 추정 t_ℓ로 명령이 실제로 적용될 시점의 상태 x̂(t+t_ℓ)를 예측한다. 운동 모델은 PX4 속도 루프의 1차 지연 τ_v와 가속 상한 a_max다. 실기 계단 응답이 오기 전까지는 보수적 사전값을 쓰고 무작위화한다.
+2. **후보 생성:** 원하는 명령 v_des 주변에서 후보 속도 N개를 뽑는다. 방향 회전, 크기 축소, 수직 성분을 섞는다. yaw rate는 상한만 적용하고 그대로 통과시킨다.
+3. **후보 검사:** 각 후보마다 "후보로 이동 → 제동" 궤적을 horizon H ≥ t_ℓ + v/a_max에 걸쳐 굴린다. 다음 집합과의 교차를 검사한다.
+   - 알려진 점유와 오래된 점유(pose_unc만큼 확장)
+   - 모름. 단, 기체 주변 작은 구는 free로 가정한다(Oleynikova JFR 2020 방식)
+   - 동적 객체의 안전거리 구역: 예측 위치 + 공분산 확장 + d_min
+   - 고도 범위
+4. **선택:** 통과한 후보 중 ‖v − v_des‖_W가 가장 작은 것을 고른다. W는 방향 유지와 크기 유지의 상대 가중치다. 통과 후보가 없으면 BRAKE를 쓰고, BRAKE 궤적도 검사한다. BRAKE마저 실패하면 "회피 불가" 사건으로 기록한다. 이것이 동역학적으로 피할 수 없는 상황의 지표가 된다.
+5. **피드백:** 개입량 ‖v_out − v_des‖, 개입 사유, 통과 후보 비율을 ExecutionFeedback으로 D, E와 학습에 돌려준다. 학습에서는 개입량을 벌점으로 쓰고, 필터를 끈 평가 arm으로 의존도를 잰다.
+
+**[제안] yaw를 걸지 않는 이유:** yaw는 기체를 이동시키지 않고 모르는 공간을 알려진 공간으로 바꾸는 수단이다. 모르는 공간으로의 이동만 막으면 "먼저 보고, 그다음 움직인다"는 행동이 구조적으로 유도된다. 각도로 만든 시야 밖 cap보다 원리에 맞다(L4).
+
+**[제안] 계산 비용:** 후보 N(예: 64–256) × 궤적 step × 지도 질의다. Isaac에서는 env별로 batch 처리한다. Orin NX 시간은 측정 대상이다(B0, X1).
+
+**선행 사례 (2026-11-29 노트, 확인 수준 그대로)**
+- ZJU 2026 PPO + CBF 필터(시뮬). 필터 단독 효과는 분리되지 않았다.
+- NavRL의 velocity-obstacle shield
+- LECO의 단기 검사와 A* + MPC 대체: 네트워크가 결정의 88.6–95.8 %를 냈다.
+- 이 사례들은 개입형 필터가 쓰이고 있다는 근거일 뿐이다. 우리 설정에서 어느 필터가 나은지는 아래 X2-F로 판별한다.
+
+**[제안, 사용자 요청 2026-11-30] 현행 필터를 고쳐 가는 사다리.** 여섯 한계는 모두 현행 riskcap 틀 안에서 고칠 수 있다. 위 F 필터는 그 수정을 모두 합친 것이다. 각 수정의 기여를 분리하기 위해 하나씩 더한다.
+
+| 단계 | 수정 | 고치는 한계 |
+|---|---|---|
+| S0 | 현행 | — |
+| +R1 | 명령 방향 ± 회전 후보를 검사해 여유가 충분한 가장 가까운 방향 선택 | L1 |
+| +R2 | 여유를 "현재 속도 + t_ℓ 동안의 이동 + 제동" 예측 궤적에서 측정 | L2 |
+| +R3 | invalid, MinZ 미만, 하늘 의심 영역을 보수적 거리의 장애물로 입력 | L3 |
+| +R4 | 각도 cap 대신 기억의 알려진 빈 공간 여부와 경과시간으로 상한 결정 | L4 |
+| +R5 | 추적 드론을 예측 위치 + 공분산 + d_min 금지 구역으로 입력. FINAL_APPROACH에서만 종료 반경까지 축소 | L5 |
+| +R6 | 개입량 출력, 이전 행동 채널에 실제 적용 명령, 학습에 개입 벌점 | L6 |
+
+**최적성 판단 방법 [제안].** 전역 최적성은 증명하지 않는다. 다음 넷을 보고한다.
+1. **정의상 최적성:** "제약을 지키며 원래 명령을 최소 변경"이라는 목적에 대해 최근접 통과 후보 선택은 구성상 최적이다. 지도, 지연, 운동 모델이 맞다는 전제가 붙는다. 남는 질문은 그 전제의 정확도다.
+2. **oracle과의 차이:** 같은 계획기에 GT 기하, 정확한 상태, 지연 0을 쓰는 oracle 필터를 붙인다. 제안 필터와의 차이가 개선 여지의 상한이다.
+3. **파레토 비교:** 충돌, 시간초과, 첫 탐지 시간, 개입량 평면에서 S0, 사다리 각 단계, oracle을 비교한다. 지배당하는 단계와 기여 없는 수정은 뺀다. 보류 배치에서 신뢰구간과 함께 본다.
+4. **민감도:** 여유, horizon, 후보 수 변화에 대한 평탄성을 본다.
+
+보고 형식은 "시험한 설계군 안에서 비지배, oracle과의 차이 X, 회피 불가 사건 Y"다.
+
+**[제안] 판별 실험 X2-F:** 같은 계획기 A, 같은 지도, 같은 배치에서 사다리 S0 → +R1 … +R6과 oracle을 비교한다. 요약하면 다음 네 arm이 대표 비교다.
+
+| arm | 내용 |
+|---|---|
+| S0 | 현행: 속도 크기 축소 + 시야 밖 cap |
+| F1 | 방향 수정만(지연 예측 없음, 현재 위치 기준) |
+| F2 | F1 + 지연 예측과 제동 궤적 검사 |
+| F3 | F2 + 기억 기반 모름 금지(시야 밖 cap 제거) |
+
+- **지표:** 충돌, 안전거리 위반, 시간초과, 첫 탐지 시간, 개입률과 개입량, 명령 급변(jerk), 회피 불가 사건 빈도
+- **판정:**
+  - F1 ≈ F2면 지연 예측을 뺀다.
+  - F3가 F2보다 충돌이 같거나 적고 탐지가 빠르면 시야 밖 cap을 제거한다.
+  - S0가 비열등이면 단순한 S0를 유지한다.
+
+---
+
+## 5. 좌표계와 velocity 인터페이스
+
+### 5.1 좌표계 [제안]
+
+| 기호 | 정의 | 비고 |
+|---|---|---|
+| O | VIO/EKF2 국소 좌표계. 중력 정렬, ENU(MAVROS 관례), 원점은 VIO 시작점 | 드리프트와 점프가 있다. 시뮬에서는 GT world + 추정 오차 모델 |
+| B | body FLU | MAVROS 관례. PX4 내부는 FRD/NED |
+| H | heading 좌표계: 원점 기체, z는 중력 반대, x는 body x의 수평 투영 | 현재 시뮬의 "vehicle frame"과 같다(IMPLEMENTED `vehicle_frame_quat_from_quat`) |
+| C | OAK RGB 광학 좌표계(x 오른쪽, y 아래, z 앞) | depth가 정렬되는 좌표계(MEASURED camera_info) |
+| M | 지도 좌표계: 축은 O와 평행, 원점은 기체 근처 voxel 격자점 | O를 정수 voxel만큼 평행이동한 것이다. 회전 재표본화가 없다 |
+
+### 5.2 velocity 명령 선택지 (현재 코드 확인 결과 기반)
+
+| 선택지 | 내용 | 현재 상태 | 장점 | 단점 |
+|---|---|---|---|---|
+| V1 | vx, vy(H) + z 위치 유지 1.5 m + yaw rate | 시뮬: vx, vy + 고도 PI + yaw rate(IMPLEMENTED). 실기: mask 1507(DECLARED 설계) | 기존 코드·설계와 같고 수직 위험이 낮다 | 3차원 이동 불가. 고도 기준이 EKF 원점(바닥 높이와 다름, P2-5) |
+| **V2 (권장)** | vx, vy, vz(H) + yaw rate, 모드 플래그 `ALT_HOLD`이면 vz 대신 z 목표 | 없음 | 3D 커리큘럼 축을 수용하고, ALT_HOLD 모드로 V1을 그대로 재현한다 | 수직 제약(고도 대역, 천장·바닥)을 F가 감시해야 한다 |
+| V3 | vx, vy, vz + yaw 각도 목표 | 없음 | PX4가 heading 폐루프를 맡아 지연에 강하다 | 시선과 이동을 함께 정하는 10 Hz 생성기와 맞지 않는다. 학습 정책은 yaw rate가 자연스럽다 |
+
+**V2를 권하는 근거**
+- **yaw rate 유지:** 좁은 FOV에서는 진행 방향과 시선이 결합돼야 한다. 문헌은 시선 정렬 보상과 시야 cone 제약이 충돌을 크게 줄였다고 보고한다(2026-11-29 보고서, 시뮬). offboard yaw는 MC_YAWRATE_MAX 200°/s로만 제한된다(DECLARED, 기체 팀의 v1.17.0 소스 판독). 그래서 상한은 우리 F가 강제해야 한다. yaw rate 명령은 이 상한을 직접 다룬다.
+- **명령 회전 시점 [제안]:** MotionReference에 생성 시점의 기준 yaw를 함께 싣는다. gateway(F)는 송신 주기마다 최신 yaw로 H → O 변환을 한다. 시뮬 제어기의 100 Hz 현재 yaw 회전과 일치하고, §1.3-7의 불일치를 없앤다.
+- **[미정]** 수직 이동이 연구 요구에 언제 들어오는지는 커리큘럼 축(§12)으로 둔다. 인터페이스는 처음부터 V2로 만든다.
+
+---
+
+## 6. 데이터 구조 명세 [제안, 구현 초안]
+
+아래 필드 속성은 다음 형식으로 적는다: `dtype[shape] 단위, 좌표계, 기준 시각, validity, 불확실성, 생성 → 소비, GT 사용 가능 여부, 저장/전송 필요 여부`. 별도 표시가 없으면 "GT 없음(배포 입력)"이다. GT 필드는 접두사 `gt_`를 붙인 별도 구조(`TrainingOnlyLabels`)에만 둔다. 배포 코드 경로에서 이 구조를 import하면 테스트가 실패하게 한다.
+
+```python
+from dataclasses import dataclass, field
+from enum import IntEnum
+import numpy as np
+
+@dataclass(frozen=True)
+class CameraModel:
+    width: int; height: int                 # px. 624x468 (setting D, DECLARED). The sim must render the same.
+    fx: float; fy: float; cx: float; cy: float   # px. [UNDECIDED] 473.8 (DECLARED) vs 500.47 (camera_info). Re-calibrate.
+    distortion_model: str                   # "none" | "rational_polynomial"; RGB D has 8 coefficients (camera_info), depth D = 0
+    distortion: np.ndarray                  # float64[8]
+    depth_frame: str                        # "oak_rgb_camera_optical_frame" (depth aligned on device, MEASURED camera_info)
+    T_body_cam: np.ndarray                  # float64[4,4], B <- C. (0.075, 0, 0.025) m, level (DECLARED, photo); 2.5 deg pitch [UNDECIDED]
+    T_body_cam_cov: np.ndarray              # float64[6,6] mount uncertainty (photo estimate -> large prior)
+    source: str                             # "calibration file id" | "declared" -> carry the evidence status
+
+class DepthClass(IntEnum):                  # A -> C, D. Every pixel gets exactly one class.
+    VALID = 0; INVALID_SENSOR = 1           # 0 mm = stereo failure
+    BELOW_MINZ_SUSPECT = 2                  # range below MinZ cannot be measured -> "possibly very near", not free
+    SKY_OR_FAKE_SUSPECT = 3                 # suspected fake depth (sky false wall, MEASURED 76.9 %)
+    FLOOR = 4; DYNAMIC_OBJECT = 5           # pixels inside a dynamic-object mask (A); excluded from the static map
+    OUT_OF_RANGE = 6                        # beyond the max trusted range (e.g. resolution > voxel size)
+
+@dataclass
+class SensorPacket:                         # A input. Timestamps are on one host clock (depthai device time -> host map)
+    t_capture: float                        # s, device capture time mapped to host (latency reference point)
+    t_arrival: float                        # s, host arrival; t_arrival - t_capture is logged every frame
+    rgb: np.ndarray                         # uint8[468,624,3], C, t_capture, no validity (exposure UNKNOWN)
+    depth_mm: np.ndarray                    # uint16[468,624], C (aligned to RGB), 0 = invalid
+    depth_class: np.ndarray                 # uint8[468,624] DepthClass, made by A
+    depth_sigma_m: np.ndarray               # float16[468,624] stereo range uncertainty (f*B / disparity model; f*B 29.88 px*m DECLARED)
+    cam: CameraModel
+    T_odom_body_at_capture: np.ndarray      # float64[4,4], from B by INTERPOLATING to t_capture (not done today, Q3)
+    pose_cov_at_capture: np.ndarray         # float64[6,6]
+    exposure_s: float | None                # not recorded today -> None (UNKNOWN, data request)
+    frame_id: int                           # trace id
+
+@dataclass
+class EgoState:                             # B -> C, D, E, F
+    t: float                                # s, estimate time (EKF2 odom stamp)
+    p_O: np.ndarray                         # float64[3] m, O
+    q_O_B: np.ndarray                       # float64[4] xyzw, full attitude
+    v_O: np.ndarray                         # float64[3] m/s, O (H frame = yaw rotation of this)
+    w_B: np.ndarray                         # float64[3] rad/s, body rate
+    cov: np.ndarray                         # float64[9,9] (p, attitude, v); EKF2 output if available, else a model
+    quality: int                            # 0 = OK, 1 = DEGRADED (covariance / innovation threshold), 2 = JUMP_DETECTED, 3 = LOST
+    last_jump_t: float | None               # s; jump = |dp| exceeding a dynamics-consistent bound
+    jump_delta_O: np.ndarray | None         # float64[6] estimated jump (used to re-pose the frame buffer)
+    age_s: float                            # now - t at consumption; F decides staleness
+    # sim only: gt_* lives in TrainingOnlyLabels
+
+@dataclass
+class ObjectEstimate:                       # B -> C (exclude from static map), D, E (avoid)
+    track_id: int
+    t_last_meas: float                      # s, last measurement time
+    p_O: np.ndarray; v_O: np.ndarray        # float64[3] m, m/s (constant-velocity KF)
+    cov: np.ndarray                         # float64[6,6] position/velocity covariance = POSITION uncertainty
+    detection_confidence: float             # [0,1] detector score = EXISTENCE / identity confidence (NOT equated with position uncertainty)
+    existence_prob: float                   # [0,1] track existence (detection history)
+    extent_m: np.ndarray                    # float32[3] size (measured frontal width 0.165-0.222 m, MEASURED; sim 0.30 m mismatch)
+    state: int                              # 0 VISIBLE, 1 OCCLUDED (behind known geometry), 2 OUT_OF_FOV, 3 LOST
+    occlusion_reason: int                   # occluded / out of view / detector miss: kept apart
+
+class VoxelState(IntEnum):
+    UNKNOWN = 0; FREE = 1; OCCUPIED = 2
+    STALE_OCCUPIED = 3; STALE_FREE = 4      # observed in the past but older than the trust time (age > tau_trust)
+    DYNAMIC = 5                             # occupied by a tracked object at the last observation (not in the static layer)
+
+@dataclass
+class LocalMapState:                        # C -> D, E, F. Ring buffer; numbers below are candidates (see 7.7)
+    t: float                                # s, last integrated frame
+    origin_M_in_O: np.ndarray               # float64[3] m; integer voxel steps only (no resampling)
+    voxel_m: float                          # 0.10 / 0.15 / 0.20 candidates
+    dims: tuple[int, int, int]              # e.g. (64,64,24)
+    log_odds: np.ndarray                    # int8[X,Y,Z] clamped log-odds (OctoMap-style clamp keeps it updatable)
+    last_obs_t: np.ndarray                  # float16/uint16[X,Y,Z] s since map epoch (age source)
+    n_obs: np.ndarray                       # uint8[X,Y,Z] observation count
+    evidence_kind: np.ndarray               # uint8[X,Y,Z] bit flags: MEASURED_HIT, MEASURED_PASS, SUSPECT(invalid/minz), PREDICTED (8)
+    pose_unc_m: np.ndarray                  # float16[X,Y,Z] pose uncertainty accumulated since the last observation (drift x age)
+    dynamic_mask: np.ndarray                # bool[X,Y,Z] tracked-object region (ObjectEstimate projection)
+    frame_buffer: list                      # last N (10-30) (depth_class, depth_mm, T_O_C, cov, t) for re-posing
+    epoch_id: int                           # +1 on a jump re-pose or reset; consumers check it
+    def query(self) -> np.ndarray: ...      # -> uint8 VoxelState per voxel (thresholds t_free, t_occ, tau_trust)
+
+@dataclass
+class TargetBelief:                         # C (belief layer) -> D, E. Where the hidden drone could be: the "goal" of SEARCH
+    t: float
+    grid_ref: str                           # the same M grid as LocalMapState (or a coarser 2.5D column grid, candidate in X1)
+    presence_logp: np.ndarray               # float32[X,Y(,Z)] log probability that the drone is in the cell (normalised over the search region)
+    region_mask: np.ndarray                 # bool: plausible region (flyable space that is not observed-free)
+    p_detect_given_visible: float           # detector hit probability when the cell is in view and in range (from detector stats; UNKNOWN for real)
+    motion_diffusion_mps: float             # assumed drone speed bound -> probability spreads per step (0 = hovering)
+    last_negative_update_t: np.ndarray      # float16: when each cell was last seen with no detection (negative information)
+    # update: in-view, unoccluded cells without detection: p <- p*(1-p_d)/Z; with detection: collapse to the track
+    # (ObjectEstimate); prediction: dilate by motion_diffusion*dt. Inputs: map visibility (C), detector output (A). No GT.
+
+@dataclass
+class DecisionContext:                      # D input. Assembled from B, C, E, F
+    t: float
+    objective: str                          # [FIXED 11-30] "search_detect_observe" (no goal point)
+    mission_mode: int                       # SEARCH / DETECT_CONFIRM / OBSERVE / FINAL_APPROACH / RE_SEARCH (+ safety HOLD / RECOVER)
+    target_belief: "TargetBelief"           # SEARCH / RE_SEARCH: expected probability mass revealed per viewpoint candidate
+    observe_track_id: int | None            # OBSERVE: the drone being observed (ObjectEstimate)
+    standoff_m: tuple                       # (d_min, d_max) [PROPOSED] (2.0, detector reliable range)
+    goal_O: np.ndarray | None               # always None in this mission; kept so the interface is reusable
+    goal_dir_H: np.ndarray | None           # derived from the chosen viewpoint (SEARCH) or the observation geometry (OBSERVE)
+    info_deficit: dict                      # {unknown share in the stopping envelope, stale share, VIO quality, unseen time of object tracks}
+    feasible_options: list                  # [(mode, feasibility score, min margin m, expected info gain, compute ms)] from E
+    exec_feedback: "ExecutionFeedback"
+    mode: int; mode_since_t: float          # current mode, dwell time
+    latency_estimate_s: float               # measured capture -> command latency distribution (p95) -> stopping-distance input
+
+@dataclass
+class MotionReference:                      # E -> F
+    ref_id: int                             # trace id (matched in ExecutionFeedback)
+    t_created: float                        # s
+    t_capture_basis: float                  # capture time of the data used (delay accounting)
+    valid_until: float                      # s; F starts the fallback after this
+    frame: str                              # "H" (with yaw_ref_rad) or "O"
+    yaw_ref_rad: float                      # yaw used to build H (gateway re-rotates with the latest yaw)
+    v_cmd: np.ndarray                       # float32[3] m/s (V2); in ALT_HOLD vz is ignored and z_hold_O is used
+    yaw_rate_cmd: float                     # rad/s; our cap enforced by F (PX4 limits offboard only by MC_YAWRATE_MAX)
+    alt_mode: int                           # 0 ALT_HOLD, 1 VEL3D
+    z_hold_O: float | None                  # m
+    limits: dict                            # {v_max, a_max, yaw_rate_max, tilt_max} applied
+    source: str                             # "planner_A" | "policy_C" | "fallback"
+    predicted_margin_m: float               # minimum margin E expects within the horizon
+
+@dataclass
+class ExecutionFeedback:                    # F -> D, E (and log)
+    ref_id: int
+    t: float
+    status: int                             # 0 EXECUTING, 1 CLAMPED, 2 FALLBACK, 3 REJECTED
+    reasons: int                            # bit flags: STALE_INPUT, LATENCY_EXCEEDED, TRACKING_ERROR, CONSTRAINT_VIOLATION,
+                                            # MAP_EPOCH_CHANGED, INFERENCE_TIMEOUT, VIO_DEGRADED, NO_FEASIBLE
+    tracking_err_v: np.ndarray              # float32[3] m/s, commanded - estimated (latency-aligned)
+    applied_cmd: np.ndarray                 # float32[4] the command actually sent (the previous-action channel uses this)
+    latency_s: float                        # capture -> send
+    intervention_share: float               # moving-window share of F interventions (safety-filter-is-auxiliary metric)
+
+@dataclass
+class TrainingOnlyLabels:                   # sim only. Never imported by deployment code (test-enforced)
+    gt_occupancy: np.ndarray                # bool[X,Y,Z] (same grid as the map)
+    gt_ego: np.ndarray; gt_objects: list
+    gt_visibility: np.ndarray               # whether each voxel lies inside the camera ray footprint
+```
+
+---
+
+## 7. 해석 가능한 국소 3D 기억
+
+**기억이 풀어야 할 문제 [제안]**
+- 지금 시야 밖이거나 가려졌거나 depth가 invalid인 영역에 대해, 정지거리 envelope 안의 점유 여부를 "알 수 없음"과 구분해 답한다.
+- 그 답의 나이와 자세 불확실성을 함께 낸다.
+
+**평가 기준**
+- 위험 오판율(false-free): 실제 점유 voxel을 free로 답한 비율. envelope 안에서 따로 잰다.
+- 클래스 정확도
+- 마지막 관측 후 경과시간별 재현율
+- 갱신 시간
+
+| # | 설계 항목 | 권장 [제안] | 근거 |
+|---|---|---|---|
+| 1 | 좌표계 | O 축과 평행하고 기체 중심인 링 버퍼(M). 정책이나 계획기 입력용 heading 정렬 crop은 소비할 때만 만들고 저장하지 않는다 | Usenko 외 IROS 2017, arXiv 1703.01416(전문): 3D 원형 버퍼, 이동은 offset 변경만. 회전 재표본화 오차가 없다 |
+| 2 | 이동에 따른 정렬 | 정수 voxel 평행이동만 한다. 버퍼 밖으로 나간 셀은 UNKNOWN으로 초기화 | 같은 근거. ROG-Map(arXiv 2302.14819, venue 미확인)의 zero-copy sliding |
+| 3 | VIO 오차 누적 | (a) 프레임 버퍼(10–30개 depth + 상대 자세)로 점프 시 지도 재구성(epoch +1). (b) voxel별 pose_unc = 드리프트율 × 나이로 확장하고, 신뢰 시간을 넘으면 STALE로 바꾼다 | NanoMap(전문): 재자세화로 충돌 5 % 미만. Dynablox(RA-L 2023, arXiv 2304.10049) 규칙 τ ≈ voxel / 최대 드리프트율. **우리 드리프트율은 UNKNOWN이므로 측정 먼저** |
+| 4 | invalid depth | invalid 픽셀은 통과(free) 증거로 쓰지 않는다. MinZ 미만 의심 픽셀은 근거리 SUSPECT 영역으로 표시한다. 기체 주변 작은 구는 free로, 그 밖 일정 반경은 occupied로 가정하고 실측이 들어오면 덮어쓴다 | Oleynikova 외 JFR 2020, arXiv 1812.03892(전문): unknown을 free로 두면 밀도가 높고 FOV가 좁을수록 위험해진다 |
+| 5 | 가림 대 시야 밖 | 광선이 투과한 셀만 free로 둔다. 시야 안에서 가려진 셀은 갱신하지 않아 나이만 늘어난다. 시야 밖 셀도 같다. 질의 결과에 "마지막으로 시야 안에 있었던 시각"과 "마지막으로 투과 관측된 시각"을 둘 다 남겨 구분한다 | 광선 투사 규칙(OctoMap, Voxblox) |
+| 6 | 유지, 감쇠, 삭제 | log-odds를 clamp해 갱신 가능하게 유지한다. 나이 > τ_trust면 STALE이고, 계획기는 STALE_OCCUPIED를 점유로, STALE_FREE를 unknown으로 취급한다. 버퍼 밖이면 삭제. 높은 신뢰의 free 증거로만 지운다 | OctoMap clamp [0.12, 0.97](전문). Dynablox의 고신뢰 free. 얇은 막대가 산발 광선 하나에 지워지는 것을 막는다 |
+| 7 | 범위, 해상도, 계산량 | 후보 셋을 벤치마크로 고른다(아래 표). 2.5D 열(min/max 높이) 변형을 저비용 비교군으로 둔다 | 정지거리 2.06–2.31 m(v = 2.5 m/s, a = 2 m/s², t_ℓ = 0.2–0.3 s, INFERRED 계산), depth 분해능 0.105 m @ 5 m(DECLARED), 얇은 막대 0.20–0.30 m(IMPLEMENTED bars_h3_thin) |
+| 8 | 리셋 | episode 리셋, 실기 세션 시작, VIO 재초기화 시 전체를 UNKNOWN으로 두고 epoch +1. 소비자는 epoch가 바뀌면 hidden state와 이전 결정을 폐기한다 | §2 Q9 런타임 리셋 공백 |
+| 9 | 동적 객체 잔상 | ObjectEstimate가 투영된 영역(공분산만큼 확장)은 정적 층 갱신에서 제외하고 DYNAMIC 층에 둔다. track이 떠난 뒤의 free 증거로 잔상을 지운다 | Xu 외 ICRA 2023, arXiv 2209.08258(전문): RGB-D로 추적하고 잔상을 제거, Xavier NX에서 약 40 ms |
+| 10 | 관측 증거 대 모델 예측 | evidence_kind 비트로 구분한다. PREDICTED 셀은 안전 envelope 판정(F, E의 충돌 검사)에 절대 쓰지 않는다. 진척과 탐색 판단(D, E의 목적 점수)에만 쓴다 | §8. ALONE(arXiv 2610.11591, 전문)의 신뢰도 분리 |
+
+**7.7 [미정] 지도 범위와 해상도 후보 (벤치마크 X1로 결정)**
+
+| 후보 | voxel | 수평 범위 | 수직 대역 | 셀 수 | 메모리(셀당 6 B 가정) | 시험할 위험 |
+|---|---|---|---|---|---|---|
+| M-a | 0.10 m | ±3.2 m | 2.4 m | 64×64×24 = 98,304 | 약 0.6 MB/env | 범위가 정지거리 + 여유에 빠듯함 |
+| M-b | 0.15 m | ±4.8 m | 2.4 m | 64×64×16 = 65,536 | 약 0.4 MB/env | 0.20 m 막대가 1–2 셀 |
+| M-c | 0.20 m | ±6.4 m | 2.4 m | 64×64×12 = 49,152 | 약 0.3 MB/env | 얇은 막대 표현 오차 |
+| M-2.5D | 0.10 m 열 | ±3.2 m | 열당 min/max 높이 | 64×64×2 | 작음 | 가지나 돌출 구조를 놓침 |
+
+**X1에서 잴 것**
+- 128 env 기준 Isaac GPU 갱신 시간과 VRAM. S3-W는 이미 7,500 MiB 정점이다(MEASURED, GPU 전체 사용량).
+- Orin NX 단일 갱신 시간. nvblox 문서에는 AGX Orin 0.05 m TSDF 0.5–0.8 ms가 있지만 Orin NX 수치는 없다(evidence/05).
+- GT 대비 클래스 정확도와 envelope 내 위험 오판율
+- 경과시간별 시야 밖 재현율
+- 드리프트·점프 주입 시 위험 오판율
+
+---
+
+## 8. 월드모델 확장
+
+| 기능 | 정의 | 명시 지도로 가능한가 | 학습이 필요한 부분 [제안] |
+|---|---|---|---|
+| 1. 상태 유지 | 과거 관측으로 현재 공간 상태 추정 | **가능.** §7의 C가 맡는다 | 없음. 단, invalid가 많은 표면(무늬 없는 벽, 하늘)의 "점유 가능성" 추정은 학습 후보 |
+| 2. 상태 예측 | 자기 운동과 시간에 따른 상태 변화 | 정적 기하: 가능(좌표 변환). 동적 객체: 등속 KF로 단기 가능 | 동적 객체의 비등속 운동, 미관측 영역 점유 완성(장면 사전 지식) |
+| 3. 관측 예측 | 특정 움직임 뒤 어느 영역이 보일지 | **기하적 가시성은 가능:** 현재 지도에 후보 궤적의 카메라 frustum으로 광선을 투사하면 "unknown 중 새로 관측될 셀 수"가 나온다 | 무엇이 보일지(내용), 즉 unknown의 점유 확률 예측. SEER(ICRA 2023, arXiv 2209.11034), Occupancy Anticipation(ECCV 2020, arXiv 2008.09285) 계열 |
+
+**검증 가능한 출력 [제안]**
+- **출력 형식:** 학습 latent를 쓰더라도 출력은 voxel별 점유 확률 p̂, 신뢰도 r̂, 예측 horizon h로 낸다. PREDICTED 층에 따로 저장한다.
+- **안전 판정에서 배제:** 예측은 안전 envelope 판정에 쓰지 않는다(§7-10). 학습 손실은 나중에 실제로 관측된 셀에서만 계산한다. MAD는 보이는 voxel 안에서만 점유를 학습했다(evidence/05).
+
+**평가 [제안]**
+
+| 지표 | 정의 | 기준선 |
+|---|---|---|
+| 관측·미관측 분리 오차 | 예측 시점에 관측돼 있던 셀과 미관측이던 셀(이후 관측됨)을 따로 IoU, BCE | 지속성 기준선(현재 지도 복사). Khurana 외 CVPR 2023, OccWorld, Cam4DOcc 방식 |
+| horizon별 오차 | h = 0.5, 1, 2, 5 s | 같음 |
+| 보정 | 거리 구간별 ECE와 신뢰도 곡선, 고신뢰(r̂ ≥ 0.97) 셀의 IoU와 그 커버리지 | log-odds 지도의 보정. ALONE에서 ECE 0.006–0.008 대 log-odds 0.166, 전문 |
+| 위험 예측률 | 예측 free였는데 이후 점유로 관측된 셀 비율(envelope 안) | 0이 목표. 안전 판정에서 배제하는 근거 |
+| 새 환경 일반화 | 보류 배치·외형에서 위 지표 | 학습 배치 대비 퇴화량 |
+| 항법 효용 | 같은 계획기에서 PREDICTED 사용 / 미사용 / **뒤섞은 예측(통제)**: 시간초과와 경로 시간 개선 여부, 충돌 불변 여부 | 뒤섞은 예측에서도 개선되면 "그럴듯하지만 무용"이거나 보수성 효과로 판정 |
+
+---
+
+## 9. 학습 방법 비교
+
+같은 문제 정의를 쓴다: 가려진 드론 탐색·탐지 후 비접촉 관측(§0).
+- **A의 판단:** 존재 확률에 대한 시점 정보이득(geometric next-best-view)과 규칙 모드다.
+- **B가 학습하는 것:** 시점·모드 선택의 장기 가치
+- **C가 학습하는 것:** 지도와 존재 확률을 조건으로 한 국소 운동, 즉 velocity + yaw rate
+
+| 항목 | A: 비학습 | B: 상위 판단 학습 | C: 국소 운동 학습 | D: 통합 학습(=S) |
+|---|---|---|---|---|
+| 필요한 데이터 | 없음(파라미터 조정용 시뮬 rollout) | 결정 상태별 분기 rollout 결과(상태 복원 필요) | 시뮬 상호작용 수백만–수천만 step(INFERRED, 기존 PPO 규모) | C 이상 + 디코더 라벨 |
+| 학습 비용 | 0 GPU-h + 파라미터 탐색 | 분기 생성이 지배적. Isaac에 save/restore 부재(IMPLEMENTED, 이전 감사) | 기존 단위: seed당 3,000 epoch 약 4.0 GPU-h, 12,000 epoch 약 11.3 GPU-h(MEASURED, 128 env, 4,096 step/epoch, 3.5–4.4 s/epoch). 지도 입력 추가 비용은 UNKNOWN(X1) | C와 비슷하거나 더 큼(디코더 + 순환 BPTT) |
+| 추론 비용 | primitive N개 × 지도 질의. Orin NX 미측정 | A + 작은 MLP | 작은 CNN·MLP. 문헌의 Orin NX 1–15 ms(2026-11-29 보고서) | 비슷 |
+| 해석 가능성 | 높음(모든 판단이 지도 질의) | 중간(가치 출력 보정 가능) | 중간(입력이 해석 가능한 지도, 출력은 블랙박스) | 낮음(디코더 출력이 행동 근거임이 보장되지 않음) |
+| 실패 원인 분리 | 쉬움 | 쉬움(선택 후회값) | 중간(지도 정답 주입 oracle로 분리 가능) | 어려움 |
+| 분포 밖 처리 | 규칙이 그대로 일반화하지만 보수적 | 보류 규칙으로 되돌림 | 지도가 정규화된 입력이라 외형 변화에 강할 가능성(INFERRED) | 외형 변화에 취약할 가능성(INFERRED) |
+| RTX 3070 현실성 | 높음 | 낮음(분기 비용, 복원 구현) | 중간. VRAM 여유가 작음(S3-W 7.5 GB 정점) | 중간–낮음 |
+| Gazebo 처리량 제약 | 평가만 하면 되어 문제 없음 | Gazebo 학습 불가(약 10 env-step/s 실시간, MEASURED RTF) | Gazebo 학습 불가. Isaac에서 학습 | 같음 |
+
+**결정 [제안]**
+- A를 먼저 만든다. 지도·인지·제어기의 검증 harness이자 안전 envelope 검사기이고, 비교 기준선이다.
+- C는 X3에서 A 대비 이득이 있을 때만 채택한다. A와 같은 지도, 같은 GT 접근, 같은 F를 쓴다.
+- B는 A나 C의 실패가 "모드 선택 오류"로 분해되고 상태 복원이 구현된 뒤에만 한다.
+- D(=S)는 X4에서 R과 같은 예산으로 비교한다.
+
+---
+
+## 10. 학습 대상과 동결 대상 [제안]
+
+| 구성 | 학습 | 동결 / 비학습 | 조건 |
+|---|---|---|---|
+| A의 depth 분류(invalid, MinZ, 하늘, 바닥) | 아니오 | 규칙 + 실측 mask 통계 | — |
+| A의 동적 객체 검출기(RGB) | 예(사전학습 backbone + 실사 미세조정) | backbone은 기본 동결 | 실사 보류 재현율이 목표 미달이고 head만으로 정체될 때 unfreeze |
+| B(VIO, EKF2, KF) | 아니오 | 외부·해석 모델 | 동적 객체 운동 예측만 X5 이후 학습 후보 |
+| C 명시 지도 | 아니오(감쇠·임계값은 X1 격자 탐색) | — | — |
+| C 예측 층(§8) | 예 | 인지·지도 동결 | X1·X3에서 unknown 때문에 시간초과가 우세할 때만 |
+| D 상위 판단 | 아니오(규칙) | — | B안 조건(§9) |
+| E 국소 운동 | A안 아니오 / C안 예(policy + value) | 인지·지도·예측 층 동결 | X3 |
+| F, G | 아니오 | — | — |
+
+---
+
+## 11. 단계별 학습 계획 [제안]
+
+| 단계 | 시작 조건 | 학습 파라미터 | 동결 | 입력 데이터 | supervision / loss | validation | 종료 기준 | 실패 시 수정 범위 | 다음 단계 근거 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1. 관측·좌표계·센서 파이프라인 검증 | 사용자 결정 Q2(계보 승인) | 없음 | — | 시뮬 렌더(전체 자세 카메라 + 바닥 + 하늘), 현장 자료(mask, 실외 239쌍) | 단위 시험: 좌표 변환 왕복, 보간된 자세, depth 클래스(실측 mask와 비교), 바닥·하늘 오경보 | 양성·음성 대조 쌍(알려진 결함 mutant가 반드시 실패) | 모든 시험이 비공허하게 통과 | 센서 모델과 변환 코드만 | 계약이 고정됨 |
+| 2. 공간 기억 독립 검증(X1) | 1 통과 | 없음(감쇠·임계값 격자 탐색) | 인지 | 스크립트 궤적과 원격 조종 궤적, GT 지도, 드리프트·점프 주입 | GT 대비 클래스. 위험 오판 | 보류 배치 | envelope 위험 오판율 ≤ 사전등록 값(측정 뒤 고정), 갱신 시간이 예산 안 | 지도 해상도·범위·감쇠 | 후보 1–2개 확정 |
+| 3. 표현·예측 모듈 사전학습(조건부) | 4에서 unknown 기인 시간초과 우세가 측정됨 | 예측 head | 인지, 지도 | 4의 rollout 기록(지도 + 이후 관측 + GT) | 이후 관측된 셀만 BCE + 보정 정규화 | 보류 배치, §8 지표 | 지속성 기준선보다 우월하고 ECE ≤ 목표 | 예측 head 구조와 범위. 실패하면 이 층을 폐기 | 항법 효용 시험 통과 |
+| 4. 고정 인지·기억 항법 기준선(A) | 2 통과 | 없음(계획기 파라미터 탐색) | 전부 | Isaac 학습 배치 | — | 보류 배치(평가 전용, §15) | 지표 수렴, 실패 유형 분해 완료 | 계획기와 판단 규칙 | 실패 원인별 비율로 C·B 필요성 판정 |
+| 5. 선택한 정책 모듈 학습(C 또는 B) | 4의 실패 분해가 학습 대상을 지목 | C: policy, value | 인지, 지도, (예측) | Isaac rollout, 비대칭 critic(GT 지도 + ego) | PPO. 보상 = 진척 + 충돌 − envelope unknown 진입 − 비시선 이동 − 급변 | 고정 평가 episode의 과제 지표(보상 아님) | 사전등록 지표가 정체(§13 진단 후) | 보상, 입력, LR(§13 절차 순서대로) | A 대비 비열등 이상 |
+| 6. 공동 fine-tuning(조건부) | 5에서 고정 표현 병목이 입증됨(probe와 oracle 시험) | 예측 head + policy(낮은 LR) | 명시 지도 계산, 검출기 | 5와 같음 | 5의 손실 + 보조 손실 유지 | 같음 + 지도 지표 퇴화 감시 | 보류 성능 향상과 모듈 지표 비퇴화 | 공동 학습 중단 | — |
+| 7. 보류 환경 최종 평가 | 5 또는 6 종료 | 없음 | 전부 | 보류 배치, 외형, 동적 객체 → Gazebo SITL(PX4 v1.17) → 현장 shadow | — | 사전등록 분석 | 보고 | — | — |
+
+**"일단 전체를 end-to-end로 학습"은 기본값이 아니다.** 6단계는 5단계의 실패가 표현 병목으로 진단될 때만 연다.
+
+---
+
+## 12. 커리큘럼 [제안] (축을 하나씩 올린다)
+
+| 축 | 학습시키려는 능력 | 어려움을 올리면 늘어나는 실패 | 진급 기준(복합) | 이전 경험 유지 | 퇴화 발견 | 누출 방지 |
+|---|---|---|---|---|---|---|
+| 공간 구조 복잡도(밀도, 얇기, 배치 유형) | 좁은 통로 통과, 얇은 장애물 회피 | 정면 충돌, 막힘 시간초과 | 충돌 없는 성공률 ≥ 기준, envelope 위반률 ≤ 기준, 위험 오판 비증가 | 이전 단계 배치를 30–50 % 섞어 표본 추출(INFERRED, 관행값이며 실험으로 조정) | 고정 회귀 세트(각 단계 대표 배치)를 매 평가마다 측정 | 배치 파일을 학습/검증/보류로 분할하고 seed 범위를 분리 |
+| 관측 범위와 가림 | 시야 밖 기억 사용, 관측 행동(yaw) | 측면 충돌, 시야 밖 이동 충돌 | 시야 밖 충돌 비율 감소, 시선-이동 각도 분포 안정 | 같음 | 충돌 직전 마지막 관측 경과시간 분포 | 같음 |
+| 이동의 3차원성(vz 해제) | 고도 변경을 이용한 회피 | 바닥·천장 근접, 고도 이탈 | 고도 대역 위반 0, 수평 단계 성능 비퇴화 | ALT_HOLD 단계 episode를 혼합 | 수평 전용 회귀 세트 | 같음 |
+| 기체 자세 변화(공격적 기동, 카메라 기울기) | 기울어진 카메라 관측 처리 | 기울기 띠 미관측으로 인한 충돌 | 기울기 구간별 성공률 차이 ≤ 기준 | 같음 | tilt 구간 층화 지표 | 같음 |
+| 시각 외형(질감, 조명, 막대 외형, 동적 객체 외형) | 외형 불변 인지 | 검출 실패, invalid 패턴 변화 | 외형 보류 세트 비퇴화 | 같음 | 외형 회귀 세트 | 외형 자산을 분할(보류 외형은 학습 미사용) |
+| 실측 지연 | 지연에 맞는 감속과 예측 | 고속 충돌, 진동 | 지연 분포 표본(실측 p50–p95)에서 비퇴화 | 지연 0 단계를 섞지 않는다(배포 조건이 아님) | 지연 층화 지표 | 해당 없음 |
+| 동적 장애물 | 동적 객체 회피와 track 사용 | 교차 충돌, 잔상 오경보 | 동적 충돌률 ≤ 기준, 정적 성능 비퇴화 | 정적 episode 혼합 | 정적 회귀 세트 | 객체 운동 패턴을 분할 |
+| 은닉 난이도(임무 축) | 드론을 가린 장애물 수와 거리, 숨은 위치까지의 가시선 경로 길이, 드론 정지 대 이동 | 탐지 실패, 탐색 중 충돌, 오탐 | 제한시간 내 탐지율 ≥ 기준, 탐색 중 충돌 ≤ 기준, 오탐 ≤ 기준 | 쉬운 은닉 episode 혼합 | 은닉 수준별 회귀 세트 | 숨는 위치 생성 seed와 배치를 분할 |
+
+**[확정] 센서 열화 범위:** 사용자 지시에 따라 연구 축으로 확장하지 않는다. 실측 수준만 반영한다: 측정 invalid mask(MEASURED), MinZ, 하늘 가짜 depth, VIO 드리프트·점프(실측 범위).
+
+**진급 판정:** 평균 보상 하나로 판정하지 않는다. 충돌 없는 성공, envelope 위반, 추정 품질(지도 위험 오판, ego 오차), 실행 유효성(F 개입률, stale 비율)을 함께 본다.
+
+---
+
+## 13. Optimizer와 learning rate [제안. 숫자는 초기값이고 확정이 아니다]
+
+**현 계보의 참고값 (IMPLEMENTED)**
+- `WT/aerial_gym/rl_training/rl_games/ppo_navrl_perception_transformer.yaml:32-81`:
+  - Adam LR 1e-4 고정(IdentityScheduler, kl_threshold 0.016은 읽히지 않음)
+  - grad_norm 1.0, e_clip 0.2, horizon 32, minibatch 2048, mini_epochs 4
+  - entropy 0.003, critic_coef 2
+  - 별도 central value(LR 1e-4 고정, 주석: 5e-4에서 특권 critic이 발산했음)
+- 이 yaml이 S3-W의 기반인지는 launcher 연쇄로 INFERRED다. S3-W warm start의 LR은 checkpoint 값 7.5e-6이었다(MEASURED `train_w_run_report.json`).
+
+| 그룹 | Optimizer | 초기 LR와 탐색 범위 | Scheduler | Warm-up | Gradient clipping | Weight decay | Freeze/unfreeze | Batch·sequence | 중단 조건 |
+|---|---|---|---|---|---|---|---|---|---|
+| 사전학습 시각 encoder(동적 객체 검출기 backbone) | AdamW: 미세조정 표준, decoupled decay | head 1e-4. backbone 1e-5(head의 1/10). 탐색 {3e-5, 1e-4, 3e-4} × head | cosine. 검증 재현율 기준 조기 종료 | 총 step의 1–3 %. 미세조정 초반 큰 갱신으로 특징이 붕괴하는 것을 막는다 | global norm 10에서 시작하고 norm 분포를 기록 | 0.01–0.05. norm·bias 제외 | 기본 동결. head 정체 + 실사 보류 재현율 미달 시 마지막 블록만 해제 | 실사 이미지 batch 32–64(Orin이 아니라 학습 GPU 기준) | 학습-보류 재현율 격차 확대(과적합), 사전학습 도메인 성능 하락 |
+| 새 공간 기억 모듈 | 명시 지도: optimizer 없음(격자 탐색) | — | — | — | — | — | — | X1 궤적 | — |
+| 월드모델 예측 head | AdamW | 3e-4. 탐색 {1e-4, 3e-4, 1e-3} | cosine 또는 plateau(보류 관측셀 손실) | 500–1,000 step | global norm 1.0(순환 구조면 필수) | 1e-4–1e-2. norm·bias 제외 | 인지·지도는 항상 동결 | context 1 s + horizon ≤ 2 s → 30 step(10 Hz) truncated BPTT. batch는 VRAM에 맞춤 | 보류 배치의 관측셀 손실 상승, ECE 악화, 지속성 기준선 미달 |
+| 정책(PPO actor) | Adam: rl_games 기본, 기존 계보와 같음 | 처음부터 학습: {1e-4, 3e-4}를 짧게 1 seed씩 탐색 | rl_games adaptive(KL 목표 0.008–0.016) 대 고정 1e-4 비교 | 불필요(PPO clip이 대신함) | 1.0(기존과 같음). clip 비율과 norm 기록 | 0 | 인지·지도 동결 | horizon 32 × 128 env = 4,096 step/epoch, minibatch 2,048, mini_epochs 4(기존 값에서 시작). 순환 정책이면 seq_len 16–32 | 근사 KL 폭증, 엔트로피·σ 붕괴, 행동 포화율 상승, 고정 평가 지표 퇴화 |
+| 가치함수(비대칭 critic) | Adam | actor와 같거나 낮게(1e-4). 기존 계보에서 5e-4 고정이 발산했음 | 고정 또는 actor와 같은 일정 | 불필요 | 1.0 | 0 | 해당 없음 | actor와 같음. GT 지도 crop + ego를 입력 | explained variance 하락, 가치 손실 발산, 보류 rollout의 return 예측 오차 증가 |
+
+**RL과 지도학습을 구분해 읽는다**
+- **policy 상태:** 근사 KL, clip 비율, 엔트로피·σ, 행동 포화율로 본다.
+- **value 상태:** explained variance, 가치 손실, 보류 rollout의 return 예측 오차로 본다.
+- **보상 곡선:** 정책이 바뀌면 분포도 바뀌는 비정상 신호다. 진척 판정은 고정 평가 episode(배치·seed 고정)의 과제 지표로 한다.
+- **지도학습 validation loss:** 보류 배치의 일반화 지표로 읽는다. 지도학습 head는 정책 학습과 분리해 평가한다.
+
+**정체 진단 절차 [제안]** 시간을 늘리기 전에 아래 순서로 확인한다.
+1. **시뮬레이터·인터페이스 오류**
+   - 재현성(같은 seed byte 동일)
+   - 행동 → 응답 단위 시험
+   - 관측 통계(상수 차원, NaN, 클래스 비율)
+   - 보상 항별 기록
+   - 이전 감사에서 412개 상수 차원과 invalid = free를 이 단계에서 발견했다.
+2. **loss·보상 불일치:** 보상은 오르는데 과제 지표가 그대로인가. 보상 항별 기여를 분해한다.
+3. **optimization 문제:** KL·clip·norm·value EV 이상을 본다. 짧은 LR 탐색으로 확인한다.
+4. **관측 정보 부족:** 같은 네트워크에 GT 지도를 넣은 oracle을 돌린다. oracle도 정체하면 정보 문제가 아니다.
+5. **표현 병목:** latent나 지도 crop에서 GT 점유를 linear probe로 복원할 수 있는가. 입력 해상도와 crop을 바꿔 본다.
+6. **데이터 다양성 부족:** 학습 대 보류 격차를 보고, 배치 파일 수를 축으로 학습 곡선을 그린다.
+
+---
+
+## 14. Gazebo·GPU 실행 현실성
+
+**설치 확인 (MEASURED, evidence/04)**
+- OS·하드웨어: Ubuntu 20.04.6, i7-13700K, RAM 31 GiB, RTX 3070 8 GB(driver 570.133.07), **디스크 여유 3.6 GB**
+- Gazebo: Classic 11.15.1만 있다. gz-sim은 없다.
+- PX4: v1.14.3 checkout 하나(`~/workspaces/px4_ws/PX4-Autopilot` `1dacb4cd`, 사용자 airframe 포함)
+- **없음:** ROS1, ROS2, MAVROS, Docker. pymavlink와 MAVSDK는 `px4` conda 환경에 있다.
+- 학습 스택: Isaac Gym Preview 4, torch 2.4.1+cu121, rl-games 1.6.5
+
+**처리량 (MEASURED)**
+- **Gazebo SITL:** 모든 단위가 실시간 고정 단일 인스턴스였다(RTF 0.995–1.006, 정책 10 Hz). 약 10 env-step/s다. 인스턴스 하나만 허용된다. 에피소드당 고정 비용 약 42 s는 S4R-1 12개의 적합값이라 INFERRED다.
+- **Isaac:** 학습 128 env 기준 4,096 step/epoch에 3.5–4.4 s(약 930–1,160 env-step/s). 평가는 753–821 env-step/s.
+- **기존 Gazebo 센서:** 160×90 87° RGB-D + LiDAR였고, 카메라 전용 정책은 Gazebo에서 한 번도 비행하지 않았다.
+
+**결론**
+- **[확정, 사용자 요구] Gazebo가 검증의 출발점이다.**
+- **[제안] Gazebo는 평가·정합 검증 환경으로 쓰고, 주 학습 환경으로 쓰지 않는다.** 실시간 단일 인스턴스로는 PPO 규모의 상호작용(수백만 step 이상)에 수일에서 수주가 걸린다(INFERRED, 측정한 RTF에서 산술). 이 추정은 확정하지 않고 B0로 잰다.
+- **[제안] 주 학습은 Isaac에서 하되, Gazebo와 같은 모델·센서·제어 인터페이스를 쓰도록 정합 검증을 둔다.**
+
+**B0 성능 측정 계획 (학습 시간 추정 전에 수행, 각 항목 짧게)**
+1. Gazebo 최대 속도. 실시간 해제가 가능한지 본다(lockstep 상태에서).
+2. 624×468 RGB-D 렌더링 비용. 같은 기체 형상의 동적 객체를 포함한다.
+3. step 시간의 CPU·GPU 분해
+4. VRAM 사용량. Isaac과 함께 띄울 수 있는지 본다.
+5. 실시간 비율 안정성
+6. reset 비용: warm reset 대 재부팅
+7. 병렬 인스턴스 확장성. 현 harness는 1개로 제한돼 있다.
+8. 부하 시 timing 무결성
+9. 반복 재현성
+10. 에피소드 길이와 에피소드당 디스크 사용량. 로그가 약 10 MB인데 디스크 여유는 3.6 GB다.
+11. 공통 단위(env-step/s)
+12. 시험한 버전 기록
+
+Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
+
+**Isaac → Gazebo 정합 검증 [제안]**
+
+| 차이 | 검증 방법 |
+|---|---|
+| 기체·제어기 | 같은 속도 계단·yaw rate 계단을 Isaac의 Lee 제어기와 Gazebo의 PX4 SITL **v1.17.0**(실기와 같은 버전으로 올림, §18 Q3)에 넣고 지연·상승시간·오버슈트를 비교한다. 이후 실기 ULog와도 비교한다(자료 요청 R2) |
+| 카메라 | 같은 intrinsics·해상도·장착값과 같은 invalid mask 주입. 같은 배치를 두 시뮬레이터에서 렌더링해 depth 클래스 분포를 비교한다 |
+| 지도 | 같은 궤적을 재생해 두 시뮬레이터의 LocalMapState 클래스 일치율과 위험 오판율을 비교한다 |
+| 시간 | Gazebo에는 실제 gateway(F)의 지연 경로가 있다. Isaac 지연 모델 분포와 비교한다 |
+| 폐루프 | 같은 보류 배치에서 성공·충돌·시간초과를 비교한다. 차이가 크면 원인을 위 단계로 되짚는다 |
+
+---
+
+## 15. 평가 설계
+
+**모듈 평가**
+
+| 대상 | 지표 | 자료 |
+|---|---|---|
+| 센서 변환과 timestamp | 왕복 변환 오차, 보간 자세 오차, 캡처-자세 skew 분포 | 시뮬 GT, 현장 CSV |
+| 국소 지도 정확도 | 클래스별 정밀도·재현율, envelope 위험 오판율 | 시뮬 GT |
+| unknown 처리 | unknown이 free로 바뀐 셀 중 실제 점유 비율 | 시뮬 GT |
+| 기억 유지 | 시야 밖 재현율 대 경과시간 | 시뮬 GT |
+| 자기 운동 오차 민감도 | 드리프트율·점프 크기별 위험 오판율. 프레임 버퍼 재자세화 유무 비교 | 주입 실험 |
+| 월드모델 | §8 표 | 시뮬 GT |
+| velocity 추종 | 계단 응답, 추종 RMSE, 명령 지연 | Isaac, SITL, 실기 ULog |
+
+**시스템 평가 지표**
+- 임무 지표(2026-11-30 임무 정의):
+  - 첫 탐지까지 시간, 제한시간 내 탐지율(생존 분석으로 보고)
+  - 오탐지율
+  - 탐지 후 관측 유지 비율(시간 기준)
+  - 재탐지 시간
+  - 안전거리 위반 횟수와 최소 거리 분포
+- 충돌 없는 항법 성공률
+- 접촉과 제약 위반(고도, 속도, yaw rate 상한)
+- 경로 길이, 시간, 시간초과율
+- 관측 상실과 복구: VIO 품질 저하, 동적 객체 track 유실 후 재획득
+- 계획 실패: 실행 가능 후보 없음의 빈도
+- 계산 지연: 단계별 분포
+- 분포 밖 환경에서의 퇴화량
+- F 개입률과 F를 끈 arm의 결과
+
+**비교 원칙**
+1. 센서 정보와 GT 접근 권한을 맞춘다. 같은 지도와 같은 critic 정보를 쓴다.
+2. 평가 환경을 같게 하고, 평가 seed를 고정한다.
+3. 학습과 평가 배치를 분리한다. **학습 중 확인한 검증 배치는 "보류 환경"이라 부르지 않는다.** 보류 세트는 최종 평가 한 번에만 연다.
+4. 계산 예산을 맞추거나 차이를 명시한다.
+5. 학습 seed(정책 다양성)와 환경 seed(평가 표본)를 구분한다. 학습 구성요소의 통계 단위는 학습 seed다. 최소 3개로 방향을 판정하고, 확정 주장에는 5개를 쓴다(기존 보고서 근거).
+6. 실패 사례를 포함해 보고한다.
+7. 효과 크기와 불확실성(Wilson, 짝지은 bootstrap)을 보고한다.
+
+---
+
+## 16. 연구 가설 [제안]
+
+형식: 조건 X에서 기존 방법이 실패하는 이유는 Y다. Z가 Y를 해결한다면 지표 A는 개선되고, 관련 없는 지표 B나 통제 조건에서는 같은 변화가 없어야 한다.
+
+| # | 가설 | 기존 근거(확인 수준) | 경쟁 설명 | 최소 판별 실험 | 지지되는 결과 | 반박되는 결과 → 중단 방향 |
+|---|---|---|---|---|---|---|
+| H1 | 좁은 FOV + invalid depth에서 충돌의 일부는 invalid·MinZ 영역을 free로 읽어서 생긴다(Y). unknown을 분리한 지도와 envelope 규칙(Z)이 이를 줄이면, **충돌 시점에 해당 장애물이 invalid·unknown이었던 충돌**(A)은 줄고, **유효하게 관측된 장애물과의 충돌**(B)은 변하지 않는다 | Oleynikova JFR 2020(전문, 정성). MOTAR 자체 invalid mask 효과는 +1.33 pp로 작았고 CI가 0을 포함했다(독립 검토 r1) | 충돌이 동역학·지연 때문임. 보수성 증가로 충돌이 준 것(속도 저하) | X2: 같은 계획기 A에서 unknown = free 대 unknown 분리, 같은 속도 상한 | A는 감소, B는 불변, 평균 속도 차이 통제 후에도 유지 | A 불변 → unknown 처리는 부차적. 동역학·지연 축(H6)으로 |
+| H2 | 회전·측면 이동 시 시야를 벗어난 장애물을 잊어서 충돌한다. 국소 기억(Z)이 있으면 **충돌 장애물의 마지막 관측 후 경과시간 > 0인 충돌**(A)이 줄고, 시야 안 충돌(B)은 변하지 않는다. 통제: 기억 감쇠 시간 = 0 | Malczyk ICRA 2026(전문, 시뮬, 다른 과제): 32.4 → 4.8 % | 기억은 보수성만 높인다(시간초과 증가로 충돌 감소) | X2: A + 지도(τ_trust 후보) 대 A + 현재 프레임만 | A 감소, B 불변, 시간초과 증가가 사전등록 한도 이내 | A 불변 → 기억은 병목이 아님. 범위나 해상도 문제가 아닌지 X1으로 확인한 뒤 중단 |
+| H3 | yaw-only 카메라로 학습·설계하면 실기의 기울기 띠가 미관측 자유로 들어간다. 전체 자세 렌더링 + 중력 정렬 지도(Z)가 있으면 **tilt가 큰 구간의 성능 저하**(A)가 줄고, 수평 비행 구간(B)은 변하지 않는다 | 코드 감사(IMPLEMENTED 경로, 영향은 의심) | 기울기 구간이 드물어 영향이 작음 | X1·X2를 tilt 층화로 분석. 시뮬에 전체 자세 카메라 대 yaw-only 렌더 | tilt 층에서만 차이 | 차이 없음 → 렌더 단순화를 유지하되 재투영 띠를 unknown으로 표시하는 것만 남김 |
+| H4 | 같은 지도·정보에서 규칙 기반 국소 계획(A)은 좁은 FOV의 정보 부족을 보수적으로만 처리해 시간초과가 많다. 학습 국소 정책(C)이 관측 행동과 이동을 함께 최적화하면 **시간초과와 경로 시간**(A)이 줄고, **충돌**(B)은 비열등하다 | ClearNav, ScanDreamer 등 시뮬 결과(2026-11-29 보고서). 같은 정보 조건의 비교는 없음 | 이득이 A의 파라미터 조정 부족 때문임 | X3: A(같은 예산으로 파라미터 탐색) 대 C, 보류 배치 | C가 시간초과 감소, 충돌 비열등 | 차이 없음 → A 채택, 학습은 중단 |
+| H5 | 미관측 영역의 점유 예측(Z)은 unknown을 점유로 보는 보수성 때문에 생기는 시간초과(Y)를 줄인다. 안전 판정에는 쓰지 않으므로 충돌은 불변이어야 한다. 통제: 뒤섞은 예측 | SEER, Occupancy Anticipation(전문, 탐사 과제) | 이득이 예측 품질이 아니라 탐색 편향 때문임 | §8 항법 효용 시험 | 실제 예측만 시간초과 감소, 뒤섞은 예측은 효과 없음, 충돌 불변 | 뒤섞은 예측도 같은 효과 → 예측 층 폐기, 탐색 규칙으로 대체 |
+| H6 | 실측 지연(p95 약 185 ms + 미측정 명령·응답 지연)에서는 정지거리가 커져 근접 충돌이 는다. 지연을 정지거리와 명령 유효기간에 넣은 F·E(Z)는 **고속 구간 충돌**(A)을 줄이고, 저속 구간(B)은 변하지 않는다 | MOTAR 자체: 지연 2 대 1 step에서 막대 충돌 +7.0 pp(MEASURED, S3-W) | 지연이 아니라 속도 상한 효과임 | X2에 지연 분포 층화. 지연 인식 대 비인식, 같은 속도 상한 | 고속 층에서만 차이 | 차이 없음 → 지연 인식 로직 단순화 |
+
+**H7 (임무 가설)**
+
+| 항목 | 내용 |
+|---|---|
+| 가설 | 좁은 FOV로 가려진 드론을 탐색할 때 기존 방식은 존재 확률이 높은 가려진 공간과 안전하게 볼 수 있는 공간을 구분하지 못한다. 그래서 헤매다 충돌하거나 탐지가 늦다. S3-W에서는 탐지 실패 에피소드가 막대 충돌의 29 %였다. 존재 확률 층 + 기하 가시성 정보이득 + 필터 F3(Z)가 이를 해결하면 **첫 탐지 시간과 탐색 중 충돌**(A)이 함께 줄어야 한다. 탐지 후 관측 단계의 충돌(B)과 처음부터 보이는 배치(통제)에서는 차이가 작아야 한다 |
+| 기존 근거 | SEER(ICRA 2023, arXiv 2209.11034), Occupancy Anticipation(ECCV 2020): 탐사 과제의 예측 정보이득. UAST 탐색 모드: 탐색 모드를 빼면 장거리 성공 0.89 → 0.52(2026-11-29 노트) |
+| 경쟁 설명 | 탐지 개선이 단지 넓게 도는 휴리스틱(나선, 회전) 덕분임 |
+| 최소 판별 실험 | 같은 지도·필터에서 정보이득 시점 선택 대 나선·회전 휴리스틱 대 무작위 시점, 은닉 배치와 가시 배치 |
+| 지지되는 결과 | 은닉 배치에서만 정보이득이 우월 |
+| 반박되는 결과 → 중단 방향 | 휴리스틱과 같음 → 존재 확률 층은 단순화하고, 휴리스틱 탐색 + 안전 필터로 간다 |
+
+**H8 (최종 접근 가설)**
+
+| 항목 | 내용 |
+|---|---|
+| 가설 | 0.5 m 종료 반경과 0.4 m 접촉 기준 사이의 여유는 0.1 m다. 지연 185 ms와 근거리 depth invalid(MinZ) 아래에서, 지연을 보정하지 않는 접근은 overshoot로 접촉한다. 기존 계보에서는 표적 접촉이 막대 충돌과 별개로 9.4 %였다(S3-W, 1 m 포획 기준). RGB 크기 기반 거리 추정 + 지연 보정 감속 법칙(Z)이 이를 해결하면 **최종 접근 중 접촉률**(A)은 줄고, **최종 접근 전 단계의 지표**(B)는 같아야 한다 |
+| 기존 근거 | 2026-11-29 노트: 근접 감속을 다룬 학습 추적 연구는 착지·perching뿐이다(PerchRL 실기 충격 0.37–0.63 m/s). tau 제어로 단안 카메라와 IMU를 써서 쿼드로터 접근을 한 연구(J. Guidance, Control, and Dynamics 2015)가 있다(노트 기준) |
+| 경쟁 설명 | 단순히 느리게 접근하면 해결된다. 이 경우 시간만 늘어난다 |
+| 최소 판별 실험 | 같은 OBSERVE 종료 상태에서 (i) 일정 저속, (ii) 거리 기반 상한(지연 보정 유무), (iii) tau-dot 법칙 |
+| 지지되는 결과 | (ii) 또는 (iii)이 같은 시간에서 접촉을 줄인다 |
+| 반박되는 결과 → 중단 방향 | 일정 저속과 같음 → 일정 저속을 쓰고 법칙 연구는 중단 |
+
+**기여로 주장하지 않는 것:** 모듈 결합 자체, 월드모델 사용 자체, 긴 학습. 기여 후보는 H1·H2·H4가 **같은 정보 조건**과 **VIO 드리프트·점프 하**에서 판별되는 측정이다. 학습 드론 연구 중 드리프트 하 기억 비교를 한 것은 찾지 못했다. NanoMap만 통제 연구가 있다(evidence/05).
+
+---
+
+## 17. 최소 판별 실험 (순서대로, 각각 별도 승인)
+
+| 실험 | 내용 | GPU | 판별하는 것 | 승인 |
+|---|---|---|---|---|
+| X0 | 현장 자료 재생(CPU): 실외 239쌍과 mask로 depth 분류, 바닥·하늘 오경보 측정. intrinsics 두 값의 재투영 일관성(테이프 거리 기준, 가능한 범위에서) | 없음 | 인지 계약, intrinsics 선택 근거 | 코드 작성(새 브랜치) |
+| B0 | Gazebo·Isaac 성능 측정(§14) | 짧음(Isaac 수 분) | 학습·검증 환경 역할, 예산 | 실행 |
+| X1 | 기억 벤치: 지도 후보 M-a/b/c/2.5D × 감쇠 × 드리프트·점프 주입, 스크립트 궤적, GT 비교 | 짧음(학습 없음) | 지도 범위·해상도·감쇠, 프레임 버퍼 필요성 | 사전등록 + 실행 |
+| X2 | 비학습 A로 H1·H2·H6 판별: unknown 분리 유무, 기억 유무, 지연 인식 유무. 보류 배치, 같은 속도 상한 | 평가 수 시간(학습 없음) | 정보 문제인가, 동역학·지연 문제인가 | 사전등록 + 실행 |
+| X3 | A 대 C(PPO, 같은 지도·critic 정보), 3 seed | seed당 수 시간–십수 시간(B0 뒤 산정) | 학습 위치(H4) | 사전등록 + 학습 승인 |
+| X4 | R 대 S(같은 예산), 드리프트·점프 조건 포함 | X3 수준 | 구조 선택 | X3 결과 뒤 |
+| X5 | 승자를 Gazebo SITL(PX4 v1.17.0)에서 보류 배치로 검증, 이어 현장 shadow | 없음(SITL은 CPU 위주) | 시뮬 간 정합, 실기 인터페이스 | 실행, 환경 변경 승인(Q3) |
+
+---
+
+## 18. 확정 / 제안 / 미정 요약과 필요한 결정·자료
+
+| 항목 | 지위 |
+|---|---|
+| 범위·제외(§0), RGB-D·VIO, velocity 명령, Gazebo 검증 출발, RTX 3070, 해석 가능 3D 기억 | 확정 |
+| 구조 R, 대안 S, 모듈 책임·피드백, 좌표계 정의, V2 인터페이스, 데이터 구조 | 제안 |
+| 지도 범위·해상도·감쇠(X1), intrinsics 값, 장착 pitch, 드리프트율, 지연 분해, 기체 응답 | 미정(측정 필요) |
+| 임무 목적(Q1) | **확정 2026-11-30:** 가려진 드론 탐색·탐지, 비접촉 관측. 목표 지점 없음 |
+| 계보·브랜치·공개(Q2) | **확정 2026-11-30:** 승인. 로컬 `vnext/dev`(worktree `src/MOTAR-vnext`), 일일 자동 공개 대상 아님(`tools/daily_publish.sh`는 `camonly/s2b`만 push) |
+| Gazebo 검증 스택(Q3) | **확정 2026-11-30:** 디스크·설치 승인(PX4 v1.17.0 SITL + ROS Noetic + MAVROS). **막힘:** 비밀번호 없는 sudo가 없어 apt 설치는 사용자가 실행해야 한다. 디스크 여유 2.9 GB(worktree 생성 후)라 정리가 필요하다 |
+| 필터 설계 | **제안 2026-11-30:** §4A. X2-F로 판별 |
+| 기체 측정 전 진행 | **확정 2026-11-30:** 측정 없이 가능한 부분은 학습 포함 전부 진행. 측정 의존 값은 현재 신고값 중심으로 무작위화하고, 측정 뒤 재검증 |
+
+**자료 요청 (기체 팀, 질문이 아니라 측정 요청)**
+- R1: intrinsics·extrinsics 보정 자료. 체커보드 또는 Kalibr 기록, OAK EEPROM dump, OpenVINS 설정.
+- R2: v1.17.0에서 수동 hover와 속도·yaw rate 계단 응답 ULog + MAVROS bag.
+- R3: 단계별 지연 원자료(per-step 로그).
+- R4: 비행 중 VIO 기록(진동 영향).
+- R5: 이륙중량 계량값(배터리 포함 여부).
+
+**묶음 질문:** 대화 답변의 7번 항목과 같다.
+
+---
+
+## 19. 연결할 기존 문서 (중복 작성하지 않음)
+
+- 규칙과 결정:
+  - `WT/AGENTS.md`
+  - `WT/docs/SENSOR_CONTRACT.md`(camera-only 절)
+  - `WT/docs/DECISIONS.md`(D-2026-11-04-3, 11-06-1, 11-13-1, 11-18-1, 11-23-2/3, 11-29-1)
+- 증거 색인: `WT/docs/EVIDENCE.md`, `WT/docs/EXPERIMENTS.md`(camera-only, SITL, runtime 계열)
+- 현장 자료: `WT/field_data/oakd_2026-11-26/`(README, stats, masks, PX4 param, camera_info)
+- 런타임 계약: `WT/tools/camera_policy_contract_cams2.py`, `WT/tools/camera_policy_runtime.py`
+- ROS1 포트 설계: `~/motar_tmp/ros1_port_20261124/DESIGN.md`
+- 이전 분석:
+  - `~/motar_tmp/research_20261128/reports/`의 세 보고서(1단계, 계층 설계, 2026-11-29 구조 동향)
+  - `~/motar_tmp/research_20261128/notes/E0_implementation_findings_20261129.md`
+- 이번 근거: `docs/evidence/vnext_2026-11-30/01–05`

@@ -1134,6 +1134,22 @@ family that is in the test's scope.
   `docs/plans/prereg_sitl_s5_safety_v2_amendment2_2026-11-10.md`,
   `docs/plans/prereg_sitl_s4r1_v1_amendment2_2026-11-10.md`
 
+### `vnext` — MOTAR vNext: hidden-drone search and non-contact observation with an explicit local 3D memory
+
+- **Period:** 2026-11-30 –.
+- **Question:** With an OAK-D RGB-D camera and VIO only, can a drone hidden behind obstacles be found, observed at a
+  standoff without contact, and finally approached to within 0.5 m? Does an interpretable local 3D memory with a
+  predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
+- **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
+- **Status:** spec v2 written, not yet independently reviewed. No code and no GPU run yet.
+- **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
+- **Lineage:**
+  - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,
+    memory literature)
+  - → `docs/plans/vnext_design_spec_2026-11-30.md`
+- **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
+- **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`
+
 ## Not yet in the repository
 
 - **C-Planner P0** (2026-10-29 →): its task did not allow commits, so the repository holds no record

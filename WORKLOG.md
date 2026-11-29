@@ -27832,3 +27832,51 @@ the authorized remote push.
   (`navrl_task.py` `_process_obs_perception`, `navrl_detector.py` `_render`) although the body tilts up to 45 deg; the
   flight runtime rectifies the body-fixed OAK-D into that level camera. S3-W in-flight tilt is NOT_RECORDED in CAM-S3-E.
 - **Next:** first cron publish; tilt-aware evaluation of S3-W only with a preregistration and GPU approval.
+
+## 2026-11-30 — MOTAR vNext: repository-grounded spec v2, new lineage `vnext/dev` (D-2026-11-30-1)
+
+- **What was done.** No code, GPU or result changed.
+  - A read-only audit in five parts went to `docs/evidence/vnext_2026-11-30/` (SHA256SUMS included):
+    - documents and decisions, with 14 conflicts;
+    - vehicle, sensor, latency and data tables with status labels;
+    - a sensor → observation → policy → command → dynamics code trace answering 10 questions;
+    - installed Gazebo, PX4 and ROS versions and simulation throughput;
+    - local 3D memory and world-model literature: 36 references, checked on arXiv or in full text.
+  - Spec v2: `docs/plans/vnext_design_spec_2026-11-30.md`.
+  - `git fetch origin` ran; origin/main stays `a6a428c`. `camonly/s2b` is `b2b2c64`, 3 commits ahead.
+- **Facts the spec relies on (labels as in the evidence):**
+
+  | fact | label |
+  | --- | --- |
+  | vehicle PX4 is v1.17.0 (ULog hash `d6f12ad1c4` = v1.17.0 tag), while SITL is v1.14.3 | MEASURED |
+  | no MAVROS setpoint plugin, so no command path from the policy to PX4 | DECLARED |
+  | S3-W's simulated camera is yaw-only; invalid, unobserved and sky pixels all read as free, in sim and in the runtime | IMPLEMENTED |
+  | obstacle depth is a 40×24 raycast upsampled bilinearly | IMPLEMENTED |
+  | Gazebo SITL is one real-time instance at about 10 env-steps/s; Isaac trains at about 930–1,160 env-steps/s | MEASURED |
+  | intrinsics conflict: driver fx 500.47 vs vehicle team 473.8 | — |
+  | end-to-end latency p50 153.7 / p95 185.2 ms; command transport and PX4 response are unmeasured | DECLARED |
+
+- **User decisions** (D-2026-11-30-1):
+  - Mission: hidden-drone search → detection → non-contact standoff observation → final approach to ≤ 0.5 m, then end.
+  - New local branch, not auto-published.
+  - Gazebo stack install (PX4 v1.17.0 SITL, ROS Noetic, MAVROS) and disk use approved.
+  - Proceed with everything, training included, before the vehicle team's measurements.
+- **Spec contents:**
+  - Structure R: explicit local 3D memory (a depth-frame buffer for re-posing plus a ring-buffer voxel grid) with a
+    hidden-drone presence belief layer, rule modes, local motion (non-learned A first, learned C only if X3 shows a
+    gain), and an execution monitor.
+  - The user asked whether the speed-only filter is optimal. The answer is a predictive, direction-changing,
+    map-coupled filter (§4A), tested as a ladder S0 → +R1…+R6 against an oracle filter.
+  - Strongest alternative S: one policy with a ground-truth-supervised latent memory.
+  - Hypotheses H1–H8.
+- **Final-approach constraint found (INFERRED from DECLARED values):** at 0.5 m centre distance the target's front
+  face is about 0.27 m from the camera, inside OAK-D MinZ 0.315 m, so terminal range must come from the RGB box size
+  and the track, not from depth. The margin to the 0.40 m contact threshold is only 0.1 m.
+- **Blocked:**
+  - ROS Noetic and MAVROS need apt with sudo; this session has no passwordless sudo.
+  - Disk: 2.9 GB free after the worktree. A PX4 v1.17.0 build needs about 2–2.5 GB and ROS about 1 GB. Per-item
+    deletion approval is still needed.
+- **Next:**
+  1. Independent review of the spec.
+  2. P2 simulation scene (hidden start, full-attitude camera, measured invalid masks) with CPU tests.
+  3. Then X1, the memory benchmark (preregistered).
