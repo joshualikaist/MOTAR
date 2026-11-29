@@ -115,6 +115,14 @@ class FieldDataTest(unittest.TestCase):
         self.assertFalse([p for p in published if p.suffix in ('.jpg', '.ulg') or p.name in
                           ('raw_pairs.npz', 'samples.png', 'phantom_examples.png')])
 
+    def test_every_listed_file_is_tracked_by_git(self):
+        listed = [line.split(None, 1)[1].strip()
+                  for line in (ROOT / REL_PKG / 'SHA256SUMS').read_text().splitlines()]
+        tracked = set(subprocess.run(['git', '-C', str(ROOT), 'ls-files', str(REL_PKG), str(REL_ASSETS)],
+                                     check=True, capture_output=True, text=True).stdout.split())
+        self.assertGreater(len(listed), 100)
+        self.assertEqual([p for p in listed if p not in tracked], [])
+
     def test_scan_record_equals_the_evidence_copy(self):
         a = ROOT / REL_PKG / 'outdoor_scan_analysis_20261127/sky_scan_analysis.json'
         b = ROOT / 'docs/evidence/camonly_2026-11-04/outdoor_1126/sky_scan_analysis.json'

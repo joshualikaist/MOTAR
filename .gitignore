@@ -109,3 +109,6 @@ results/occlusion_pilot_v1/**/obs_dump.npz
 /paper/MOTAR_draft_2026-09-26.docx
 /presentations/MOTAR_overview_2026-09-26.pptx
 /docs/paper_draft_camonly_sim2real_2026-11-23.md
+
+# Published field-data package (D-2026-11-29-1): every file is tracked, including .npz and .log
+!field_data/**
