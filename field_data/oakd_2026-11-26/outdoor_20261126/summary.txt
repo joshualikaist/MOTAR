@@ -1,0 +1,8 @@
+160725_drone_dist  307 frames  invalid whole 11.2% (p95 24.8%)  below band  7.3%  invalid px in blobs >1000 px: 84.3%  blobs/frame  54.1
+160855_drone_dist_side  322 frames  invalid whole 11.5% (p95 17.4%)  below band  7.6%  invalid px in blobs >1000 px: 82.7%  blobs/frame  53.6
+161121_treeA_approach  235 frames  invalid whole  8.3% (p95  9.8%)  below band  4.3%  invalid px in blobs >1000 px: 73.3%  blobs/frame  51.9
+161800_treeB_approach  243 frames  invalid whole 25.1% (p95 40.8%)  below band 21.8%  invalid px in blobs >1000 px: 95.1%  blobs/frame  71.1
+161952_treeC_approach  220 frames  invalid whole  8.0% (p95 14.4%)  below band  3.9%  invalid px in blobs >1000 px: 76.5%  blobs/frame  47.0
+162213_pole_approach  251 frames  invalid whole 17.4% (p95 22.3%)  below band 13.7%  invalid px in blobs >1000 px: 87.0%  blobs/frame  98.0
+163017_rotate_out  493 frames  invalid whole  8.0% (p95 10.3%)  below band  3.9%  invalid px in blobs >1000 px: 64.4%  blobs/frame  53.5
+163318_walk_out   630 frames  invalid whole 14.8% (p95 40.6%)  below band 11.0%  invalid px in blobs >1000 px: 90.1%  blobs/frame  94.3

@@ -36,6 +36,18 @@ are **not** approvals to run again.
   `tools/runtime_fingerprint.py` (root `OPERATIONS.md` §0.1). Perception streaming reproduces only in
   `detector_runs/venv`.
 - The public snapshot repository `MOTAR-public` is synced from this one by a separate release step.
+- Daily publish (D-2026-11-29-1): cron runs the committed `tools/daily_publish.sh` of `camonly/s2b` hourly; once the
+  last success is 20 h old it fast-forwards GitHub `main` to `camonly/s2b` after the exposure gate
+  (`tools/publish_gate.py`) and checks in a throw-away clone. Read `~/motar_tmp/daily_publish/last.json` at session
+  start; anything other than PUSHED / UP_TO_DATE / DEFERRED_* needs a person. Manual: the same file with
+  `--dry-run` (checks only) or `--now`. Cron line (`crontab -l`):
+
+  ```
+  17 * * * * cd /home/fair/workspaces/aerial_gym_ws/src/MOTAR-camonly-s2b && git show camonly/s2b:tools/daily_publish.sh > $HOME/motar_tmp/daily_publish/daily_publish.sh && bash $HOME/motar_tmp/daily_publish/daily_publish.sh >> $HOME/motar_tmp/daily_publish/cron.out 2>&1
+  ```
+
+  Stop it with `crontab -e` (delete that line). A new research branch needs `MOTAR_PUBLISH_BRANCH=<branch>` and the
+  branch name in the `git show` of the cron line.
 
 ## 3. Environments
 

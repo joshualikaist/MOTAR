@@ -1,0 +1,68 @@
+{
+ "bag": "163318_walk_out.bag",
+ "kind": "walk",
+ "duration_s": 126.1,
+ "frames_5hz": 630,
+ "stops_found": 4,
+ "planned_distances_m": [],
+ "stops": [
+  {
+   "stop": 1,
+   "t_s": [
+    0.3,
+    13.1
+   ],
+   "frames": 62
+  },
+  {
+   "stop": 2,
+   "t_s": [
+    58.9,
+    77.3
+   ],
+   "frames": 89
+  },
+  {
+   "stop": 3,
+   "t_s": [
+    78.9,
+    84.2
+   ],
+   "frames": 24
+  },
+  {
+   "stop": 4,
+   "t_s": [
+    118.7,
+    125.8
+   ],
+   "frames": 33
+  }
+ ],
+ "max_yaw_rate_dps": 198.0,
+ "stop_positions_rel_first_m": [
+  [
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   10.48,
+   66.34,
+   0.05
+  ],
+  [
+   10.08,
+   66.33,
+   0.14
+  ],
+  [
+   -29.92,
+   44.47,
+   -0.14
+  ]
+ ],
+ "path_length_m": 136.1,
+ "pose_max_speed_mps": 8.16,
+ "pose_jumps_over_0p1m": 76
+}

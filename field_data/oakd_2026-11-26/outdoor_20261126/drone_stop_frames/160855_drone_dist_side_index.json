@@ -1,0 +1,149 @@
+[
+{
+"file": "160855_drone_dist_side_stop01a",
+"scene": "160855_drone_dist_side",
+"stop": 1,
+"t_rel_s": 1.45,
+"ros_stamp": 1795676937.5423756
+},
+{
+"file": "160855_drone_dist_side_stop01b",
+"scene": "160855_drone_dist_side",
+"stop": 1,
+"t_rel_s": 3.25,
+"ros_stamp": 1795676939.342019
+},
+{
+"file": "160855_drone_dist_side_stop01c",
+"scene": "160855_drone_dist_side",
+"stop": 1,
+"t_rel_s": 4.85,
+"ros_stamp": 1795676940.942021
+},
+{
+"file": "160855_drone_dist_side_stop02a",
+"scene": "160855_drone_dist_side",
+"stop": 2,
+"t_rel_s": 8.45,
+"ros_stamp": 1795676944.5420141
+},
+{
+"file": "160855_drone_dist_side_stop02b",
+"scene": "160855_drone_dist_side",
+"stop": 2,
+"t_rel_s": 11.05,
+"ros_stamp": 1795676947.141775
+},
+{
+"file": "160855_drone_dist_side_stop02c",
+"scene": "160855_drone_dist_side",
+"stop": 2,
+"t_rel_s": 13.65,
+"ros_stamp": 1795676949.7417724
+},
+{
+"file": "160855_drone_dist_side_stop03a",
+"scene": "160855_drone_dist_side",
+"stop": 3,
+"t_rel_s": 17.45,
+"ros_stamp": 1795676953.5417738
+},
+{
+"file": "160855_drone_dist_side_stop03b",
+"scene": "160855_drone_dist_side",
+"stop": 3,
+"t_rel_s": 20.05,
+"ros_stamp": 1795676956.1414514
+},
+{
+"file": "160855_drone_dist_side_stop03c",
+"scene": "160855_drone_dist_side",
+"stop": 3,
+"t_rel_s": 22.65,
+"ros_stamp": 1795676958.7414494
+},
+{
+"file": "160855_drone_dist_side_stop04a",
+"scene": "160855_drone_dist_side",
+"stop": 4,
+"t_rel_s": 27.25,
+"ros_stamp": 1795676963.3411207
+},
+{
+"file": "160855_drone_dist_side_stop04b",
+"scene": "160855_drone_dist_side",
+"stop": 4,
+"t_rel_s": 29.45,
+"ros_stamp": 1795676965.5411196
+},
+{
+"file": "160855_drone_dist_side_stop04c",
+"scene": "160855_drone_dist_side",
+"stop": 4,
+"t_rel_s": 31.65,
+"ros_stamp": 1795676967.7411199
+},
+{
+"file": "160855_drone_dist_side_stop05a",
+"scene": "160855_drone_dist_side",
+"stop": 5,
+"t_rel_s": 35.25,
+"ros_stamp": 1795676971.3408318
+},
+{
+"file": "160855_drone_dist_side_stop05b",
+"scene": "160855_drone_dist_side",
+"stop": 5,
+"t_rel_s": 36.65,
+"ros_stamp": 1795676972.7408338
+},
+{
+"file": "160855_drone_dist_side_stop05c",
+"scene": "160855_drone_dist_side",
+"stop": 5,
+"t_rel_s": 38.05,
+"ros_stamp": 1795676974.140833
+},
+{
+"file": "160855_drone_dist_side_stop06a",
+"scene": "160855_drone_dist_side",
+"stop": 6,
+"t_rel_s": 42.25,
+"ros_stamp": 1795676978.3408275
+},
+{
+"file": "160855_drone_dist_side_stop06b",
+"scene": "160855_drone_dist_side",
+"stop": 6,
+"t_rel_s": 43.85,
+"ros_stamp": 1795676979.9405084
+},
+{
+"file": "160855_drone_dist_side_stop06c",
+"scene": "160855_drone_dist_side",
+"stop": 6,
+"t_rel_s": 45.45,
+"ros_stamp": 1795676981.540506
+},
+{
+"file": "160855_drone_dist_side_stop07a",
+"scene": "160855_drone_dist_side",
+"stop": 7,
+"t_rel_s": 50.25,
+"ros_stamp": 1795676986.3405037
+},
+{
+"file": "160855_drone_dist_side_stop07b",
+"scene": "160855_drone_dist_side",
+"stop": 7,
+"t_rel_s": 52.85,
+"ros_stamp": 1795676988.9403014
+},
+{
+"file": "160855_drone_dist_side_stop07c",
+"scene": "160855_drone_dist_side",
+"stop": 7,
+"t_rel_s": 55.25,
+"ros_stamp": 1795676991.3402994
+}
+]

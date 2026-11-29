@@ -1,0 +1,794 @@
+{
+ "163017_rotate_out": {
+  "imu_rate_hz": 55.6,
+  "gyro_z_bias_dps": -0.09,
+  "turns": [
+   {
+    "t_start_s": 5.7,
+    "duration_s": 2.78,
+    "gyro_angle_deg": 91.8,
+    "mean_abs_yaw_rate_dps": 32.7,
+    "peak_abs_yaw_rate_dps": 54.3,
+    "vio_yaw_change_deg": 122.6,
+    "vio_minus_gyro_deg": 30.8,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 8.9,
+    "duration_s": 8.17,
+    "gyro_angle_deg": 253.4,
+    "mean_abs_yaw_rate_dps": 31.0,
+    "peak_abs_yaw_rate_dps": 49.9,
+    "vio_yaw_change_deg": 260.9,
+    "vio_minus_gyro_deg": 7.5,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 20.1,
+    "duration_s": 2.62,
+    "gyro_angle_deg": 99.4,
+    "mean_abs_yaw_rate_dps": 37.6,
+    "peak_abs_yaw_rate_dps": 51.1,
+    "vio_yaw_change_deg": 90.4,
+    "vio_minus_gyro_deg": -9.0,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 23.2,
+    "duration_s": 1.42,
+    "gyro_angle_deg": 40.1,
+    "mean_abs_yaw_rate_dps": 27.9,
+    "peak_abs_yaw_rate_dps": 40.2,
+    "vio_yaw_change_deg": 34.5,
+    "vio_minus_gyro_deg": -5.6,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 26.3,
+    "duration_s": 5.62,
+    "gyro_angle_deg": 180.9,
+    "mean_abs_yaw_rate_dps": 32.1,
+    "peak_abs_yaw_rate_dps": 48.1,
+    "vio_yaw_change_deg": 194.7,
+    "vio_minus_gyro_deg": 13.8,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 34.6,
+    "duration_s": 8.92,
+    "gyro_angle_deg": 347.5,
+    "mean_abs_yaw_rate_dps": 38.9,
+    "peak_abs_yaw_rate_dps": 63.4,
+    "vio_yaw_change_deg": 360.6,
+    "vio_minus_gyro_deg": 13.1,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 45.7,
+    "duration_s": 8.88,
+    "gyro_angle_deg": 355.8,
+    "mean_abs_yaw_rate_dps": 40.0,
+    "peak_abs_yaw_rate_dps": 61.2,
+    "vio_yaw_change_deg": 368.7,
+    "vio_minus_gyro_deg": 12.9,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 57.2,
+    "duration_s": 6.12,
+    "gyro_angle_deg": 355.2,
+    "mean_abs_yaw_rate_dps": 57.8,
+    "peak_abs_yaw_rate_dps": 103.3,
+    "vio_yaw_change_deg": 353.3,
+    "vio_minus_gyro_deg": -1.9,
+    "near_90_dps": true
+   },
+   {
+    "t_start_s": 65.1,
+    "duration_s": 6.64,
+    "gyro_angle_deg": 351.0,
+    "mean_abs_yaw_rate_dps": 52.7,
+    "peak_abs_yaw_rate_dps": 78.6,
+    "vio_yaw_change_deg": 355.9,
+    "vio_minus_gyro_deg": 4.9,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 74.8,
+    "duration_s": 4.28,
+    "gyro_angle_deg": 357.2,
+    "mean_abs_yaw_rate_dps": 83.0,
+    "peak_abs_yaw_rate_dps": 107.6,
+    "vio_yaw_change_deg": 367.0,
+    "vio_minus_gyro_deg": 9.8,
+    "near_90_dps": true
+   },
+   {
+    "t_start_s": 80.9,
+    "duration_s": 4.32,
+    "gyro_angle_deg": 352.3,
+    "mean_abs_yaw_rate_dps": 81.2,
+    "peak_abs_yaw_rate_dps": 110.6,
+    "vio_yaw_change_deg": 356.1,
+    "vio_minus_gyro_deg": 3.9,
+    "near_90_dps": true
+   }
+  ],
+  "all_turns_peak_dps": 110.6,
+  "all_turns_mean_dps": 46.8,
+  "vio_path_length_m": 26.53,
+  "vio_speed_max_mps": 12.17,
+  "vio_jumps_over_0.5m": 2,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     0.1,
+     2.7
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     72.5,
+     74.6
+    ],
+    "offset_m": [
+     -0.41,
+     -0.59,
+     -0.59
+    ],
+    "distance_m": 0.93
+   },
+   {
+    "t_s": [
+     85.6,
+     98.5
+    ],
+    "offset_m": [
+     -0.18,
+     -0.73,
+     -0.74
+    ],
+    "distance_m": 1.05
+   }
+  ]
+ },
+ "163318_walk_out": {
+  "imu_rate_hz": 55.5,
+  "gyro_z_bias_dps": 0.0,
+  "turns": [
+   {
+    "t_start_s": 36.3,
+    "duration_s": 3.54,
+    "gyro_angle_deg": -169.6,
+    "mean_abs_yaw_rate_dps": 47.6,
+    "peak_abs_yaw_rate_dps": 85.4,
+    "vio_yaw_change_deg": -171.8,
+    "vio_minus_gyro_deg": -2.2,
+    "near_90_dps": true
+   },
+   {
+    "t_start_s": 55.1,
+    "duration_s": 1.9,
+    "gyro_angle_deg": 173.5,
+    "mean_abs_yaw_rate_dps": 90.0,
+    "peak_abs_yaw_rate_dps": 132.7,
+    "vio_yaw_change_deg": 204.2,
+    "vio_minus_gyro_deg": 30.7,
+    "near_90_dps": true
+   },
+   {
+    "t_start_s": 77.5,
+    "duration_s": 0.76,
+    "gyro_angle_deg": 98.1,
+    "mean_abs_yaw_rate_dps": 124.9,
+    "peak_abs_yaw_rate_dps": 246.9,
+    "vio_yaw_change_deg": 78.4,
+    "vio_minus_gyro_deg": -19.7,
+    "near_90_dps": true
+   },
+   {
+    "t_start_s": 99.1,
+    "duration_s": 2.1,
+    "gyro_angle_deg": -186.8,
+    "mean_abs_yaw_rate_dps": 87.7,
+    "peak_abs_yaw_rate_dps": 127.5,
+    "vio_yaw_change_deg": -161.1,
+    "vio_minus_gyro_deg": 25.7,
+    "near_90_dps": true
+   },
+   {
+    "t_start_s": 114.4,
+    "duration_s": 2.5,
+    "gyro_angle_deg": 170.4,
+    "mean_abs_yaw_rate_dps": 67.8,
+    "peak_abs_yaw_rate_dps": 118.6,
+    "vio_yaw_change_deg": 152.4,
+    "vio_minus_gyro_deg": -18.0,
+    "near_90_dps": true
+   }
+  ],
+  "all_turns_peak_dps": 246.9,
+  "all_turns_mean_dps": 83.6,
+  "vio_path_length_m": 95.81,
+  "vio_speed_max_mps": 7.69,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     0.1,
+     13.2
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     58.9,
+     77.4
+    ],
+    "offset_m": [
+     0.14,
+     -0.05,
+     -0.14
+    ],
+    "distance_m": 0.2
+   },
+   {
+    "t_s": [
+     78.7,
+     84.0
+    ],
+    "offset_m": [
+     0.44,
+     -0.58,
+     -0.14
+    ],
+    "distance_m": 0.74
+   },
+   {
+    "t_s": [
+     118.5,
+     126.0
+    ],
+    "offset_m": [
+     0.27,
+     0.11,
+     -0.23
+    ],
+    "distance_m": 0.37
+   }
+  ]
+ },
+ "160725_drone_dist": {
+  "imu_rate_hz": 50.0,
+  "gyro_z_bias_dps": 0.021,
+  "turns": [
+   {
+    "t_start_s": 1.1,
+    "duration_s": 0.58,
+    "gyro_angle_deg": -17.2,
+    "mean_abs_yaw_rate_dps": 27.5,
+    "peak_abs_yaw_rate_dps": 40.7,
+    "vio_yaw_change_deg": 22.4,
+    "vio_minus_gyro_deg": 39.5,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 2.0,
+    "duration_s": 0.72,
+    "gyro_angle_deg": -21.2,
+    "mean_abs_yaw_rate_dps": 26.5,
+    "peak_abs_yaw_rate_dps": 53.1,
+    "vio_yaw_change_deg": 11.7,
+    "vio_minus_gyro_deg": 32.9,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 53.9,
+    "duration_s": 1.56,
+    "gyro_angle_deg": -33.0,
+    "mean_abs_yaw_rate_dps": 21.4,
+    "peak_abs_yaw_rate_dps": 36.3,
+    "vio_yaw_change_deg": -53.0,
+    "vio_minus_gyro_deg": -20.0,
+    "near_90_dps": false
+   }
+  ],
+  "all_turns_peak_dps": 53.1,
+  "all_turns_mean_dps": 25.1,
+  "vio_path_length_m": 35.62,
+  "vio_speed_max_mps": 6.3,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     8.3,
+     10.9
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     14.2,
+     16.8
+    ],
+    "offset_m": [
+     1.1,
+     -1.48,
+     -0.05
+    ],
+    "distance_m": 1.84
+   },
+   {
+    "t_s": [
+     21.9,
+     25.2
+    ],
+    "offset_m": [
+     2.69,
+     -3.54,
+     -0.12
+    ],
+    "distance_m": 4.45
+   },
+   {
+    "t_s": [
+     28.6,
+     32.0
+    ],
+    "offset_m": [
+     4.14,
+     -5.63,
+     -0.2
+    ],
+    "distance_m": 6.99
+   },
+   {
+    "t_s": [
+     36.2,
+     41.2
+    ],
+    "offset_m": [
+     4.72,
+     -8.28,
+     -0.08
+    ],
+    "distance_m": 9.53
+   },
+   {
+    "t_s": [
+     45.3,
+     49.5
+    ],
+    "offset_m": [
+     5.62,
+     -10.46,
+     -0.36
+    ],
+    "distance_m": 11.88
+   },
+   {
+    "t_s": [
+     57.6,
+     61.3
+    ],
+    "offset_m": [
+     8.98,
+     -3.28,
+     -1.36
+    ],
+    "distance_m": 9.66
+   }
+  ]
+ },
+ "160855_drone_dist_side": {
+  "imu_rate_hz": 50.0,
+  "gyro_z_bias_dps": -0.006,
+  "turns": [
+   {
+    "t_start_s": 56.0,
+    "duration_s": 1.22,
+    "gyro_angle_deg": -48.4,
+    "mean_abs_yaw_rate_dps": 38.4,
+    "peak_abs_yaw_rate_dps": 50.2,
+    "vio_yaw_change_deg": 24.3,
+    "vio_minus_gyro_deg": 72.7,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 57.3,
+    "duration_s": 0.88,
+    "gyro_angle_deg": 24.0,
+    "mean_abs_yaw_rate_dps": 25.9,
+    "peak_abs_yaw_rate_dps": 57.9,
+    "vio_yaw_change_deg": -172.9,
+    "vio_minus_gyro_deg": -196.9,
+    "near_90_dps": false
+   },
+   {
+    "t_start_s": 60.0,
+    "duration_s": 0.74,
+    "gyro_angle_deg": -21.8,
+    "mean_abs_yaw_rate_dps": 28.3,
+    "peak_abs_yaw_rate_dps": 45.3,
+    "vio_yaw_change_deg": 39.5,
+    "vio_minus_gyro_deg": 61.3,
+    "near_90_dps": false
+   }
+  ],
+  "all_turns_peak_dps": 57.9,
+  "all_turns_mean_dps": 30.9,
+  "vio_path_length_m": 25.28,
+  "vio_speed_max_mps": 4.71,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     1.2,
+     5.1
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     8.3,
+     14.1
+    ],
+    "offset_m": [
+     1.24,
+     -1.68,
+     -0.07
+    ],
+    "distance_m": 2.09
+   },
+   {
+    "t_s": [
+     18.9,
+     23.1
+    ],
+    "offset_m": [
+     2.66,
+     -3.53,
+     -0.16
+    ],
+    "distance_m": 4.42
+   },
+   {
+    "t_s": [
+     35.1,
+     38.2
+    ],
+    "offset_m": [
+     4.65,
+     -7.33,
+     -0.18
+    ],
+    "distance_m": 8.68
+   },
+   {
+    "t_s": [
+     41.9,
+     45.8
+    ],
+    "offset_m": [
+     5.35,
+     -9.1,
+     -0.13
+    ],
+    "distance_m": 10.56
+   },
+   {
+    "t_s": [
+     50.5,
+     55.8
+    ],
+    "offset_m": [
+     6.72,
+     -11.57,
+     -0.4
+    ],
+    "distance_m": 13.39
+   },
+   {
+    "t_s": [
+     62.2,
+     64.2
+    ],
+    "offset_m": [
+     9.77,
+     -3.7,
+     -1.34
+    ],
+    "distance_m": 10.53
+   }
+  ]
+ },
+ "161121_treeA_approach": {
+  "imu_rate_hz": 50.0,
+  "gyro_z_bias_dps": 0.157,
+  "turns": [],
+  "vio_path_length_m": 10.02,
+  "vio_speed_max_mps": 3.24,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     1.2,
+     3.6
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     8.5,
+     12.8
+    ],
+    "offset_m": [
+     1.07,
+     2.1,
+     0.01
+    ],
+    "distance_m": 2.36
+   },
+   {
+    "t_s": [
+     16.7,
+     19.3
+    ],
+    "offset_m": [
+     2.21,
+     4.29,
+     -0.02
+    ],
+    "distance_m": 4.83
+   },
+   {
+    "t_s": [
+     19.6,
+     23.5
+    ],
+    "offset_m": [
+     2.22,
+     4.32,
+     -0.03
+    ],
+    "distance_m": 4.86
+   },
+   {
+    "t_s": [
+     25.8,
+     31.5
+    ],
+    "offset_m": [
+     2.65,
+     5.31,
+     -0.03
+    ],
+    "distance_m": 5.93
+   },
+   {
+    "t_s": [
+     33.9,
+     39.4
+    ],
+    "offset_m": [
+     3.04,
+     6.19,
+     -0.01
+    ],
+    "distance_m": 6.9
+   },
+   {
+    "t_s": [
+     41.9,
+     45.1
+    ],
+    "offset_m": [
+     3.41,
+     7.02,
+     0.02
+    ],
+    "distance_m": 7.8
+   }
+  ]
+ },
+ "161800_treeB_approach": {
+  "imu_rate_hz": 50.0,
+  "gyro_z_bias_dps": -0.254,
+  "turns": [],
+  "vio_path_length_m": 11.02,
+  "vio_speed_max_mps": 3.35,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     27.0,
+     30.6
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     43.3,
+     45.4
+    ],
+    "offset_m": [
+     0.03,
+     -2.43,
+     0.16
+    ],
+    "distance_m": 2.44
+   }
+  ]
+ },
+ "161952_treeC_approach": {
+  "imu_rate_hz": 50.0,
+  "gyro_z_bias_dps": 0.034,
+  "turns": [],
+  "vio_path_length_m": 8.84,
+  "vio_speed_max_mps": 3.19,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     1.0,
+     3.2
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     8.9,
+     11.7
+    ],
+    "offset_m": [
+     0.25,
+     1.95,
+     -0.06
+    ],
+    "distance_m": 1.97
+   },
+   {
+    "t_s": [
+     17.5,
+     19.6
+    ],
+    "offset_m": [
+     0.34,
+     3.04,
+     -0.03
+    ],
+    "distance_m": 3.06
+   },
+   {
+    "t_s": [
+     23.9,
+     27.4
+    ],
+    "offset_m": [
+     0.32,
+     4.23,
+     -0.03
+    ],
+    "distance_m": 4.24
+   },
+   {
+    "t_s": [
+     31.0,
+     33.5
+    ],
+    "offset_m": [
+     0.33,
+     5.54,
+     -0.04
+    ],
+    "distance_m": 5.55
+   }
+  ]
+ },
+ "162213_pole_approach": {
+  "imu_rate_hz": 50.0,
+  "gyro_z_bias_dps": -0.168,
+  "turns": [],
+  "vio_path_length_m": 10.21,
+  "vio_speed_max_mps": 3.72,
+  "vio_jumps_over_0.5m": 0,
+  "still_segments_vio_offset_from_first_m": [
+   {
+    "t_s": [
+     0.1,
+     2.6
+    ],
+    "offset_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "distance_m": 0.0
+   },
+   {
+    "t_s": [
+     4.4,
+     6.7
+    ],
+    "offset_m": [
+     0.0,
+     0.08,
+     0.01
+    ],
+    "distance_m": 0.08
+   },
+   {
+    "t_s": [
+     18.9,
+     22.3
+    ],
+    "offset_m": [
+     2.39,
+     2.0,
+     0.08
+    ],
+    "distance_m": 3.12
+   },
+   {
+    "t_s": [
+     25.7,
+     29.2
+    ],
+    "offset_m": [
+     3.4,
+     3.06,
+     0.07
+    ],
+    "distance_m": 4.57
+   },
+   {
+    "t_s": [
+     34.4,
+     36.6
+    ],
+    "offset_m": [
+     4.25,
+     4.03,
+     0.1
+    ],
+    "distance_m": 5.86
+   }
+  ]
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "bag": "163017_rotate_out.bag",
+ "kind": "rotate",
+ "duration_s": 98.6,
+ "frames_5hz": 493,
+ "stops_found": 5,
+ "planned_distances_m": [],
+ "stops": [
+  {
+   "stop": 1,
+   "t_s": [
+    0.3,
+    3.9
+   ],
+   "frames": 15
+  },
+  {
+   "stop": 2,
+   "t_s": [
+    17.5,
+    19.8
+   ],
+   "frames": 9
+  },
+  {
+   "stop": 3,
+   "t_s": [
+    54.9,
+    57.0
+   ],
+   "frames": 8
+  },
+  {
+   "stop": 4,
+   "t_s": [
+    72.3,
+    74.6
+   ],
+   "frames": 9
+  },
+  {
+   "stop": 5,
+   "t_s": [
+    85.5,
+    98.4
+   ],
+   "frames": 62
+  }
+ ],
+ "max_yaw_rate_dps": 108.0,
+ "stop_positions_rel_first_m": [
+  [
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   -0.29,
+   0.65,
+   -0.15
+  ],
+  [
+   10.99,
+   -9.05,
+   -0.23
+  ],
+  [
+   17.52,
+   -18.55,
+   -0.21
+  ],
+  [
+   26.29,
+   -25.07,
+   -0.0
+  ]
+ ],
+ "path_length_m": 109.5,
+ "pose_max_speed_mps": 12.09,
+ "pose_jumps_over_0p1m": 314
+}

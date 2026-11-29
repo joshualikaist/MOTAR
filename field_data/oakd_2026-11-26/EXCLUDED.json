@@ -1,0 +1,668 @@
+[
+ {
+  "package": "indoor_20261126",
+  "path": "044318_rotate/samples.png",
+  "sha256": "a328fc37744b1c52076e25356707a1479f29cbf170328c57d04418f45553f677",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "indoor_20261126",
+  "path": "050447_walk/samples.png",
+  "sha256": "a1d045ab1837dc951f9321d2f30931e26d4cbd73b56bfb0240d87b6e06684288",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "indoor_20261126",
+  "path": "050939_wall/samples.png",
+  "sha256": "87153bcd2d3cfb0aa823db598dc286de3a6baebabcd72b3c12b59de9adb4479b",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "indoor_20261126",
+  "path": "051922_poles/samples.png",
+  "sha256": "f092aac038bbe52c9d75c525cd59a252759a5c4a451bb0cfe3401c1b4ed07764",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "indoor_20261126",
+  "path": "052033_floor/samples.png",
+  "sha256": "58b85304fcf63e0ea8bd12335ddd9930b9b9a3c6f59f608418a60de0a1647bc5",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "indoor_20261126",
+  "path": "052146_target/samples.png",
+  "sha256": "0c25e9a9c68d93e8e8fed84a3dbf3af58427cfbae99e2c9979383f9647807faf",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "160725_drone_dist/raw_pairs.npz",
+  "sha256": "d1924608baadb066b80a2592cd1817dc0492b053344fdb435f5a764255aedb04",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "160725_drone_dist/samples.png",
+  "sha256": "8c1d40155cddaa8b59e6f8f596b79e666fdd156e7a5c8607fa3702995c85bf6a",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "160855_drone_dist_side/raw_pairs.npz",
+  "sha256": "70f065a429ccc25f347190564eaeda2ca368e10f24c25257a2adba4d0f060cbf",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "160855_drone_dist_side/samples.png",
+  "sha256": "7d92b504c79a661d4d0fed5bf972ad131a44d7fa7d7e3229a5503f564b36867e",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "161121_treeA_approach/raw_pairs.npz",
+  "sha256": "4f47ffb40972114fa8f22eba0e0a9abdc03dbb0605d72c5037138da9d629cd71",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "161121_treeA_approach/samples.png",
+  "sha256": "29e1e295a0ea4836dbaa83639aad0a04797d5204ce1c01de6aa25eacfc997c23",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "161800_treeB_approach/raw_pairs.npz",
+  "sha256": "88ff4436430f184b9f6166b58f8e4db4774ba17db0bcc298cba969f4fc2bc2d4",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "161800_treeB_approach/samples.png",
+  "sha256": "460e056e0cbda9c4d640b0d1ad75b964692bdf69935eb1a9d24aa74a1ed889ce",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "161952_treeC_approach/raw_pairs.npz",
+  "sha256": "aabcac03c7f3c14dcc48c28f9fa0e67c2647a831e8f586330a7b79c2cdda140f",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "161952_treeC_approach/samples.png",
+  "sha256": "fe5b5783b520f37b0d97b4f985ef0b4a46c16d1b5d77ce79ad2a3ab25b665aa3",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "162213_pole_approach/raw_pairs.npz",
+  "sha256": "48d39cde140160fc42ba0b9fe6a234f6956e043f8ba60383c597a436d4576052",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "162213_pole_approach/samples.png",
+  "sha256": "3a948d120d842586e2028f475a6c3af2ad0d7e599229c6d230766b8e14bc66aa",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "163017_rotate_out/raw_pairs.npz",
+  "sha256": "f03f2cd912c4873bf0276b4cb7643dbf2e1202930e26ef90f2be1c5b84757200",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "163017_rotate_out/samples.png",
+  "sha256": "374b31c93a0eab26a6cd522e9f6fe1544a5289f33f56efbe40e2ebf3685bc40b",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "163318_walk_out/raw_pairs.npz",
+  "sha256": "6f32925ec6169f74d15b01fa10c0d72c4e508e368efd4b03cb7e676c94c954c6",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "163318_walk_out/samples.png",
+  "sha256": "71fa8431db12f4f89f71744f20234d0c8696e00a27b076591badc1f29944dc69",
+  "reason": "colour panel removed; depth + invalid panels in docs/assets/field_2026-11-26/"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop01a_depth_mm.png",
+  "sha256": "207919451d9a7ba26734c9e3b6645ce494303147835492703f1031a3b21adf6a",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop01a_rgb.jpg",
+  "sha256": "1401dc46b3c423d35ff3ae9a63b17b73e1111be3dab3166e722c05decddbe4b3",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop01b_depth_mm.png",
+  "sha256": "03823657fbe3e7414fa118054c451c4de23dc8236fb61ac16d037814d51dce05",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop01b_rgb.jpg",
+  "sha256": "8f922e354aa7e147b7392a68b2dc9c7c3b59fd7a6e8122ecb98b2b72d7012543",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop01c_depth_mm.png",
+  "sha256": "650b22567d15cbe47319152324749f870a47c46da5390c964580fc8eeef7db53",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop01c_rgb.jpg",
+  "sha256": "9b80ce33caf7db4c2b0dd9a230ca96facf52a2d99ce6d191fc8e049d02dc4f0b",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop02a_depth_mm.png",
+  "sha256": "e42ee907f173bc4a74a6458298432921c795c3d665c1fe325e0c3a494a3fec32",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop02a_rgb.jpg",
+  "sha256": "30bcb24da09368d352eadeccc22cebbc530822b934ef61483604eb74228dfa31",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop02b_depth_mm.png",
+  "sha256": "b10cad69118171fbb294a7c0920204a24980792bee70e556c441796857a94fef",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop02b_rgb.jpg",
+  "sha256": "3b3b227a3c5e57877daf5c42c741d92d517dd2942c48d8c41ad96503b6818122",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop02c_depth_mm.png",
+  "sha256": "0d7ea59ce3fb60992f3e6f576fda4993c85526aa56dad58bd6cba4cbad37df5d",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop02c_rgb.jpg",
+  "sha256": "4c792e2b4e470b5107e8d03567f91ca54c37d3509dfaf69b5ba7239d020f1c95",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop03a_depth_mm.png",
+  "sha256": "6e08664c682915d979893ace593c0a90864be7875d54625227f6b0d23d691fa7",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop03a_rgb.jpg",
+  "sha256": "9e3a68c7b8d6df3beb709106bea4aec99b3827649f3ce61ac7b399083f7e0785",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop03b_depth_mm.png",
+  "sha256": "667a1f7da2d969c4cc246257a163714a2e757db041a28a7a17911dfb11739a01",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop03b_rgb.jpg",
+  "sha256": "cb5ebb408e88cb45b6f7d96e08fb264aefdd8bf9c8cd97d5b570381a8a9a4d79",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop03c_depth_mm.png",
+  "sha256": "cc3c2684dffee46ab17f1084d466e5658c0228b133207468618b65c589e8bfbe",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop03c_rgb.jpg",
+  "sha256": "1d4b6aec98e9b170c05e4519c2d2573d0d59c62ab671bb2854540513d9c0954c",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop04a_depth_mm.png",
+  "sha256": "fd80203d1f381e965c710699819c08e275f69d749a55cab4ce8c94ebb3d561c0",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop04a_rgb.jpg",
+  "sha256": "94d3d9f032c0a62e143541082e49e7fca19ff2351c12a2965e37ce0b4458dd26",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop04b_depth_mm.png",
+  "sha256": "de30303e1693a1040e216a3a080a813f5702505bc45e6e367dc0931ffbda32e1",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop04b_rgb.jpg",
+  "sha256": "1e486cde665c416816dab0eb473b12dd42fd42e8b9f33690b9ff4917afa4de6f",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop04c_depth_mm.png",
+  "sha256": "fb6651d52aa507a1925a388335998c38a3785f13c43211e934b460c1577988a0",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop04c_rgb.jpg",
+  "sha256": "27ebe2fb9f9ec57e154c6a6d7e42dff025bf3f4221c07ea94b3f8c28a58d7d9e",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop05a_depth_mm.png",
+  "sha256": "cc4cf1404bef4419de0e7b088ec4779d97446b6aa7b1131d717a059f046d7d0d",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop05a_rgb.jpg",
+  "sha256": "e7c688e5bd69579b62d4205a08c35dfa1aa85320eed722820734fc5fdd06cef5",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop05b_depth_mm.png",
+  "sha256": "9ecd3685877b18780011ccac1337e86514fbea838f6aeb6490f126919f51a594",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop05b_rgb.jpg",
+  "sha256": "48c58b15e30bcdb085c58f3f9637e33bba35bfc9c1fa464f201743b710675047",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop05c_depth_mm.png",
+  "sha256": "520b65a678aee2c2f36adfc4effa21d9d1f481b606e3d32aa8af32a4cd59f8e6",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop05c_rgb.jpg",
+  "sha256": "9e409f4f14b341fd0f23b0de247ac8879cf2e81f65b01f65528c5209c1a8b97b",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop06a_depth_mm.png",
+  "sha256": "8f80ea7dc4ad9e8160056381f4659856a01fc2117128efdb551101d2b5cf5295",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop06a_rgb.jpg",
+  "sha256": "5b90eb940f299d453d0207b74d1edec269f5487f6c277ae871d20d0dd6d4e401",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop06b_depth_mm.png",
+  "sha256": "3ec9e84f3fa07bfef7827052715b9094e5c42806d03eebe444654ae7506f8688",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop06b_rgb.jpg",
+  "sha256": "323a4a71e4005e12315840e690d4e72ea51b52acdb27f22c0db5bc5127e2e642",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop06c_depth_mm.png",
+  "sha256": "f9be6399ec4686cb5ba83fc06de4ea00689833285821af45f8754a0db7e14eda",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop06c_rgb.jpg",
+  "sha256": "091fb42ff665a32208fff6da01a750eefbfe9acdc37cea9032d2892bf90c75e4",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop07a_depth_mm.png",
+  "sha256": "e3cf9f717684ffce1d01ce1e48d0b054a55cbfad5f1b9f6f22528e206da2e3ef",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop07a_rgb.jpg",
+  "sha256": "8d2113389dbd0be43746c00aab5a255e2e1963bbdf85f2e6cd6bf658328a5c26",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop07b_depth_mm.png",
+  "sha256": "defb5317249491f495f17af1a3a547558a6b782dede428f07e5bc3fe23166fab",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop07b_rgb.jpg",
+  "sha256": "dece35c7af2a5fe962151eed9df466ab147f16efbf42352d0fa96f27a71736ae",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop07c_depth_mm.png",
+  "sha256": "8f8fab935c21248d641b951aab189e8b9b4cf7ce6837840a928553ffd2fb03dd",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160725_drone_dist_stop07c_rgb.jpg",
+  "sha256": "7d8fa7051d33b0d2affd58794057eefbb792419e6f6d30e89cb40aac3fb95766",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop01a_depth_mm.png",
+  "sha256": "777494187cc8d2657b42b4f6fbb328b571994b4bcd280a7d47e23280e126a188",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop01a_rgb.jpg",
+  "sha256": "9510e6cdea9eb55e1cef00a2d85cb7092eec532b5deead9e52171cb4b71932c4",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop01b_depth_mm.png",
+  "sha256": "034abfd1deb382629dc0889a52b52b43ef7e3552c11134744550795be74a71bb",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop01b_rgb.jpg",
+  "sha256": "00afc1e29a48181c36a6f636bec37b962bdb3f52c3e6a255c40d1fb40391a12a",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop01c_depth_mm.png",
+  "sha256": "4f7a70eb4d549cefafb62303c4e4fe2655932c491d901c296a1c0d256f29d023",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop01c_rgb.jpg",
+  "sha256": "c90ebb9cfef091b984303a9440e378690590425a466e98a95f3cab866b883b80",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop02a_depth_mm.png",
+  "sha256": "62ba3b5619f2a665d81db82ffa1a4b0ef9962c6f5b66fe998bf20903e8db3b1f",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop02a_rgb.jpg",
+  "sha256": "a9679e5369806d7a257e4636bd3e2a582976a6c730df5172c4b33530f565082e",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop02b_depth_mm.png",
+  "sha256": "27a485add38084d22aa13aebb14770052d64453927d2606a8affe05ab10ffb19",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop02b_rgb.jpg",
+  "sha256": "5e36d817ed7f6d4adef6f29c0d4ab56f0874bde85bc74914ba6904cb99144807",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop02c_depth_mm.png",
+  "sha256": "a191720a6f9f0f712efb6f6f9bb76c3a9954d74545eb1cfcfaf886622ac86a61",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop02c_rgb.jpg",
+  "sha256": "38a67390acda63dc30d06ef608f363eda1ed7dad5347afd4f6c586aa4f6559d1",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop03a_depth_mm.png",
+  "sha256": "a5071fcaf797a24387098685cb6cd88675d69a3c8bc644b455d7a698a2e7d083",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop03a_rgb.jpg",
+  "sha256": "01dd4ccd2570aa6136ecbeb9561e4d5e80f106fed7a1db351423df8ff5834f37",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop03b_depth_mm.png",
+  "sha256": "3f34c188db47a3b0ae5377ccb5e7759e7298654c5c16c05b6c22f521f4141f0d",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop03b_rgb.jpg",
+  "sha256": "fdefc2abf14fa81d36528b16dd6aca2b70d01ea4b1d4c51cdbb8beddc95e9ec9",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop03c_depth_mm.png",
+  "sha256": "ebfaf8fb386e173d767c43d24b7ec0052fddc2f55ed81df68b6dc2a0e8b87800",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop03c_rgb.jpg",
+  "sha256": "2d2b15255d1e9ab7c0bfd9c13332e826b1ef3f08ec441d6740819950f805ea0c",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop04a_depth_mm.png",
+  "sha256": "e60763b970619be3ef6842cb84ac7b268ef841b8d5f4f38d4c0083cc0080653b",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop04a_rgb.jpg",
+  "sha256": "bf03f634fe71d59668e9513e310bfdadc506bde77e5f75033b694b15ab5fe9c3",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop04b_depth_mm.png",
+  "sha256": "3625335f19df82ac0f364431f1e6b0e4d0e0e33d49a4962600a4bc8430310b6a",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop04b_rgb.jpg",
+  "sha256": "05dacd62a7f7e8cbd514c48873aca013b3d83566d448998a9b0c0defc9b61cc3",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop04c_depth_mm.png",
+  "sha256": "052d28c5e1f4787ddfd520639c3651854085d1f463b1c75fd291db1321bba695",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop04c_rgb.jpg",
+  "sha256": "e16f0cadda37a49eb0362dab8196398292affdb9e7ad808823ecc7aeec69fde4",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop05a_depth_mm.png",
+  "sha256": "bcfd80bbb2b03129151d0a10095bf9c02d3e816e03142470df203be67b14205d",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop05a_rgb.jpg",
+  "sha256": "3c314f365d84d193d23e465d2fb0aa6e483c81f8f34af8e97c4972a1ef47a5e1",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop05b_depth_mm.png",
+  "sha256": "e309751cdcc42102bfff7281803ab4fafc79a1c7e1675b98dc7ef5265d88f57c",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop05b_rgb.jpg",
+  "sha256": "3288fecc1a6aa9ea59a7b2b85c0a3cebd0050486c7f14f9ee3ba9e7eb5d40015",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop05c_depth_mm.png",
+  "sha256": "8fa810136469f36a51cf48ef01c3cebeca569655c328e1737eb019cd322d374a",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop05c_rgb.jpg",
+  "sha256": "5b0d894b56dd6973e176e9bba49a25cf44df7ab8ff7298c6fa5dc781ea325d56",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop06a_depth_mm.png",
+  "sha256": "1d7ab983282bb6c12f9e5fd83a931b32cdf7888930af6da57a9f530db28456cf",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop06a_rgb.jpg",
+  "sha256": "1df68fe23bc905e314122cfad8c405bbaf63e2252d5c8a03ea151c3c7685b26e",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop06b_depth_mm.png",
+  "sha256": "d2f157909e0d96cd3e3dd888392beb2140941d18043025f74ea7f0fb97494806",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop06b_rgb.jpg",
+  "sha256": "fc67adb0a483d181af724d1f78ed2e9d6199e72799ac4b405c5225cd3b37ce98",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop06c_depth_mm.png",
+  "sha256": "f4e7d0fad10128554f8f15f34fc9b7b23bcb807d709363f37fd0e928e0edb172",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop06c_rgb.jpg",
+  "sha256": "67e5a83a5318e547d0f82eafff00dac119c68a89ee30a37866eff373e15fad92",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop07a_depth_mm.png",
+  "sha256": "da3616fbb293046d5acb33541f4aeea9bd4ad3793ee8a2cf65ca67e815be8b2a",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop07a_rgb.jpg",
+  "sha256": "d5666fd2a8717f350a8ca71c6241c8ac52618f38296e8f0fb47eb3509756f822",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop07b_depth_mm.png",
+  "sha256": "49447e66cf9be34738394d5133a8b0dbde2d3616810c1b813d3d7c36c70f11d9",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop07b_rgb.jpg",
+  "sha256": "9911427b35553464a1c4a23a4bbdbe72431884c8c5c4f9518c52f3747295fbf2",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop07c_depth_mm.png",
+  "sha256": "5a0b0517c8cd3f749fc9c354f76d80e294ca0bccc68d4ddefdbbb9c257577ffb",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "drone_stop_frames/160855_drone_dist_side_stop07c_rgb.jpg",
+  "sha256": "dffa56762fe8c1b973b093b395e30823e47f5550ce254fe45738d3f637dd8cda",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "flight/px4_log_74_2026-11-25T23-53-58.ulg",
+  "sha256": "4571651eaf46a807d41704e99f296382c8e80a9d28311243d811c62779e34219",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "flight/px4_log_75_2026-11-25T23-59-24.ulg",
+  "sha256": "34e9f1e0f2eef2d3ea191646cb527560c8cf3a68afee2dd83ba69639c9bb2d59",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "flight/px4_log_76_2026-11-25T23-59-36.ulg",
+  "sha256": "f594ae7f30f713f5d871fdb1ed7ae93bfa72be0df148e7c5a04010409b156795",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_20261126",
+  "path": "flight/px4_log_77_2026-11-26T00-00-14.ulg",
+  "sha256": "8d12940130e89b92d2110c86f5323b60db0bfec286c8ae372bcc42d93b438f5a",
+  "reason": "raw sensor data or raw log, kept on the workstation"
+ },
+ {
+  "package": "outdoor_scan_analysis_20261127",
+  "path": "phantom_examples.png",
+  "sha256": "ccd3e843a8a055f8279cb8e6315127eb9c2255106ebe85004feb22359b558d4e",
+  "reason": "colour photographs showing people and an identifiable site"
+ }
+]

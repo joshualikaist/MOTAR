@@ -27792,3 +27792,43 @@ the authorized remote push.
   4 F equal the set at `fa671c1`: camk1e receipt, cams2a_eval receipt, cams3_eval allowlist, sitl_s4r1 prereg
   commands.
 - **Next:** push main and the tag `archive/2026-11-28/codex/mt-p1` (user-approved, main session).
+
+## 2026-11-29 — Field-data package and page published; daily fast-forward publish to GitHub main (D-2026-11-29-1)
+
+- **User request.** Upload the analysed OAK-D recordings received from the Jetson to MOTAR so they can be viewed and
+  re-run from the web; update GitHub once a day. Choices: site page + scripts; sampled raw frames left out; daily
+  automatic push to `main` when checks pass (no separate repository).
+- **Package** `field_data/oakd_2026-11-26/` (128 files in `SHA256SUMS`, 19 MB) built by
+  `tools/build_field_data_20261126.py` from `~/motar_tmp/jetson_in_20261126/`, `~/motar_tmp/jetson_in_20261127_outdoor/`
+  and `~/motar_tmp/outdoor_20261127/`. Every vehicle-team file is checked against their `SHA256SUMS` before copying
+  (92 matched). Not published, listed with SHA-256 in `EXCLUDED.json` (111 entries): 8 `raw_pairs.npz`, 84 drone-stop
+  images, 4 PX4 `.ulg`, 14 colour panels of `samples.png` (people, identifiable site; depth + invalid panels kept in
+  `docs/assets/field_2026-11-26/`), `phantom_examples.png`.
+- **Re-run** `tools/field_data_check.py` (numpy only, ~5 s): integrity PASS (128 files), masks PASS (14 scenes x 5
+  stats fields recomputed from `masks.npz`), scan PASS (7,135 values of `sky_scan_analysis.json` recomputed by the
+  original `summarize.py`; `q4_other/invalid_on_object_at_stops` needs raw frames, reported not reproducible). Same
+  verdicts under the aerialgym env (Python 3.8, numpy pinned) and system Python 3.13 / numpy 2.5.
+- **Page** `docs/status/field-2026-11-26.html` from `tools/build_field_page_20261126.py` (`--check` mode); numbers from
+  `stats.json` and the outdoor display strings of `docs/status/data/camonly-status.json`; "Field data" link added to
+  the primary nav of index, evidence and figures pages. `tests/test_field_data.py`: 10 tests; the three re-run checks
+  each have a tampered-copy negative control, the exposure gate has pass / refuse / deletion cases.
+- **Daily publish** `tools/daily_publish.sh` (cron line in docs/OPERATIONS.md §2; hourly; acts once the last success is
+  20 h old; defers while a CUDA process runs or the disk is low): exposure gate `tools/publish_gate.py`, then
+  public-docs, field-data, field-page, site JS checks and a relative PUBLIC_CPU gate (no failure that origin/main does
+  not also have in the same clone; failure lists cached per commit) in a throw-away clone of the exact commit, then a
+  fast-forward-only push of `camonly/s2b` to `main`. A failed commit is not retried until the branch moves. Records
+  `~/motar_tmp/daily_publish/`. AGENTS.md, docs/OPERATIONS.md and docs/DECISIONS.md (D-2026-11-29-1) carry the exception.
+- **Independent review r1** (Opus 5.5, read-only, `~/motar_tmp/field_publish_20261129/review_r1/REVIEW.md`):
+  PUSH_GO_WITH_FIXES. P1-A (checks in a `.git`-less export could never pass; hourly full-suite reruns) fixed by the
+  clone, failed-commit memory and disk guard; P1-B (nothing checked what becomes public) fixed by the exposure gate;
+  P2/P3 fixed: GPU re-check and `nvidia-smi` failure defers, crash count, memory cap, cores 6,7,12,13, committed-copy
+  cron, log pruning, NaN-safe compare, wording. Open: `field_data/` has no `docs/EXPERIMENTS.md` family (not in its
+  test scope).
+- **PUBLIC_CPU in the s2b worktree** (`~/motar_tmp/field_publish_20261129/tests_full_pre.log`, before the doc edits):
+  4,670 tests, 11 failures + 11 errors, 0 kernel crashes. All 22 read files this worktree does not have (untracked
+  `results/`, checkpoints under `runs/`, the untracked local `paper/*.docx`) or need `OMP/MKL_NUM_THREADS=1`; the
+  11-28 run in the main checkout had 4 failures. None touches the new files. `tests/test_field_data.py` 10 OK.
+- **Also answered (no change):** S3-W renders its camera with the yaw-only vehicle quaternion
+  (`navrl_task.py` `_process_obs_perception`, `navrl_detector.py` `_render`) although the body tilts up to 45 deg; the
+  flight runtime rectifies the body-fixed OAK-D into that level camera. S3-W in-flight tilt is NOT_RECORDED in CAM-S3-E.
+- **Next:** first cron publish; tilt-aware evaluation of S3-W only with a preregistration and GPU approval.

@@ -1,0 +1,96 @@
+{
+ "common": {
+  "place": "school outdoor: pine forest park next to a sports field, buildings and stadium roof in the distance [VISUAL]",
+  "date": "2026-11-26",
+  "weather": "clear, few clouds [VISUAL]",
+  "sun_direction": "NOT_MEASURED (late afternoon, low sun)",
+  "ground": "dry grass and pine needles (brown) [VISUAL]",
+  "holding_height_m": "about 1.5 [ESTIMATED, not taped]; walk_out stops: camera on the ground (~0.1 m)",
+  "camera": "setting D, same as the 11-26 indoor recording: colour 624x468 ISP 2/13 auto exposure, depth aligned to colour, IR projector off, HIGH_ACCURACY, LR check on, subpixel on, conf 240, median 5; exposure time NOT_MEASURED; true fx=fy=473.8 cx 309.5 cy 246.7 (driver camera_info fx 500.47 is wrong in this mode)",
+  "px4_pose": "NOT usable (bridge HOLD_RESET); use vio_10hz.csv"
+ },
+ "scenes": [
+  {
+   "scene": "160725_drone_dist",
+   "start_kst": "16:07:25",
+   "duration_s": 61,
+   "motion": "walk back from a hand-held real drone, 5 s stops",
+   "content": "pine forest, target drone held by a person, stone horse statue, distant buildings, some sky at the top",
+   "backlight": "partial (bright sky upper right)",
+   "trunk_width": null,
+   "distances": "taped 2/3/5/7/10/15 m [MEASURED]; stop 7 is NOT 20 m (camera pointed at the RC), excluded"
+  },
+  {
+   "scene": "160855_drone_dist_side",
+   "start_kst": "16:08:55",
+   "duration_s": 64,
+   "motion": "same, drone side view",
+   "content": "same place, drone side, person, sports field, stadium roof",
+   "backlight": "partial",
+   "trunk_width": null,
+   "distances": "taped 2/3/5/7/10/15/20 m [MEASURED]"
+  },
+  {
+   "scene": "161121_treeA_approach",
+   "start_kst": "16:11:21",
+   "duration_s": 47,
+   "motion": "walk towards the tree from ~7 m, 5 s stops",
+   "content": "inside the pine forest, stone tables, stone pagoda; canopy hides much of the sky",
+   "backlight": "weak",
+   "trunk_width": "about 0.27 m [ESTIMATED: depth x pixel width / fx, 0.26-0.28 at 3 stops]",
+   "distances": "taped 5/3/2 m [MEASURED]; 1 m stop not detected"
+  },
+  {
+   "scene": "161800_treeB_approach",
+   "start_kst": "16:18:00",
+   "duration_s": 48,
+   "motion": "same",
+   "content": "tree at the forest edge, sports field, buildings, stadium roof; lots of sky",
+   "backlight": "BACKLIT (shadows towards the camera)",
+   "trunk_width": "NOT_MEASURED",
+   "distances": "NOT_MEASURED: 4 stops found (centre depth 7.36/5.98/5.03/1.14 m) but they could not be matched to the taped 5/3/2/1 m"
+  },
+  {
+   "scene": "161952_treeC_approach",
+   "start_kst": "16:19:52",
+   "duration_s": 44,
+   "motion": "same",
+   "content": "pine forest, stone statue, distant people",
+   "backlight": "partial (sun flare on the right)",
+   "trunk_width": "about 0.32 m [ESTIMATED, 0.30-0.35 at 4 stops]",
+   "distances": "taped 5/3/2/1 m [MEASURED]"
+  },
+  {
+   "scene": "162213_pole_approach",
+   "start_kst": "16:22:13",
+   "duration_s": 50,
+   "motion": "same",
+   "content": "metal pole, parking lot, part of a building; wide sky",
+   "backlight": "STRONG BACKLIGHT (sun right behind the pole, in the image)",
+   "trunk_width": "pole width about 0.47 m [ESTIMATED, 0.43-0.50 at 3 stops]",
+   "distances": "taped 5/3/2 m [MEASURED]"
+  },
+  {
+   "scene": "163017_rotate_out",
+   "start_kst": "16:30:17",
+   "duration_s": 98,
+   "motion": "rotation in place (person turns with the camera), 8.9 -> 4.3 s per turn",
+   "content": "pine forest 360 deg, sports field, buildings, the operator at start and end",
+   "backlight": "backlit in one direction during the turns",
+   "trunk_width": null,
+   "distances": null
+  },
+  {
+   "scene": "163318_walk_out",
+   "start_kst": "16:33:18",
+   "duration_s": 126,
+   "motion": "walk ~23 m out and back twice, camera put on the ground at the start point",
+   "content": "forest towards the sports field, stadium roof; when on the ground the lower half is near ground",
+   "backlight": "partial",
+   "trunk_width": null,
+   "distances": null
+  }
+ ],
+ "yaw_rate": "see yaw_stats.json (PX4 gyro); near 90 deg/s: rotate_out turns at 57.2 s (mean 58 / peak 103), 74.8 s (83 / 108), 80.9 s (81 / 111) and all 5 walk_out turns",
+ "vio_note": "rotate_out: VIO jumped 0.73 m at 14.85 s and 1.19 m at 27.32 s during slow turns (31-32 deg/s); walk_out: no jumps, return-to-start 0.20 / 0.37 m"
+}

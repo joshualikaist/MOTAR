@@ -1,0 +1,119 @@
+{
+ "160725_drone_dist_stop01": {
+  "distance_m": 2,
+  "box_xywh_624": [
+   264,
+   232,
+   40,
+   25
+  ]
+ },
+ "160725_drone_dist_stop02": {
+  "distance_m": 3,
+  "box_xywh_624": [
+   281,
+   228,
+   26,
+   22
+  ]
+ },
+ "160725_drone_dist_stop03": {
+  "distance_m": 5,
+  "box_xywh_624": [
+   292,
+   244,
+   20,
+   13
+  ]
+ },
+ "160725_drone_dist_stop04": {
+  "distance_m": 7,
+  "box_xywh_624": [
+   283,
+   214,
+   15,
+   10
+  ]
+ },
+ "160725_drone_dist_stop05": {
+  "distance_m": 10,
+  "box_xywh_624": [
+   290,
+   224,
+   9,
+   6
+  ]
+ },
+ "160725_drone_dist_stop06": {
+  "distance_m": 15,
+  "box_xywh_624": [
+   314,
+   227,
+   6,
+   5
+  ]
+ },
+ "160855_drone_dist_side_stop01": {
+  "distance_m": 2,
+  "box_xywh_624": [
+   292,
+   257,
+   50,
+   30
+  ]
+ },
+ "160855_drone_dist_side_stop02": {
+  "distance_m": 3,
+  "box_xywh_624": [
+   310,
+   222,
+   25,
+   17
+  ]
+ },
+ "160855_drone_dist_side_stop03": {
+  "distance_m": 5,
+  "box_xywh_624": [
+   332,
+   192,
+   20,
+   15
+  ]
+ },
+ "160855_drone_dist_side_stop04": {
+  "distance_m": 7,
+  "box_xywh_624": [
+   292,
+   214,
+   17,
+   9
+  ]
+ },
+ "160855_drone_dist_side_stop05": {
+  "distance_m": 10,
+  "box_xywh_624": [
+   333,
+   216,
+   9,
+   6
+  ]
+ },
+ "160855_drone_dist_side_stop06": {
+  "distance_m": 15,
+  "box_xywh_624": [
+   341,
+   209,
+   6,
+   5
+  ]
+ },
+ "160855_drone_dist_side_stop07": {
+  "distance_m": 20,
+  "box_xywh_624": [
+   317,
+   195,
+   5,
+   4
+  ]
+ }
+}

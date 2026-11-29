@@ -1,0 +1,224 @@
+{
+ "bag": "161952_treeC_approach.bag",
+ "kind": "tree",
+ "duration_s": 43.9,
+ "frames_5hz": 220,
+ "stops_found": 6,
+ "planned_distances_m": [
+  5.0,
+  3.0,
+  2.0,
+  1.0
+ ],
+ "stops": [
+  {
+   "stop": 1,
+   "t_s": [
+    0.5,
+    3.3
+   ],
+   "frames": 11,
+   "invalid_whole": 0.078,
+   "invalid_below_top_band": 0.037,
+   "grid40x24_empty_cells": 0.045,
+   "trunk_depth_m": 7.97,
+   "trunk_width_px": 27,
+   "trunk_cols": [
+    311,
+    332
+   ],
+   "trunk_valid_fraction": 0.988,
+   "trunk_near_outlier_fraction": 0.0,
+   "centre_depth_median_m": 7.97,
+   "sky_pixels": 36150,
+   "sky_valid_fraction": 0.841,
+   "sky_valid_depth_median_m": 15.94,
+   "red_rule_pixels_median": 7,
+   "red_rule_detected_fraction": 1.0
+  },
+  {
+   "stop": 2,
+   "t_s": [
+    7.0,
+    11.7
+   ],
+   "frames": 21,
+   "invalid_whole": 0.08,
+   "invalid_below_top_band": 0.039,
+   "grid40x24_empty_cells": 0.046,
+   "trunk_depth_m": 5.31,
+   "trunk_width_px": 29,
+   "trunk_cols": [
+    310,
+    337
+   ],
+   "trunk_valid_fraction": 0.979,
+   "trunk_near_outlier_fraction": 0.0,
+   "centre_depth_median_m": 5.31,
+   "sky_pixels": 29832,
+   "sky_valid_fraction": 0.877,
+   "sky_valid_depth_median_m": 14.94,
+   "red_rule_pixels_median": 11,
+   "red_rule_detected_fraction": 1.0
+  },
+  {
+   "stop": 3,
+   "t_s": [
+    17.6,
+    19.6
+   ],
+   "frames": 7,
+   "invalid_whole": 0.076,
+   "invalid_below_top_band": 0.034,
+   "grid40x24_empty_cells": 0.044,
+   "trunk_depth_m": 4.19,
+   "trunk_width_px": 38,
+   "trunk_cols": [
+    314,
+    351
+   ],
+   "trunk_valid_fraction": 0.964,
+   "trunk_near_outlier_fraction": 0.0,
+   "centre_depth_median_m": 4.19,
+   "sky_pixels": 31263,
+   "sky_valid_fraction": 0.918,
+   "sky_valid_depth_median_m": 14.94,
+   "red_rule_pixels_median": 13,
+   "red_rule_detected_fraction": 1.0
+  },
+  {
+   "stop": 4,
+   "t_s": [
+    23.3,
+    27.5
+   ],
+   "frames": 18,
+   "invalid_whole": 0.077,
+   "invalid_below_top_band": 0.035,
+   "grid40x24_empty_cells": 0.043,
+   "trunk_depth_m": 2.95,
+   "trunk_width_px": 57,
+   "trunk_cols": [
+    294,
+    350
+   ],
+   "trunk_valid_fraction": 0.901,
+   "trunk_near_outlier_fraction": 0.0,
+   "centre_depth_median_m": 2.95,
+   "sky_pixels": 32581,
+   "sky_valid_fraction": 0.927,
+   "sky_valid_depth_median_m": 13.28,
+   "red_rule_pixels_median": 12,
+   "red_rule_detected_fraction": 1.0
+  },
+  {
+   "stop": 5,
+   "t_s": [
+    30.8,
+    33.5
+   ],
+   "frames": 11,
+   "invalid_whole": 0.096,
+   "invalid_below_top_band": 0.056,
+   "grid40x24_empty_cells": 0.043,
+   "trunk_depth_m": 1.57,
+   "trunk_width_px": 98,
+   "trunk_cols": [
+    293,
+    389
+   ],
+   "trunk_valid_fraction": 0.889,
+   "trunk_near_outlier_fraction": 0.0,
+   "centre_depth_median_m": 1.57,
+   "sky_pixels": 34674,
+   "sky_valid_fraction": 0.845,
+   "sky_valid_depth_median_m": 11.95,
+   "red_rule_pixels_median": 16,
+   "red_rule_detected_fraction": 1.0
+  },
+  {
+   "stop": 6,
+   "t_s": [
+    41.1,
+    43.7
+   ],
+   "frames": 10,
+   "invalid_whole": 0.14,
+   "invalid_below_top_band": 0.102,
+   "grid40x24_empty_cells": 0.05,
+   "trunk_depth_m": 0.69,
+   "trunk_width_px": 203,
+   "trunk_cols": [
+    232,
+    433
+   ],
+   "trunk_valid_fraction": 0.904,
+   "trunk_near_outlier_fraction": 0.0,
+   "centre_depth_median_m": 0.69,
+   "sky_pixels": 27764,
+   "sky_valid_fraction": 0.714,
+   "sky_valid_depth_median_m": 11.95,
+   "red_rule_pixels_median": 9,
+   "red_rule_detected_fraction": 1.0
+  }
+ ],
+ "matched": [
+  {
+   "distance_m": 5.0,
+   "stop": 2,
+   "centre_depth_median_m": 5.31,
+   "depth_error_m": 0.31,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.08,
+   "grid40x24_empty_cells": 0.046,
+   "sky_valid_fraction": 0.877,
+   "sky_valid_depth_median_m": 14.94,
+   "trunk_width_px": 29,
+   "trunk_valid_fraction": 0.979,
+   "trunk_near_outlier_fraction": 0.0
+  },
+  {
+   "distance_m": 3.0,
+   "stop": 4,
+   "centre_depth_median_m": 2.95,
+   "depth_error_m": -0.05,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.077,
+   "grid40x24_empty_cells": 0.043,
+   "sky_valid_fraction": 0.927,
+   "sky_valid_depth_median_m": 13.28,
+   "trunk_width_px": 57,
+   "trunk_valid_fraction": 0.901,
+   "trunk_near_outlier_fraction": 0.0
+  },
+  {
+   "distance_m": 2.0,
+   "stop": 5,
+   "centre_depth_median_m": 1.57,
+   "depth_error_m": -0.43,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.096,
+   "grid40x24_empty_cells": 0.043,
+   "sky_valid_fraction": 0.845,
+   "sky_valid_depth_median_m": 11.95,
+   "trunk_width_px": 98,
+   "trunk_valid_fraction": 0.889,
+   "trunk_near_outlier_fraction": 0.0
+  },
+  {
+   "distance_m": 1.0,
+   "stop": 6,
+   "centre_depth_median_m": 0.69,
+   "depth_error_m": -0.31,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.14,
+   "grid40x24_empty_cells": 0.05,
+   "sky_valid_fraction": 0.714,
+   "sky_valid_depth_median_m": 11.95,
+   "trunk_width_px": 203,
+   "trunk_valid_fraction": 0.904,
+   "trunk_near_outlier_fraction": 0.0
+  }
+ ],
+ "match_note": "6 usable stops for 4 planned distances: matched in order (COUNT MISMATCH - check centre depths)"
+}

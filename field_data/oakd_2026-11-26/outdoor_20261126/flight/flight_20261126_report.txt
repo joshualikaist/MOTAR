@@ -1,0 +1,158 @@
+====================================================================================================
+px4_log_74_2026-11-25T23-53-58.ulg  (PX4, PX4 d6f12ad1c4, PX4_FMU_V6C)
+log length 3.8 s
+-- PX4 messages
+     -0.00 s  INFO   [commander] Armed by Stick gesture	
+      0.00 s  INFO   [logger] Start file log (type: full)
+      0.01 s  INFO   [logger] [logger] /fs/microsd/log/2026-11-25/23_53_56.ulg	
+      0.01 s  INFO   [logger] Opened full log file: /fs/microsd/log/2026-11-25/23_53_56.ulg
+      2.85 s  INFO   [commander] Disarmed by Stick gesture	
+      2.85 s  INFO   [vehicle_imu] ACC 0 (4259850) offset committed: [-0.119 0.393 0.263]->[-0.270 0.173 0.317])
+      2.85 s  INFO   [vehicle_imu] ACC 1 (2490378) offset committed: [0.026 0.156 -0.045]->[-0.019 0.024 0.014])
+-- params: SYS_AUTOSTART=4050, PWM_AUX_FUNC1=104, PWM_AUX_FUNC2=101, PWM_AUX_FUNC3=102, PWM_AUX_FUNC4=103, PWM_AUX_TIM0=-4, MC_ROLL_P=4.0, MC_ROLLRATE_P=0.15, MC_PITCHRATE_P=0.15, MC_YAWRATE_P=0.2, CA_ROTOR0_KM=0.05, CA_ROTOR1_KM=0.05, CA_ROTOR2_KM=-0.05, CA_ROTOR3_KM=-0.05, SENS_BOARD_ROT=0, MPC_THR_HOVER=0.25, IMU_GYRO_CUTOFF=40.0, MC_AIRMODE=0
+-- armed intervals: 0.0-2.5 s
+-- armed 0.0-2.5 s (2.5 s)
+   max |roll| 3.2 deg, max |pitch| 0.6 deg (largest tilt at 3.52 s: roll 3.2, pitch 0.4)
+   motor commands 0..1 (rotor0..3): max [0. 0. 0. 0.], mean [0. 0. 0. 0.]
+   vibration: accel metric max 0.19 m/s2 (median 0.17), gyro metric max 0.017 rad/s, accel clipping 0
+   land detector landed values during armed: [1]
+   time   thr  stk_r stk_p | roll  r_sp | pitch p_sp | p_rate r_rate_sp q_rate | motors r0  r1  r2  r3 | AUX1  AUX2  AUX3  AUX4
+    1.52 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |  -0.01  -0.20  -0.01 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    1.62 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.19   0.01 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    1.72 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.18  -0.01 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    1.82 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |  -0.00  -0.17   0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    1.92 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.17  -0.01 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.02 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |  -0.00  -0.17   0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.12 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.17   0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.22 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.17   0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.32 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.01  -0.17   0.01 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.42 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |  -0.00  -0.17  -0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.52 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.17  -0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.62 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.18  -0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.72 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.18   0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+    2.82 -1.00 -0.00  0.00 |   2.9  -0.0 |   0.6  -0.0 |   0.00  -0.18  -0.00 | 0.00 0.00 0.00 0.00 |     0     0     0     0
+-- nav_state changes: 0.0 s:15
+====================================================================================================
+px4_log_75_2026-11-25T23-59-24.ulg  (PX4, PX4 d6f12ad1c4, PX4_FMU_V6C)
+log length 12.0 s
+-- PX4 messages
+     -0.00 s  INFO   [commander] Armed by Stick gesture	
+      0.00 s  INFO   [logger] Start file log (type: full)
+      0.01 s  INFO   [logger] [logger] /fs/microsd/log/2026-11-25/23_59_12.ulg	
+      0.01 s  INFO   [logger] Opened full log file: /fs/microsd/log/2026-11-25/23_59_12.ulg
+     11.04 s  INFO   [commander] Disarmed by auto preflight disarming	
+     11.04 s  INFO   [vehicle_imu] ACC 0 (4259850) offset committed: [-0.270 0.173 0.317]->[-0.234 0.217 0.323])
+-- params: SYS_AUTOSTART=4050, PWM_AUX_FUNC1=104, PWM_AUX_FUNC2=101, PWM_AUX_FUNC3=102, PWM_AUX_FUNC4=103, PWM_AUX_TIM0=-4, MC_ROLL_P=4.0, MC_ROLLRATE_P=0.15, MC_PITCHRATE_P=0.15, MC_YAWRATE_P=0.2, CA_ROTOR0_KM=0.05, CA_ROTOR1_KM=0.05, CA_ROTOR2_KM=-0.05, CA_ROTOR3_KM=-0.05, SENS_BOARD_ROT=0, MPC_THR_HOVER=0.25, IMU_GYRO_CUTOFF=40.0, MC_AIRMODE=0
+-- armed intervals: 0.0-10.6 s
+-- armed 0.0-10.6 s (10.6 s)
+   max |roll| 3.9 deg, max |pitch| 0.6 deg (largest tilt at 0.15 s: roll 3.9, pitch 0.6)
+   motor commands 0..1 (rotor0..3): max [0.07 0.01 0.   0.06], mean [0. 0. 0. 0.]
+   vibration: accel metric max 0.21 m/s2 (median 0.18), gyro metric max 0.023 rad/s, accel clipping 0
+   land detector landed values during armed: [1]
+   time   thr  stk_r stk_p | roll  r_sp | pitch p_sp | p_rate r_rate_sp q_rate | motors r0  r1  r2  r3 | AUX1  AUX2  AUX3  AUX4
+    0.00 -1.00 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |  -0.00  -0.29   0.00 | 0.00 0.00 0.00 0.00 |   nan
+    0.10 -1.00 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |  -0.00  -0.29  -0.00 | 0.00 0.00 0.00 0.00 |   nan
+    0.20 -1.00 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |   0.01  -0.30  -0.01 | 0.00 0.00 0.00 0.00 |   nan
+    0.30 -1.00 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |   0.01  -0.30  -0.00 | 0.00 0.00 0.00 0.00 |   nan
+    0.40 -1.00 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |  -0.01  -0.30  -0.00 | 0.00 0.00 0.00 0.00 |   nan
+    0.50 -0.78 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |   0.01  -0.29   0.01 | 0.00 0.00 0.00 0.00 |   nan
+    0.60 -0.64 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |  -0.02  -0.28  -0.01 | 0.00 0.00 0.00 0.00 |   nan
+    0.70 -0.65 -0.00  0.00 |   3.8  -0.0 |   0.6  -0.0 |   0.00  -0.27   0.01 | 0.00 0.00 0.00 0.00 |   nan
+-- nav_state changes: 0.0 s:15
+====================================================================================================
+px4_log_76_2026-11-25T23-59-36.ulg  (PX4, PX4 d6f12ad1c4, PX4_FMU_V6C)
+log length 8.3 s
+-- PX4 messages
+     -0.00 s  INFO   [commander] Armed by Stick gesture	
+      0.00 s  INFO   [logger] Start file log (type: full)
+      0.00 s  INFO   [logger] [logger] /fs/microsd/log/2026-11-25/23_59_28.ulg	
+      0.01 s  INFO   [logger] Opened full log file: /fs/microsd/log/2026-11-25/23_59_28.ulg
+      2.64 s  INFO   [commander] Takeoff detected	
+      4.76 s  WARN   [health_and_arming_checks] Battery 1 disconnected	
+      4.76 s  WARN   [health_and_arming_checks] Critical battery	
+      6.32 s  INFO   [commander] Landing detected	
+      6.86 s  WARN   [health_and_arming_checks] Critical battery	
+      7.29 s  INFO   [commander] Disarmed by Stick gesture	
+-- params: SYS_AUTOSTART=4050, PWM_AUX_FUNC1=104, PWM_AUX_FUNC2=101, PWM_AUX_FUNC3=102, PWM_AUX_FUNC4=103, PWM_AUX_TIM0=-4, MC_ROLL_P=4.0, MC_ROLLRATE_P=0.15, MC_PITCHRATE_P=0.15, MC_YAWRATE_P=0.2, CA_ROTOR0_KM=0.05, CA_ROTOR1_KM=0.05, CA_ROTOR2_KM=-0.05, CA_ROTOR3_KM=-0.05, SENS_BOARD_ROT=0, MPC_THR_HOVER=0.25, IMU_GYRO_CUTOFF=40.0, MC_AIRMODE=0
+-- armed intervals: 0.0-6.8 s
+-- armed 0.0-6.8 s (6.8 s)
+   max |roll| 20.3 deg, max |pitch| 14.1 deg (largest tilt at 5.14 s: roll 20.1, pitch -13.3)
+   motor commands 0..1 (rotor0..3): max [0.38 0.38 0.54 0.49], mean [0.12 0.05 0.06 0.13]
+   vibration: accel metric max 1.85 m/s2 (median 1.44), gyro metric max 0.259 rad/s, accel clipping 0
+   land detector landed values during armed: [0, 1]
+   time   thr  stk_r stk_p | roll  r_sp | pitch p_sp | p_rate r_rate_sp q_rate | motors r0  r1  r2  r3 | AUX1  AUX2  AUX3  AUX4
+    3.14 -0.58 -0.00  0.00 |   3.7  -0.0 |   0.6  -0.0 |  -0.02  -0.26   0.00 | 0.15 0.09 0.07 0.17 |   nan
+    3.24 -0.50 -0.00  0.00 |   3.7  -0.0 |   0.6  -0.0 |  -0.01  -0.26  -0.01 | 0.18 0.09 0.08 0.19 |   nan
+    3.34 -0.47 -0.00  0.00 |   3.7  -0.0 |   0.6  -0.0 |  -0.00  -0.26  -0.00 | 0.19 0.10 0.08 0.21 |   nan
+    3.44 -0.45 -0.00  0.00 |   3.6  -0.0 |   0.6  -0.0 |   0.01  -0.25  -0.01 | 0.21 0.10 0.08 0.23 |   nan
+    3.54 -0.45 -0.00  0.00 |   3.6  -0.0 |   0.6  -0.0 |  -0.02  -0.25  -0.02 | 0.21 0.11 0.10 0.22 |   nan
+    3.64 -0.45 -0.00  0.00 |   3.5  -0.0 |   0.7  -0.0 |   0.02  -0.25  -0.01 | 0.22 0.10 0.08 0.24 |   nan
+    3.74 -0.45 -0.00  0.00 |   3.5  -0.0 |   0.7  -0.0 |   0.02  -0.24  -0.03 | 0.23 0.09 0.09 0.24 |   nan
+    3.84 -0.42 -0.00  0.00 |   3.4  -0.0 |   0.7  -0.0 |  -0.02  -0.24   0.02 | 0.21 0.13 0.10 0.24 |   nan
+    3.94 -0.42 -0.00  0.00 |   3.3  -0.0 |   0.7  -0.0 |  -0.05  -0.23   0.01 | 0.20 0.14 0.11 0.24 |   nan
+    4.04 -0.42 -0.00  0.00 |   3.2  -0.0 |   0.7  -0.0 |  -0.14  -0.23  -0.02 | 0.20 0.15 0.14 0.21 |   nan
+    4.14 -0.42 -0.00  0.00 |   3.1  -0.0 |   0.8  -0.0 |  -0.17  -0.22  -0.05 | 0.20 0.16 0.16 0.19 |   nan
+    4.24 -0.42 -0.00  0.00 |   3.0  -0.0 |   0.8  -0.0 |  -0.23  -0.21  -0.06 | 0.19 0.17 0.17 0.18 |   nan
+    4.34 -0.38 -0.00  0.00 |   3.0  -0.0 |   0.8  -0.0 |  -0.24  -0.21  -0.06 | 0.20 0.17 0.16 0.21 |   nan
+    4.44 -0.35 -0.00  0.00 |   2.7  -0.0 |   0.9  -0.0 |  -0.28  -0.19  -0.09 | 0.19 0.18 0.20 0.17 |   nan
+    4.54 -0.35 -0.00  0.00 |   2.6  -0.0 |   0.9  -0.0 |  -0.28  -0.18  -0.06 | 0.19 0.20 0.19 0.19 |   nan
+    4.64 -0.35 -0.00  0.00 |  -3.1  -0.0 |   1.6  -0.0 |  -2.92   0.21  -1.03 | 0.38 0.00 0.38 0.00 |   nan
+    4.74 -0.35 -0.00  0.00 | -13.7  -0.0 |   0.9  -0.0 |  -2.11   0.96   1.79 | 0.00 0.38 0.00 0.38 |   nan
+    4.84 -0.35 -0.00  0.00 | -12.4  -0.0 |  -1.3  -0.0 |   0.46   0.86   0.17 | 0.01 0.23 0.25 0.27 |   nan
+    4.94 -0.35 -0.00  0.00 | -12.7  -0.0 |  -1.4  -0.0 |   0.19   0.89  -0.07 | 0.15 0.17 0.28 0.17 |   nan
+    5.04 -0.35 -0.00  0.00 |  -8.0  -0.0 |  -3.1  -0.0 |   2.81   0.55  -2.60 | 0.38 0.00 0.38 0.00 |   nan
+    5.14 -0.35 -0.00  0.00 |  20.1  -0.0 | -13.3  -0.0 |  -0.22  -1.38  -1.06 | 0.38 0.00 0.38 0.00 |   nan
+    5.24 -1.00 -0.00  0.00 |  11.3  -0.0 |  -9.8  -0.0 |  -0.97  -0.78   1.00 | 0.17 0.13 0.05 0.30 |   nan
+    5.34 -1.00 -0.00  0.00 |   4.0  -0.0 |  -2.4  -0.0 |  -0.89  -0.28  -0.76 | 0.16 0.00 0.16 0.00 |   nan
+    5.44 -1.00 -0.00  0.00 |   4.1  -0.0 |  -1.5  -0.0 |   0.06  -0.28  -0.02 | 0.16 0.00 0.05 0.10 |   nan
+    5.54 -1.00 -0.00  0.00 |   4.0  -0.0 |  -1.7  -0.0 |  -0.04  -0.28   0.07 | 0.16 0.00 0.02 0.14 |   nan
+    5.64 -1.00 -0.00  0.00 |   4.0  -0.0 |  -1.7  -0.0 |  -0.05  -0.28   0.01 | 0.16 0.00 0.04 0.11 |   nan
+-- nav_state changes: 0.0 s:15
+====================================================================================================
+px4_log_77_2026-11-26T00-00-14.ulg  (PX4, PX4 d6f12ad1c4, PX4_FMU_V6C)
+log length 10.6 s
+-- PX4 messages
+     -0.00 s  INFO   [commander] Armed by Stick gesture	
+      0.00 s  INFO   [logger] Start file log (type: full)
+      0.15 s  INFO   [logger] [logger] /fs/microsd/log/2026-11-26/00_00_04.ulg	
+      0.15 s  INFO   [logger] Opened full log file: /fs/microsd/log/2026-11-26/00_00_04.ulg
+      3.47 s  INFO   [commander] Takeoff detected	
+      6.10 s  ERR    [health_and_arming_checks] Battery 1: over voltage. Land now! 	
+      8.31 s  WARN   [health_and_arming_checks] Critical battery	
+      9.09 s  INFO   [commander] Landing detected	
+      9.64 s  INFO   [commander] Disarmed by Stick gesture	
+-- params: SYS_AUTOSTART=4050, PWM_AUX_FUNC1=104, PWM_AUX_FUNC2=101, PWM_AUX_FUNC3=102, PWM_AUX_FUNC4=103, PWM_AUX_TIM0=-4, MC_ROLL_P=4.0, MC_ROLLRATE_P=0.15, MC_PITCHRATE_P=0.15, MC_YAWRATE_P=0.2, CA_ROTOR0_KM=0.05, CA_ROTOR1_KM=0.05, CA_ROTOR2_KM=-0.05, CA_ROTOR3_KM=-0.05, SENS_BOARD_ROT=0, MPC_THR_HOVER=0.25, IMU_GYRO_CUTOFF=40.0, MC_AIRMODE=0
+-- armed intervals: 0.0-9.1 s
+-- armed 0.0-9.1 s (9.1 s)
+   max |roll| 38.8 deg, max |pitch| 4.0 deg (largest tilt at 7.88 s: roll -38.7, pitch 2.3)
+   motor commands 0..1 (rotor0..3): max [0.63 0.61 0.77 0.73], mean [0.15 0.11 0.09 0.19]
+   vibration: accel metric max 1.94 m/s2 (median 1.42), gyro metric max 0.408 rad/s, accel clipping 0
+   land detector landed values during armed: [0, 1]
+   time   thr  stk_r stk_p | roll  r_sp | pitch p_sp | p_rate r_rate_sp q_rate | motors r0  r1  r2  r3 | AUX1  AUX2  AUX3  AUX4
+    5.88 -0.22 -0.00  0.00 |   0.8  -0.0 |   1.3  -0.0 |  -0.35  -0.06  -0.06 | 0.16 0.27 0.21 0.21 |   nan
+    5.98 -0.18 -0.00  0.00 |   1.6  -0.0 |  -0.7  -0.0 |  -0.67  -0.11  -0.10 | 0.34 0.00 0.14 0.39 |   nan
+    6.08 -0.18 -0.00  0.00 |  -1.4  -0.0 |   1.4  -0.0 |  -0.64   0.10   0.60 | 0.11 0.35 0.00 0.41 |   nan
+    6.18 -0.14 -0.00  0.00 |  -3.0  -0.0 |   0.8  -0.0 |   0.37   0.21  -0.13 | 0.15 0.25 0.07 0.41 |   nan
+    6.28 -0.11 -0.00  0.00 |  -2.2  -0.0 |   1.0  -0.0 |   0.14   0.15   0.14 | 0.18 0.25 0.23 0.26 |   nan
+    6.38 -0.11 -0.00  0.00 |  -1.8  -0.0 |   0.7  -0.0 |   0.40   0.13   0.53 | 0.12 0.34 0.00 0.46 |   nan
+    6.48 -0.09 -0.00  0.00 |  -0.4  -0.0 |   0.9  -0.0 |   0.50   0.03   0.41 | 0.26 0.26 0.02 0.39 |   nan
+    6.58 -0.06 -0.00  0.00 |   0.6  -0.0 |   1.0  -0.0 |   0.16  -0.04  -0.28 | 0.43 0.18 0.25 0.08 |   nan
+    6.68 -0.05 -0.00  0.00 |   1.1  -0.0 |   1.1  -0.0 |   0.13  -0.08   0.07 | 0.32 0.25 0.14 0.26 |   nan
+    6.78 -0.05 -0.00  0.00 |   0.3  -0.0 |   0.8  -0.0 |  -0.07  -0.02   0.08 | 0.27 0.26 0.13 0.32 |   nan
+    6.88 -0.05 -0.00  0.00 |  -0.1  -0.0 |   0.9  -0.0 |   0.11   0.01   0.03 | 0.32 0.18 0.08 0.39 |   nan
+    6.98  0.01 -0.00  0.00 |  -1.6  -0.0 |  -0.1  -0.0 |   0.31   0.11   0.22 | 0.24 0.29 0.03 0.44 |   nan
+    7.08  0.02 -0.00  0.00 |  -1.5  -0.0 |   0.4  -0.0 |  -0.25   0.11  -0.05 | 0.25 0.30 0.22 0.26 |   nan
+    7.18  0.02 -0.00  0.00 |  -1.3  -0.0 |   0.5  -0.0 |   0.35   0.09   0.14 | 0.32 0.22 0.10 0.41 |   nan
+    7.28  0.05 -0.00  0.00 |  -1.7  -0.0 |   0.5  -0.0 |  -0.18   0.12  -0.04 | 0.27 0.30 0.19 0.38 |   nan
+    7.38  0.07 -0.00  0.00 |  -0.8  -0.0 |   0.4  -0.0 |  -0.81   0.06  -0.51 | 0.21 0.48 0.36 0.13 |   nan
+    7.48  0.07 -0.00  0.00 | -11.3  -0.0 |   1.6  -0.0 |  -3.34   0.79  -0.86 | 0.25 0.08 0.74 0.14 |   nan
+    7.58  0.07 -0.00  0.00 | -28.4  -0.0 |   2.8  -0.0 |  -3.46   1.96  -1.34 | 0.02 0.26 0.77 0.16 |   nan
+    7.68  0.07 -0.00  0.00 | -25.8  -0.0 |   0.1  -0.0 |   1.35   1.78  -0.50 | 0.31 0.32 0.36 0.22 |   nan
+    7.78 -0.06 -0.00  0.00 | -18.7  -0.0 |  -0.7  -0.0 |   0.79   1.30   0.35 | 0.00 0.47 0.27 0.31 |   nan
+    7.88 -0.74 -0.00  0.00 | -38.7  -0.0 |   2.3  -0.0 |  -1.93   2.65  -2.49 | 0.30 0.00 0.30 0.00 |   nan
+    7.98 -1.00 -0.00  0.00 | -27.2  -0.0 |  -2.0  -0.0 |   2.64   1.88  -0.86 | 0.16 0.00 0.04 0.12 |   nan
+    8.08 -1.00 -0.00  0.00 | -15.3  -0.0 |   1.8  -0.0 |   0.64   1.07   0.08 | 0.00 0.12 0.15 0.05 |   nan
+    8.18 -1.00 -0.00  0.00 |  -0.2  -0.0 |  -1.4  -0.0 |   6.02   0.01  -0.69 | 0.00 0.02 0.07 0.23 |   nan
+    8.28 -1.00 -0.00  0.00 |   6.5  -0.0 |  -2.6  -0.0 |  -0.08  -0.47  -0.38 | 0.03 0.05 0.18 0.06 |   nan
+    8.38 -1.00 -0.00  0.00 |   3.1  -0.0 |  -1.8  -0.0 |  -0.10  -0.23  -0.08 | 0.16 0.00 0.07 0.09 |   nan
+-- nav_state changes: 0.0 s:15

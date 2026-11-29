@@ -1,0 +1,357 @@
+{
+ "bag": "160855_drone_dist_side.bag",
+ "kind": "drone",
+ "duration_s": 64.3,
+ "frames_5hz": 322,
+ "stops_found": 7,
+ "planned_distances_m": [
+  2.0,
+  3.0,
+  5.0,
+  7.0,
+  10.0,
+  15.0,
+  20.0
+ ],
+ "stops": [
+  {
+   "stop": 1,
+   "t_s": [
+    1.0,
+    5.2
+   ],
+   "frames": 18,
+   "invalid_whole": 0.169,
+   "invalid_below_top_band": 0.132,
+   "grid40x24_empty_cells": 0.07,
+   "sky_pixels": 68033,
+   "sky_valid_fraction": 0.748,
+   "sky_valid_depth_median_m": 8.85,
+   "red_rule_pixels_median": 42,
+   "red_rule_detected_fraction": 1.0,
+   "centre_depth_median_m": 1.84,
+   "person_bbox_xywh_624": [
+    291,
+    136,
+    246,
+    304
+   ],
+   "red_px_near_person_median": 40,
+   "red_px_elsewhere_median": 3,
+   "red_detected_near_person_fraction": 1.0
+  },
+  {
+   "stop": 2,
+   "t_s": [
+    8.1,
+    14.0
+   ],
+   "frames": 27,
+   "invalid_whole": 0.14,
+   "invalid_below_top_band": 0.102,
+   "grid40x24_empty_cells": 0.059,
+   "sky_pixels": 58206,
+   "sky_valid_fraction": 0.798,
+   "sky_valid_depth_median_m": 10.87,
+   "red_rule_pixels_median": 12,
+   "red_rule_detected_fraction": 1.0,
+   "centre_depth_median_m": 3.32,
+   "person_bbox_xywh_624": [
+    0,
+    374,
+    624,
+    66
+   ],
+   "red_px_near_person_median": 0,
+   "red_px_elsewhere_median": 12,
+   "red_detected_near_person_fraction": 0.0
+  },
+  {
+   "stop": 3,
+   "t_s": [
+    17.1,
+    23.1
+   ],
+   "frames": 27,
+   "invalid_whole": 0.126,
+   "invalid_below_top_band": 0.087,
+   "grid40x24_empty_cells": 0.053,
+   "sky_pixels": 54815,
+   "sky_valid_fraction": 0.763,
+   "sky_valid_depth_median_m": 13.28,
+   "red_rule_pixels_median": 3,
+   "red_rule_detected_fraction": 0.963,
+   "centre_depth_median_m": 4.98,
+   "person_bbox_xywh_624": [
+    0,
+    286,
+    624,
+    74
+   ],
+   "red_px_near_person_median": 0,
+   "red_px_elsewhere_median": 3,
+   "red_detected_near_person_fraction": 0.074
+  },
+  {
+   "stop": 4,
+   "t_s": [
+    26.8,
+    32.0
+   ],
+   "frames": 23,
+   "invalid_whole": 0.115,
+   "invalid_below_top_band": 0.076,
+   "grid40x24_empty_cells": 0.049,
+   "sky_pixels": 44710,
+   "sky_valid_fraction": 0.804,
+   "sky_valid_depth_median_m": 13.28,
+   "red_rule_pixels_median": 2,
+   "red_rule_detected_fraction": 0.652,
+   "centre_depth_median_m": 7.03,
+   "person_bbox_xywh_624": [
+    61,
+    280,
+    563,
+    54
+   ],
+   "red_px_near_person_median": 0,
+   "red_px_elsewhere_median": 2,
+   "red_detected_near_person_fraction": 0.0
+  },
+  {
+   "stop": 5,
+   "t_s": [
+    34.9,
+    38.4
+   ],
+   "frames": 15,
+   "invalid_whole": 0.099,
+   "invalid_below_top_band": 0.058,
+   "grid40x24_empty_cells": 0.045,
+   "sky_pixels": 35756,
+   "sky_valid_fraction": 0.845,
+   "sky_valid_depth_median_m": 14.94,
+   "red_rule_pixels_median": 0,
+   "red_rule_detected_fraction": 0.0,
+   "centre_depth_median_m": 10.39,
+   "person_bbox_xywh_624": [
+    165,
+    195,
+    459,
+    107
+   ],
+   "red_px_near_person_median": 0,
+   "red_px_elsewhere_median": 0,
+   "red_detected_near_person_fraction": 0.0
+  },
+  {
+   "stop": 6,
+   "t_s": [
+    41.8,
+    45.9
+   ],
+   "frames": 17,
+   "invalid_whole": 0.09,
+   "invalid_below_top_band": 0.05,
+   "grid40x24_empty_cells": 0.047,
+   "sky_pixels": 36423,
+   "sky_valid_fraction": 0.819,
+   "sky_valid_depth_median_m": 14.94,
+   "red_rule_pixels_median": 0,
+   "red_rule_detected_fraction": 0.059,
+   "centre_depth_median_m": 14.94,
+   "person_bbox_xywh_624": [
+    202,
+    60,
+    390,
+    200
+   ],
+   "red_px_near_person_median": 0,
+   "red_px_elsewhere_median": 0,
+   "red_detected_near_person_fraction": 0.059
+  },
+  {
+   "stop": 7,
+   "t_s": [
+    49.8,
+    55.7
+   ],
+   "frames": 26,
+   "invalid_whole": 0.089,
+   "invalid_below_top_band": 0.049,
+   "grid40x24_empty_cells": 0.042,
+   "sky_pixels": 33139,
+   "sky_valid_fraction": 0.849,
+   "sky_valid_depth_median_m": 18.39,
+   "red_rule_pixels_median": 0,
+   "red_rule_detected_fraction": 0.0,
+   "centre_depth_median_m": 19.92,
+   "person_bbox_xywh_624": [
+    227,
+    74,
+    273,
+    118
+   ],
+   "red_px_near_person_median": 0,
+   "red_px_elsewhere_median": 0,
+   "red_detected_near_person_fraction": 0.0
+  }
+ ],
+ "matched": [
+  {
+   "distance_m": 2.0,
+   "stop": 1,
+   "centre_depth_median_m": 1.84,
+   "depth_error_m": -0.16,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.169,
+   "grid40x24_empty_cells": 0.07,
+   "sky_valid_fraction": 0.748,
+   "sky_valid_depth_median_m": 8.85,
+   "sim_drone_px_at_trained_camera": 35.6,
+   "sim_drone_px_at_624": 71.1,
+   "person_bbox_xywh_624": [
+    291,
+    136,
+    246,
+    304
+   ],
+   "red_px_near_person_median_312": 40,
+   "red_detected_near_person_fraction": 1.0,
+   "red_px_elsewhere_median_312": 3
+  },
+  {
+   "distance_m": 3.0,
+   "stop": 2,
+   "centre_depth_median_m": 3.32,
+   "depth_error_m": 0.32,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.14,
+   "grid40x24_empty_cells": 0.059,
+   "sky_valid_fraction": 0.798,
+   "sky_valid_depth_median_m": 10.87,
+   "sim_drone_px_at_trained_camera": 23.7,
+   "sim_drone_px_at_624": 47.4,
+   "person_bbox_xywh_624": [
+    0,
+    374,
+    624,
+    66
+   ],
+   "red_px_near_person_median_312": 0,
+   "red_detected_near_person_fraction": 0.0,
+   "red_px_elsewhere_median_312": 12
+  },
+  {
+   "distance_m": 5.0,
+   "stop": 3,
+   "centre_depth_median_m": 4.98,
+   "depth_error_m": -0.02,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.126,
+   "grid40x24_empty_cells": 0.053,
+   "sky_valid_fraction": 0.763,
+   "sky_valid_depth_median_m": 13.28,
+   "sim_drone_px_at_trained_camera": 14.2,
+   "sim_drone_px_at_624": 28.4,
+   "person_bbox_xywh_624": [
+    0,
+    286,
+    624,
+    74
+   ],
+   "red_px_near_person_median_312": 0,
+   "red_detected_near_person_fraction": 0.074,
+   "red_px_elsewhere_median_312": 3
+  },
+  {
+   "distance_m": 7.0,
+   "stop": 4,
+   "centre_depth_median_m": 7.03,
+   "depth_error_m": 0.03,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.115,
+   "grid40x24_empty_cells": 0.049,
+   "sky_valid_fraction": 0.804,
+   "sky_valid_depth_median_m": 13.28,
+   "sim_drone_px_at_trained_camera": 10.2,
+   "sim_drone_px_at_624": 20.3,
+   "person_bbox_xywh_624": [
+    61,
+    280,
+    563,
+    54
+   ],
+   "red_px_near_person_median_312": 0,
+   "red_detected_near_person_fraction": 0.0,
+   "red_px_elsewhere_median_312": 2
+  },
+  {
+   "distance_m": 10.0,
+   "stop": 5,
+   "centre_depth_median_m": 10.39,
+   "depth_error_m": 0.39,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.099,
+   "grid40x24_empty_cells": 0.045,
+   "sky_valid_fraction": 0.845,
+   "sky_valid_depth_median_m": 14.94,
+   "sim_drone_px_at_trained_camera": 7.1,
+   "sim_drone_px_at_624": 14.2,
+   "person_bbox_xywh_624": [
+    165,
+    195,
+    459,
+    107
+   ],
+   "red_px_near_person_median_312": 0,
+   "red_detected_near_person_fraction": 0.0,
+   "red_px_elsewhere_median_312": 0
+  },
+  {
+   "distance_m": 15.0,
+   "stop": 6,
+   "centre_depth_median_m": 14.94,
+   "depth_error_m": -0.06,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.09,
+   "grid40x24_empty_cells": 0.047,
+   "sky_valid_fraction": 0.819,
+   "sky_valid_depth_median_m": 14.94,
+   "sim_drone_px_at_trained_camera": 4.7,
+   "sim_drone_px_at_624": 9.5,
+   "person_bbox_xywh_624": [
+    202,
+    60,
+    390,
+    200
+   ],
+   "red_px_near_person_median_312": 0,
+   "red_detected_near_person_fraction": 0.059,
+   "red_px_elsewhere_median_312": 0
+  },
+  {
+   "distance_m": 20.0,
+   "stop": 7,
+   "centre_depth_median_m": 19.92,
+   "depth_error_m": -0.08,
+   "centre_valid_fraction": null,
+   "invalid_whole": 0.089,
+   "grid40x24_empty_cells": 0.042,
+   "sky_valid_fraction": 0.849,
+   "sky_valid_depth_median_m": 18.39,
+   "sim_drone_px_at_trained_camera": 3.6,
+   "sim_drone_px_at_624": 7.1,
+   "person_bbox_xywh_624": [
+    227,
+    74,
+    273,
+    118
+   ],
+   "red_px_near_person_median_312": 0,
+   "red_detected_near_person_fraction": 0.0,
+   "red_px_elsewhere_median_312": 0
+  }
+ ],
+ "match_note": "7 usable stops for 7 planned distances: matched in order"
+}

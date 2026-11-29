@@ -1,0 +1,6 @@
+044318_rotate     481 frames  invalid whole  8.5% (p95 87.0%)  below band  4.5%  invalid px in blobs >1000 px: 85.5%  blobs/frame 146.1
+050447_walk       592 frames  invalid whole 18.4% (p95 88.8%)  below band 14.8%  invalid px in blobs >1000 px: 91.2%  blobs/frame 161.2
+050939_wall       293 frames  invalid whole 36.9% (p95 59.9%)  below band 34.1%  invalid px in blobs >1000 px: 83.6%  blobs/frame 364.5
+051922_poles      209 frames  invalid whole 10.5% (p95 47.6%)  below band  6.5%  invalid px in blobs >1000 px: 80.4%  blobs/frame 162.9
+052033_floor      172 frames  invalid whole  6.2% (p95 24.8%)  below band  2.0%  invalid px in blobs >1000 px: 84.2%  blobs/frame  46.7
+052146_target     237 frames  invalid whole  7.7% (p95 14.1%)  below band  3.6%  invalid px in blobs >1000 px: 68.1%  blobs/frame 113.0

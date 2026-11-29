@@ -36,7 +36,7 @@ from a recommended next step.
   and recorded failure evidence are never edited, even with approval (see "Research rules" and
   "Path contracts"); a correction or amendment goes in a new, dated file.
 - `git push`, including `bd dolt push` and the VS Code Sync and Publish Branch buttons, and any
-  merge into `main`.
+  merge into `main`. The one standing exception is the cron daily publish (D-2026-11-29-1, "Git rules").
 
 Approvals are single-use and name their scope. An approval may name several runs of one unit;
 anything it does not name needs a new approval.
@@ -123,13 +123,16 @@ or a host fault.
   - The user's 2026-10-17 [Git Commit & Research Traceability Protocol](docs/research_git_traceability_protocol.md)
     sets the sequence. It supersedes older per-commit approval language in `CLAUDE.md`, root
     `OPERATIONS.md` and skills, whose frozen text stays intact.
-- **Push and merge into `main` need separate explicit approval.**
+- **Push and merge into `main` need separate explicit approval.** Standing exception (D-2026-11-29-1):
+  `tools/daily_publish.sh`, run by cron, fast-forwards GitHub `main` to `camonly/s2b` once a day after its
+  checks pass. So everything committed on `camonly/s2b` becomes public within about a day. At session start, read
+  `~/motar_tmp/daily_publish/last.json`; a FAIL, CHECKS_FAILED, REFUSED_EXPOSURE, HOST_FAULT or BLOCKED verdict needs a person.
   - A branch-specific push authorization applies only within its stated scope, and only after its
     prerequisites are verified against the intended HEAD.
   - Local commits are not visible on GitHub until an authorized push succeeds.
 - **Branches.** `main` is the publishing branch: GitHub Pages serves `/docs` from it. Research
   commits currently land on `camonly/s2b` (worktree `src/MOTAR-camonly-s2b`, the active camera-only line)
-  and reach `main` only by an approved merge (the latest: PUB-2026-11-28). `codex/mt-p1` is historical. Record the branch and base SHA
+  and reach `main` by the daily fast-forward publish (D-2026-11-29-1) or an approved merge (the latest: PUB-2026-11-28). `codex/mt-p1` is historical. Record the branch and base SHA
   before editing. The frozen `CLAUDE.md` and root
   `OPERATIONS.md` §0 still name `main` as the working branch; `tests/test_branch_policy.py` pins
   that text. This conflict is known. Do not stop on root `OPERATIONS.md` §0's session-start

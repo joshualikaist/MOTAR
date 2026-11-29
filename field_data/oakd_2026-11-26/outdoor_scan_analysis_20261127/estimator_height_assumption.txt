@@ -1,0 +1,1 @@
+Analysis-only assumption: estimator z = camera height above ground minus the 0.03 m mount offset; the vehicle team ESTIMATED a ~1.5 m handheld camera height (not taped).

@@ -560,3 +560,27 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - The flight runtime is ported to ROS 1 (rospy) + MAVROS (option A).
 - **Supersedes:** D-2026-11-23-1's sentence on the simulated object.
 
+
+## D-2026-11-29-1 — Daily automatic publish to GitHub main; field-data package public
+
+- **Source (user, 2026-11-29).** "로컬 커밋만 된거면 항상 git 하루에 한번씩 업데이트 해줬으면 하는데"; asked whether a
+  separate private repository should hold the daily sync, then: "그게 아니라 원래 우리 motar에다가 그 부분 올리라고 그냥";
+  chose "검사 통과 시 main 자동 push", "사이트 페이지 + 스크립트", and to leave the sampled raw frames out; "다 되면 말해줘".
+- **Decision.**
+  - Standing push authorization, limited to the committed `tools/daily_publish.sh` run by cron: hourly, it acts once
+    the last successful publish is at least 20 h old, defers while a CUDA process runs (or `nvidia-smi` fails) or the
+    disk is low, and pushes the local research branch (`camonly/s2b`) to GitHub `main` only when that is a
+    fast-forward, the exposure gate `tools/publish_gate.py` passes on the changed files (no office documents, decks,
+    PDFs, photographs, raw logs, archives, checkpoints, drafts, files over 10 MB or secrets), and a throw-away clone
+    of the exact commit passes `tools/check_public_docs.py`, `tools/field_data_check.py`, the field-page check,
+    `tests/test_status_site.js`, and the PUBLIC_CPU suite with no failure that origin/main does not also have in the
+    same clone (a clean clone lacks untracked raw results and checkpoints), without a kernel crash-count change. A failed commit is not
+    retried until the branch moves. It never force-pushes, merges or touches a working tree; a non-fast-forward is
+    recorded as BLOCKED for a person. Records: `~/motar_tmp/daily_publish/publish.log` and `last.json`.
+  - Every other push, merge, tag push and `bd dolt push` still needs its own approval (AGENTS.md).
+  - The hand-held OAK-D analysis of 2026-11-26 is published as `field_data/oakd_2026-11-26/` with the page
+    `docs/status/field-2026-11-26.html` and `tools/field_data_check.py`. Sampled raw RGB-D frames, drone-stop
+    photographs, PX4 `.ulg` logs and colour photographs (people, identifiable site) are not published
+    (`EXCLUDED.json`).
+- **Consequence.** A commit on `camonly/s2b` reaches the public site within about a day without a separate review;
+  anything not meant to be public must not be committed to that branch.
