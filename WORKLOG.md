@@ -27944,3 +27944,46 @@ the authorized remote push.
   2. Search tuning in the bench.
   3. X0 (field replay) and B0 (benchmarks).
   4. Then the X1 preregistration.
+
+## 2026-11-30 — vNext spec v3 (review r1 response §20); vehicle PX4 = v1.18.0; ROS Noetic + MAVROS installed; PX4 v1.18.0 SITL build started
+
+- **Vehicle firmware:** the user confirmed PX4 v1.18.0 (DECLARED). The 11-26 ULogs carried `d6f12ad1c4`, which equals the
+  v1.17.0 commit (MEASURED), so the flight controller was reflashed after 11-26. v1.18.0 was released 2026-11-24 02:09 UTC
+  (commit `935addf1d6`).
+  - The session's own v1.17.0 SITL tree, built at 02:08 and cited by nothing, was deleted and replaced by
+    `~/workspaces/px4_ws/PX4-Autopilot-v1.18.0` (shallow, build running).
+  - Script and logs: `~/motar_tmp/vnext_20261130/px4_v118/`. The v1.14.3 checkout and its build are untouched.
+- **Workstation:** the user ran `~/motar_tmp/vnext_20261130/install/01_install_ros_noetic_mavros.sh`. It installed ROS
+  Noetic, MAVROS 1.20.1, gazebo_ros 2.9.3 and the GeographicLib datasets.
+  - First attempt failed: `~/.bashrc:137` exports `LD_LIBRARY_PATH=~/miniconda3/envs/aerialgym/lib`, so system curl loaded
+    conda's libffi. The script now clears `LD_LIBRARY_PATH`.
+  - Still missing: `ros-noetic-gazebo-plugins` (needs the user's sudo).
+- **Disk:** the user approved deleting `~/Downloads`. Cited or unique items were moved first to
+  `~/motar_tmp/downloads_preserved_20261130/`, with sha256 and old -> new paths in `MANIFEST.txt`:
+  - four PDFs bound by `docs/research/occlusion_algorithm_v1/paper_manifest.v1.json`;
+  - the 11-25 and 11-26 Jetson transfer zips;
+  - two photos and two summary CSVs.
+
+  The npm cache was also deleted. Log: `~/motar_tmp/disk_cleanup_20261130/deleted.txt`.
+- **Spec v3:** `docs/plans/vnext_design_spec_2026-11-30.md` §20 answers review r1 P1-1..P1-6 and the P2/P3 items. §20
+  replaces the v2 text where they differ.
+  - Success = stop within 0.5 m and hold 2 s, minimum distance > 0.40 m over the whole stop; entry only for a hovering
+    target (≤ 0.2 m/s) at co-altitude; abort rules.
+  - Belief over all flyable space, lowered only by detector misses; p_d(range, image position, occlusion); a viewpoint
+    diversity gate.
+  - Arc rollouts; a target-volume rule (track sphere only, no free-carving through the see-through target).
+  - X2-F behind a requester that is not itself safe; leave-one-out plus 2x2; TOST; information oracle vs latency oracle;
+    CBF-QP and backup comparisons.
+  - Collisions classified at the last brakeable moment from a common sensor record.
+  - Two latencies; epoch on every state; a GT-perturbation invariance test; VRAM per use.
+  - Target range from box size (depth sees through the target).
+  - Mission reward without "progress"; dev / validation / sealed split; adaptive LR arm dropped.
+  - SITL uses the real-vehicle model (1.1 kg, the vehicle's PX4 params, EV-only EKF2, a VIO emulator), not `navrl_quad`.
+- **Vehicle-team request:** `~/motar_tmp/vnext_20261130/vehicle_team_request_R1-R6.md` (Korean, ready to send). R6 (target-
+  drone imagery at 0.4-10 m) was added from review P2-9; R2 now says v1.18.0.
+- **Beads:** epic `motar-5la` with tasks `.1`-`.10`.
+- **Next:**
+  1. Finish the PX4 v1.18.0 build.
+  2. Build the real-vehicle Gazebo model and airframe, plus the OAK-D-like camera once gazebo_plugins is installed.
+  3. B0 benchmark.
+  4. Review r2 of spec v3.

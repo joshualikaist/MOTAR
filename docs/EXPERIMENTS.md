@@ -1141,7 +1141,7 @@ family that is in the test's scope.
   standoff without contact, and finally approached to within 0.5 m? Does an interpretable local 3D memory with a
   predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
 - **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
-- **Status:** spec v2 review r1 MAJOR_REVISION (scoped): R kept; final approach, belief text, filter and H1/H8/X2-F to be reworked (spec v3 + review r2). Modules v0 (`motar_vnext/`, CPU tests) exist; no GPU run yet.
+- **Status:** spec v3 (§20 answers review r1 MAJOR_REVISION scoped); review r2 pending. Modules v0 (`motar_vnext/`, CPU tests) exist. PX4 v1.18.0 SITL (vehicle version) being prepared. No GPU run yet.
 - **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
 - **Lineage:**
   - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,
