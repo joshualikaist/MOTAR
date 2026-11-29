@@ -27987,3 +27987,45 @@ the authorized remote push.
   2. Build the real-vehicle Gazebo model and airframe, plus the OAK-D-like camera once gazebo_plugins is installed.
   3. B0 benchmark.
   4. Review r2 of spec v3.
+
+## 2026-11-30 — vNext SITL v0: real-vehicle model on PX4 v1.18.0 takes off on VIO-emulated EV only; spec review r2 ACCEPT_WITH_FIXES
+
+- **PX4 v1.18.0 SITL** (`~/workspaces/px4_ws/PX4-Autopilot-v1.18.0`, commit 935addf1d6): built in 1.8 min; host faults
+  0 -> 0.
+  - Added airframe 10093 `motar_r250` and the Gazebo model; copies are in `ros1/px4_v118_overlay/`.
+  - The model is the real vehicle, not navrl_quad: 1.1 kg DECLARED; diagonal 0.238 m INFERRED; inertia 0.004/0.004/0.007
+    INFERRED prior; T/W about 3.5 INFERRED.
+  - The airframe uses the vehicle's 11-26 parameters (124 values). In v1.18 MC_AT_START, MPC_LAND_RC_HELP and
+    MPC_USE_HTE no longer exist.
+- **ROS 1 package** `ros1/motar_vnext_ros`:
+  - `vio_emulator.py`: Gazebo truth -> `/mavros/vision_pose/pose` at 30 Hz, with noise, drift, jumps and latency; the
+    error topic is for evaluation only.
+  - `sitl_r250.launch`: PX4 + Gazebo + MAVROS + emulator.
+  - `sitl_env.sh`: clears the conda `LD_LIBRARY_PATH`.
+- **Smokes** (`~/motar_tmp/vnext_20261130/sitl_smoke/`):
+  - smoke1: MAVROS connected; vision pose 29.96 Hz; EKF local position present. Arming through MAVROS was denied
+    ("Resolve system health failures first"); early "heading estimate invalid".
+  - smoke2: EKF2 flags cs_ev_pos, cs_ev_hgt, cs_ev_yaw, cs_tilt_align and cs_yaw_align all True. The EV-only estimator
+    works.
+  - smoke3: `commander check` reports FAILED with the reason not printed. `commander takeoff` still armed the vehicle,
+    and it climbed and held 2.5 m (z -2.508 NED, vz -0.002) in AUTO_TAKEOFF.
+  - Open: the failing preflight item and why the MAVROS arming request was denied. The vehicle dump itself has
+    SYS_HAS_MAG 1 with EKF2_MAG_TYPE 5.
+  - Missing: the OAK-D-like camera needs `ros-noetic-gazebo-plugins` (user sudo).
+- **Review r2** (Claude Opus 5.5, commit c14dcb6; copy `docs/evidence/vnext_2026-11-30/REVIEW_r2.md`): ACCEPT_WITH_FIXES
+  for preregistering X1 and X2-F; FINAL_APPROACH and H8 remain MAJOR_REVISION.
+  - N-P1a: box-size ranging cannot keep the stop inside (0.40, 0.50]. The frontal width spread is 1.345x against a band
+    ratio of 1.25.
+  - N-P1b: the target-sphere rule leaves unrefreshed cells (0.45 m to r_t), so FINAL either deadlocks or cannot see the
+    occluders next to the target.
+  - Blocking for X1: the metric contract (envelope, GT rule, denominator, the unknown = free control) and the
+    drift/jump model (% of distance, yaw drift, jump estimate vs truth, frame buffer).
+  - Blocking for X2-F: an explicit arm table, the command-frame convention, the requester family, GT pixel labels in
+    bench inputs, oracle parity, intervention share.
+  - Also: the spec body still says v1.17.0 in seven places; disk was 2.1 GB.
+- **Next:**
+  1. Answer N-P1a with the user: widen the band, use the OAK-D extended-disparity mode for a shorter MinZ, or add a
+     different terminal range sensor.
+  2. Bench fixes for the X1 metric contract and the drift model, then the X1 preregistration.
+  3. MAVROS offboard gateway in SITL.
+  4. Camera, once gazebo_plugins is installed.
