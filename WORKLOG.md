@@ -27880,3 +27880,67 @@ the authorized remote push.
   1. Independent review of the spec.
   2. P2 simulation scene (hidden start, full-attitude camera, measured invalid masks) with CPU tests.
   3. Then X1, the memory benchmark (preregistered).
+
+## 2026-11-30 — vNext modules v0 (CPU) + spec review r1 MAJOR_REVISION (scoped)
+
+- **Review r1** (Claude Opus 5.5, fresh context, read-only, commit `f2473a5`; copy
+  `docs/evidence/vnext_2026-11-30/REVIEW_r1.md`): **MAJOR_REVISION (scoped).** Structure R and the evidence base are
+  kept. 24 labelled facts were spot-checked and most hold.
+  - P1-1 final approach: the episode ends at 0.5 m before the stop is simulated, and the about 0.13 m of travel during
+    latency and response exceeds the 0.1 m margin. Success must be "come to rest and hold, minimum distance over the
+    whole stop".
+  - P1-2 belief: the search region must not exclude depth-free space (the target is see-through and moves); lower the
+    belief from detector misses only. The code already does this; the spec text is wrong.
+  - P1-3 the filter must model the yaw arc.
+  - P1-4 a rule for the target volume (inside MinZ, see-through).
+  - P1-5 X2-F is confounded: planner A already keeps the envelope, so the filters need a requester that does not.
+  - P1-6 H1/H2 must classify at the last moment braking was still possible.
+  - 19 P2 items, including: riskcap is misdescribed (2.0 m/s floor, no TTC term); the repository's earlier filter
+    studies are not cited; the oracle is not an upper bound; CBF-QP and backup-controller comparisons are missing;
+    VRAM; VIO epoch; GT data-flow test; statistics.
+  - X0 and B0 may proceed now. The other parts need spec v3 and review r2 before their preregistrations.
+- **Fact confirmed in code** (IMPLEMENTED, `speed_governor.py:465-475`): riskcap never caps below fixed_cap 2.0 m/s.
+  It is a speed ceiling with no stopping rule.
+- **Modules v0, pure torch, no aerial_gym import:** `motar_vnext/`.
+  - `geometry`: body-fixed camera with full attitude, plus the level camera for the H3 comparison.
+  - `scene`: analytic bars, floor and target box with exact raycast and surface distance.
+  - `local_map`: ring-buffer voxel map with clamped log-odds, age and stale classes. Invalid depth never clears space.
+    Dynamic-object pixels are kept out of the static layer. Inflation is split horizontal / vertical. The vehicle's
+    own footprint is marked free.
+  - `belief`: presence belief with negative information from detector misses; when depth is invalid, an arena-scale
+    2-D occluder map decides line of sight. Also a CV track.
+  - `safety_filter` ladder: S0 = riskcap loaded by path from `speed_governor.py` + blind cap; S0b = the same module's
+    stopcap; R1 direction; R2 latency rollout; R3 invalid as near obstacle; R4 memory with unknown blocking;
+    R5 drone keep-out; ORACLE with GT geometry.
+  - `planner_a`: modes SEARCH / CONFIRM / OBSERVE / FINAL, occlusion-aware viewpoint gain, latency-compensated final
+    law.
+  - `bench`: batched episodes with hidden-drone placement (line of sight blocked at start), a first-order velocity
+    model with randomised tau and a 1-2 step command delay, the measured top invalid band plus random invalid blocks,
+    and GT metrics.
+- **Tests:** `tests/test_vnext_modules.py`, 13 OK. Every negative check has a positive control: invalid never clears;
+  re-entered cells are cleared; the dynamic mask; riskcap floor vs stopcap braking; R1 redirects around a bar and
+  keeps a clear request. Together with `test_experiment_index`: 22 OK.
+- **Bench smoke** (CPU, 4 episodes x 60 s, seed 1, 205 bars, hidden start; not evidence, mechanics only;
+  logs `~/motar_tmp/vnext_20261130/smoke_bench_v0{b,c}.log`):
+
+  | filter | outcome | first detection | note |
+  | --- | --- | --- | --- |
+  | R4 | 4 timeouts | 1/4 (9.8 s) | no crash |
+  | S0 | 3 timeouts + 1 crash | 1/4 (11.7 s) | the crash came after detection, min clearance 0.13 m |
+
+  Planner A barely moves (1-3 % of steps), and 3/4 targets stay beyond the 10 m detection range: search tuning is
+  open.
+- **Mechanics bugs found and fixed during the smoke** (each one made the planner stall):
+  - occlusion-blind viewpoint gain;
+  - no negative information where depth is invalid;
+  - planner and filter disagreeing on the reach grid;
+  - the free sphere applied before dilation;
+  - isotropic inflation blocking the near field of the narrow FOV vertically.
+- **Blocked on the user:** the ROS Noetic + MAVROS install needs sudo
+  (`~/motar_tmp/vnext_20261130/install/01_install_ros_noetic_mavros.sh`). Disk is 2.9 GB free; deletion candidates
+  D1-D3 are in `~/motar_tmp/vnext_20261130/install/DISK_PLAN.md`.
+- **Next:**
+  1. Spec v3 answering review r1 P1/P2, then review r2.
+  2. Search tuning in the bench.
+  3. X0 (field replay) and B0 (benchmarks).
+  4. Then the X1 preregistration.
