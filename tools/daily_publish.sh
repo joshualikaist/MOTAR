@@ -42,10 +42,13 @@ record() {  # verdict detail
   "$PY" -I -c 'import json,sys; json.dump(dict(zip(["time","verdict","branch","local","remote","detail"], sys.argv[1:7])), open(sys.argv[7], "w"), indent=1)' \
     "$(ts)" "$1" "$BRANCH" "${LOCAL:-}" "${REMOTE:-}" "$2" "$STATE/last.json"
 }
-gpu_busy() {  # 0 = busy or unknown (defer), 1 = idle
+gpu_busy() {  # 0 = a research CUDA job runs or nvidia-smi failed (defer), 1 = idle
+  # Research GPU jobs are Python processes (Isaac Gym, rl_games, torch); desktop programs that hold a CUDA context
+  # all the time (RustDesk on the workstation) are not research jobs and must not block the publish forever.
   command -v nvidia-smi >/dev/null || return 1
-  local apps; apps=$(timeout 30 nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null) || return 0
-  [ -n "$apps" ]
+  local apps; apps=$(timeout 30 nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2>/dev/null) \
+    || return 0
+  echo "$apps" | grep -qiE 'python|isaac|torch'
 }
 crashes() { journalctl -k -b 0 --no-pager 2>/dev/null | grep -cE "Machine check|segfault|general protection"; }
 TREE=""

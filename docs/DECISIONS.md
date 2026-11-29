@@ -568,7 +568,7 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   chose "검사 통과 시 main 자동 push", "사이트 페이지 + 스크립트", and to leave the sampled raw frames out; "다 되면 말해줘".
 - **Decision.**
   - Standing push authorization, limited to the committed `tools/daily_publish.sh` run by cron: hourly, it acts once
-    the last successful publish is at least 20 h old, defers while a CUDA process runs (or `nvidia-smi` fails) or the
+    the last successful publish is at least 20 h old, defers while a Python CUDA process runs (or `nvidia-smi` fails) or the
     disk is low, and pushes the local research branch (`camonly/s2b`) to GitHub `main` only when that is a
     fast-forward, the exposure gate `tools/publish_gate.py` passes on the changed files (no office documents, decks,
     PDFs, photographs, raw logs, archives, checkpoints, drafts, files over 10 MB or secrets), and a throw-away clone
