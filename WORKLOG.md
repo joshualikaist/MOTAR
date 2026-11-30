@@ -28075,3 +28075,16 @@ the authorized remote push.
   - rev 1 PDF was never sent; rev 2 replaces it.
 - **Next:** unchanged (X1 bench fixes, N-P1b free-sphere radius for the new band, MAVROS gateway in SITL).
 
+## 2026-11-30 — vNext stop target recomputed with an asymmetric band (proposal); delivery zip for the vehicle team
+
+- **User:** a near miss without contact is also very good; recompute a suitable value and zip the hand-over in Downloads.
+- **Proposal (INFERRED, arithmetic; spec §20.13, awaiting user approval):** stop target d* = 0.62 m; near-side margin to
+  0.40 m about 8 cm, far side up to about 0.72 m; outcomes SUCCESS (0.40 to 0.70 m) / SAFE_MISS (0.70 to 0.85 m,
+  provisional) / CONTACT. Share of stops inside the standard-depth invalid range falls from about 40 % (d* = 0.55) to
+  about 3 %. Corrects "about half" in §20.12 (uniform assumption gives 40 %).
+- **Not changed:** the user-decided rule (0.70 m stop, > 0.40 m) and the request PDF rev 2 (R6-2 stays required until the
+  user approves d* = 0.62).
+- **Delivery zip:** `~/Downloads/MOTAR_기체팀_전달_20261130.zip` sha256
+  `9645c9c640d41f03306f6553d05bdc52d696830b3544678702bf122ad59c5f64`: cover note with a required-items checklist, request
+  PDF rev 2 (sha256 `4d11af03820728422e3ea687a254f868d39a58ddaa0c1de31ec288ef5cbc8fcc`), its markdown source, SHA256SUMS.
+
