@@ -639,3 +639,16 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md` §20.11. Request sent from
   `~/motar_tmp/vnext_20261130/send/` (PDF sha256 `3a6465d97566fe89ae90ce368cc529d904c30f68b2a520518723d1681faccc62`).
 
+## D-2026-11-30-3 — vNext final approach: minimum centre distance 0.4 m (amends D-2026-11-30-2)
+
+- **Source (user, 2026-11-30).** After the agent flagged that 0.3 m is about the head-on prop contact distance of two
+  identical vehicles and recommended 0.4 m: "오케이 0.4m로 설정하자."
+- **Decision.** vNext FINAL_APPROACH: stop at a centre distance of at most 0.70 m and hold 2.0 s; the minimum centre
+  distance over approach, stop and hold must stay above **0.40 m** (was 0.30 m in D-2026-11-30-2). The 0.70 m stop
+  radius is unchanged. D-2026-11-30-2 stays as the record of the earlier value.
+- **Consequence (INFERRED).** With size-based ranging only, the worst-case margin on the near side is about 2 cm, and
+  about half of the expected stop distances fall below the standard depth minimum range. Extended disparity (unverified)
+  moves from supporting to near-required; the vehicle request marks it as required (R6-2). Spec §20.12.
+- **Vehicle request** rev 2 also splits items into required and optional (camera re-calibration with a checkerboard is
+  optional until the EEPROM dump contradicts the corrected intrinsics).
+

@@ -28056,3 +28056,22 @@ the authorized remote push.
 - **Next:** bench fixes for the X1 metric contract and drift model; re-derive the N-P1b free-sphere radius and the H8
   law target for the new band; MAVROS offboard gateway in SITL.
 
+## 2026-11-30 — vNext minimum distance set to 0.4 m (D-2026-11-30-3); vehicle request rev 2 (required/optional)
+
+- **Decision** (user): minimum centre distance > 0.40 m, stop within 0.70 m (spec §20.12). Recorded as an amendment;
+  D-2026-11-30-2 and spec §20.11 keep the earlier 0.30 m as history.
+- **Recalculation (INFERRED, arithmetic):** stop target 0.55 m gives an actual stop of 0.474–0.638 m from the size
+  spread alone and 0.418–0.638 m with a 0.056 m latency overshoot, so the near-side margin is about 2 cm in the worst
+  case. About half of the stop outcomes lie below centre 0.54 m, where standard depth is invalid (MinZ 0.315 m).
+- **Correction of my earlier statement:** §20.11 and the chat said extended disparity was only supporting for the 0.7 m
+  rule. With a 0.4 m floor it is close to required for contact avoidance; R6-2 is now required. Still unverified on the
+  vehicle.
+- **Vehicle request rev 2** (outside the repository, `~/motar_tmp/vnext_20261130/`):
+  - `vehicle_team_request_R1-R6.md` sha256 `3a65a30869f3d0405a6a3a28e304f578346439185d5a6f682e127fdfbb69f009`
+  - `send/MOTAR_기체측정요청_R1-R6_rev2.pdf` sha256 `4d11af03820728422e3ea687a254f868d39a58ddaa0c1de31ec288ef5cbc8fcc`
+  - Required: EEPROM calibration dump, mounting photo and position, OpenVINS config, hover log with parameter dump, shadow
+    latency CSV, mass and prop reach, target photos and extended-disparity photos. Optional: checkerboard
+    re-calibration (only if the EEPROM dump disagrees with fx 473.8), step inputs, exposure, VIO loop, IR projector.
+  - rev 1 PDF was never sent; rev 2 replaces it.
+- **Next:** unchanged (X1 bench fixes, N-P1b free-sphere radius for the new band, MAVROS gateway in SITL).
+
