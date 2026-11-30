@@ -28262,3 +28262,27 @@ the authorized remote push.
   inside the field of view, so it never moved; replaced as the item-4 control by the paired strafe behaviours.
 - **Not yet:** the Isaac version of this check (port plan stage 4).
 
+## 2026-11-30 — SITL now on PX4 v1.17.0 (the vehicle's firmware); smoke 5 COMPLETED; v1.18.0 removed
+
+- **Conversion** (user: "1.17.0이 맞아", then "1.18.0 버전으로 되어있는거는 삭제"): the local checkout was converted in place
+  (`~/motar_tmp/vnext_20261130/px4_v117_inplace/convert.sh` sha256 `fb631241ea47…`, status `cd7d4e4a58b1…`): local
+  additions backed up, directory renamed to `~/workspaces/px4_ws/PX4-Autopilot-v1.17.0`, its v1.18 build deleted,
+  `git fetch --depth 1 origin tag v1.17.0`, checkout (HEAD `d6f12ad1c4`, equal to the vehicle), shallow submodules,
+  overlay re-applied from `ros1/`, sdf generated and checked, built in 1.8 min (rc 0, host faults 0). The v1.18.0 tag and
+  objects were pruned (git gc) and the v1.18 build logs deleted (`~/motar_tmp/disk_cleanup_20261130/deleted.txt`).
+- **Repository:** `ros1/px4_v118_overlay/` -> `ros1/px4_overlay/`; `sitl_env.sh` and the launch comment point to
+  v1.17.0; README/airframe wording updated (historical v1.18 statements kept as history).
+- **First smoke attempt failed** (records renamed `failed1_smoke5_v117_*`): PX4 exited 255 with no output under
+  roslaunch because `~/.ros/test_data` (PX4's runtime link in its working directory) still pointed to the deleted v1.18.0
+  path. That link and the v1.18 SITL runtime state (`parameters*.bson`, `dataman`) were moved to
+  `~/motar_tmp/vnext_20261130/px4_v117_inplace/ros_home_v118_runtime_state/`; PX4 then started.
+- **Smoke 5 on v1.17.0** (same driver as smoke 4, yaw clamp test -120 deg/s, cap 90 deg/s; sim time, RTF 0.998):
+  COMPLETED. OFFBOARD and arming on the first try; take-off to 1.4 m in 8.1 s, settled 9.7 s, overshoot 4.5 cm; hover
+  altitude error mean 0.7 cm, max 4.5 cm; yaw clamp: gateway sent -88.0 deg/s mean (cap 90), vehicle -85 to -87 deg/s;
+  vz clamp 0.5 (vehicle peak 0.52); v_xy clamp 1.5 (vehicle peak 1.23-1.25); stale -> hover 0.324 s after the last
+  command; landing by OFFBOARD descent, touchdown at -0.28 m/s, disarmed after 10.8 s; EKF-vs-GT position error max
+  4.8 cm. Records: `smoke5_v117_summary.json` `5ab8830986fa…`, `smoke5_v117_result.txt` `f7f78e7180e3…`,
+  `smoke5_v117.sh` `f6c2100895d2…`, `smoke5_driver.py` `09fd3184eb9c…` (all in `~/motar_tmp/vnext_20261130/sitl_smoke/`).
+- The arming behaviour (Hold needs a global position; OFFBOARD needs the stream first) is the same on v1.17.0: the
+  stream-first sequence armed on the first try.
+
