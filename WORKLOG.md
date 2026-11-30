@@ -28678,3 +28678,30 @@ the authorized remote push.
   episodes (random policy; no arena-bound term in F) -> record OOB by bound in C1. PyTorch memory ~2x the inferred
   estimate (1.97 GB reserved).
 
+## 2026-12-01 — X2-F validation (seeds 62101-62104): R6 and the information oracle crash under a non-self-protecting requester; rollout flaw found; X2-F not frozen
+
+- **Validation** (worker agent; 68 cells x 8 envs, 01:12-03:29 incl. the B0 pause; host faults 0 -> 0;
+  `~/motar_tmp/vnext_20261130/filter_v2/x2f_validation_62101/`, summary sha256 `d076f405116e…`):
+
+  | Arm x requester | Crash /32 | Deadlock /32 | FINAL reached /32 | Pre-FINAL intervention share |
+  |---|---|---|---|---|
+  | OFF x Q1 (planner A, own reach check off) | 24 | 0 | 5 | 0 |
+  | OFF x Q3 (known-bad, reckless) | 26 | 0 | 0 | 0 |
+  | OFF x QH (hover) | 0 | 0 | 0 | 0 |
+  | R4 x Q1 | 0 | 27 | 4 | 0.604 |
+  | R6 x Q1 (RECOVER on, scan on) | 3 | 0 | 9 | 0.217 |
+  | ORACLE_I x Q1 | 5 | 0 | 12 | 0.115 |
+  | ORACLE_L x Q1 | 3 | 0 | 11 | 0.223 |
+  | R6 x QS (planner A as deployed) | 0 | 0 | 12 | 0.083 |
+  | R6 x Q4 / R6 0.60 m x Q4 (blind strafe) | 21 / 25 | 0 | 0 | 0.741 / 0.429 |
+
+- **Diagnosis (worker, dev seeds 21-24):** every rollout (R2-R6 and both oracles) holds the current velocity during the
+  latency segment while the vehicle is still executing the 1-2 commands already sent: ORACLE_I x Q1 8/32 crashes with the
+  command delay vs 0/32 with zero delay (Fisher p ~ 0.005); matching the response time or the old O-frame convention did
+  not remove it. The 11-30 dev bench missed it because planner A protected itself. Second flaw: the free sphere exempts
+  rollout POINTS within the radius, so slow motion creeps into never-seen space (blind-strafe crashes 21-25/32).
+  Refuted: "R6 alone makes the requester safe" for a non-self-protecting requester.
+- **Decision (parent): option A** — roll out the already-sent commands in every rollout; free sphere exempts only voxels
+  around the CURRENT position; scan on by default with R6; re-validate on new seeds 62105-62108; X2-F draft r3; the
+  sealed X2-F run needs review and the user's approval. C1 and the Isaac ordering check wait for the fixed pipeline.
+
