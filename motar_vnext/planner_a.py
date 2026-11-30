@@ -13,8 +13,14 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   detection in this frame whose box is not clipped and whose centre-distance estimate satisfies
   r_hat - v_close * t_lat <= d* (0.60 m); then the non-learned layer commands zero horizontal velocity and yaws to the
   track bearing until FINAL is left on a spec 21.5 abort. OFF: the policy / planner command passes.
-  NOT IMPLEMENTED in v1 (documented): HOLD and RECOVER (VIO jump / stale odometry / stale command path; E without a
-  feasible candidate for 0.5 s), and the spec's extra FINAL entry conditions (altitude difference <= 0.1 m, map line
+  RECOVER (2026-11-30, filter v2 work; `recover_enable`, default OFF so the stage-1 behaviour is unchanged): any mode
+  -> RECOVER when F has reported NO_FEASIBLE for >= recover_after_s (0.5 s) in a row. RECOVER retraces the vehicle's
+  own estimated positions of the last 10 s (recover_history_n = 100 updates at 10 Hz, recorded outside RECOVER /
+  HOLD) backwards at <= recover_v_mps (0.3 m/s), yawing to the motion direction; it ends when F has reported a feasible
+  non-brake candidate for recover_clear_s (1 s) in a row, returning to the previous mode (OBSERVE for FINAL, spec
+  21.5's FINAL abort row; SEARCH if the track is no longer active). After recover_max_s (5 s) in RECOVER: HOLD (zero horizontal
+  velocity, zero yaw rate), left by the same 1 s clear rule. NOT IMPLEMENTED (documented): HOLD on a VIO jump / stale
+  odometry / stale command path, and the spec's extra FINAL entry conditions (altitude difference <= 0.1 m, map line
   of sight free, VIO quality). Their mode slots exist so the observation schema does not change when they are added.
 - `LocalMotionA` (E_A): the scripted local motion. SEARCH / RE_SEARCH pick a viewpoint (position candidate x heading) by
   expected revealed belief mass per unit time on a 1 m pooled belief, recomputed every `search_every_steps` steps (the
@@ -91,6 +97,20 @@ class PlannerConfig:
     min_gain: float = 1e-4              # below this every viewpoint is 'exhausted' -> frontier fallback
     search_every_steps: int = 5         # viewpoint choice recomputed every k steps (port plan: scaling)
     search_pool_m: float = 1.0          # belief pooled to this cell size for the viewpoint choice
+    reach_check: bool = True            # False: E_A's own map reachability test off (X2-F requester, review r2 N-P2-7)
+    # RECOVER / HOLD (D; 2026-11-30). Off by default: the stage-1 mode machine is unchanged unless enabled
+    recover_enable: bool = False
+    recover_after_s: float = 0.5        # NO_FEASIBLE in a row before RECOVER (spec 21.5 'all modes -> RECOVER')
+    recover_clear_s: float = 1.0        # feasible non-brake candidate in a row before RECOVER / HOLD ends
+    recover_max_s: float = 5.0          # RECOVER bound, then HOLD
+    recover_v_mps: float = 0.3          # retrace speed cap
+    recover_gain: float = 2.0           # retrace speed = min(v, gain x distance to the waypoint)
+    recover_reach_m: float = 0.15       # a history waypoint closer than this is passed
+    recover_history_n: int = 100        # 10 s of estimated positions at 10 Hz
+    # OBSERVE speed limited by the map clearance (2026-11-30): |v_obs| <= min(observe_vmax, k (clearance - margin))
+    observe_clear_limit: bool = False
+    observe_clear_k: float = 1.0        # 1/s
+    observe_clear_margin_m: float = 0.30
 
 
 class ModeMachine:
@@ -106,6 +126,21 @@ class ModeMachine:
         self.latched = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self.entered = torch.zeros(num_envs, dtype=torch.bool, device=device)   # mode changed in the last update
         self.confirmed = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        # RECOVER / HOLD state and the pose history (estimated xy, ring buffer, frozen during RECOVER / HOLD)
+        Hn = int(cfg.recover_history_n)
+        self.hist = torch.zeros(num_envs, Hn, 2, device=device)
+        self.hist_w = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.hist_n = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.rec_ptr = torch.zeros(num_envs, dtype=torch.long, device=device)      # age index of the retrace waypoint
+        self.recover_wp = torch.zeros(num_envs, 2, device=device)
+        self.recover_exhausted = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.prev_mode = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.nf_dur = torch.zeros(num_envs, device=device)
+        self.clear_dur = torch.zeros(num_envs, device=device)
+        self.recover_entries = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.recover_exits = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.recover_timeouts = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self._t_prev = None
 
     def reset(self, env_ids):
         self.mode[env_ids] = SEARCH
@@ -116,6 +151,18 @@ class ModeMachine:
         self.latched[env_ids] = False
         self.entered[env_ids] = True
         self.confirmed[env_ids] = False
+        self.hist[env_ids] = 0.0
+        self.hist_w[env_ids] = 0
+        self.hist_n[env_ids] = 0
+        self.rec_ptr[env_ids] = 0
+        self.recover_wp[env_ids] = 0.0
+        self.recover_exhausted[env_ids] = False
+        self.prev_mode[env_ids] = SEARCH
+        self.nf_dur[env_ids] = 0.0
+        self.clear_dur[env_ids] = 0.0
+        self.recover_entries[env_ids] = 0
+        self.recover_exits[env_ids] = 0
+        self.recover_timeouts[env_ids] = 0
 
     def _set(self, mask, m, t):
         changed = mask & (self.mode != m)
@@ -127,12 +174,77 @@ class ModeMachine:
         c = self.cfg
         return c.research_sigma0_m + c.research_sigma_rate_mps * (float(t) - self.t_last_det).clamp(min=0.0, max=60.0)
 
+    def history_by_age(self):
+        """Pose history ordered by age [N, Hn, 2] (age 0 = newest) and the number of valid entries [N]."""
+        Hn = self.hist.shape[1]
+        slots = torch.remainder(self.hist_w[:, None] - 1 - torch.arange(Hn, device=self.hist.device)[None, :], Hn)
+        return torch.gather(self.hist, 1, slots[..., None].expand(-1, -1, 2)), self.hist_n
+
+    def _return_mode(self, track_active):
+        """Mode after RECOVER / HOLD: the previous mode; OBSERVE for FINAL (spec 21.5 FINAL abort row); SEARCH when a
+        tracking mode's track is no longer active."""
+        pm = self.prev_mode
+        out = torch.where(pm == FINAL, torch.full_like(pm, OBSERVE), pm)
+        out = torch.where(mode_in(pm, (HOLD, RECOVER)), torch.full_like(pm, SEARCH), out)
+        lost = mode_in(out, TRACKING_MODES) & ~track_active
+        return torch.where(lost, torch.full_like(out, SEARCH), out)
+
+    def _recover_update(self, t, dt, p_est, no_feasible, filter_clear, track_active):
+        cfg = self.cfg
+        dev = self.mode.device
+        busy = mode_in(self.mode, (RECOVER, HOLD))
+        # pose history (estimated position; frozen while RECOVER / HOLD so the retrace pointer stays valid)
+        rec = ~busy
+        Hn = self.hist.shape[1]
+        ar = torch.arange(self.N, device=dev)
+        cur = self.hist[ar, self.hist_w]
+        self.hist[ar, self.hist_w] = torch.where(rec[:, None], p_est[:, :2], cur)
+        self.hist_w = torch.where(rec, torch.remainder(self.hist_w + 1, Hn), self.hist_w)
+        self.hist_n = torch.where(rec, (self.hist_n + 1).clamp(max=Hn), self.hist_n)
+        nf = no_feasible if no_feasible is not None else torch.zeros_like(busy)
+        fc = filter_clear if filter_clear is not None else torch.zeros_like(busy)
+        self.nf_dur = torch.where(nf & ~busy, self.nf_dur + dt, torch.zeros_like(self.nf_dur))
+        self.clear_dur = torch.where(fc & busy, self.clear_dur + dt, torch.zeros_like(self.clear_dur))
+        # exit (RECOVER or HOLD): a feasible non-brake candidate for recover_clear_s in a row
+        leave = busy & (self.clear_dur >= cfg.recover_clear_s - TIME_EPS)
+        self.recover_exits = self.recover_exits + (leave & (self.mode == RECOVER)).long()
+        ret = self._return_mode(track_active)
+        for m in range(NUM_MODES):
+            self._set(leave & (ret == m), m, t)
+        self.clear_dur = torch.where(leave, torch.zeros_like(self.clear_dur), self.clear_dur)
+        # RECOVER bound -> HOLD
+        timeout = (self.mode == RECOVER) & ((t - self.mode_since) >= cfg.recover_max_s - TIME_EPS)
+        self.recover_timeouts = self.recover_timeouts + timeout.long()
+        self._set(timeout, HOLD, t)
+        # entry: NO_FEASIBLE for recover_after_s in a row, from any mode but RECOVER / HOLD
+        enter = (self.nf_dur >= cfg.recover_after_s - TIME_EPS) & ~mode_in(self.mode, (RECOVER, HOLD)) & ~leave
+        self.prev_mode = torch.where(enter, self.mode, self.prev_mode)
+        self.recover_entries = self.recover_entries + enter.long()
+        self._set(enter, RECOVER, t)
+        self.nf_dur = torch.where(enter, torch.zeros_like(self.nf_dur), self.nf_dur)
+        self.rec_ptr = torch.where(enter, torch.zeros_like(self.rec_ptr), self.rec_ptr)
+        # retrace waypoint: the newest history entry, not newer than the current pointer, at least recover_reach_m away
+        H_age, n = self.history_by_age()
+        d_all = (H_age - p_est[:, None, :2]).norm(dim=-1)                                       # [N, Hn]
+        age = torch.arange(Hn, device=dev)[None, :]
+        ok = (age >= self.rec_ptr[:, None]) & (age < n[:, None]) & (d_all >= cfg.recover_reach_m)
+        has = ok.any(-1)
+        first = torch.where(has, ok.float().argmax(-1), (n - 1).clamp(min=0))
+        inrec = self.mode == RECOVER
+        self.rec_ptr = torch.where(inrec, torch.maximum(first, self.rec_ptr), self.rec_ptr)
+        wp = H_age[ar, self.rec_ptr.clamp(max=Hn - 1)]
+        self.recover_exhausted = inrec & ~has
+        self.recover_wp = torch.where((inrec & has)[:, None], wp, p_est[:, :2])
+
     def update(self, t: float, *, det_now, clipped, track_active, track_p, track_v, p_est, belief=None,
-               no_feasible=None):
+               no_feasible=None, filter_clear=None):
         """One step of the table. det_now [N]: a detection with confidence >= conf_min this frame (the caller applies
-        the threshold); clipped [N]: that detection's box touches the image edge; track_* from the KF; p_est [N, 3]."""
+        the threshold); clipped [N]: that detection's box touches the image edge; track_* from the KF; p_est [N, 3];
+        no_feasible / filter_clear [N]: F's NO_FEASIBLE and 'feasible non-brake candidate' of the previous command."""
         cfg = self.cfg
         t = float(t)
+        dt = 0.0 if self._t_prev is None else max(0.0, t - self._t_prev)
+        self._t_prev = t
         self.entered = torch.zeros_like(self.entered)
         self.det_hist = torch.cat([self.det_hist[:, 1:], det_now[:, None]], 1)
         self.t_last_det = torch.where(det_now, torch.full_like(self.t_last_det, t), self.t_last_det)
@@ -167,6 +279,8 @@ class ModeMachine:
         if belief is not None and cfg.reseed_on_research_exit:
             belief.reseed(expired, self.last_est_xy, self._sigma(t))
         self._set(expired, SEARCH, t)
+        if cfg.recover_enable:
+            self._recover_update(t, dt, p_est, no_feasible, filter_clear, track_active)
         self.latched = self.latched & (self.mode == FINAL)
         return {"confirmed": confirmed, "since_det": since_det}
 
@@ -276,8 +390,11 @@ class LocalMotionA:
         seg = p[:, None, None, :2] + offs[None, :, None, :] * frac[None, None, :, None]           # [N, Pc, 8, 2]
         segz = torch.cat([seg, p[:, None, None, 2:3].expand(N, Pc, 8, 1)], -1)
         # the same inflated "occupied or unknown" grid the R4/R5 filter uses (review: planner and filter must agree)
-        blkw = self._blocked(t, p, lmap, blk)
-        reach = ~lmap.window_lookup(blkw, segz.reshape(N, -1, 3)).reshape(N, Pc, 8).any(-1)
+        if cfg.reach_check:
+            blkw = self._blocked(t, p, lmap, blk)
+            reach = ~lmap.window_lookup(blkw, segz.reshape(N, -1, 3)).reshape(N, Pc, 8).any(-1)
+        else:                               # X2-F requester: no own map check (review r2 N-P2-7)
+            reach = torch.ones(N, Pc, dtype=torch.bool, device=dev)
         reach[:, 0] = True
         rel = cxy[None, None] - pos[:, :, None, :]                                                 # [N, Pc, Cn, 2]
         dist = rel.norm(dim=-1)
@@ -354,6 +471,8 @@ class LocalMotionA:
         N, dev = self.N, p.device
         Hn = self.heads.shape[0]
         pi = self.prev_choice // Hn
+        if not self.cfg.reach_check:
+            return torch.ones(N, dtype=torch.bool, device=dev)
         frac = torch.linspace(0.15, 1.0, 8, device=dev)
         off = self.offs[pi]                                                                        # [N, 2]
         seg = p[:, None, :2] + off[:, None, :] * frac[None, :, None]                               # [N, 8, 2]
@@ -361,7 +480,8 @@ class LocalMotionA:
         blkw = self._blocked(t, p, lmap, blk)
         return ~lmap.window_lookup(blkw, segz).any(-1) | (pi == 0)
 
-    def subgoal(self, t, mode, p, yaw, belief, lmap, hfov, occluder=None, track_p=None, blk=None, entered=None):
+    def subgoal(self, t, mode, p, yaw, belief, lmap, hfov, occluder=None, track_p=None, blk=None, entered=None,
+                recover_wp=None):
         """Sub-goal for every env (spec 21.6 'mode-specific sub-goals'): SEARCH / RE_SEARCH = the chosen viewpoint
         (position, heading) with its search velocity; CONFIRM = hold, face the track; OBSERVE = the standoff point;
         FINAL = the stop point at d*. The viewpoint choice is recomputed for all envs every search_every_steps calls
@@ -397,12 +517,22 @@ class LocalMotionA:
             xy = torch.where((mode == OBSERVE)[:, None], track_p[:, :2] - u * cfg.observe_d_m, xy)
             xy = torch.where((mode == FINAL)[:, None], track_p[:, :2] - u * cfg.final_r_end_m, xy)
             head = torch.where(mode_in(mode, TRACKING_MODES), brg, head)
+        if recover_wp is not None:          # RECOVER: the retrace waypoint, heading = motion direction; HOLD: stay
+            rec = mode == RECOVER
+            rel_w = recover_wp - p[:, :2]
+            far = rel_w.norm(dim=-1) > 1e-3
+            xy = torch.where(rec[:, None], recover_wp, xy)
+            head = torch.where(rec & far, torch.atan2(rel_w[:, 1], rel_w[:, 0]), torch.where(rec, yaw, head))
+            hold = mode == HOLD
+            xy = torch.where(hold[:, None], p[:, :2], xy)
+            head = torch.where(hold, yaw, head)
         v_s = torch.where(srch[:, None], v_s, torch.zeros_like(v_s))
         return SubGoal(xy=xy, heading=head, v_search=v_s)
 
     # ---- command ---------------------------------------------------------------------------------------------------
-    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False):
-        """E_A command (O-frame velocity [N, 3], yaw rate [N]) from the mode, the track and the sub-goal."""
+    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False, clearance=None):
+        """E_A command (O-frame velocity [N, 3], yaw rate [N]) from the mode, the track and the sub-goal. clearance [N]:
+        map distance to the nearest occupied voxel (OBSERVE speed limit, when observe_clear_limit)."""
         cfg = self.cfg
         N, dev = self.N, p.device
         v_des = torch.zeros(N, 3, device=dev)
@@ -419,6 +549,9 @@ class LocalMotionA:
         u = rel[:, :2] / d.clamp(min=1e-6)[:, None]
         obs = mode == OBSERVE
         vo = (cfg.observe_gain * (d - cfg.observe_d_m)).clamp(-cfg.observe_vmax, cfg.observe_vmax)
+        if cfg.observe_clear_limit and clearance is not None:
+            cap = (cfg.observe_clear_k * (clearance - cfg.observe_clear_margin_m)).clamp(min=0.0, max=cfg.observe_vmax)
+            vo = torch.maximum(torch.minimum(vo, cap), -cap)
         v_des[:, :2] = torch.where(obs[:, None], u * vo[:, None], v_des[:, :2])
         fin = mode == FINAL
         d_eff = d - self.v_close_prev * cfg.latency_s
@@ -427,6 +560,12 @@ class LocalMotionA:
         vc = torch.where(d_eff <= cfg.final_r_end_m, torch.zeros_like(vc), vc)
         v_des[:, :2] = torch.where(fin[:, None], track_v[:, :2] + u * vc[:, None], v_des[:, :2])
         self.v_close_prev = torch.where(fin, vc, torch.zeros_like(vc))
+        rec = mode == RECOVER               # retrace toward the sub-goal waypoint at <= recover_v_mps, facing the motion
+        rel_w = sg.xy - p[:, :2]
+        dw = rel_w.norm(dim=-1)
+        vr = torch.minimum(torch.full_like(dw, cfg.recover_v_mps), cfg.recover_gain * dw)
+        v_des[:, :2] = torch.where(rec[:, None], rel_w / dw.clamp(min=1e-6)[:, None] * vr[:, None], v_des[:, :2])
+        yaw_target = torch.where(rec, sg.heading, yaw_target)
         dy = torch.atan2(torch.sin(yaw_target - yaw), torch.cos(yaw_target - yaw))
         yaw_rate = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
         return v_des, yaw_rate

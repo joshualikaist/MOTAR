@@ -28452,3 +28452,45 @@ the authorized remote push.
 - **Next:** attempt 2 of the same script on the commit holding this entry: suite in a new clean clone, compared with
   ab79944's list, then the sealed run if the condition holds.
 
+## 2026-11-30 — Filter v2 (R6) ends the NO_FEASIBLE deadlock; RECOVER/HOLD in D; X2-F preregistration drafted (not committed)
+
+- **Code** (worker agent, Claude Opus 5.5; parent reviewed): `safety_filter.py` levels `R6` and `R6_ORACLE`, reasons
+  ESCAPE (5) and RECOVER (6), existing levels unchanged; `planner_a.py` RECOVER/HOLD in the ModeMachine (10 s pose
+  history; entry after 0.5 s NO_FEASIBLE, exit after 1 s feasible, timeout 5 s -> HOLD) and switches `reach_check`,
+  `observe_clear_limit` (both new behaviours off by default); `pipeline.py` F -> D feedback, occupied hold
+  (`occ_hold_s` 10 s), exact horizontal voxel-box clearance; `bench.py` extra records; `tests/test_vnext_filter_v2.py`
+  (19 tests); `tools/vnext_filter_v2_bench.py`. vNext tests 83 OK (filter_v2, pipeline, modules, outcome, gateway, index).
+- **R6:** HARD = occupied/stale-occupied within 0.22 m (never entered); SOFT = occupied within 0.30 m, or
+  unknown/stale-free within 0.30 m outside the free sphere; candidates = R4's + a ring of 16 directions x {0.15, 0.30}
+  m/s; inside SOFT an escape (strictly non-decreasing clearance on the commanded straight path over 0.5 s from the
+  latency-predicted position, HARD checked on the dynamic rollout) replaces braking; escapes capped at 0.3 m/s.
+  Parent accepts the worker's extension `escape_in_hard` (default on): the voxel box can sit up to one voxel in front of
+  the surface, and the literal rule then deadlocks (test). Found and fixed in closed loop: map erosion of a bar inside
+  the camera minimum range (bar pixels invalid, side rays carve it free within ~1 s; with the 0.60 m sphere R6 then hit
+  it) -> occupied hold; three escape-rule loopholes.
+- **Bench comparison (development, not a gate; seeds 1-3 x 8 envs = 24 paired episodes, 60 s, planner A; host faults
+  0 -> 0; timing not comparable, shared cores; records `~/motar_tmp/vnext_20261130/filter_v2/`,
+  `compare_summary_final.json` sha256 `065a1c91a7ea…`):**
+
+  | Arm | Success | Timeout | FINAL entered | Deadlock episodes (>= 50 NO_FEASIBLE steps) | Intervention share |
+  |---|---|---|---|---|---|
+  | R4 (stage 1) | 1 | 23 | 0.17 | 0.42 | 0.318 |
+  | R6, sphere 0.60, D unchanged | 9 | 15 | 0.42 | 0.00 | 0.111 |
+  | R6, sphere 0.60 + RECOVER | 8 | 16 | 0.42 | 0.00 | 0.120 |
+  | R6, sphere 0.60 + OBSERVE clearance limit | 4 | 20 | 0.17 | 0.00 | 0.057 |
+  | R6, sphere 0.20 + RECOVER + limit | 2 | 22 | 0.17 | 0.00 | 0.083 |
+  | R6_ORACLE, D unchanged | 10 | 14 | 0.50 | 0.00 | 0.036 |
+
+  No crash or contact in any arm (planner A protects itself; these layouts do not stress the filters). Refuted: "RECOVER
+  fixes the deadlock" for R4 (every R4 RECOVER timed out to HOLD, R4 also blocks the retrace); R6's escape alone fixes
+  it. The OBSERVE clearance limit (parent's proposal) halves FINAL entry because it reacts to bars beside the vehicle ->
+  off by default; a directional form would be needed. Free sphere 0.20 vs 0.60 makes no difference with planner A (it
+  moves only into seen space); a lateral requester is needed to separate them (X2-F).
+- **X2-F preregistration draft:** kept OUT of the repository on purpose
+  (`~/motar_tmp/vnext_20261130/filter_v2/prereg_vnext_x2f_v1_DRAFT_not_committed.md`): a committed `docs/plans/prereg_*`
+  file is frozen, and the draft still has open prerequisites (C-H command frame with arc rollouts, end-at-FINAL option,
+  deadlock run-length record, T-GT2 on F's inputs, latency oracle, sealed runner and analysis, D-layer settings confirmed
+  on validation seeds). Arms OFF, S0, S0b, R1-R5, R6 (0.20), ORACLE-I; requesters Q1-Q4 + QS; sealed seeds 62001-62008
+  x 32 envs; compute ~6-8 h on three 4-core sets.
+- **Next:** X2-F prerequisites, then commit the preregistration and review it.
+

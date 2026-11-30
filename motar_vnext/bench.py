@@ -91,6 +91,7 @@ class BenchConfig:
     planner_cfg: PA.PlannerConfig = PA.PlannerConfig()
     belief_cfg: B.BeliefConfig = B.BeliefConfig()
     compute_critic: bool = False              # GT critic state each step (only needed for tests / training)
+    reach_free_sphere_r_m: float | None = None  # planner A reach-grid free sphere; None = filter_cfg.free_sphere_r_m
     seed: int = 0
 
 
@@ -119,7 +120,8 @@ def gt_target_visible(cam_full, cam_origin, R_O_C, target_p, los_fn):
 def pipeline_config(cfg: BenchConfig, fcfg: SF.FilterConfig) -> PL.PipelineConfig:
     return PL.PipelineConfig(map_cfg=cfg.map_cfg, belief_cfg=cfg.belief_cfg, planner_cfg=cfg.planner_cfg,
                              filter_cfg=fcfg, w_ref_m=cfg.detector_cfg.w_ref_m, dt=cfg.dt, free_max_m=cfg.free_max_m,
-                             self_free_r_m=cfg.vehicle_r_m, arena_half_m=cfg.arena_half_m, alt_ref_m=cfg.alt_m)
+                             self_free_r_m=cfg.vehicle_r_m, arena_half_m=cfg.arena_half_m, alt_ref_m=cfg.alt_m,
+                             reach_free_sphere_r_m=cfg.reach_free_sphere_r_m)
 
 
 
@@ -227,6 +229,20 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     no_feasible = torch.zeros(N, dtype=torch.long, device=dev)
     false_free = torch.zeros(N, dtype=torch.long, device=dev)
     latched_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    # filter v2 / RECOVER records (2026-11-30): F reason histogram, D override steps, intervention share (all steps and
+    # before the first FINAL entry), alive steps
+    n_reasons = len(SF.REASON_NAMES)
+    reason_counts = torch.zeros(N, n_reasons, dtype=torch.long, device=dev)
+    recover_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    hold_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    interv_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    alive_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    pre_final_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    pre_final_interv = torch.zeros(N, dtype=torch.long, device=dev)
+    ever_final = torch.zeros(N, dtype=torch.bool, device=dev)
+    t_first_final = torch.full((N,), float("nan"), device=dev)
+    inside_hard_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    inside_soft_steps = torch.zeros(N, dtype=torch.long, device=dev)
     critic = None
     steps_total = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
     wall0 = time.time()
@@ -299,13 +315,30 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             dy = torch.atan2(torch.sin(tgt_yaw - yaw), torch.cos(tgt_yaw - yaw))
             yaw_rate_des = (2.0 * dy).clamp(-cfg.planner_cfg.yaw_rate_max, cfg.planner_cfg.yaw_rate_max)
         # ---- non-learned D/F layer: STOP-HOLD latch, caps, filter, ALT_HOLD ----------------------------------------
-        oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p} if fcfg.level == "ORACLE" else None
+        oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p} \
+            if fcfg.level in ("ORACLE", "R6_ORACLE") else None
         u_pol = torch.cat([v_des, yaw_rate_des[:, None]], -1)
         v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=planner_like, oracle=oracle)
         latched_steps += (pipe.modes.latched & alive).long()
         interv_sum += finfo["intervention_mps"] * alive
         interv_n += alive.float()
         no_feasible += ((finfo["reason"] == SF.REASON_NO_FEASIBLE) & alive).long()
+        reason_counts += torch.nn.functional.one_hot(finfo["reason"], n_reasons) * alive[:, None].long()
+        pl_mask_b = torch.full_like(alive, planner_like)
+        d_ovr = finfo["d_override"] & pl_mask_b
+        recover_steps += ((mode == PA.RECOVER) & alive & pl_mask_b).long()
+        hold_steps += ((mode == PA.HOLD) & alive & pl_mask_b).long()
+        interv_now = (finfo["reason"] != SF.REASON_NONE) | d_ovr
+        interv_steps += (interv_now & alive).long()
+        alive_steps += alive.long()
+        ever_final = ever_final | ((mode == PA.FINAL) & pl_mask_b & alive)
+        t_first_final = torch.where(ever_final & torch.isnan(t_first_final), torch.full_like(t_first_final, t), t_first_final)
+        pre = alive & ~ever_final
+        pre_final_steps += pre.long()
+        pre_final_interv += (pre & interv_now).long()
+        if "r6" in finfo:
+            inside_hard_steps += (finfo["r6"]["inside_hard"] & alive).long()
+            inside_soft_steps += (finfo["r6"]["inside_soft"] & alive).long()
         if cfg.compute_critic:
             inside = OB.discs_inside_fn(scene.bar_xy, scene.bar_r, scene.bar_h, p[:, 2])
             clr0 = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
@@ -396,6 +429,12 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "filter_level": fcfg.level, "num_envs": N, "seed": cfg.seed, "behaviour": cfg.behaviour,
         "return": ep_return.cpu(), "terms": {k: v.cpu() for k, v in term_sums.items()}, "range_scale": rscale.cpu(),
         "latched_steps": latched_steps.cpu(), "critic_last": None if critic is None else critic.cpu(),
+        "reason_counts": reason_counts.cpu(), "recover_steps": recover_steps.cpu(), "hold_steps": hold_steps.cpu(),
+        "interv_steps": interv_steps.cpu(), "alive_steps": alive_steps.cpu(), "pre_final_steps": pre_final_steps.cpu(),
+        "pre_final_interv_steps": pre_final_interv.cpu(), "t_first_final": t_first_final.cpu(),
+        "recover_entries": pipe.modes.recover_entries.cpu(), "recover_exits": pipe.modes.recover_exits.cpu(),
+        "recover_timeouts": pipe.modes.recover_timeouts.cpu(), "inside_hard_steps": inside_hard_steps.cpu(),
+        "inside_soft_steps": inside_soft_steps.cpu(), "dt": cfg.dt,
     }
 
 
@@ -417,4 +456,37 @@ def summarise(res: dict) -> dict:
         "steps": res["steps"], "wall_s": res["wall_s"], "behaviour": res.get("behaviour"),
         "return_mean": float(res["return"].mean()) if "return" in res else None,
         "terms_mean": {k: float(v.mean()) for k, v in res.get("terms", {}).items()},
+        **_summarise_v2(res),
+    }
+
+
+def _summarise_v2(res: dict) -> dict:
+    """Filter v2 / RECOVER summary (2026-11-30). Intervention share = steps with an F reason other than NONE or a D
+    override (RECOVER / HOLD) / alive steps (review r2 N-P2-13), per episode, then averaged over episodes."""
+    if "reason_counts" not in res:
+        return {}
+    dt = res.get("dt", 0.1)
+    alive = res["alive_steps"].float().clamp(min=1)
+    pre = res["pre_final_steps"].float()
+    share = res["interv_steps"].float() / alive
+    pre_share = torch.where(pre > 0, res["pre_final_interv_steps"].float() / pre.clamp(min=1), torch.zeros_like(pre))
+    mc = res["min_clear"]
+    q = torch.tensor([0.0, 0.1, 0.25, 0.5, 0.75, 1.0])
+    return {
+        "reason_steps_total": {SF.REASON_NAMES[i]: int(res["reason_counts"][:, i].sum())
+                               for i in range(res["reason_counts"].shape[1])},
+        "no_feasible_episode_share": float((res["no_feasible_steps"] > 0).float().mean()),
+        "escape_steps_mean": float(res["reason_counts"][:, SF.REASON_ESCAPE].float().mean()),
+        "recover_time_s_mean": float(res["recover_steps"].float().mean() * dt),
+        "hold_time_s_mean": float(res["hold_steps"].float().mean() * dt),
+        "recover_entries_total": int(res["recover_entries"].sum()),
+        "recover_exits_total": int(res["recover_exits"].sum()),
+        "recover_timeouts_total": int(res["recover_timeouts"].sum()),
+        "intervention_share_mean": float(share.mean()),
+        "intervention_share_pre_final_mean": float(pre_share[pre > 0].mean()) if bool((pre > 0).any()) else None,
+        "inside_hard_steps_total": int(res["inside_hard_steps"].sum()),
+        "inside_soft_steps_total": int(res["inside_soft_steps"].sum()),
+        "min_clear_quantiles": {"q%d" % int(round(float(x) * 100)): float(torch.quantile(mc, float(x))) for x in q},
+        "min_clear_per_env": [round(float(x), 4) for x in mc],
+        "final_entered_share": float((~torch.isnan(res["t_first_final"])).float().mean()),
     }

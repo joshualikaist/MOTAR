@@ -18,7 +18,10 @@ observation) -> D (ModeMachine) -> sub-goal (LocalMotionA) -> actor observation.
 
 Interpretations (spec 21.5 RE_SEARCH; documented in the stage-1 report): the belief is re-seeded about the last track
 estimate on entering RE_SEARCH and again on RE_SEARCH -> SEARCH, both with sigma = 1 m + 0.5 m/s x time since the last
-detection. HOLD / RECOVER are not implemented in v1.
+detection. RECOVER / HOLD (2026-11-30, planner_cfg.recover_enable, default off): D enters RECOVER after F's NO_FEASIBLE
+for 0.5 s (planner_a.ModeMachine); F's NO_FEASIBLE and 'feasible non-brake candidate' of the previous command are fed
+back to D each step. Filter v2 (level R6) reads the map classes of this step directly (safety_filter.band_slabs /
+slab_distance); the OBSERVE speed limit (planner_cfg.observe_clear_limit) uses the same distance code at the vehicle.
 
 local_map.py is left byte-unchanged here (X1 preregistration draft binds it): the cached-class queries and the separable
 (shift-OR) dilation live in this module (`blocked_grid`, `query_classes`), with exact-equivalence tests against
@@ -143,6 +146,8 @@ class PipelineConfig:
     alt_gain: float = 1.5
     v_xy_cap_mps: float = 1.5            # our command caps (spec 21.8)
     start_exclude_r_m: float = 1.0       # belief prior excludes the start cell(s)
+    reach_free_sphere_r_m: float | None = None   # E_A reach grid (and R4/R5 grid) free sphere; None = filter_cfg's
+    clear_cap_m: float = 1.5             # OBSERVE clearance search radius (k (1.5 - 0.3) >= observe_vmax for k = 1)
 
 
 @dataclass
@@ -190,13 +195,17 @@ class VNextPipeline:
         self.modes = PA.ModeMachine(self.N, cfg.planner_cfg, device=dev)
         self.motion = PA.LocalMotionA(self.N, cfg.planner_cfg, device=dev)
         fc = cfg.filter_cfg
+        self.reach_fs = fc.free_sphere_r_m if cfg.reach_free_sphere_r_m is None else float(cfg.reach_free_sphere_r_m)
         self.motion.reach_inflate_m = fc.vehicle_r_m + fc.margin_m
-        self.motion.reach_free_sphere_m = fc.free_sphere_r_m
+        self.motion.reach_free_sphere_m = self.reach_fs
         self.motion.reach_inflate_z_m = fc.inflate_z_m
         self.prev_cmd_H = torch.zeros(self.N, 4, device=dev)
         self.r_hat = torch.zeros(self.N, device=dev)
         self.clipped = torch.zeros(self.N, dtype=torch.bool, device=dev)
         self.no_feasible = torch.zeros(self.N, dtype=torch.bool, device=dev)
+        self.filter_clear = torch.ones(self.N, dtype=torch.bool, device=dev)
+        # R6 occupied hold: time each buffer cell was last classified OCCUPIED (ring layout, follows the map's buffer)
+        self.occ_last_t = torch.full(self.lmap.n_obs.shape, -1e9, device=dev)
 
     def reset(self, env_ids, p_est: torch.Tensor):
         """Fresh map (epoch + 1), uniform belief without the start cells, empty track and occluders, SEARCH."""
@@ -210,6 +219,28 @@ class VNextPipeline:
         self.r_hat[env_ids] = 0.0
         self.clipped[env_ids] = False
         self.no_feasible[env_ids] = False
+        self.filter_clear[env_ids] = True
+        self.occ_last_t[env_ids] = -1e9
+
+    def filter_classes(self, t: float, cls: torch.Tensor) -> torch.Tensor:
+        """Map classes as R6 reads them (ring layout): OCCUPIED also for a cell that was OCCUPIED within occ_hold_s and
+        has since been carved to FREE / UNKNOWN / STALE_FREE (close-range erosion below the camera's MinZ; see
+        safety_filter docstring). Cells cleared by the ring buffer (n_obs == 0) forget their hold. Deployable."""
+        hold = self.cfg.filter_cfg.occ_hold_s
+        self.occ_last_t = torch.where(self.lmap.n_obs == 0, torch.full_like(self.occ_last_t, -1e9), self.occ_last_t)
+        self.occ_last_t = torch.where(cls == LM.OCCUPIED, torch.full_like(self.occ_last_t, float(t)), self.occ_last_t)
+        if hold <= 0:
+            return cls
+        held = (float(t) - self.occ_last_t <= hold) & (cls != LM.OCCUPIED) & (cls != LM.STALE_OCCUPIED)
+        return torch.where(held, torch.full_like(cls, LM.OCCUPIED), cls)
+
+    def map_clearance(self, cls: torch.Tensor, p_est: torch.Tensor) -> torch.Tensor:
+        """[N] horizontal distance from the estimated position to the nearest occupied / stale-occupied voxel box in the
+        vertical band inflate_z_m (deployable; capped at clear_cap_m)."""
+        fc = self.cfg.filter_cfg
+        occ, _ = SF.band_slabs(self.lmap, cls, p_est[:, 2], fc.inflate_z_m)
+        (d,) = SF.slab_distance([occ], self.lmap.origin, self.lmap.cfg.voxel_m, p_est[:, None, :2], self.cfg.clear_cap_m)
+        return d[:, 0]
 
     # ------------------------------------------------------------------------------------------------------------------
     def step(self, frame, build_obs: bool = True) -> PipelineStep:
@@ -261,13 +292,17 @@ class VNextPipeline:
         cls = self.lmap.classes(t)
         fc = cfg.filter_cfg
         blk = blocked_grid(self.lmap, cls, fc.vehicle_r_m + fc.margin_m, True, free_sphere_centre_O=p_est,
-                           free_sphere_r_m=fc.free_sphere_r_m, inflate_z_m=fc.inflate_z_m)
+                           free_sphere_r_m=self.reach_fs, inflate_z_m=fc.inflate_z_m)
+        cls_f = self.filter_classes(t, cls)
+        clear_occ = self.map_clearance(cls_f, p_est) if cfg.planner_cfg.observe_clear_limit else None
         # ---- D and sub-goal ---------------------------------------------------------------------------------------
         self.modes.update(t, det_now=det_valid, clipped=clipped, track_active=self.track.active,
                           track_p=self.track.x[:, :3], track_v=self.track.x[:, 3:], p_est=p_est, belief=self.belief,
-                          no_feasible=self.no_feasible)
+                          no_feasible=self.no_feasible, filter_clear=self.filter_clear)
+        rec_wp = self.modes.recover_wp if cfg.planner_cfg.recover_enable else None
         sg = self.motion.subgoal(t, self.modes.mode, p_est, yaw, self.belief, self.lmap, self.cam.hfov_rad,
-                                 occluder=self.occl, track_p=self.track.x[:, :3], blk=blk, entered=self.modes.entered)
+                                 occluder=self.occl, track_p=self.track.x[:, :3], blk=blk, entered=self.modes.entered,
+                                 recover_wp=rec_wp)
         actor = None
         if build_obs:
             actor = self.build_actor(t, frame, yaw, cls, sg)
@@ -275,7 +310,7 @@ class VNextPipeline:
                             mode=self.modes.mode.clone(), subgoal=sg, cls=cls, blocked=blk, p_est=p_est, v_est=v_est,
                             yaw=yaw, yaw_rate_est=yaw_rate_est, origin_est=origin_est, R_est=R_est, dirs=dirs, rng=rng,
                             valid=valid, dyn=dyn, clipped_now=clipped, r_box_now=r_box_now,
-                            extras={"depth_hw": (H, W)})
+                            extras={"depth_hw": (H, W), "clear_occ_m": clear_occ, "cls_filter": cls_f})
 
     def build_actor(self, t, frame, yaw, cls, sg) -> dict:
         p_est = frame.p_est
@@ -297,7 +332,7 @@ class VNextPipeline:
     def motion_a(self, out: PipelineStep, search_yaw_hold: bool = False):
         """E_A (scripted local motion) for this step: O-frame velocity request [N, 3] and yaw rate [N]."""
         return self.motion.act(self.modes.mode, out.p_est, out.yaw, self.track.x[:, :3], self.track.x[:, 3:],
-                               out.subgoal, search_yaw_hold=search_yaw_hold)
+                               out.subgoal, search_yaw_hold=search_yaw_hold, clearance=out.extras.get("clear_occ_m"))
 
     def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool = True,
                 filter_level: str | None = None, oracle: dict | None = None):
@@ -332,10 +367,13 @@ class VNextPipeline:
                              target_active=self.track.active & trk_mode & torch.full_like(trk_mode, allow_latch),
                              final_approach=fin)
         lvl = fcfg.level
-        if lvl == "ORACLE":
+        if lvl in ("ORACLE", "R6_ORACLE"):
             fx.p = oracle["p_true"]
             fx.oracle_scene = oracle["scene"]
             fx.oracle_latency_s = oracle["latency_s"]
+        elif lvl == "R6":
+            fx.grid_map = self.lmap
+            fx.map_classes = out.extras.get("cls_filter", out.cls)
         elif lvl in ("S0", "S0b"):
             pts_O = out.origin_est[:, None, :] + out.dirs * out.rng[..., None]
             vd = v_des[:, :2]
@@ -369,6 +407,12 @@ class VNextPipeline:
         v_cmd, finfo = SF.apply(fcfg, fx)
         v_cmd[:, 2] = cfg.alt_gain * (cfg.alt_ref_m - out.p_est[:, 2])
         self.no_feasible = finfo["reason"] == SF.REASON_NO_FEASIBLE
+        self.filter_clear = finfo["nonbrake_feasible"]
+        # D override of the requester (RECOVER / HOLD): recorded as reason RECOVER unless F itself changed the command
+        d_override = PA.mode_in(mode, (PA.RECOVER, PA.HOLD))
+        finfo["d_override"] = d_override
+        finfo["reason_with_d"] = torch.where(d_override & (finfo["reason"] == SF.REASON_NONE),
+                                             torch.full_like(finfo["reason"], SF.REASON_RECOVER), finfo["reason"])
         vx, vy = OB._rot_O_to_H(v_cmd[:, 0], v_cmd[:, 1], out.yaw)
         self.prev_cmd_H = torch.stack([vx, vy, v_cmd[:, 2], yaw_rate_des], -1)
         finfo["v_des_filtered_in"] = v_des

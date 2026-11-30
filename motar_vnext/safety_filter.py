@@ -17,20 +17,56 @@ measured (user request 2026-11-30: "can the six limits be fixed in the existing 
   R5   + keep-out sphere around the tracked drone (predicted position + 2 sigma + d_min; shrinks to the final-approach
        radius in FINAL_APPROACH).
   ORACLE  R2-style rollout checked against ground-truth geometry with the true state and the true delay.
-(R6 of the spec, intervention feedback to learning, changes nothing for a non-learned planner and is an output here.)
+  R6   filter v2 (2026-11-30; the bench's NO_FEASIBLE deadlock, WORKLOG "Isaac port stage 1"): the R4 map with two
+       envelopes instead of one inflated grid, and an escape rule.
+       HARD = occupied (+ stale occupied) within hard_r_m (vehicle radius 0.20 + 0.02 m) of a rollout point: never
+       entered. SOFT = occupied within soft_r_m (0.30 m), or unknown / stale free within soft_r_m outside a free sphere of
+       free_sphere_r_m about the vehicle. Distances are exact horizontal distances from the rollout point to the voxel
+       boxes inside the vertical band inflate_z_m (rollouts keep the altitude), not a box dilation, so 0.22 and 0.30 m
+       stay distinct at 0.10 m voxels.
+       A candidate is feasible if its rollout enters neither envelope, or, when the vehicle is already inside SOFT, if
+       it never enters HARD and its clearance to the nearest SOFT-blocking voxel is non-decreasing once the command takes
+       effect (an escape). Interpretations (each found necessary in the first closed-loop test,
+       tests/test_vnext_filter_v2.py ClosedLoopTest): (a) the direction test runs on the commanded straight path from
+       the latency-predicted position p + v t_lat over escape_hold_s (0.5 s), strictly non-decreasing (1e-4 m). On the
+       standard rollout (candidate for one control period, then brake) a candidate that merely cancels the current
+       motion looks non-decreasing, and with a dip tolerance a path past a voxel corner (approach, then recede) is
+       accepted while re-planning every step executes only the approaching part: both crept back toward the bar.
+       (b) HARD is checked on the dynamic rollout of the candidate held for escape_hold_s and on the path. (c) The
+       latency segment is the same for every candidate; it is only checked against HARD.
+       Inside SOFT a brake (zero) selection is replaced by the escape with the largest clearance gain; escape-only
+       candidates are limited to escape_vmax_mps (0.3 m/s, design choice = RECOVER's speed cap). Candidates:
+       R4's rotations / scalings of the request plus a fixed ring of slow escape velocities (escape_dirs x
+       escape_speeds), so an escape exists even for a zero request.
+       Occupied hold (pipeline side, occ_hold_s = 10 s): R6 reads map classes in which a voxel that was OCCUPIED within
+       the last occ_hold_s counts as OCCUPIED even after free carving. Found in the first closed-loop test: once the
+       vehicle is inside the camera's minimum range of a bar, the bar's own pixels are invalid (no hits) while rays
+       passing beside it carve its voxels to UNKNOWN and FREE within about 1 s; with the 0.60 m free sphere R6 then saw
+       no obstacle and drove into the bar (local_map.py is bound by the X1 preregistration and stays unchanged).
+       Extension beyond the parent's text (escape_in_hard, default on): inside HARD the escape rule also applies, with
+       the HARD clearance non-decreasing in place of "never enters HARD" (the voxel box can sit up to one voxel in front
+       of the true surface, so "inside HARD" is reachable without contact and would deadlock otherwise).
+  R6_ORACLE  the same R6 rule on exact ground-truth surface distances (no unknown space), true position and true
+       per-env delay: margin-matched information oracle (review r2 N-P2-9).
+(R6 of the spec ladder, intervention feedback to learning, changes nothing for a non-learned planner and is an output
+here; the level name "R6" above is the filter v2 of 2026-11-30, not that ladder step.)
 Every level returns the intervention magnitude |v_out - v_des| and the reason code (spec 6 ExecutionFeedback).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import importlib.util
 import math
 import pathlib
 
 import torch
 
-LEVELS = ("OFF", "S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE")
+LEVELS = ("OFF", "S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE", "R6", "R6_ORACLE")
+R6_LEVELS = ("R6", "R6_ORACLE")
 REASON_NONE, REASON_SCALED, REASON_REDIRECTED, REASON_BRAKE, REASON_NO_FEASIBLE = 0, 1, 2, 3, 4
+REASON_ESCAPE = 5        # R6: the selected candidate is feasible only by the escape rule (vehicle inside SOFT)
+REASON_RECOVER = 6       # set by the pipeline, not the filter: D's RECOVER / HOLD replaced the requester's command
+REASON_NAMES = ("NONE", "SCALED", "REDIRECTED", "BRAKE", "NO_FEASIBLE", "ESCAPE", "RECOVER")
 
 _SG = None
 
@@ -77,6 +113,19 @@ class FilterConfig:
     final_keepout_m: float = 0.52      # (0.40 contact + 0.05) / 0.862: the target estimate can be 16 % too far (spec 21.2)
     min_range_m: float = 0.315         # OAK-D MinZ (R3)
     invalid_check_range_m: float = 3.0
+    # R6 (filter v2, 2026-11-30). free_sphere_r_m above is R6's SOFT free sphere as well (evaluate 0.20 and 0.60)
+    hard_r_m: float = 0.22             # HARD: vehicle radius 0.20 + 0.02 m (= the ORACLE's blocking radius)
+    soft_r_m: float = 0.30             # SOFT: vehicle_r + margin (the R4 inflation)
+    escape_speeds: tuple = (0.15, 0.30)
+    escape_dirs: int = 16              # fixed O-frame directions, every 22.5 deg
+    escape_hold_s: float = 0.5         # escape rule: the candidate is held this long after the latency, then brake
+    escape_slack_m: float = 0.01       # inside HARD: the held rollout may not go deeper than now minus this
+    escape_gain_min_m: float = 0.01    # a brake selection inside SOFT is replaced only by an escape gaining more than this
+    escape_vmax_mps: float = 0.30      # escape-only candidates (inside SOFT) are limited to this speed (= RECOVER's cap)
+    escape_in_hard: bool = True        # escape rule also inside HARD (HARD clearance non-decreasing); see module docstring
+    r6_target_keepout: bool = False    # R5's target keep-out inside R6 (off: R6 has R4's component set)
+    occ_hold_s: float = 10.0           # R6 (pipeline): a voxel OCCUPIED within this time stays an obstacle for F even if
+                                       # later free-carved (0 = off); see pipeline.VNextPipeline.filter_classes
 
 
 def candidate_set(v_des_xy: torch.Tensor, cfg: FilterConfig) -> torch.Tensor:
@@ -161,8 +210,148 @@ class FilterInputs:
     target_sigma: torch.Tensor | None = None         # [N]
     target_active: torch.Tensor | None = None        # [N] bool
     final_approach: torch.Tensor | None = None       # [N] bool
-    oracle_scene: object | None = None               # BarScene (ORACLE only)
-    oracle_latency_s: torch.Tensor | None = None     # [N] true delay (ORACLE only)
+    oracle_scene: object | None = None               # BarScene (ORACLE, R6_ORACLE only)
+    oracle_latency_s: torch.Tensor | None = None     # [N] true delay (ORACLE, R6_ORACLE only)
+    map_classes: torch.Tensor | None = None          # (R6) LocalMap.classes() of grid_map, ring layout [N, X, Y, Z]
+
+
+# ---- R6 (filter v2) geometry ------------------------------------------------------------------------------------------
+def band_slabs(lmap, cls_ring: torch.Tensor, z_O: torch.Tensor, band_m: float):
+    """Horizontal slabs [N, X, Y] (window order) of the map classes in the vertical band about z_O [N]: a column counts
+    if any voxel whose box lies vertically closer than band_m to z_O has the class. Returns (occupied-or-stale-occupied,
+    unknown-or-stale-free)."""
+    from motar_vnext import local_map as LM
+    c = lmap.window_order(cls_ring)
+    v = lmap.cfg.voxel_m
+    Z = c.shape[3]
+    zc = lmap.cfg.z0_m + (torch.arange(Z, device=c.device, dtype=z_O.dtype) + 0.5) * v
+    gap = ((zc[None, :] - z_O[:, None]).abs() - 0.5 * v).clamp(min=0.0)                    # [N, Z]
+    band = (gap < band_m - 1e-6)[:, None, None, :]
+    occ = (((c == LM.OCCUPIED) | (c == LM.STALE_OCCUPIED)) & band).any(-1)
+    unk = (((c == LM.UNKNOWN) | (c == LM.STALE_FREE)) & band).any(-1)
+    return occ, unk
+
+
+def slab_distance(slabs, origin: torch.Tensor, voxel_m: float, pts_xy: torch.Tensor, cap_m: float, outside=None,
+                  chunk: int = 2048):
+    """Exact horizontal distance from points pts_xy [N, P, 2] to the nearest True cell (as an axis-aligned box) of each
+    window-order slab [N, X, Y] in `slabs`; window corner at world voxel index origin [N, 2] (LocalMap.origin). Cells
+    outside the window count as outside[i] (unknown -> True). Distances are capped at cap_m (no True cell closer).
+    Exact difference norms, no cdist (TF32 pitfall). Returns a list of [N, P] tensors."""
+    N, X, Y = slabs[0].shape
+    dev = pts_xy.device
+    outside = [False] * len(slabs) if outside is None else list(outside)
+    R = int(math.ceil(cap_m / voxel_m - 1e-9))
+    r = torch.arange(-R, R + 1, device=dev)
+    ox, oy = torch.meshgrid(r, r, indexing="ij")
+    ox, oy = ox.reshape(-1), oy.reshape(-1)
+    gmin = torch.sqrt(((ox.abs() - 1).clamp(min=0) ** 2 + (oy.abs() - 1).clamp(min=0) ** 2).float()) * voxel_m
+    keep = gmin < cap_m
+    ox, oy = ox[keep], oy[keep]                                                               # [K]
+    P = pts_xy.shape[1]
+    flats = [s.reshape(N, -1) for s in slabs]
+    outs = [torch.full((N, P), float(cap_m), device=dev, dtype=pts_xy.dtype) for _ in slabs]
+    for c0 in range(0, P, chunk):
+        sl = slice(c0, min(P, c0 + chunk))
+        px, py = pts_xy[:, sl, 0], pts_xy[:, sl, 1]                                          # [N, p]
+        ix = torch.floor(px / voxel_m).long()
+        iy = torch.floor(py / voxel_m).long()
+        cx = ix[..., None] + ox                                                               # [N, p, K]
+        cy = iy[..., None] + oy
+        wx = cx - origin[:, 0, None, None]
+        wy = cy - origin[:, 1, None, None]
+        inwin = (wx >= 0) & (wx < X) & (wy >= 0) & (wy < Y)
+        lin = (wx.clamp(0, X - 1) * Y + wy.clamp(0, Y - 1)).reshape(N, -1)
+        gx = ((px[..., None] - (cx.to(px.dtype) + 0.5) * voxel_m).abs() - 0.5 * voxel_m).clamp(min=0.0)
+        gy = ((py[..., None] - (cy.to(py.dtype) + 0.5) * voxel_m).abs() - 0.5 * voxel_m).clamp(min=0.0)
+        d = torch.sqrt(gx * gx + gy * gy)
+        for k, fl in enumerate(flats):
+            val = fl.gather(1, lin).reshape(d.shape)
+            val = torch.where(inwin, val, torch.full_like(val, bool(outside[k])))
+            dk = torch.where(val, d, torch.full_like(d, float(cap_m))).amin(-1)
+            outs[k][:, sl] = dk.clamp(max=cap_m)
+    return outs
+
+
+def escape_candidates(N: int, cfg: FilterConfig, device=None) -> torch.Tensor:
+    """[N, E, 2] fixed O-frame escape velocities: escape_dirs directions x escape_speeds."""
+    ang = torch.arange(cfg.escape_dirs, device=device).float() * (2 * math.pi / cfg.escape_dirs)
+    sp = torch.tensor(cfg.escape_speeds, device=device).float()
+    e = torch.stack([torch.cos(ang), torch.sin(ang)], -1)[None, :, :] * sp[:, None, None]      # [S, D, 2]
+    return e.reshape(1, -1, 2).expand(N, -1, -1)
+
+
+def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0: torch.Tensor, d_occ0: torch.Tensor,
+              pts_n: torch.Tensor, d_occ_n: torch.Tensor, d_unk_n: torch.Tensor, d_occ_e: torch.Tensor,
+              p_lat: torch.Tensor, d_occ_lat: torch.Tensor, d_unk_lat: torch.Tensor,
+              pts_k: torch.Tensor, d_occ_k: torch.Tensor, d_unk_k: torch.Tensor, extra_block: torch.Tensor | None = None):
+    """The R6 candidate rule and selection (distances capped at soft_r_m).
+    cand [N, C, 2] (index 0 = the request, last = brake); p0 [N, 3]; d_occ0 [N]: vehicle to the nearest occupied voxel.
+    Normal rule: the standard rollout pts_n [N, C, M, 3] (latency, candidate for one control period, brake) with
+    d_occ_n / d_unk_n [N, C, M] enters neither HARD nor SOFT.
+    Escape rule (vehicle inside SOFT): the commanded straight path pts_k [N, C, K, 3] from the latency-predicted position
+    p_lat [N, 3] (d_*_lat [N]) has a non-decreasing SOFT clearance (d_*_k [N, C, K]); the dynamic rollout of the
+    candidate held for escape_hold_s (d_occ_e [N, C, M]) never enters HARD; speed <= escape_vmax_mps. Inside HARD
+    (escape_in_hard) the HARD clearance along the path must be non-decreasing as well and the held rollout may not go
+    deeper than now - escape_slack_m. Returns (idx [N], reason [N], details dict)."""
+    N, C, M = d_occ_n.shape
+    dev = cand.device
+    cap = float(cfg.soft_r_m)
+
+    def soft_clear(pts, d_occ, d_unk):
+        rel = (pts[..., :2] - p0[:, None, None, :2]).norm(dim=-1)
+        return torch.minimum(d_occ, torch.where(rel <= cfg.free_sphere_r_m, torch.full_like(d_unk, cap), d_unk))
+
+    c_soft0 = d_occ0                                     # the vehicle centre lies inside its own free sphere
+    inside_hard = d_occ0 < cfg.hard_r_m
+    inside_soft = c_soft0 < cfg.soft_r_m
+    # normal rule
+    c_n = soft_clear(pts_n, d_occ_n, d_unk_n)
+    normal_ok = ~((d_occ_n < cfg.hard_r_m) | (c_n < cfg.soft_r_m)).any(-1)
+    # escape rule
+    K = pts_k.shape[2]
+    rel_lat = (p_lat[:, :2] - p0[:, :2]).norm(dim=-1)
+    c_lat = torch.minimum(d_occ_lat, torch.where(rel_lat <= cfg.free_sphere_r_m, torch.full_like(d_unk_lat, cap), d_unk_lat))
+    c_k = soft_clear(pts_k, d_occ_k, d_unk_k)
+    seq_c = torch.cat([c_lat[:, None, None].expand(N, C, 1), c_k], -1).clamp(max=cap)        # [N, C, K + 1]
+    seq_o = torch.cat([d_occ_lat[:, None, None].expand(N, C, 1), d_occ_k], -1).clamp(max=cap)
+    eps = 1e-4
+    mono_c = (seq_c[..., 1:] >= seq_c[..., :-1] - eps).all(-1)
+    mono_o = (seq_o[..., 1:] >= seq_o[..., :-1] - eps).all(-1)
+    never_hard = ~(d_occ_e < cfg.hard_r_m).any(-1) & ~(d_occ_k < cfg.hard_r_m).any(-1)
+    not_deeper = d_occ_e.amin(-1) >= d_occ0[:, None] - cfg.escape_slack_m
+    hard_ok = torch.where(inside_hard[:, None],
+                          mono_o & not_deeper & torch.full_like(mono_o, bool(cfg.escape_in_hard)), never_hard)
+    escape_ok = inside_soft[:, None] & mono_c & hard_ok & (cand.norm(dim=-1) <= cfg.escape_vmax_mps + 1e-6)
+    if extra_block is not None:
+        normal_ok = normal_ok & ~extra_block
+        escape_ok = escape_ok & ~extra_block
+    gain = seq_c[..., -1] - c_soft0[:, None].clamp(max=cap)
+    is_brake = cand.norm(dim=-1) < 1e-6
+    feasible = normal_ok | escape_ok
+    feasible[:, -1] = True                               # brake is always executable; NO_FEASIBLE records its state
+    cost = (cand - v_des_xy[:, None, :]).norm(dim=-1)
+    cost = torch.where(feasible, cost, torch.full_like(cost, float("inf")))
+    idx = cost.argmin(-1)
+    ar = torch.arange(N, device=dev)
+    # gains are measured on the clearance clamped at soft_r_m, so near the boundary the threshold shrinks with the gap
+    gmin = torch.minimum(torch.full_like(c_soft0, cfg.escape_gain_min_m), 0.5 * (cap - c_soft0).clamp(min=0.0))
+    eligible = escape_ok & ~is_brake & (gain > gmin[:, None]) & (gain > 1e-6)
+    best = torch.where(eligible, gain, torch.full_like(gain, -float("inf"))).argmax(-1)
+    override = inside_soft & is_brake[ar, idx] & eligible.any(-1)
+    idx = torch.where(override, best, idx)
+    sel_normal = normal_ok[ar, idx]
+    sel_brake = is_brake[ar, idx]
+    reason = torch.full((N,), REASON_REDIRECTED, dtype=torch.long, device=dev)
+    reason = torch.where((idx == 0) & sel_normal, torch.full_like(reason, REASON_NONE), reason)
+    reason = torch.where(~sel_normal & ~sel_brake, torch.full_like(reason, REASON_ESCAPE), reason)
+    reason = torch.where(sel_brake & ~((idx == 0) & sel_normal), torch.full_like(reason, REASON_BRAKE), reason)
+    reason = torch.where(sel_brake & ~sel_normal, torch.full_like(reason, REASON_NO_FEASIBLE), reason)
+    details = {"normal_ok": normal_ok, "escape_ok": escape_ok, "is_brake": is_brake, "gain": gain,
+               "inside_soft": inside_soft, "inside_hard": inside_hard, "clear_soft0": c_soft0,
+               "nonbrake_feasible": (normal_ok & ~is_brake).any(-1), "candidates": cand,
+               "rollout_min_occ": d_occ_n.amin(-1)}
+    return idx, reason, details
 
 
 def apply(cfg: FilterConfig, x: FilterInputs):
@@ -174,10 +363,15 @@ def apply(cfg: FilterConfig, x: FilterInputs):
     v_des_xy = x.v_des[:, :2]
     lvl = cfg.level
     info = {}
+    nonbrake_feasible = torch.ones(N, dtype=torch.bool, device=dev)
     if lvl == "OFF":                     # filter-OFF arm (user rule 2026-11-25): command passes unchanged
         out_xy = v_des_xy.clone()
         reason = torch.full((N,), REASON_NONE, dtype=torch.long, device=dev)
         feas_share = torch.ones(N, device=dev)
+    elif lvl in R6_LEVELS:
+        out_xy, reason, feas_share, det = _apply_r6(cfg, x, v_des_xy)
+        nonbrake_feasible = det["nonbrake_feasible"]
+        info["r6"] = det
     elif lvl in ("S0", "S0b"):
         SG = _speed_governor_module()
         gcfg = SG.SpeedGovernorConfig(mode="riskcap" if lvl == "S0" else "stopcap",
@@ -232,9 +426,63 @@ def apply(cfg: FilterConfig, x: FilterInputs):
         reason = torch.where(idx == cand.shape[1] - 1, REASON_BRAKE, reason)
         reason = torch.where((idx == cand.shape[1] - 1) & brake_unsafe, REASON_NO_FEASIBLE, reason)
         feas_share = feasible[:, :-1].float().mean(-1)
+        nonbrake_feasible = (feasible & (cand.norm(dim=-1) > 1e-6))[:, :-1].any(-1)
     v_out = torch.zeros_like(x.v_des)
     v_out[:, :2] = out_xy
     info["intervention_mps"] = (out_xy - v_des_xy).norm(dim=-1)
     info["reason"] = reason
     info["feasible_share"] = feas_share
+    info["nonbrake_feasible"] = nonbrake_feasible     # F reports a feasible non-brake candidate (D's RECOVER exit)
     return v_out, info
+
+
+def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
+    """R6 / R6_ORACLE (see the module docstring). Returns (out_xy, reason, feasible_share, details)."""
+    N = x.p.shape[0]
+    dev = x.p.device
+    cand = torch.cat([candidate_set(v_des_xy, cfg)[:, :-1], escape_candidates(N, cfg, dev),
+                      torch.zeros(N, 1, 2, device=dev)], 1)                                   # brake stays last
+    C = cand.shape[1]
+    lat = x.oracle_latency_s if cfg.level == "R6_ORACLE" else cfg.latency_s
+    lat_t = torch.as_tensor(lat, dtype=x.p.dtype, device=dev).reshape(-1)
+    lat_t = lat_t.expand(N) if lat_t.numel() == 1 else lat_t
+    pts_n = rollout_points(x.p, x.v, cand, cfg, latency_s=lat)                                # [N, C, M, 3]
+    pts_e = rollout_points(x.p, x.v, cand, replace(cfg, control_period_s=cfg.escape_hold_s), latency_s=lat)
+    M = pts_n.shape[2]
+    pts = pts_n
+    # commanded straight path from the latency-predicted position (escape direction test)
+    p_lat = x.p.clone()
+    p_lat[:, :2] = x.p[:, :2] + x.v[:, :2] * lat_t[:, None]
+    K = max(1, int(round(cfg.escape_hold_s / cfg.check_dt_s)))
+    tk = (torch.arange(K, device=dev, dtype=x.p.dtype) + 1) * cfg.check_dt_s
+    pk_xy = p_lat[:, None, None, :2] + cand[:, :, None, :] * tk[None, None, :, None]          # [N, C, K, 2]
+    pts_k = torch.cat([pk_xy, x.p[:, None, None, 2:3].expand(N, C, K, 1)], -1)
+    cap = float(cfg.soft_r_m)
+    allp = torch.cat([x.p[:, None, :], p_lat[:, None, :], pts_n.reshape(N, C * M, 3), pts_e.reshape(N, C * M, 3),
+                      pts_k.reshape(N, C * K, 3)], 1)
+    if cfg.level == "R6_ORACLE":
+        from motar_vnext.scene import nearest_surface_distance
+        d_o = nearest_surface_distance(x.oracle_scene, allp).clamp(max=cap)
+        d_u = torch.full_like(d_o, cap)                                                       # no unknown space
+    else:
+        lm = x.grid_map
+        occ, unk = band_slabs(lm, x.map_classes, x.p[:, 2], cfg.inflate_z_m)
+        d_o, d_u = slab_distance([occ, unk], lm.origin, lm.cfg.voxel_m, allp[..., :2], cap, outside=(False, True))
+    i0, i1, i2, i3 = 2, 2 + C * M, 2 + 2 * C * M, 2 + 2 * C * M + C * K
+    d_occ0, d_occ_lat, d_unk_lat = d_o[:, 0], d_o[:, 1], d_u[:, 1]
+    d_occ_n, d_unk_n = d_o[:, i0:i1].reshape(N, C, M), d_u[:, i0:i1].reshape(N, C, M)
+    d_occ_e = d_o[:, i1:i2].reshape(N, C, M)
+    d_occ_k, d_unk_k = d_o[:, i2:i3].reshape(N, C, K), d_u[:, i2:i3].reshape(N, C, K)
+    extra = None
+    if cfg.r6_target_keepout and x.target_p is not None:
+        r = torch.where(x.final_approach, torch.full((N,), cfg.final_keepout_m, device=dev),
+                        torch.full((N,), cfg.d_min_target_m, device=dev))
+        tt = (torch.arange(M, device=dev).float() + 1) * cfg.check_dt_s
+        tp = x.target_p[:, None, None, :] + x.target_v[:, None, None, :] * tt[None, None, :, None]
+        dd = (pts - tp).norm(dim=-1)
+        extra = (dd < (r + 2.0 * x.target_sigma)[:, None, None]).any(-1) & x.target_active[:, None]
+    idx, reason, det = r6_select(cfg, cand, v_des_xy, x.p, d_occ0, pts_n, d_occ_n, d_unk_n, d_occ_e, p_lat, d_occ_lat,
+                                 d_unk_lat, pts_k, d_occ_k, d_unk_k, extra_block=extra)
+    out_xy = cand[torch.arange(N, device=dev), idx]
+    feas = det["normal_ok"] | det["escape_ok"]
+    return out_xy, reason, feas[:, :-1].float().mean(-1), det
