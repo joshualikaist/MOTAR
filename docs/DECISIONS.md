@@ -720,3 +720,14 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   5 of 28 episodes; with 0.20 m, 0 of 14,844 points in 0 of 28 episodes (scope in 09; not a collision bound).
 - **Open:** map size M-b vs M-c (recommendation M-c), GPU approval for B0 and the Isaac reward-ordering check.
 
+## D-2026-12-01-2 — vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan (approved)
+
+- **Source (user, 2026-12-01).** After an explanation of the term (the bubble around the vehicle that is assumed empty
+  although unseen; 0.6 m hides never-seen bars beside the path, 0.2 m blocks a cold start) and the proposal "0.2 m with
+  one full in-place turn at start-up to fill the map first": "어어 그ㅔ 방향이 맞는 것 같아."
+- **Decision.** R6's free sphere is 0.20 m. The mode layer runs a start-up scan (rotate in place within the 90 deg/s cap
+  until a full turn is observed, about 4 s) before any translation, and repeats it after a map reset (VIO jump handling,
+  RECOVER timeout). Replaces the withdrawn D-2026-12-01-1.
+- **Basis:** X1 sealed run (08 + addendum 09; scope there, not a collision bound).
+- **Open:** map size M-b vs M-c; GPU approval for B0 and the Isaac reward-ordering check.
+
