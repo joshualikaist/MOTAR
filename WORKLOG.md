@@ -28306,3 +28306,21 @@ the authorized remote push.
   `~/motar_tmp/vnext_20261130/send/`.
 - **Next:** independent review of the cleanup plan, then tier 1; spec v4 consolidation after the running workers commit.
 
+## 2026-11-30 — X1 memory benchmark implemented and preregistered (NOT_RUN; independent review next)
+
+- **Files** (worker agent, Claude Opus 5.5; reviewed by the parent): `motar_vnext/x1_memory.py`, `tools/vnext_x1_run.py`,
+  `tests/test_vnext_x1.py` (21 tests, ~4.5 s), `docs/plans/prereg_vnext_x1_v1_2026-11-30.md` (cites the spec at
+  `b927bd5`). Answers review r2 N-P2-10/11: metric contract (reachable disc 1.5 m, exact GT, filter grid at the estimated
+  coordinate, episode unit, cluster bootstrap), open-loop trajectories (FWD_TURN at 90 deg/s, STRAFE, ORBIT_LOOK_IN),
+  drift proportional to distance + yaw drift, jumps 0.7-1.2 m with NONE / STALE / REPOSE_EST / REPOSE_ORACLE, known-bad
+  control (unknown = free), depth resolution as a factor; 25 cells; sealed seeds 61001-61032; projected ~31 min CPU.
+- **Finding in the dev smokes (design input, not a result):** with the 0.60 m free sphere that the R4/R5 filter and
+  planner A use, never-seen bars 0.35-0.69 m beside lateral paths count as free: E0 FFR 1.80 % (220/9,102 points with
+  E1), all of it inside the sphere zone; with 0.20 m, 0/9,102. Decision (parent, within the approved X1 design): gate
+  cells use 0.20 m (the vehicle's own radius), one ungated diagnostic cell keeps 0.60 m and reports that risk for X2-F /
+  N-P1b. Dev smoke 5 (6 envs x 30 s, seeds 69101-69106): E0 0.00 % (CI 0-0), E1 M-a 0.00 %, control 44.9 % (20.6-69.3),
+  diagnostic 1.91 % -> both validity gates hold.
+- **Weak spots noted by the worker:** tau_trust gave identical results in the dev smoke (M-a's window clears cells
+  first); REPOSE_EST equals ORACLE by construction (idealised detector); the DECLARED drift is small over 30 s.
+- **Next:** independent Opus review of the preregistration and code, then the sealed run.
+
