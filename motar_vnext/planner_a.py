@@ -22,6 +22,17 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   velocity, zero yaw rate), left by the same 1 s clear rule. NOT IMPLEMENTED (documented): HOLD on a VIO jump / stale
   odometry / stale command path, and the spec's extra FINAL entry conditions (altitude difference <= 0.1 m, map line
   of sight free, VIO quality). Their mode slots exist so the observation schema does not change when they are added.
+  SCAN (2026-12-01, D-2026-12-01-2; `scan_enable`, default OFF like RECOVER): the start-up scan that goes with R6's
+  0.20 m free sphere. At reset (episode start), on request after a map reset (`request_scan`, the pipeline's
+  `reset_map`) and, with RECOVER on, after a RECOVER timeout (instead of going straight to HOLD), D rotates the vehicle
+  in place (zero horizontal velocity, yaw rate scan_yaw_rate <= the 90 deg/s cap) and accumulates |yaw change| of the
+  estimated yaw between updates; once the accumulated turn reaches scan_turn_rad (one full turn, about 4 s at
+  90 deg/s) it hands over: SEARCH after a start-up / map-reset scan; after a RECOVER-timeout scan the RECOVER return
+  mode if F reported a feasible non-brake candidate in the last step, else HOLD. Bound scan_max_s (8 s): the scan hands
+  over even if the turn is incomplete (counted in scan_timeouts). Detections during SCAN update the track, belief and
+  confirmation history but change no mode (the scan completes before any translation); F's NO_FEASIBLE does not start
+  RECOVER during SCAN. The non-learned layer (pipeline.command) applies the scan to every requester, so a learned or
+  scripted command is overridden while the mode is SCAN (like the STOP-HOLD latch).
 - `LocalMotionA` (E_A): the scripted local motion. SEARCH / RE_SEARCH pick a viewpoint (position candidate x heading) by
   expected revealed belief mass per unit time on a 1 m pooled belief, recomputed every `search_every_steps` steps (the
   choice is held in between, with a per-step reachability check of the held move); motion is only along the camera
@@ -39,8 +50,9 @@ import torch
 
 from motar_vnext import local_map as LM
 
-SEARCH, CONFIRM, OBSERVE, FINAL, RE_SEARCH, HOLD, RECOVER = 0, 1, 2, 3, 4, 5, 6
-MODE_NAMES = ("SEARCH", "CONFIRM", "OBSERVE", "FINAL", "RE_SEARCH", "HOLD", "RECOVER")
+SEARCH, CONFIRM, OBSERVE, FINAL, RE_SEARCH, HOLD, RECOVER, SCAN = 0, 1, 2, 3, 4, 5, 6, 7
+MODE_NAMES = ("SEARCH", "CONFIRM", "OBSERVE", "FINAL", "RE_SEARCH", "HOLD", "RECOVER", "SCAN")
+SCAN_NONE, SCAN_STARTUP, SCAN_AFTER_RECOVER = 0, 1, 2     # ModeMachine.scan_kind
 NUM_MODES = len(MODE_NAMES)
 TRACKING_MODES = (CONFIRM, OBSERVE, FINAL)
 TIME_EPS = 1e-4     # s; times are float32 tensors, so an exact-boundary step must not flip by one step
@@ -56,6 +68,11 @@ def mode_in(mode: torch.Tensor, modes) -> torch.Tensor:
 
 def _wrap(a):
     return torch.atan2(torch.sin(a), torch.cos(a))
+
+
+def scan_rate(cfg) -> float:
+    """SCAN yaw rate (rad/s): scan_yaw_rate within the yaw-rate cap."""
+    return float(min(abs(cfg.scan_yaw_rate), cfg.yaw_rate_max))
 
 
 @dataclass(frozen=True)
@@ -111,6 +128,12 @@ class PlannerConfig:
     observe_clear_limit: bool = False
     observe_clear_k: float = 1.0        # 1/s
     observe_clear_margin_m: float = 0.30
+    # SCAN: start-up scan (D-2026-12-01-2; goes with R6's 0.20 m free sphere). Off by default like RECOVER
+    scan_enable: bool = False
+    scan_yaw_rate: float = 1.5708       # rad/s (90 deg/s); clamped to yaw_rate_max
+    scan_turn_rad: float = 6.283185     # accumulated |yaw change| that completes the scan: one full turn (2 pi)
+    scan_max_s: float = 8.0             # bound: hand over after this even if the turn is incomplete
+    scan_after_recover: bool = True     # with RECOVER on: RECOVER timeout -> SCAN (then HOLD unless F is clear)
 
 
 class ModeMachine:
@@ -140,11 +163,22 @@ class ModeMachine:
         self.recover_entries = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.recover_exits = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.recover_timeouts = torch.zeros(num_envs, dtype=torch.long, device=device)
+        # SCAN state: accumulated |yaw change|, elapsed time, the yaw of the previous update, kind and return mode
+        self.scan_acc = torch.zeros(num_envs, device=device)
+        self.scan_elapsed = torch.zeros(num_envs, device=device)
+        self.scan_yaw_prev = torch.zeros(num_envs, device=device)
+        self.scan_prev_ok = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.scan_kind = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.scan_return = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.scan_entries = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.scan_done = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.scan_timeouts = torch.zeros(num_envs, dtype=torch.long, device=device)
         self._t_prev = None
 
-    def reset(self, env_ids):
-        self.mode[env_ids] = SEARCH
-        self.mode_since[env_ids] = 0.0
+    def reset(self, env_ids, t: float = 0.0):
+        """Fresh D state for env_ids at time t (the pipeline's internal, rebased time; 0 at a batch start)."""
+        self.mode[env_ids] = SCAN if self.cfg.scan_enable else SEARCH
+        self.mode_since[env_ids] = float(t)
         self.det_hist[env_ids] = False
         self.t_last_det[env_ids] = -1e9
         self.last_est_xy[env_ids] = 0.0
@@ -163,6 +197,67 @@ class ModeMachine:
         self.recover_entries[env_ids] = 0
         self.recover_exits[env_ids] = 0
         self.recover_timeouts[env_ids] = 0
+        self.scan_acc[env_ids] = 0.0
+        self.scan_elapsed[env_ids] = 0.0
+        self.scan_prev_ok[env_ids] = False
+        self.scan_kind[env_ids] = SCAN_STARTUP if self.cfg.scan_enable else SCAN_NONE
+        self.scan_return[env_ids] = SEARCH
+        self.scan_entries[env_ids] = 1 if self.cfg.scan_enable else 0
+        self.scan_done[env_ids] = 0
+        self.scan_timeouts[env_ids] = 0
+
+    def shift_time(self, dt_s: float):
+        """Time rebase (pipeline.VNextPipeline): subtract dt_s from every stored absolute time (sentinels kept)."""
+        for name in ("mode_since", "t_last_det"):
+            x = getattr(self, name)
+            setattr(self, name, torch.where(x > -1e8, x - float(dt_s), x))
+        if self._t_prev is not None:
+            self._t_prev = self._t_prev - float(dt_s)
+
+    def _start_scan(self, mask, t, kind: int, ret=None):
+        """Enter SCAN for the envs in mask (bool [N]); the yaw reference is taken at the next update."""
+        self._set(mask, SCAN, t)
+        self.scan_acc = torch.where(mask, torch.zeros_like(self.scan_acc), self.scan_acc)
+        self.scan_elapsed = torch.where(mask, torch.zeros_like(self.scan_elapsed), self.scan_elapsed)
+        self.scan_prev_ok = self.scan_prev_ok & ~mask
+        self.scan_kind = torch.where(mask, torch.full_like(self.scan_kind, int(kind)), self.scan_kind)
+        r = torch.full_like(self.scan_return, SEARCH) if ret is None else ret
+        self.scan_return = torch.where(mask, r, self.scan_return)
+        self.scan_entries = self.scan_entries + mask.long()
+
+    def request_scan(self, env_ids, t: float = 0.0):
+        """Start a scan for env_ids (after a map reset; pipeline.reset_map). It returns to SEARCH. No-op unless
+        scan_enable."""
+        if not self.cfg.scan_enable:
+            return
+        mask = torch.zeros(self.N, dtype=torch.bool, device=self.mode.device)
+        mask[env_ids] = True
+        self.latched = self.latched & ~mask
+        self._start_scan(mask, t, SCAN_STARTUP)
+
+    def _scan_update(self, t, dt, yaw, filter_clear, track_active):
+        """Accumulate the turn of SCAN envs and hand over when it is complete (or after scan_max_s)."""
+        cfg = self.cfg
+        insc = self.mode == SCAN
+        if yaw is not None:
+            d = _wrap(yaw - self.scan_yaw_prev).abs()
+            self.scan_acc = torch.where(insc & self.scan_prev_ok, self.scan_acc + d, self.scan_acc)
+            self.scan_yaw_prev = yaw.detach().clone()
+            self.scan_prev_ok = insc.clone()
+        self.scan_elapsed = torch.where(insc, self.scan_elapsed + dt, torch.zeros_like(self.scan_elapsed))
+        done = insc & (self.scan_acc >= cfg.scan_turn_rad - 1e-4)
+        tout = insc & ~done & (self.scan_elapsed >= cfg.scan_max_s - TIME_EPS)
+        finish = done | tout
+        self.scan_done = self.scan_done + done.long()
+        self.scan_timeouts = self.scan_timeouts + tout.long()
+        fc = filter_clear if filter_clear is not None else torch.zeros_like(insc)
+        after_rec = self.scan_kind == SCAN_AFTER_RECOVER
+        ret = torch.where(after_rec, torch.where(fc, self._return_mode(track_active), torch.full_like(self.mode, HOLD)),
+                          self.scan_return)
+        for m in range(NUM_MODES):
+            if m != SCAN:
+                self._set(finish & (ret == m), m, t)
+        self.scan_kind = torch.where(finish, torch.full_like(self.scan_kind, SCAN_NONE), self.scan_kind)
 
     def _set(self, mask, m, t):
         changed = mask & (self.mode != m)
@@ -185,7 +280,7 @@ class ModeMachine:
         tracking mode's track is no longer active."""
         pm = self.prev_mode
         out = torch.where(pm == FINAL, torch.full_like(pm, OBSERVE), pm)
-        out = torch.where(mode_in(pm, (HOLD, RECOVER)), torch.full_like(pm, SEARCH), out)
+        out = torch.where(mode_in(pm, (HOLD, RECOVER, SCAN)), torch.full_like(pm, SEARCH), out)
         lost = mode_in(out, TRACKING_MODES) & ~track_active
         return torch.where(lost, torch.full_like(out, SEARCH), out)
 
@@ -203,7 +298,8 @@ class ModeMachine:
         self.hist_n = torch.where(rec, (self.hist_n + 1).clamp(max=Hn), self.hist_n)
         nf = no_feasible if no_feasible is not None else torch.zeros_like(busy)
         fc = filter_clear if filter_clear is not None else torch.zeros_like(busy)
-        self.nf_dur = torch.where(nf & ~busy, self.nf_dur + dt, torch.zeros_like(self.nf_dur))
+        scanning = self.mode == SCAN                # the scan commands zero translation; no RECOVER from SCAN
+        self.nf_dur = torch.where(nf & ~busy & ~scanning, self.nf_dur + dt, torch.zeros_like(self.nf_dur))
         self.clear_dur = torch.where(fc & busy, self.clear_dur + dt, torch.zeros_like(self.clear_dur))
         # exit (RECOVER or HOLD): a feasible non-brake candidate for recover_clear_s in a row
         leave = busy & (self.clear_dur >= cfg.recover_clear_s - TIME_EPS)
@@ -215,9 +311,11 @@ class ModeMachine:
         # RECOVER bound -> HOLD
         timeout = (self.mode == RECOVER) & ((t - self.mode_since) >= cfg.recover_max_s - TIME_EPS)
         self.recover_timeouts = self.recover_timeouts + timeout.long()
-        self._set(timeout, HOLD, t)
-        # entry: NO_FEASIBLE for recover_after_s in a row, from any mode but RECOVER / HOLD
-        enter = (self.nf_dur >= cfg.recover_after_s - TIME_EPS) & ~mode_in(self.mode, (RECOVER, HOLD)) & ~leave
+        to_scan = timeout & bool(cfg.scan_enable and cfg.scan_after_recover)
+        self._set(timeout & ~to_scan, HOLD, t)
+        self._start_scan(to_scan, t, SCAN_AFTER_RECOVER)
+        # entry: NO_FEASIBLE for recover_after_s in a row, from any mode but RECOVER / HOLD / SCAN
+        enter = (self.nf_dur >= cfg.recover_after_s - TIME_EPS) & ~mode_in(self.mode, (RECOVER, HOLD, SCAN)) & ~leave
         self.prev_mode = torch.where(enter, self.mode, self.prev_mode)
         self.recover_entries = self.recover_entries + enter.long()
         self._set(enter, RECOVER, t)
@@ -237,10 +335,11 @@ class ModeMachine:
         self.recover_wp = torch.where((inrec & has)[:, None], wp, p_est[:, :2])
 
     def update(self, t: float, *, det_now, clipped, track_active, track_p, track_v, p_est, belief=None,
-               no_feasible=None, filter_clear=None):
+               no_feasible=None, filter_clear=None, yaw=None):
         """One step of the table. det_now [N]: a detection with confidence >= conf_min this frame (the caller applies
         the threshold); clipped [N]: that detection's box touches the image edge; track_* from the KF; p_est [N, 3];
-        no_feasible / filter_clear [N]: F's NO_FEASIBLE and 'feasible non-brake candidate' of the previous command."""
+        no_feasible / filter_clear [N]: F's NO_FEASIBLE and 'feasible non-brake candidate' of the previous command;
+        yaw [N]: estimated yaw (SCAN accumulates its change; without it a scan ends only by scan_max_s)."""
         cfg = self.cfg
         t = float(t)
         dt = 0.0 if self._t_prev is None else max(0.0, t - self._t_prev)
@@ -281,6 +380,8 @@ class ModeMachine:
         self._set(expired, SEARCH, t)
         if cfg.recover_enable:
             self._recover_update(t, dt, p_est, no_feasible, filter_clear, track_active)
+        if cfg.scan_enable:
+            self._scan_update(t, dt, yaw, filter_clear, track_active)
         self.latched = self.latched & (self.mode == FINAL)
         return {"confirmed": confirmed, "since_det": since_det}
 
@@ -336,6 +437,10 @@ class LocalMotionA:
         self.heads = heads
         fwd = torch.stack([torch.cos(heads), torch.sin(heads)], -1) * cfg.step_m
         self.offs = torch.cat([torch.zeros(1, 2, device=dev), fwd], 0)       # [1 + H, 2]
+
+    def shift_time(self, dt_s: float):
+        """Time rebase: commit_until is an absolute time."""
+        self.commit_until = self.commit_until - float(dt_s)
 
     def reset(self, env_ids):
         self.prev_choice[env_ids] = 0
@@ -526,6 +631,9 @@ class LocalMotionA:
             hold = mode == HOLD
             xy = torch.where(hold[:, None], p[:, :2], xy)
             head = torch.where(hold, yaw, head)
+        scan = mode == SCAN                 # SCAN: stay, heading = the current yaw (the yaw rate is fixed in act())
+        xy = torch.where(scan[:, None], p[:, :2], xy)
+        head = torch.where(scan, yaw, head)
         v_s = torch.where(srch[:, None], v_s, torch.zeros_like(v_s))
         return SubGoal(xy=xy, heading=head, v_search=v_s)
 
@@ -561,14 +669,30 @@ class LocalMotionA:
         v_des[:, :2] = torch.where(fin[:, None], track_v[:, :2] + u * vc[:, None], v_des[:, :2])
         self.v_close_prev = torch.where(fin, vc, torch.zeros_like(vc))
         rec = mode == RECOVER               # retrace toward the sub-goal waypoint at <= recover_v_mps, facing the motion
-        rel_w = sg.xy - p[:, :2]
-        dw = rel_w.norm(dim=-1)
-        vr = torch.minimum(torch.full_like(dw, cfg.recover_v_mps), cfg.recover_gain * dw)
-        v_des[:, :2] = torch.where(rec[:, None], rel_w / dw.clamp(min=1e-6)[:, None] * vr[:, None], v_des[:, :2])
+        v_rec, _ = self.recover_hold_command(mode, p, yaw, sg)
+        v_des[:, :2] = torch.where(rec[:, None], v_rec[:, :2], v_des[:, :2])
         yaw_target = torch.where(rec, sg.heading, yaw_target)
         dy = torch.atan2(torch.sin(yaw_target - yaw), torch.cos(yaw_target - yaw))
         yaw_rate = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
+        scan = mode == SCAN                 # SCAN: zero translation (v_des stays 0), constant yaw rate
+        yaw_rate = torch.where(scan, torch.full_like(yaw_rate, scan_rate(cfg)), yaw_rate)
         return v_des, yaw_rate
+
+
+    def recover_hold_command(self, mode, p, yaw, sg: SubGoal):
+        """D's own command in RECOVER (retrace toward sg.xy at <= recover_v_mps, yaw toward sg.heading) and HOLD (zero),
+        pure (no state change). act() uses it for RECOVER; pipeline.command applies it to any requester when
+        PipelineConfig.enforce_recover_hold. Returns (v [N, 3] O-frame, yaw rate [N]); other modes: zeros."""
+        cfg = self.cfg
+        rec = mode == RECOVER
+        rel_w = sg.xy - p[:, :2]
+        dw = rel_w.norm(dim=-1)
+        vr = torch.minimum(torch.full_like(dw, cfg.recover_v_mps), cfg.recover_gain * dw)
+        v = torch.zeros(p.shape[0], 3, device=p.device, dtype=p.dtype)
+        v[:, :2] = torch.where(rec[:, None], rel_w / dw.clamp(min=1e-6)[:, None] * vr[:, None], v[:, :2])
+        dy = torch.atan2(torch.sin(sg.heading - yaw), torch.cos(sg.heading - yaw))
+        yr = torch.where(rec, (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max), torch.zeros_like(dy))
+        return v, yr
 
 
 class PlannerA:
@@ -612,7 +736,7 @@ class PlannerA:
         det_now = track.active & (track.t_last >= float(t) - 1e-3)   # t_last is float32
         clipped = box_clipped if box_clipped is not None else torch.zeros(N, dtype=torch.bool, device=dev)
         self.modes.update(t, det_now=det_now, clipped=clipped & det_now, track_active=track.active,
-                          track_p=track.x[:, :3], track_v=track.x[:, 3:], p_est=p, belief=belief)
+                          track_p=track.x[:, :3], track_v=track.x[:, 3:], p_est=p, belief=belief, yaw=yaw)
         sg = self.motion.subgoal(t, self.modes.mode, p, yaw, belief, lmap, hfov, occluder, track.x[:, :3],
                                  entered=self.modes.entered)
         v_des, yaw_rate = self.motion.act(self.modes.mode, p, yaw, track.x[:, :3], track.x[:, 3:], sg,

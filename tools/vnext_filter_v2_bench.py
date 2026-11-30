@@ -61,9 +61,12 @@ ARMS = {
 def arm_config(arm: str, seed: int, envs: int, episode_s: float) -> tuple[Bn.BenchConfig, str]:
     level, fs, hold, rec = ARMS[arm][:4]
     clr = ARMS[arm][4] if len(ARMS[arm]) > 4 else rec
+    # pre-2026-12-01 conventions pinned so the development records reproduce: O-frame commands, straight rollouts,
+    # no start-up scan (BenchConfig / FilterConfig defaults changed for X2-F: command_frame "H", arc_rollouts True)
     cfg = Bn.BenchConfig(num_envs=envs, seed=seed, behaviour="planner", episode_s=episode_s,
-                         reach_free_sphere_r_m=0.60)
-    cfg = replace(cfg, filter_cfg=replace(cfg.filter_cfg, level=level, free_sphere_r_m=fs, occ_hold_s=hold),
+                         reach_free_sphere_r_m=0.60, command_frame="O", reward_filter_f_only=False)
+    cfg = replace(cfg, filter_cfg=replace(cfg.filter_cfg, level=level, free_sphere_r_m=fs, occ_hold_s=hold,
+                                          arc_rollouts=False),
                   planner_cfg=replace(cfg.planner_cfg, recover_enable=rec, observe_clear_limit=clr))
     return cfg, level
 

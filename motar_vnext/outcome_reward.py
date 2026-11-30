@@ -13,7 +13,10 @@ from dataclasses import dataclass
 import torch
 
 NONE, CRASH, CONTACT, OUT_OF_BOUNDS, SUCCESS, SAFE_MISS, TIMEOUT = -1, 0, 1, 2, 3, 4, 5
-OUTCOME_NAMES = ("crash", "contact", "out_of_bounds", "success", "safe_miss", "timeout")
+# FINAL_REACHED (2026-12-01, X2-F review r2 item 1): the bench option end_at_final ends an episode at FINAL_APPROACH
+# entry; priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT (bench.run_batch). No terminal reward.
+FINAL_REACHED = 6
+OUTCOME_NAMES = ("crash", "contact", "out_of_bounds", "success", "safe_miss", "timeout", "final_reached")
 
 
 @dataclass(frozen=True)

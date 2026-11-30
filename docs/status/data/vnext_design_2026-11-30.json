@@ -588,12 +588,12 @@
    "unit": "m",
    "label": "IMPLEMENTED",
    "decimals": 2,
-   "note": "free sphere of the R4/R5 filter and planner A; the X1 known-bad control uses the same radius",
+   "note": "free sphere of the R4/R5 filter and planner A; the X1 known-bad control uses the same radius (since 2026-12-01 PipelineConfig.reach_free_sphere_r_m; FilterConfig.free_sphere_r_m is R6's 0.20 m, D-2026-12-01-2)",
    "source": {
     "kind": "py_default",
-    "path": "motar_vnext/safety_filter.py",
-    "class": "FilterConfig",
-    "field": "free_sphere_r_m"
+    "path": "motar_vnext/pipeline.py",
+    "class": "PipelineConfig",
+    "field": "reach_free_sphere_r_m"
    },
    "also": [
     {

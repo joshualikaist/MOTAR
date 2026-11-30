@@ -23,6 +23,22 @@ for 0.5 s (planner_a.ModeMachine); F's NO_FEASIBLE and 'feasible non-brake candi
 back to D each step. Filter v2 (level R6) reads the map classes of this step directly (safety_filter.band_slabs /
 slab_distance); the OBSERVE speed limit (planner_cfg.observe_clear_limit) uses the same distance code at the vehicle.
 
+2026-12-01 (X2-F prerequisites; D-2026-12-01-2): D's start-up scan (planner_cfg.scan_enable; mode SCAN) is applied by
+`command()` to every requester (zero horizontal velocity, the scan yaw rate), and `reset_map()` starts a new scan after a
+map reset. Commands follow convention C-H (spec 5.2, 21.8): `command()` returns the O-frame command decided with the
+estimated yaw and, in its info, the same command in the heading frame (`v_cmd_H`), which the executing side re-rotates
+with the latest yaw at every send (bench.dynamics_step, the ROS1 gateway); F's rollouts receive the commanded yaw rate
+(arc rollouts). `filter_hook` (default None; tests) sees F's inputs and outputs of every command.
+Also 2026-12-01 (Isaac stage 3): `actor_map_crop` selects the actor map crop ("bench" = obs_builder.map_crop, the default;
+"band" = obs_builder.map_crop_band, exact layers of z +- 0.15 m for any voxel size); `reset(env_ids, p_est, t)` starts the
+mode clock at t; times are rebased internally every `time_rebase_s` (600 s): every stored absolute time (D, E_A commitment,
+track, map observation times, occupied hold) is shifted together, so float32 keeps its resolution in long runs and step()
+/ command() see t - t_epoch (PipelineStep.t; t_abs kept). Batches shorter than time_rebase_s are bitwise unchanged.
+`command()` reports which part changed the requester's command: F (`f_intervened`, `intervention_mps`, F's own input and
+output `u_f_in` / `u_f_out`) versus D (`d_scan`, `d_latch`, `d_recover_hold`); a filter penalty must use the F part
+only. With `enforce_recover_hold` D's RECOVER retrace / HOLD command replaces any requester's command (planner A
+already produces it itself; default off).
+
 local_map.py is left byte-unchanged here (X1 preregistration draft binds it): the cached-class queries and the separable
 (shift-OR) dilation live in this module (`blocked_grid`, `query_classes`), with exact-equivalence tests against
 LocalMap.blocked_window / query_points.
@@ -146,15 +162,19 @@ class PipelineConfig:
     alt_gain: float = 1.5
     v_xy_cap_mps: float = 1.5            # our command caps (spec 21.8)
     start_exclude_r_m: float = 1.0       # belief prior excludes the start cell(s)
-    reach_free_sphere_r_m: float | None = None   # E_A reach grid (and R4/R5 grid) free sphere; None = filter_cfg's
+    reach_free_sphere_r_m: float | None = 0.60   # E_A reach grid and R4/R5 grid free sphere; None = filter_cfg's.
+                                                 # 0.60 explicit since 2026-12-01 (R6's free_sphere_r_m became 0.20)
     clear_cap_m: float = 1.5             # OBSERVE clearance search radius (k (1.5 - 0.3) >= observe_vmax for k = 1)
+    actor_map_crop: str = "bench"        # "bench" (obs_builder.map_crop) | "band" (obs_builder.map_crop_band)
+    time_rebase_s: float = 600.0         # internal time rebase period (0 = never)
+    enforce_recover_hold: bool = False   # D's RECOVER / HOLD command replaces any requester's (learned policies)
 
 
 @dataclass
 class PipelineStep:
     """Outputs of one step. `actor` is the policy input; the rest is for E_A, F, reward and logging."""
 
-    t: float
+    t: float                       # internal (rebased) time; t_abs = t + the pipeline's t_epoch
     actor: dict | None
     det_valid: torch.Tensor
     mass_ruled_out: torch.Tensor
@@ -206,14 +226,48 @@ class VNextPipeline:
         self.filter_clear = torch.ones(self.N, dtype=torch.bool, device=dev)
         # R6 occupied hold: time each buffer cell was last classified OCCUPIED (ring layout, follows the map's buffer)
         self.occ_last_t = torch.full(self.lmap.n_obs.shape, -1e9, device=dev)
+        self.filter_hook = None       # callable(FilterInputs, FilterConfig, v_out [N, 3], info) or None (tests, T-GT2)
+        if cfg.actor_map_crop not in OB.MAP_CROPS:
+            raise ValueError("unknown actor_map_crop %r" % cfg.actor_map_crop)
+        self.t_epoch = 0.0            # absolute time of internal t = 0 (time rebase)
+        self.t_now = 0.0              # internal time of the last step
 
-    def reset(self, env_ids, p_est: torch.Tensor):
-        """Fresh map (epoch + 1), uniform belief without the start cells, empty track and occluders, SEARCH."""
+    # ---- time ----------------------------------------------------------------------------------------------------------
+    def internal_time(self, t_abs: float, advance: bool = True) -> float:
+        """Internal time t_abs - t_epoch; when it reaches time_rebase_s every stored absolute time is shifted by a whole
+        number of periods first (advance=True)."""
+        t = float(t_abs) - self.t_epoch
+        per = float(self.cfg.time_rebase_s or 0.0)
+        if advance and per > 0.0 and t >= per:
+            shift = per * math.floor(t / per)
+            self.shift_time(shift)
+            self.t_epoch += shift
+            t = float(t_abs) - self.t_epoch
+        return t
+
+    def shift_time(self, dt_s: float):
+        """Subtract dt_s from every stored absolute time (sentinels < -1e8 kept). LocalMap.last_obs_t is state of the
+        X1-bound LocalMap: its file is unchanged, only the stored times move with the clock."""
+        dt_s = float(dt_s)
+
+        def sh(x):
+            return torch.where(x > -1e8, x - dt_s, x)
+        self.modes.shift_time(dt_s)
+        self.motion.shift_time(dt_s)
+        self.track.t_last = sh(self.track.t_last)
+        self.lmap.last_obs_t = sh(self.lmap.last_obs_t)
+        self.occ_last_t = sh(self.occ_last_t)
+        self.t_now -= dt_s
+
+    def reset(self, env_ids, p_est: torch.Tensor, t: float | None = None):
+        """Fresh map (epoch + 1), uniform belief without the start cells, empty track and occluders, SEARCH (SCAN with
+        scan_enable) with the mode clock at t (absolute; None = the last step's time)."""
+        t_int = self.t_now if t is None else self.internal_time(t, advance=False)
         self.lmap.reset(env_ids, p_est)
         self.belief.reset(env_ids, exclude_xy=p_est[:, :2], exclude_r_m=self.cfg.start_exclude_r_m)
         self.occl.reset(env_ids)
         self.track.reset(env_ids)
-        self.modes.reset(env_ids)
+        self.modes.reset(env_ids, t_int)
         self.motion.reset(env_ids)
         self.prev_cmd_H[env_ids] = 0.0
         self.r_hat[env_ids] = 0.0
@@ -221,6 +275,14 @@ class VNextPipeline:
         self.no_feasible[env_ids] = False
         self.filter_clear[env_ids] = True
         self.occ_last_t[env_ids] = -1e9
+
+    def reset_map(self, env_ids, p_est: torch.Tensor, t: float = 0.0):
+        """Map reset during an episode (VIO jump handling, spec 21.5; the trigger itself is NOT IMPLEMENTED): fresh map
+        (epoch + 1) and occupied-hold record for env_ids; with scan_enable, D starts a new scan (D-2026-12-01-2).
+        Belief, track and the mode history are kept."""
+        self.lmap.reset(env_ids, p_est)
+        self.occ_last_t[env_ids] = -1e9
+        self.modes.request_scan(env_ids, t)
 
     def filter_classes(self, t: float, cls: torch.Tensor) -> torch.Tensor:
         """Map classes as R6 reads them (ring layout): OCCUPIED also for a cell that was OCCUPIED within occ_hold_s and
@@ -249,7 +311,8 @@ class VNextPipeline:
 
     def _step(self, frame, build_obs: bool) -> PipelineStep:
         cfg, N = self.cfg, self.N
-        t = float(frame.t)
+        t = self.internal_time(frame.t)
+        self.t_now = t
         p_est, q_est, v_est = frame.p_est, frame.q_est, frame.v_est
         yaw_rate_est = frame.yaw_rate_est
         det = frame.det
@@ -298,7 +361,7 @@ class VNextPipeline:
         # ---- D and sub-goal ---------------------------------------------------------------------------------------
         self.modes.update(t, det_now=det_valid, clipped=clipped, track_active=self.track.active,
                           track_p=self.track.x[:, :3], track_v=self.track.x[:, 3:], p_est=p_est, belief=self.belief,
-                          no_feasible=self.no_feasible, filter_clear=self.filter_clear)
+                          no_feasible=self.no_feasible, filter_clear=self.filter_clear, yaw=yaw)
         rec_wp = self.modes.recover_wp if cfg.planner_cfg.recover_enable else None
         sg = self.motion.subgoal(t, self.modes.mode, p_est, yaw, self.belief, self.lmap, self.cam.hfov_rad,
                                  occluder=self.occl, track_p=self.track.x[:, :3], blk=blk, entered=self.modes.entered,
@@ -318,7 +381,7 @@ class VNextPipeline:
         prob, cxy, _ = self.belief.pooled(OB.BELIEF_CROP_RES_M)
         m = int(round(math.sqrt(prob.shape[1])))
         cell = 2.0 * bc.half_extent_m / m
-        amap = OB.map_crop(self.lmap, cls, p_est, yaw)
+        amap = OB.MAP_CROPS[self.cfg.actor_map_crop](self.lmap, cls, p_est, yaw)
         abel = OB.belief_crop(prob, m, cell, bc.half_extent_m, p_est, yaw)
         vec = OB.actor_vector(t=t, p_est=p_est, q_est=frame.q_est, v_est=frame.v_est, yaw_rate_est=frame.yaw_rate_est,
                               yaw=yaw, track_x=self.track.x, track_P=self.track.P, track_active=self.track.active,
@@ -337,8 +400,10 @@ class VNextPipeline:
     def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool = True,
                 filter_level: str | None = None, oracle: dict | None = None):
         """Non-learned D/F layer on a motion command (v_des O-frame [N, 3], yaw rate [N]): STOP-HOLD latch (when
-        allow_latch), velocity / yaw-rate caps, safety filter F at filter_level, ALT_HOLD. Returns (v_cmd [N, 3], yaw
-        rate [N], filter info). oracle: {'scene', 'latency_s', 'p_true'} for the ORACLE level only (bench)."""
+        allow_latch), D's SCAN (every requester), velocity / yaw-rate caps, safety filter F at filter_level, ALT_HOLD.
+        Returns (v_cmd [N, 3] O-frame at the estimated yaw, yaw rate [N], filter info; info['v_cmd_H'] is the same
+        command in the heading frame, C-H). oracle: {'scene', 'latency_s', 'p_true'} for ORACLE / R6_ORACLE,
+        {'latency_s'} for R6_ORACLE_L (bench)."""
         with tf32_disabled():
             return self._command(out, v_des, yaw_rate_des, allow_latch, filter_level, oracle)
 
@@ -354,6 +419,18 @@ class VNextPipeline:
                                                        r_now=out.r_box_now)
         else:
             self.modes.latched = torch.zeros_like(self.modes.latched)
+        latch = self.modes.latched.clone()
+        d_rh = PA.mode_in(self.modes.mode, (PA.RECOVER, PA.HOLD))
+        if cfg.enforce_recover_hold:        # D's RECOVER retrace / HOLD replaces any requester's command
+            v_rh, yr_rh = self.motion.recover_hold_command(self.modes.mode, out.p_est, out.yaw, out.subgoal)
+            v_des = v_des.clone()
+            v_des[:, :2] = torch.where(d_rh[:, None], v_rh[:, :2], v_des[:, :2])
+            yaw_rate_des = torch.where(d_rh, yr_rh, yaw_rate_des)
+        scan = self.modes.mode == PA.SCAN
+        if pc.scan_enable:                  # D's scan overrides every requester (D-2026-12-01-2)
+            v_des = v_des.clone()
+            v_des[:, :2] = torch.where(scan[:, None], torch.zeros_like(v_des[:, :2]), v_des[:, :2])
+            yaw_rate_des = torch.where(scan, torch.full_like(yaw_rate_des, PA.scan_rate(pc)), yaw_rate_des)
         sp = v_des[:, :2].norm(dim=-1, keepdim=True)
         v_des = v_des.clone()
         v_des[:, :2] = v_des[:, :2] * torch.clamp(cfg.v_xy_cap_mps / sp.clamp(min=1e-9), max=1.0)
@@ -365,15 +442,17 @@ class VNextPipeline:
                              half_fov=self.cam.hfov_rad * 0.5, target_p=self.track.x[:, :3],
                              target_v=self.track.x[:, 3:], target_sigma=self.track.pos_sigma(),
                              target_active=self.track.active & trk_mode & torch.full_like(trk_mode, allow_latch),
-                             final_approach=fin)
+                             final_approach=fin, yaw_rate_cmd=yaw_rate_des)
         lvl = fcfg.level
-        if lvl in ("ORACLE", "R6_ORACLE"):
+        if lvl in SF.GT_LEVELS:
             fx.p = oracle["p_true"]
             fx.oracle_scene = oracle["scene"]
             fx.oracle_latency_s = oracle["latency_s"]
-        elif lvl == "R6":
+        elif lvl in ("R6", "R6_ORACLE_L"):
             fx.grid_map = self.lmap
             fx.map_classes = out.extras.get("cls_filter", out.cls)
+            if lvl == "R6_ORACLE_L":                    # latency oracle: the true delay only, no scene, no true pose
+                fx.oracle_latency_s = oracle["latency_s"]
         elif lvl in ("S0", "S0b"):
             pts_O = out.origin_est[:, None, :] + out.dirs * out.rng[..., None]
             vd = v_des[:, :2]
@@ -405,6 +484,8 @@ class VNextPipeline:
             fx.memory_blocked = out.blocked
             fx.grid_map = self.lmap
         v_cmd, finfo = SF.apply(fcfg, fx)
+        if self.filter_hook is not None:
+            self.filter_hook(fx, fcfg, v_cmd.clone(), finfo)
         v_cmd[:, 2] = cfg.alt_gain * (cfg.alt_ref_m - out.p_est[:, 2])
         self.no_feasible = finfo["reason"] == SF.REASON_NO_FEASIBLE
         self.filter_clear = finfo["nonbrake_feasible"]
@@ -415,7 +496,17 @@ class VNextPipeline:
                                              torch.full_like(finfo["reason"], SF.REASON_RECOVER), finfo["reason"])
         vx, vy = OB._rot_O_to_H(v_cmd[:, 0], v_cmd[:, 1], out.yaw)
         self.prev_cmd_H = torch.stack([vx, vy, v_cmd[:, 2], yaw_rate_des], -1)
+        finfo["v_cmd_H"] = torch.stack([vx, vy, v_cmd[:, 2]], -1)      # C-H: re-rotated with the latest yaw at send
+        finfo["scan"] = scan & torch.full_like(scan, bool(pc.scan_enable))
         finfo["v_des_filtered_in"] = v_des
+        # which part changed the requester's command: F (penalise this part only) versus D
+        finfo["f_intervened"] = finfo["reason"] != SF.REASON_NONE
+        finfo["u_f_in"] = torch.cat([v_des[:, :2], v_cmd[:, 2:3], yaw_rate_des[:, None]], -1)   # F's input (O, ALT vz)
+        finfo["u_f_out"] = torch.cat([v_cmd, yaw_rate_des[:, None]], -1)                       # F's output
+        finfo["d_scan"] = finfo["scan"]
+        finfo["d_latch"] = latch
+        finfo["d_recover_hold"] = d_rh
+        finfo["d_enforced"] = d_rh & torch.full_like(d_rh, bool(cfg.enforce_recover_hold))
         return v_cmd, yaw_rate_des, finfo
 
     # ------------------------------------------------------------------------------------------------------------------

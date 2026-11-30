@@ -26,6 +26,8 @@ y_H = (j + 0.5) * res - n * res / 2 (left positive), H = heading frame of the es
 """
 from __future__ import annotations
 
+import math
+
 import torch
 
 from motar_vnext import local_map as LM
@@ -65,7 +67,8 @@ ACTOR_VEC_FIELDS = (
     ("gravity_B", 3),             # unit gravity direction in body FLU
     ("yaw_rate", 1),              # / 1.5708 rad/s
     ("prev_cmd_H", 4),            # previous sent command: vx_H, vy_H / 1.5, vz / 0.5, yaw rate / 1.5708
-    ("mode_onehot", 7),           # SEARCH CONFIRM OBSERVE FINAL RE_SEARCH HOLD RECOVER (HOLD/RECOVER unused in v1)
+    ("mode_onehot", 8),           # SEARCH CONFIRM OBSERVE FINAL RE_SEARCH HOLD RECOVER SCAN (SCAN added 2026-12-01,
+                                  # D-2026-12-01-2; 7 -> 8 slots, no policy was trained on the 7-slot schema)
     ("subgoal_rel_H", 2),         # sub-goal point - estimated position, heading frame, / 5 m, clipped to +-1
     ("subgoal_heading", 2),       # cos, sin of (sub-goal heading - yaw)
     ("stop_hold_latched", 1),     # the non-learned STOP-HOLD latch is overriding the command
@@ -130,6 +133,40 @@ def map_crop(lmap: LM.LocalMap, cls_ring: torch.Tensor, p_est: torch.Tensor, yaw
     return torch.stack([ch0, ch1], 1).to(DTYPE)
 
 
+def map_crop_band(lmap: LM.LocalMap, cls_ring: torch.Tensor, p_est: torch.Tensor, yaw: torch.Tensor,
+                  z_half_m: float = MAP_Z_HALF_M) -> torch.Tensor:
+    """[N, 2, 32, 32] actor map crop for any voxel size (2026-12-01; moved from the Isaac stage-3 wrapper's
+    map_crop_isaac): the same 32 x 32 heading-aligned cells of 0.2 m (+-3.2 m), 2 x 2 sub-samples per cell and the same
+    channels as map_crop (ch 0 any OCCUPIED / STALE_OCCUPIED, ch 1 any UNKNOWN / STALE_FREE / outside the window), over
+    exactly the voxel layers that intersect the height band z_est +- z_half_m (layer k counts if its box
+    [z0 + k v, z0 + (k+1) v) meets [z - h, z + h]). map_crop (the bench crop, 3 samples at z and z +- one voxel) stays the
+    default; pipeline.PipelineConfig.actor_map_crop selects this one."""
+    N = p_est.shape[0]
+    dev = p_est.device
+    n, sub = MAP_CROP_N, MAP_SUB
+    v = lmap.cfg.voxel_m
+    nz = int(math.ceil(2.0 * z_half_m / v - 1e-9)) + 1                                     # most layers a band meets
+    xy = heading_points(p_est[:, :2], yaw, n, MAP_CROP_RES_M, sub)                       # [N, n, n, s2, 2]
+    lo = torch.floor((p_est[:, 2] - z_half_m - lmap.cfg.z0_m) / v).long()                # [N]
+    hi = torch.floor((p_est[:, 2] + z_half_m - lmap.cfg.z0_m) / v).long()
+    iz1 = lo[:, None] + torch.arange(nz, device=dev)[None, :]                             # [N, nz]
+    use = (iz1 <= hi[:, None])[:, None, None, None, :]
+    ix = torch.floor(xy[..., 0] / v).long()[..., None].expand(N, n, n, sub * sub, nz)
+    iy = torch.floor(xy[..., 1] / v).long()[..., None].expand(N, n, n, sub * sub, nz)
+    iz = iz1[:, None, None, None, :].expand(N, n, n, sub * sub, nz)
+    org = lmap.origin[:, None, None, None, None, :]
+    inwin = lmap._in_window(ix, iy, iz, org)
+    env = torch.arange(N, device=dev)[:, None, None, None, None].expand_as(ix)
+    fl = lmap._flat(env, ix, iy, iz.clamp(0, lmap.cfg.dims[2] - 1)).clamp(0, cls_ring.numel() - 1)
+    c = cls_ring.reshape(-1)[fl]
+    occ = use & inwin & ((c == LM.OCCUPIED) | (c == LM.STALE_OCCUPIED))
+    unk = use & (~inwin | (c == LM.UNKNOWN) | (c == LM.STALE_FREE))
+    return torch.stack([occ.flatten(3).any(-1), unk.flatten(3).any(-1)], 1).to(DTYPE)
+
+
+MAP_CROPS = {"bench": map_crop, "band": map_crop_band}
+
+
 def belief_crop(prob: torch.Tensor, m: int, cell_m: float, half_extent_m: float, p_est, yaw) -> torch.Tensor:
     """[N, 1, 32, 32] belief crop from a pooled belief prob [N, m*m] (cell cell_m, grid centred on O's origin)."""
     N = p_est.shape[0]
@@ -158,7 +195,7 @@ def _quat_rows(q):
 
 def actor_vector(*, t: float, p_est, q_est, v_est, yaw_rate_est, yaw, track_x, track_P, track_active, track_confirmed,
                  r_hat, t_last_det, clipped, prev_cmd_H, mode, subgoal_xy, subgoal_heading, latched,
-                 num_modes: int = 7, t_lat_s: float = 0.2) -> torch.Tensor:
+                 num_modes: int = 8, t_lat_s: float = 0.2) -> torch.Tensor:
     """[N, ACTOR_VEC_DIM] in the order of ACTOR_VEC_FIELDS (deployable inputs only)."""
     act = track_active.to(DTYPE)
     rel = track_x[:, :3] - p_est

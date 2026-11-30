@@ -695,9 +695,9 @@ class StopHoldTest(unittest.TestCase):
 # ==== observation builder ===========================================================================================
 class ObsBuilderTest(unittest.TestCase):
     def test_schema_shapes_and_dtypes(self):
-        self.assertEqual(OB.ACTOR_VEC_DIM, 36)
-        self.assertEqual(OB.ACTOR_FLAT_DIM, 2 * 1024 + 1024 + 36)
-        self.assertEqual(OB.CRITIC_DIM, 36 + 3 + 3 + 1 + 1024)
+        self.assertEqual(OB.ACTOR_VEC_DIM, 37)                 # mode one-hot 8 slots since SCAN (2026-12-01)
+        self.assertEqual(OB.ACTOR_FLAT_DIM, 2 * 1024 + 1024 + 37)
+        self.assertEqual(OB.CRITIC_DIM, 37 + 3 + 3 + 1 + 1024)
         sc = bars_scene([(2.0, 0.5, 0.15), (3.0, -1.0, 0.12)], N=2)
         pipe = PL.VNextPipeline(2)
         p = torch.tensor([[0.0, 0.0, 1.5], [0.5, 0.5, 1.5]])
@@ -930,6 +930,144 @@ class PlannerWrapperTest(unittest.TestCase):
             self.assertEqual(tuple(v.shape), (N, 3))
             self.assertEqual(tuple(yr.shape), (N,))
         self.assertEqual(plan.mode.tolist(), [PA.CONFIRM, PA.SEARCH])   # detection at t = 0.2 for env 0 only
+
+
+class Stage3InterfaceTest(unittest.TestCase):
+    """2026-12-01 (Isaac stage 3): band crop, reset time, time rebase, F-only vs D override reporting."""
+
+    def test_band_crop_takes_exactly_the_layers_of_the_band(self):
+        g = torch.Generator().manual_seed(11)
+        for voxel in (0.10, 0.20):
+            cfg = replace(LM.MapConfig(), voxel_m=voxel, dims=(32 if voxel == 0.2 else 64, 32 if voxel == 0.2 else 64,
+                                                                12 if voxel == 0.2 else 24))
+            lm = LM.LocalMap(2, cfg)
+            p = torch.tensor([[0.13, -0.07, 1.5], [1.02, 0.4, 1.37]])
+            lm.reset(torch.arange(2), p)
+            cls = torch.randint(0, 5, lm.log_odds.shape, generator=g)
+            yaw = torch.tensor([0.3, -2.0])
+            crop = OB.map_crop_band(lm, cls, p, yaw)
+            self.assertEqual(tuple(crop.shape), (2,) + OB.ACTOR_MAP_SHAPE)
+            # brute force from the definition: every layer whose box meets [z - 0.15, z + 0.15]
+            xy = OB.heading_points(p[:, :2], yaw, OB.MAP_CROP_N, OB.MAP_CROP_RES_M, OB.MAP_SUB)
+            X, Y, Z = cfg.dims
+            for e in range(2):
+                layers = [k for k in range(-2, Z + 2) if cfg.z0_m + (k + 1) * voxel > float(p[e, 2]) - 0.15 + 1e-9
+                          and cfg.z0_m + k * voxel <= float(p[e, 2]) + 0.15 + 1e-9]
+                self.assertGreaterEqual(len(layers), 2)
+                pts = xy[e].reshape(-1, 2)
+                ref_o = torch.zeros(pts.shape[0], dtype=torch.bool)
+                ref_u = torch.zeros(pts.shape[0], dtype=torch.bool)
+                for k in layers:
+                    q = torch.cat([pts, torch.full((pts.shape[0], 1), cfg.z0_m + (k + 0.5) * voxel)], -1)
+                    c = PL.query_classes(lm, cls, q[None].expand(2, -1, -1))[e]
+                    ref_o |= (c == LM.OCCUPIED) | (c == LM.STALE_OCCUPIED)
+                    ref_u |= (c == LM.UNKNOWN) | (c == LM.STALE_FREE)
+                n = OB.MAP_CROP_N
+                ss = OB.MAP_SUB * OB.MAP_SUB
+                self.assertTrue(torch.equal(crop[e, 0].bool(), ref_o.reshape(n, n, ss).any(-1)), voxel)
+                self.assertTrue(torch.equal(crop[e, 1].bool(), ref_u.reshape(n, n, ss).any(-1)), voxel)
+                self.assertGreater(int(crop[e, 0].sum()), 0)                       # non-vacuous
+        # the bench crop stays the default; "band" is selectable; an unknown name is refused
+        self.assertEqual(PL.PipelineConfig().actor_map_crop, "bench")
+        with self.assertRaises(ValueError):
+            PL.VNextPipeline(1, PL.PipelineConfig(actor_map_crop="nope"))
+        pb = PL.VNextPipeline(1, PL.PipelineConfig(actor_map_crop="band"))
+        sc = bars_scene([(2.0, 0.3, 0.15)])
+        p1 = torch.tensor([[0.0, 0.0, 1.5]])
+        pb.reset(torch.tensor([0]), p1)
+        out = pb.step(frame_for(sc, p1, torch.zeros(1)))
+        self.assertTrue(torch.equal(out.actor["actor_map"], OB.map_crop_band(pb.lmap, out.cls, p1, torch.zeros(1))))
+
+    def test_reset_time_and_rebase(self):
+        sc = bars_scene([(2.5, 0.4, 0.15), (-1.5, 1.0, 0.12)])
+        pc = replace(PA.PlannerConfig(), scan_enable=True)
+
+        def run(t0, rebase):
+            pipe = PL.VNextPipeline(1, PL.PipelineConfig(planner_cfg=pc, time_rebase_s=rebase))
+            p, yaw = torch.tensor([[0.0, 0.0, 1.5]]), torch.zeros(1)
+            pipe.reset(torch.tensor([0]), p, t=t0)
+            modes, cmds, tint = [], [], []
+            for k in range(60):
+                out = pipe.step(frame_for(sc, p, yaw, t=t0 + 0.1 * k), build_obs=False)
+                v, yr = pipe.motion_a(out)
+                vc, yc, info = pipe.command(out, v, yr)
+                yaw = yaw + 0.1 * yc
+                modes.append(int(out.mode[0]))
+                cmds.append(torch.cat([vc[0], yc]))
+                tint.append(out.t)
+            return modes, torch.stack(cmds), tint, pipe
+        m0, c0, t0i, _ = run(0.0, 600.0)
+        t_big = 600.0 * 166667 - 3.0                                               # crosses a rebase boundary
+        m1, c1, t1i, pipe1 = run(t_big, 600.0)
+        self.assertEqual(m0, m1)                                                   # same behaviour at 1e8 s
+        self.assertTrue(torch.allclose(c0, c1, atol=1e-5))
+        self.assertLess(max(t1i), 600.0)
+        self.assertGreater(pipe1.t_epoch, 0.0)
+        self.assertLess(t1i[-1], t1i[0])                                           # the boundary was crossed
+        self.assertIn(PA.SEARCH, m0)                                               # the scan ended (non-vacuous)
+        # reset(t) starts the mode clock at t
+        pipe = PL.VNextPipeline(1, PL.PipelineConfig())
+        pipe.reset(torch.tensor([0]), torch.tensor([[0.0, 0.0, 1.5]]), t=12.5)
+        self.assertAlmostEqual(float(pipe.modes.mode_since[0]), 12.5, places=4)
+        # positive control: float32 absolute times at 1e8 s cannot time CONFIRM's 0.5 s
+        mm = PA.ModeMachine(1, PA.PlannerConfig())
+        mm.reset(torch.tensor([0]), t=1e8)
+        bel = B.PresenceBelief(1)
+        bel.reset(torch.arange(1))
+        modes = []
+        for k in range(20):
+            mm.update(1e8 + 0.1 * k, det_now=torch.tensor([k == 0]), clipped=torch.zeros(1, dtype=torch.bool),
+                      track_active=torch.ones(1, dtype=torch.bool), track_p=torch.zeros(1, 3), track_v=torch.zeros(1, 3),
+                      p_est=torch.zeros(1, 3), belief=bel)
+            modes.append(int(mm.mode[0]))
+        self.assertEqual(modes[6], PA.CONFIRM)                                     # should be SEARCH after 0.5 s
+
+    def test_command_reports_f_and_d_parts(self):
+        from motar_vnext import safety_filter as SF
+        sc = bars_scene([(1.2, 0.0, 0.15)])
+        p = torch.tensor([[0.0, 0.0, 1.5]])
+        cfg = PL.PipelineConfig(planner_cfg=replace(PA.PlannerConfig(), scan_enable=True, recover_enable=True),
+                                filter_cfg=SF.FilterConfig(level="R6"))
+        pipe = PL.VNextPipeline(1, cfg)
+        pipe.reset(torch.tensor([0]), p)
+        out = pipe.step(frame_for(sc, p, torch.zeros(1)), build_obs=False)
+        req = torch.tensor([[0.0, -0.8, 0.0]])
+        _, _, info = pipe.command(out, req, torch.zeros(1), allow_latch=False)
+        self.assertTrue(bool(info["d_scan"][0]))                                   # D changed it ...
+        self.assertFalse(bool(info["f_intervened"][0]))                            # ... F did not
+        self.assertTrue(torch.allclose(info["u_f_in"], info["u_f_out"]))           # F-only penalty input: zero
+        pipe.modes._set(torch.tensor([True]), PA.SEARCH, 0.1)
+        for _ in range(3):
+            out = pipe.step(frame_for(sc, p, torch.zeros(1), t=0.1), build_obs=False)
+        v = torch.tensor([[1.5, 0.0, 0.0]])
+        _, _, info = pipe.command(out, v, torch.zeros(1), allow_latch=False)
+        self.assertFalse(bool(info["d_scan"][0]))
+        # a fast request toward the bar 1 m ahead at speed is changed by F (positive control)
+        out.v_est = torch.tensor([[1.5, 0.0, 0.0]])
+        _, _, info = pipe.command(out, v, torch.zeros(1), allow_latch=False)
+        self.assertTrue(bool(info["f_intervened"][0]))
+        self.assertGreater(float((info["u_f_in"] - info["u_f_out"]).norm()), 0.1)
+        self.assertAlmostEqual(float((info["u_f_in"] - info["u_f_out"])[0, :2].norm()),
+                               float(info["intervention_mps"][0]), places=5)
+        # RECOVER / HOLD: reported always; enforced on any requester only with enforce_recover_hold
+        for enforce in (False, True):
+            pp = PL.VNextPipeline(1, replace(cfg, enforce_recover_hold=enforce))
+            pp.reset(torch.tensor([0]), p)
+            o = pp.step(frame_for(sc, p, torch.zeros(1)), build_obs=False)
+            pp.modes._set(torch.tensor([True]), PA.HOLD, 0.0)
+            vc, yc, info = pp.command(o, torch.tensor([[0.0, -0.5, 0.0]]), torch.tensor([0.4]), allow_latch=False)
+            self.assertTrue(bool(info["d_recover_hold"][0]))
+            self.assertEqual(bool(info["d_enforced"][0]), enforce)
+            self.assertEqual(float(vc[0, :2].norm()) == 0.0, enforce)              # HOLD: zero only when enforced
+
+    def test_bench_filter_penalty_counts_f_only(self):
+        res = {}
+        for f_only in (True, False):
+            cfg = Bn.BenchConfig(num_envs=2, seed=4, behaviour="reckless", reward_filter_f_only=f_only)
+            cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, scan_enable=True))
+            res[f_only] = Bn.run_batch(cfg, filter_level="OFF", max_steps=30)       # 30 steps: inside the scan
+        self.assertEqual(float(res[True]["terms"]["filter"].abs().sum()), 0.0)     # the scan is D, not F
+        self.assertLess(float(res[False]["terms"]["filter"].sum()), -0.1)          # legacy input counted it
 
 
 class BenchSmokeTest(unittest.TestCase):

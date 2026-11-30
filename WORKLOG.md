@@ -28572,3 +28572,37 @@ the authorized remote push.
   (R6 uses exact distances); mask-library pooling rule (7.7 % vs 14.7 % invalid); GPU equivalence on `cuda:0` (FMA,
   float32 reciprocal) with a mismatch limit fixed in the B0 preregistration. Notes `~/motar_tmp/vnext_20261130/port_stage2/NOTES.md`.
 
+## 2026-12-01 — Isaac port stage 3 (wrapper, entry, network, yaml, launcher) + X2-F core code (SCAN, R6 0.20 m, C-H arcs, end-at-FINAL, T-GT2, ORACLE-L)
+
+- **Stage 3** (worker agent, Claude Opus 5.5; no GPU): `aerial_gym/task/navrl_task/navrl_vnext.py` (runtime wrapper over
+  an unchanged NavRLTask: command path policy -> C-H velocity (norm 1.5) + yaw rate -> `VNextPipeline.command()`
+  (STOP-HOLD latch, start-up scan, caps, F at decision time) -> U{1,2} delay -> original controller; outcome/reward via
+  OutcomeTracker with GT visibility + RewardComputer, TIMEOUT a truncation; body-fixed render of bars/floor/target box ->
+  depth model -> emulator -> pipeline -> actor/critic; torch reference path, `VNEXT_WARP=1` for the stage-2 kernels),
+  `tools/vnext_entry.py` (refusals: untracked/modified prereg, dirty tree, PYTHONPATH/`aerial_gym` origin, contract env,
+  runner args, receipt, CUDA count; receipt with SHA-256 of every vNext source, yaml and prereg),
+  `aerial_gym/rl_training/rl_games/vnext_network.py` (445,465 parameters), `ppo_vnext_c.yaml` (LR 3e-5 fixed, horizon 32,
+  minibatch 2,048 with a 1,024 fallback, 4 mini-epochs, 128 envs, save 250, max 3,000; no torch_compile),
+  `tools/train_vnext_c.sh` (caps, RSS watchdog, disk preflight, crash count, contract env), `tests/test_vnext_isaac_wrapper.py`
+  (26 tests on a fake task incl. T-GT2 and the EEPROM camera at -1.7 deg).
+- **Parent decisions applied in the environment definition:** F before the delay buffer; R6 with target keep-out (2.0 m /
+  0.52 m in FINAL), free sphere 0.20 m, start-up scan; planner reach sphere 0.20 m in the Isaac path; yaw cap 90 deg/s;
+  OBSERVE-band start fraction (0.25 for C1); target box 0.30 x 0.30 x 0.10 m, detector reference 0.191 m; mask pooling
+  `centre` (78x58 invalid 14.52 % vs native 14.48 %); vertical speed cap to match the gateway (0.5 m/s) and DECLARED drift on
+  are to be fixed in the C1 preregistration; filter penalty counts F interventions only (`u_f_in`/`u_f_out`), not D overrides.
+- **X2-F core** (worker agent): SCAN mode (7; `scan_enable`, 90 deg/s, full turn, max 8 s; RECOVER timeout -> SCAN),
+  `obs_builder` mode one-hot 8 slots and `map_crop_band` (M-c band crop), R6 `free_sphere_r_m` 0.20 default, arc rollouts
+  (C-H) with the commanded yaw rate, levels R6_ORACLE_L, pipeline time rebase (600 s), `reset(env_ids, p_est, t)`,
+  F-vs-D override reporting, bench `command_frame` "H" default, `end_at_final` with FINAL_REACHED (6), deadlock records,
+  `reward_filter_f_only`; `motar_vnext/x2f.py`, `tools/vnext_x2f_run.py`, `tools/vnext_x2f_analyse.py`, `tests/test_vnext_x2f.py`.
+  Old dev tools pin the 11-30 conventions so those records reproduce.
+- **Schema:** actor 37-D vector, flat 3,109; critic 1,068.
+- **Tests:** 92 OK (wrapper, pipeline, design page, index, outcome) in this commit's tree; the worker ran 187 OK across 11
+  suites. PUBLIC_CPU (stage-3 worker): 33 failures, all pre-existing.
+- **Early X2-F validation warning (seeds 62101-62104, run in progress):** R6 under requester Q1 (planner A with its own
+  reach check off) crashes in about 3 of 32 episodes in every D variant; the true-geometry oracle also crashed (2 of 8 on
+  one seed); R4 has no crash but deadlocks in 7-8 of 8 episodes. Suspected cause: R6's rollout model vs the plant. The
+  0.20 m free sphere exempts only rollout points inside the radius, so slow motion into unseen space is unchecked (~0.5
+  m/s). C1 uses R6 with the policy penalised for interventions; this risk goes into the C1 preregistration.
+- **Next:** fill the preregistration placeholders (B0, ordering, C1), commit them, one Opus review, then B0.
+

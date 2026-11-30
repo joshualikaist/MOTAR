@@ -1,0 +1,366 @@
+"""Entry point of the vNext C-plan Isaac Gym runs (Isaac port stage 3; pattern of tools/realveh_entry.py).
+
+usage: python tools/vnext_entry.py --kind b0|c1 --prereg PATH SCRIPT [ARGS...]   (SCRIPT = runner.py; tools/train_vnext_c.sh)
+
+Run kinds: b0 = the B0 smoke (--train with at most B0_MAX_EPOCHS epochs; evaluation-only switches and the test-only
+switches of T-GT3 allowed), c1 = a training run (refuses VNEXT_TEST=1, any test-only switch and the evaluation-only
+VNEXT_PROFILE / VNEXT_OBS_DIGEST).
+
+Before anything imports Isaac Gym, torch or aerial_gym it validates (SystemExit on any refusal):
+  - the preregistration named by --prereg: inside this repository, tracked, and identical to its committed HEAD bytes
+    (no staged or unstaged change), so a GPU run is never launched against an uncommitted plan (AGENTS.md);
+  - the worktree: no tracked or untracked change anywhere (git status --porcelain; ignored files such as runs/ are
+    allowed), so the receipt's SHA-256 list and HEAD describe the code that runs;
+  - PYTHONPATH: its first entry is this repository and `aerial_gym` resolves inside it (worktree import hazard; checked
+    again after the import);
+  - the VNEXT_* settings (aerial_gym/task/navrl_task/navrl_vnext.py settings_from_env, loaded privately, stdlib only)
+    and the NavRLTask environment contract (task_env_problems); VNEXT_RECEIPT set and not existing;
+  - the runner arguments: --file is this repository's ppo_vnext_c.yaml, --task navrl_task, --num_envs 128;
+  - for --train: the PPO environment contract (squashed Gaussian, x/y std <= 0.35, KL stop 0.04 with epoch rollback,
+    the YAML learning rate, save every 250 epochs); kind c1: no test-only or evaluation-only VNEXT_* switch; kind b0:
+    --max_epochs given and <= B0_MAX_EPOCHS.
+Then: Isaac Gym, the aerial_gym origin check, exactly one CUDA device (its name goes into the receipt), the vNext install
+(navrl_vnext.install: wrappers + schema dimensions on task_config), registration of the "vnext_c" network, the receipt
+(refuses to overwrite; SHA-256 of every vNext source, the YAML, the preregistration; git HEAD; all VNEXT_* / NAVRL_*
+environment; install records), and runner.py as __main__.
+"""
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import runpy
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+RL = ROOT / "aerial_gym" / "rl_training" / "rl_games"
+VNEXT_MODULE = ROOT / "aerial_gym" / "task" / "navrl_task" / "navrl_vnext.py"
+YAML = RL / "ppo_vnext_c.yaml"
+RUNNER = RL / "runner.py"
+NUM_ENVS = 128
+TASK = "navrl_task"
+# Hashed into the receipt (all of them, every run).
+HASHED = {
+    "vnext_entry": pathlib.Path(__file__).resolve(),
+    "train_vnext_c": ROOT / "tools" / "train_vnext_c.sh",
+    "navrl_vnext": VNEXT_MODULE,
+    "vnext_warp_render": ROOT / "aerial_gym" / "task" / "navrl_task" / "vnext_warp_render.py",
+    "vnext_network": RL / "vnext_network.py",
+    "ppo_vnext_c_yaml": YAML,
+    "runner": RUNNER,
+    "early_stop_a2c_agent": RL / "early_stop_a2c_agent.py",
+    "navrl_action_models": RL / "navrl_action_models.py",
+    "ppo_update_safety": RL / "ppo_update_safety.py",
+    "navrl_task": ROOT / "aerial_gym" / "task" / "navrl_task" / "navrl_task.py",
+    "navrl_task_config": ROOT / "aerial_gym" / "config" / "task_config" / "navrl_task_config.py",
+    "navrl_bars_env": ROOT / "aerial_gym" / "config" / "env_config" / "navrl_bars_env.py",
+    "env_object_config": ROOT / "aerial_gym" / "config" / "asset_config" / "env_object_config.py",
+    "lee_controller_config_navrl": ROOT / "aerial_gym" / "config" / "controller_config" / "lee_controller_config_navrl.py",
+    "robot_config": ROOT / "aerial_gym" / "config" / "robot_config" / "navrl_quad_config.py",
+}
+MOTAR_VNEXT = ROOT / "motar_vnext"
+PPO_ENV_EXACT = {
+    "NAVRL_ACTION_POLICY": ("squashed_gaussian",),
+    "NAVRL_PPO_KL_STOP": ("0.04",),
+    "NAVRL_PPO_EPOCH_ROLLBACK": ("1",),
+    "NAVRL_PPO_ROLLBACK_LR_FACTOR": ("0.5",),
+    "NAVRL_PPO_ROLLBACK_MIN_LR": ("1e-6",),
+    "NAVRL_PPO_ROLLBACK_PATIENCE": ("5",),
+    "NAVRL_PPO_LOG_RATIO_CLAMP": ("10.0",),
+    "NAVRL_RESET_ACTOR_OPTIMIZER": ("0",),
+    "NAVRL_SAVE_FREQUENCY": ("250",),
+    "NAVRL_ENTROPY_COEF": ("0.0", "0"),
+}
+MAX_XY_STD = 0.35
+KINDS = ("b0", "c1")
+B0_MAX_EPOCHS = 50
+
+
+def _load_private(name, path):
+    """A stdlib-only module by file path, under a private name and not registered in sys.modules."""
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+vnext = _load_private("vnext_entry_navrl_vnext", VNEXT_MODULE)
+
+
+def sha256(path):
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+
+def git(*args, cwd=None):
+    """git output (stripped); raises CalledProcessError on failure."""
+    return subprocess.run(["git", *args], cwd=str(cwd or ROOT), check=True, capture_output=True, text=True,
+                          timeout=60).stdout.strip()
+
+
+def prereg_problems(path, repo=None, git_fn=None):
+    """The preregistration must exist inside the repository, be tracked, and equal its HEAD bytes."""
+    repo = pathlib.Path(repo or ROOT).resolve()
+    g = git_fn or (lambda *a: git(*a, cwd=repo))
+    if not path:
+        return ["--prereg is required (a committed preregistration; AGENTS.md: no GPU run without one)"]
+    p = pathlib.Path(path)
+    p = (p if p.is_absolute() else pathlib.Path.cwd() / p).resolve()
+    if not p.is_file():
+        return ["preregistration %s not found" % p]
+    try:
+        rel = p.relative_to(repo).as_posix()
+    except ValueError:
+        return ["preregistration %s is outside the repository %s" % (p, repo)]
+    try:
+        g("ls-files", "--error-unmatch", "--", rel)
+    except subprocess.CalledProcessError:
+        return ["preregistration %s is not tracked (not committed)" % rel]
+    status = g("status", "--porcelain=v1", "--", rel)
+    if status:
+        return ["preregistration %s differs from its committed HEAD bytes (%s)" % (rel, status.splitlines()[0])]
+    try:
+        g("cat-file", "-e", "HEAD:%s" % rel)
+    except subprocess.CalledProcessError:
+        return ["preregistration %s is not in HEAD (staged but not committed)" % rel]
+    return []
+
+
+def worktree_problems(repo=None, git_fn=None):
+    repo = pathlib.Path(repo or ROOT).resolve()
+    g = git_fn or (lambda *a: git(*a, cwd=repo))
+    status = g("status", "--porcelain=v1", "--untracked-files=all")
+    if status:
+        lines = status.splitlines()
+        return ["worktree not clean (%d paths, first: %s); commit or remove them before a GPU run"
+                % (len(lines), lines[0])]
+    return []
+
+
+def pythonpath_problems(environ, origin=None):
+    """PYTHONPATH's first entry is ROOT and aerial_gym resolves inside ROOT (find_spec does not execute the package)."""
+    problems = []
+    first = environ.get("PYTHONPATH", "").split(os.pathsep)[0]
+    if not first or pathlib.Path(first).resolve() != ROOT:
+        problems.append("PYTHONPATH must start with %s (got %r)" % (ROOT, environ.get("PYTHONPATH", "")))
+    if origin is None:
+        spec = importlib.util.find_spec("aerial_gym")
+        origin = spec.origin if spec is not None else None
+    if origin is None or ROOT not in pathlib.Path(origin).resolve().parents:
+        problems.append("aerial_gym resolves to %s, outside %s (worktree import hazard)" % (origin, ROOT))
+    return problems
+
+
+def runner_args_problems(rest):
+    """runner.py arguments: --file must be this repository's ppo_vnext_c.yaml, --task navrl_task, --num_envs 128."""
+    def value(flag):
+        if flag in rest:
+            i = rest.index(flag)
+            return rest[i + 1] if i + 1 < len(rest) else None
+        for a in rest:
+            if a.startswith(flag + "="):
+                return a.split("=", 1)[1]
+        return None
+    problems = []
+    f = value("--file")
+    if f is None or pathlib.Path(f).resolve() != YAML.resolve():
+        problems.append("--file must be %s (got %r)" % (YAML, f))
+    if value("--task") != TASK:
+        problems.append("--task must be %s (got %r)" % (TASK, value("--task")))
+    n = value("--num_envs")
+    if n != str(NUM_ENVS):
+        problems.append("--num_envs must be %d (got %r)" % (NUM_ENVS, n))
+    return problems
+
+
+def yaml_learning_rate(path=YAML):
+    """The YAML's params.config.learning_rate, read without PyYAML (the entry stays stdlib only before Isaac Gym)."""
+    in_config = False
+    for line in pathlib.Path(path).read_text().splitlines():
+        s = line.split("#", 1)[0].rstrip()
+        if s.strip() == "config:" and line.startswith("  ") and not line.startswith("    "):
+            in_config = True
+            continue
+        if in_config and s.startswith("    learning_rate:") and not s.startswith("     "):
+            return float(s.split(":", 1)[1])
+    raise ValueError("learning_rate not found in %s" % path)
+
+
+def ppo_env_problems(environ, s):
+    problems = []
+    for name, allowed in PPO_ENV_EXACT.items():
+        val = environ.get(name, "").strip()
+        if val not in allowed:
+            problems.append("%s=%r (training requires %s)" % (name, val, " or ".join(allowed)))
+    std = environ.get("NAVRL_ACTION_STD", "").strip()
+    try:
+        vals = [float(x) for x in std.split(",")]
+        if len(vals) != 4 or max(vals[0], vals[1]) > MAX_XY_STD or min(vals) <= 0:
+            raise ValueError
+    except ValueError:
+        problems.append("NAVRL_ACTION_STD=%r must be 4 positive values with x, y <= %.2f" % (std, MAX_XY_STD))
+    lr = environ.get("NAVRL_LEARNING_RATE", "").strip()
+    try:
+        ok = abs(float(lr) - yaml_learning_rate()) < 1e-15
+    except ValueError:
+        ok = False
+    if not ok:
+        problems.append("NAVRL_LEARNING_RATE=%r must equal the YAML learning rate %g (fixed LR)"
+                        % (lr, yaml_learning_rate()))
+    return problems
+
+
+def kind_problems(kind, s, rest):
+    """c1 (training) refuses the test flag, every test-only switch and the evaluation-only switches; b0 must be short."""
+    problems = []
+    if kind not in KINDS:
+        return ["--kind must be one of %s (got %r)" % ("/".join(KINDS), kind)]
+    if kind == "c1":
+        on = [k for k in vnext.EVAL_ONLY if s.get(k) not in (False, "", None)]
+        on += (["VNEXT_TEST"] if s.get("VNEXT_TEST") else []) + vnext.test_switches_on(s)
+        if on:
+            problems.append("test-only / evaluation-only switch(es) on in a training run (kind c1): %s" % ", ".join(on))
+        if "--train" not in rest:
+            problems.append("kind c1 is a training run and needs --train")
+    else:
+        try:
+            i = rest.index("--max_epochs")
+            ok = 0 < int(rest[i + 1]) <= B0_MAX_EPOCHS
+        except (ValueError, IndexError):
+            ok = False
+        if not ok:
+            problems.append("kind b0 needs --max_epochs N with 0 < N <= %d" % B0_MAX_EPOCHS)
+    return problems
+
+
+def cuda_problems(count, names):
+    if count != 1:
+        return ["exactly one CUDA device must be visible (got %d: %s); set CUDA_VISIBLE_DEVICES" % (count, names)]
+    return []
+
+
+def parse_argv(argv):
+    """[--kind K] [--prereg PATH] SCRIPT ARGS... (the two options in any order, before SCRIPT) ->
+    (kind, prereg, script, rest)."""
+    args = list(argv)
+    opts = {"--kind": None, "--prereg": None}
+    while args and args[0].split("=", 1)[0] in opts:
+        name = args[0].split("=", 1)[0]
+        if "=" in args[0]:
+            opts[name], args = args[0].split("=", 1)[1], args[1:]
+        else:
+            if len(args) < 2:
+                raise SystemExit("vnext: %s needs a value" % name)
+            opts[name], args = args[1], args[2:]
+    if not args:
+        raise SystemExit("usage: vnext_entry.py --kind b0|c1 --prereg PATH runner.py ARGS...")
+    return opts["--kind"], opts["--prereg"], args[0], args[1:]
+
+
+def settings(environ=None, argv=None, git_fn=None, origin=None, check_tree=True):
+    """Every check that needs no Isaac Gym, torch or aerial_gym import. SystemExit with all problems on refusal."""
+    env = dict(os.environ if environ is None else environ)
+    kind, prereg, script, rest = parse_argv(sys.argv[1:] if argv is None else argv)
+    problems = []
+    if os.path.basename(script) != "runner.py" or pathlib.Path(script).resolve() != RUNNER.resolve():
+        problems.append("only %s may be run through this entry, got %s" % (RUNNER, script))
+    problems += prereg_problems(prereg, git_fn=git_fn)
+    if check_tree:
+        problems += worktree_problems(git_fn=git_fn)
+    problems += pythonpath_problems(env, origin=origin)
+    receipt = env.get("VNEXT_RECEIPT", "").strip()
+    if not receipt:
+        problems.append("VNEXT_RECEIPT is required")
+    elif os.path.exists(receipt):
+        problems.append("receipt %s exists; refusing to overwrite" % receipt)
+    try:
+        s = vnext.settings_from_env(env)
+    except ValueError as exc:
+        s = None
+        problems.append(str(exc))
+    if s is not None:
+        problems += vnext.task_env_problems(env, settings=s)
+    problems += runner_args_problems(rest)
+    train = "--train" in rest
+    if train and s is not None:
+        problems += ppo_env_problems(env, s)
+    if s is not None:
+        problems += kind_problems(kind, s, rest)
+    if problems:
+        raise SystemExit("vnext: refused:\n  - " + "\n  - ".join(problems))
+    return {"settings": s, "kind": kind, "prereg": prereg, "script": str(pathlib.Path(script).resolve()),
+            "rest": rest, "receipt": receipt, "train": train}
+
+
+def source_hashes():
+    out = {k: sha256(v) for k, v in HASHED.items()}
+    for p in sorted(MOTAR_VNEXT.glob("*.py")):
+        out["motar_vnext/" + p.name] = sha256(p)
+    return out
+
+
+def write_receipt(path, info):
+    try:
+        with open(path, "x") as fh:
+            json.dump(info, fh, indent=1, sort_keys=True, default=str)
+            fh.write("\n")
+    except FileExistsError:
+        raise SystemExit("vnext: receipt %s exists; refusing to overwrite" % path) from None
+
+
+def main():
+    cfg = settings()
+    from aerial_gym.rl_training.rl_games.navrl_import_origin import assert_runtime_origin
+    from aerial_gym.rl_training.rl_games.quiet_rl_io import devnull_stdio, quiet_startup_enabled
+
+    origin = assert_runtime_origin()
+    if quiet_startup_enabled():
+        with devnull_stdio():
+            import isaacgym  # noqa: F401  (Isaac Gym must be imported before torch)
+    else:
+        import isaacgym  # noqa: F401
+    import aerial_gym
+
+    package = pathlib.Path(aerial_gym.__file__).resolve()
+    if ROOT not in package.parents:
+        raise SystemExit("vnext: aerial_gym imported from %s, outside %s (set PYTHONPATH)" % (package, ROOT))
+    import torch
+
+    count = torch.cuda.device_count()
+    names = [torch.cuda.get_device_name(i) for i in range(count)]
+    problems = cuda_problems(count, names)
+    if problems:
+        raise SystemExit("vnext: refused: " + "; ".join(problems))
+    from aerial_gym.config.task_config.navrl_task_config import task_config
+    from aerial_gym.task.navrl_task import navrl_vnext as vn
+
+    if pathlib.Path(vn.__file__).resolve() != VNEXT_MODULE.resolve():
+        raise SystemExit("vnext: navrl_vnext imported from %s" % vn.__file__)
+    s = cfg["settings"]
+    prereg_rel = pathlib.Path(cfg["prereg"]).resolve().relative_to(ROOT).as_posix()
+    info = {"unit": "vNext C plan (Isaac port stage 3)", "settings": s, "aerial_gym": str(package),
+            "import_origin": origin, "git_head": git("rev-parse", "HEAD"), "git_branch": git("rev-parse", "--abbrev-ref",
+                                                                                            "HEAD"),
+            "prereg": {"path": prereg_rel, "sha256": sha256(ROOT / prereg_rel),
+                       "last_commit": git("log", "-1", "--format=%H", "--", prereg_rel)},
+            "cuda_devices": names, "torch": torch.__version__,
+            "sha256": source_hashes(),
+            "env": {k: v for k, v in sorted(os.environ.items()) if k.startswith(("NAVRL_", "VNEXT_", "AERIAL_"))},
+            "script": cfg["script"], "argv": cfg["rest"], "train": cfg["train"], "kind": cfg["kind"],
+            "entry": str(pathlib.Path(__file__).resolve())}
+    info["install"] = vn.install(s, task_config)
+    from rl_games.algos_torch import model_builder
+    from aerial_gym.rl_training.rl_games.vnext_network import VNextCBuilder, parameter_count  # noqa: F401
+
+    model_builder.register_network("vnext_c", VNextCBuilder)
+    info["network"] = {"name": "vnext_c", "module": str(RL / "vnext_network.py")}
+    print("[vnext] " + json.dumps({k: info[k] for k in ("git_head", "prereg", "cuda_devices", "install")},
+                                  sort_keys=True, default=str), flush=True)
+    write_receipt(cfg["receipt"], info)
+    sys.argv = [cfg["script"]] + cfg["rest"]
+    sys.path[0] = os.path.dirname(cfg["script"])      # as `python runner.py` would set it
+    runpy.run_path(cfg["script"], run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

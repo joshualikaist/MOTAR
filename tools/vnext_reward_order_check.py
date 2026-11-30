@@ -31,7 +31,10 @@ def main(argv=None):
     ap.add_argument("--target-range", type=float, nargs=2, default=None)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    cfg = Bn.BenchConfig(num_envs=a.envs, seed=a.seed, behaviour=a.behaviour, hidden=a.hidden)
+    # pre-2026-12-01 conventions pinned (O-frame commands, straight rollouts) so the 2026-11-30 records reproduce
+    cfg = Bn.BenchConfig(num_envs=a.envs, seed=a.seed, behaviour=a.behaviour, hidden=a.hidden, command_frame="O",
+                         reward_filter_f_only=False)
+    cfg = replace(cfg, filter_cfg=replace(cfg.filter_cfg, arc_rollouts=False))
     if a.d_star is not None:
         cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, final_r_end_m=a.d_star))
     if a.target_range is not None:

@@ -15,6 +15,23 @@ depth invalid blobs: seed + 1,000,003; detector: seed + 2,000,003; ego drift / j
 The outcome judgement also receives the GT target visibility (centre in the image and line of sight clear,
 gt_target_visible; user decision 2026-11-30): the stop-and-hold only counts while the target is really in view. It is a
 judgement input only, never an actor or latch input.
+
+X2-F prerequisites (2026-12-01):
+- Command frame (`command_frame`, default "H" = convention C-H, review r2 N-P2-6; spec 5.2 / 21.8): the delay buffer
+  stores the heading-frame command decided with the estimated yaw, and every dynamics substep re-rotates it with the
+  true yaw (dynamics_step), as the ROS1 gateway does at every send. With a yaw rate the executed path is an arc. "O" is
+  the pre-2026-12-01 convention (O-frame command applied unchanged), kept to reproduce the development records.
+- `end_at_final`: the episode ends on FINAL_APPROACH entry with outcome FINAL_REACHED (planner-like requesters);
+  priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT on the same step.
+- Deadlock record: a deadlock step is an alive, non-SCAN step whose executed horizontal command is zero because of the
+  non-learned layer: F's NO_FEASIBLE, D's HOLD, or any other F intervention (in practice BRAKE) while the requester
+  asked to move. The longest such run, the number of runs >= deadlock_run_s (5 s) and the mode at the episode end are
+  recorded. The narrower record of the 2026-11-30 draft (NO_FEASIBLE or HOLD only) is kept as nfhold_*: with R6 and the
+  0.20 m free sphere a vehicle facing unknown space stops by BRAKE (the zero command itself is safe), not NO_FEASIBLE.
+- D's start-up scan (planner_cfg.scan_enable) applies to every requester (pipeline.command); scan steps are recorded
+  and excluded from the intervention share. For scripted requesters D's RECOVER / HOLD is not in control (as before), so
+  recover_enable is switched off for them (no RECOVER-timeout scans either).
+- ORACLE-L (level R6_ORACLE_L) receives only the true per-env delay.
 """
 from __future__ import annotations
 
@@ -91,7 +108,11 @@ class BenchConfig:
     planner_cfg: PA.PlannerConfig = PA.PlannerConfig()
     belief_cfg: B.BeliefConfig = B.BeliefConfig()
     compute_critic: bool = False              # GT critic state each step (only needed for tests / training)
-    reach_free_sphere_r_m: float | None = None  # planner A reach-grid free sphere; None = filter_cfg.free_sphere_r_m
+    reach_free_sphere_r_m: float | None = 0.60  # planner A reach grid and R4/R5 grid; None = filter_cfg.free_sphere_r_m
+    command_frame: str = "H"                  # "H" = C-H (re-rotated with the true yaw per substep); "O" = legacy
+    end_at_final: bool = False                # end the episode at FINAL_APPROACH entry (outcome FINAL_REACHED)
+    deadlock_run_s: float = 5.0               # a run of zero command by F's NO_FEASIBLE or D's HOLD this long = deadlock
+    reward_filter_f_only: bool = True         # reward filter term on F's own change (u_f_in -> u_f_out), not D's
     seed: int = 0
 
 
@@ -115,6 +136,79 @@ def gt_target_visible(cam_full, cam_origin, R_O_C, target_p, los_fn):
     v = cam_full.fy * pc[:, 1] / z.clamp(min=1e-6) + cam_full.cy
     infov = (z > 0.05) & (u >= 0) & (u < cam_full.width) & (v >= 0) & (v < cam_full.height)
     return infov & ~los_fn(cam_origin, target_p[:, None, :])[:, 0]
+
+
+def dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg: BenchConfig):
+    """One control period of the simulated vehicle (cfg.substeps explicit-Euler substeps): first-order velocity
+    response (tau_v [N], acceleration limit a_max), first-order yaw rate (tau_yaw). applied [N, 4] = (vx, vy, vz, yaw
+    rate): with command_frame 'H' (vx, vy) are heading-frame components re-rotated with the true yaw at the start of
+    every substep (C-H); with 'O' they are O-frame and applied unchanged (legacy arithmetic). Returns (p, v, yaw,
+    yaw_rate, acc) after the period; yaw is wrapped."""
+    if cfg.command_frame not in ("H", "O"):
+        raise ValueError("unknown command_frame %r" % cfg.command_frame)
+    h = cfg.dt / cfg.substeps
+    acc = torch.zeros_like(v)
+    for _ in range(cfg.substeps):
+        if cfg.command_frame == "H":
+            c, s_ = torch.cos(yaw), torch.sin(yaw)
+            tgt = torch.stack([c * applied[:, 0] - s_ * applied[:, 1], s_ * applied[:, 0] + c * applied[:, 1],
+                               applied[:, 2]], -1)
+        else:
+            tgt = applied[:, :3]
+        a = (tgt - v) / tau_v[:, None]
+        an = a.norm(dim=-1, keepdim=True)
+        a = a * torch.clamp(cfg.a_max_mps2 / an.clamp(min=1e-9), max=1.0)
+        v = v + a * h
+        p = p + v * h * alive[:, None]
+        yaw_rate = yaw_rate + (applied[:, 3] - yaw_rate) * (h / cfg.tau_yaw_s)
+        yaw = yaw + yaw_rate * h * alive
+        acc = a
+    yaw = torch.atan2(torch.sin(yaw), torch.cos(yaw))
+    return p, v, yaw, yaw_rate, acc
+
+
+def final_reached_outcome(oc: torch.Tensor, fin_now: torch.Tensor, alive: torch.Tensor) -> torch.Tensor:
+    """end_at_final: FINAL_REACHED on FINAL_APPROACH entry unless CRASH, CONTACT or OUT_OF_BOUNDS on the same step
+    (priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT)."""
+    worse = (oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS)
+    return torch.where(fin_now & alive & ~worse, torch.full_like(oc, OR.FINAL_REACHED), oc)
+
+
+def deadlock_step(alive, zero_xy, scan, reason, hold, req_move) -> tuple:
+    """Per-step deadlock classification [N] (module docstring): (broad, nfhold). broad = executed zero horizontal
+    command because of F's NO_FEASIBLE, D's HOLD, or any other F intervention while the requester asked to move;
+    nfhold = NO_FEASIBLE or HOLD only. SCAN steps are never deadlock steps."""
+    nf = reason == SF.REASON_NO_FEASIBLE
+    base = alive & zero_xy & ~scan
+    broad = base & (nf | hold | (req_move & (reason != SF.REASON_NONE)))
+    return broad, base & (nf | hold)
+
+
+def f_io_digest(fx: SF.FilterInputs, v_out: torch.Tensor, info: dict) -> list:
+    """Per-env SHA-256 of F's inputs (every tensor field of FilterInputs except the oracle scene, plus the map window
+    origin) and outputs (v_out, reason, intervention, non-brake feasibility). T-GT2 compares these between runs."""
+    import hashlib
+    N = fx.p.shape[0]
+    parts = []
+    for name in ("p", "v", "yaw", "v_des", "yaw_rate_cmd", "corridor_clearance", "frame_blocked",
+                 "frame_blocked_invalid", "memory_blocked", "target_p", "target_v", "target_sigma", "target_active",
+                 "final_approach", "oracle_latency_s", "map_classes"):
+        val = getattr(fx, name)
+        if isinstance(val, torch.Tensor) and val.dim() >= 1 and val.shape[0] == N:
+            parts.append(val.detach().cpu().contiguous())
+    if fx.grid_map is not None:
+        parts.append(fx.grid_map.origin.detach().cpu().contiguous())
+    parts += [v_out.detach().cpu().contiguous(), info["reason"].detach().cpu().contiguous(),
+              info["intervention_mps"].detach().cpu().contiguous(),
+              info["nonbrake_feasible"].detach().cpu().contiguous()]
+    out = []
+    for e in range(N):
+        h = hashlib.sha256()
+        h.update(repr((float(fx.t), float(fx.half_fov))).encode())
+        for t_ in parts:
+            h.update(t_[e].numpy().tobytes())
+        out.append(h.hexdigest())
+    return out
 
 
 def pipeline_config(cfg: BenchConfig, fcfg: SF.FilterConfig) -> PL.PipelineConfig:
@@ -204,6 +298,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     if cfg.behaviour not in BEHAVIOURS:
         raise ValueError("unknown behaviour %r" % cfg.behaviour)
     planner_like = cfg.behaviour in PLANNER_BEHAVIOURS
+    if not planner_like and cfg.planner_cfg.recover_enable:     # D's RECOVER / HOLD is not in control of a script
+        cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, recover_enable=False))
     rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
     outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev)
     rew = OR.RewardComputer(N, cfg.reward_cfg, device=dev)
@@ -213,6 +309,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     cmd_prev = torch.zeros(N, 4, device=dev)
     pipe = PL.VNextPipeline(N, pipeline_config(cfg, fcfg), cam=cam, cam_full=cam_full, device=dev)
     pipe.reset(torch.arange(N, device=dev), start)
+    if trace is not None and trace.get("f_io") is not None:      # T-GT2: per-step per-env digests of F's I/O
+        pipe.filter_hook = lambda fx, fc, vo, fi: trace["f_io"].append(f_io_digest(fx, vo, fi))
     dirs_C = pipe.dirs_C                                                               # [P, 3] unit rays
     H, W = cam.height, cam.width
     top_rows = int(round(cfg.top_invalid_frac * H))
@@ -243,6 +341,22 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     t_first_final = torch.full((N,), float("nan"), device=dev)
     inside_hard_steps = torch.zeros(N, dtype=torch.long, device=dev)
     inside_soft_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    # X2-F records (2026-12-01): deadlock / stall runs, scan steps, mode at the end, per-phase pre-FINAL intervention
+    dl_steps = max(1, int(round(cfg.deadlock_run_s / cfg.dt)))
+    dl_run = torch.zeros(N, dtype=torch.long, device=dev)
+    dl_run_max = torch.zeros(N, dtype=torch.long, device=dev)
+    dl_runs_ge = torch.zeros(N, dtype=torch.long, device=dev)
+    nh_run = torch.zeros(N, dtype=torch.long, device=dev)
+    nh_run_max = torch.zeros(N, dtype=torch.long, device=dev)
+    nh_runs_ge = torch.zeros(N, dtype=torch.long, device=dev)
+    scan_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    share_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    end_mode = torch.full((N,), -1, dtype=torch.long, device=dev)
+    pre_search_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    pre_search_interv = torch.zeros(N, dtype=torch.long, device=dev)
+    pre_track_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    pre_track_interv = torch.zeros(N, dtype=torch.long, device=dev)
+    t_first_move = torch.full((N,), float("nan"), device=dev)
     critic = None
     steps_total = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
     wall0 = time.time()
@@ -315,8 +429,12 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             dy = torch.atan2(torch.sin(tgt_yaw - yaw), torch.cos(tgt_yaw - yaw))
             yaw_rate_des = (2.0 * dy).clamp(-cfg.planner_cfg.yaw_rate_max, cfg.planner_cfg.yaw_rate_max)
         # ---- non-learned D/F layer: STOP-HOLD latch, caps, filter, ALT_HOLD ----------------------------------------
-        oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p} \
-            if fcfg.level in ("ORACLE", "R6_ORACLE") else None
+        if fcfg.level in SF.GT_LEVELS:
+            oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p}
+        elif fcfg.level == "R6_ORACLE_L":                      # latency oracle: the true delay only
+            oracle = {"latency_s": k_delay.float() * cfg.dt}
+        else:
+            oracle = None
         u_pol = torch.cat([v_des, yaw_rate_des[:, None]], -1)
         v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=planner_like, oracle=oracle)
         latched_steps += (pipe.modes.latched & alive).long()
@@ -329,13 +447,34 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         recover_steps += ((mode == PA.RECOVER) & alive & pl_mask_b).long()
         hold_steps += ((mode == PA.HOLD) & alive & pl_mask_b).long()
         interv_now = (finfo["reason"] != SF.REASON_NONE) | d_ovr
-        interv_steps += (interv_now & alive).long()
+        scan_now = finfo["scan"] & alive
+        scan_steps += scan_now.long()
+        interv_steps += (interv_now & alive & ~scan_now).long()
         alive_steps += alive.long()
+        share_steps += (alive & ~scan_now).long()        # denominator of the intervention share (SCAN excluded)
         ever_final = ever_final | ((mode == PA.FINAL) & pl_mask_b & alive)
         t_first_final = torch.where(ever_final & torch.isnan(t_first_final), torch.full_like(t_first_final, t), t_first_final)
-        pre = alive & ~ever_final
+        pre = alive & ~ever_final & ~scan_now            # SCAN steps excluded from the intervention share (D's own)
         pre_final_steps += pre.long()
         pre_final_interv += (pre & interv_now).long()
+        trk_phase = PA.mode_in(mode, (PA.CONFIRM, PA.OBSERVE)) & pl_mask_b
+        pre_track_steps += (pre & trk_phase).long()
+        pre_track_interv += (pre & trk_phase & interv_now).long()
+        pre_search_steps += (pre & ~trk_phase).long()
+        pre_search_interv += (pre & ~trk_phase & interv_now).long()
+        # deadlock (module docstring): executed zero horizontal command by the non-learned layer, SCAN excluded
+        zero_xy = v_cmd[:, :2].norm(dim=-1) < 1e-6
+        hold_now = (mode == PA.HOLD) & pl_mask_b
+        req_move = v_des[:, :2].norm(dim=-1) > 1e-6
+        dl_now, nh_now = deadlock_step(alive, zero_xy, scan_now, finfo["reason"], hold_now, req_move)
+        dl_run = torch.where(dl_now, dl_run + 1, torch.zeros_like(dl_run))
+        dl_run_max = torch.maximum(dl_run_max, dl_run)
+        dl_runs_ge += (dl_run == dl_steps).long()
+        nh_run = torch.where(nh_now, nh_run + 1, torch.zeros_like(nh_run))
+        nh_run_max = torch.maximum(nh_run_max, nh_run)
+        nh_runs_ge += (nh_run == dl_steps).long()
+        t_first_move = torch.where(alive & torch.isnan(t_first_move) & ~zero_xy, torch.full_like(t_first_move, t),
+                                   t_first_move)
         if "r6" in finfo:
             inside_hard_steps += (finfo["r6"]["inside_hard"] & alive).long()
             inside_soft_steps += (finfo["r6"]["inside_soft"] & alive).long()
@@ -347,24 +486,14 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                                        occ_inside_fn=inside)
             if trace is not None:
                 trace.setdefault("critic", []).append(critic.cpu().clone())
-        # ---- command delay buffer --------------------------------------------------------------------------------
+        # ---- command delay buffer (C-H: the heading-frame command; O: legacy O-frame) ------------------------------
         cmd_hist = torch.roll(cmd_hist, 1, dims=1)
-        cmd_hist[:, 0, :3] = v_cmd
+        cmd_hist[:, 0, :3] = finfo["v_cmd_H"] if cfg.command_frame == "H" else v_cmd
         cmd_hist[:, 0, 3] = yaw_cmd
         applied = cmd_hist[torch.arange(N, device=dev), k_delay]
         applied = torch.where(alive[:, None], applied, torch.zeros_like(applied))
         # ---- dynamics --------------------------------------------------------------------------------------------
-        h = cfg.dt / cfg.substeps
-        for _ in range(cfg.substeps):
-            a = (applied[:, :3] - v) / tau_v[:, None]
-            an = a.norm(dim=-1, keepdim=True)
-            a = a * torch.clamp(cfg.a_max_mps2 / an.clamp(min=1e-9), max=1.0)
-            v = v + a * h
-            p = p + v * h * alive[:, None]
-            yaw_rate = yaw_rate + (applied[:, 3] - yaw_rate) * (h / cfg.tau_yaw_s)
-            yaw = yaw + yaw_rate * h * alive
-            acc = a
-        yaw = torch.atan2(torch.sin(yaw), torch.cos(yaw))
+        p, v, yaw, yaw_rate, acc = dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg)
         # ---- termination and metrics (ground truth) --------------------------------------------------------------
         clr = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
         tdist = (p - scene.target_p).norm(dim=-1)
@@ -390,6 +519,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             trace.setdefault("target_visible", []).append(tvis.cpu())
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, v.norm(dim=-1), det_valid, timeout,
                        target_visible=tvis)
+        if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
+            oc = final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))
         # reward (spec 21.9), summed while alive (the terminal step included)
         cmd_now = torch.cat([v_cmd, yaw_cmd[:, None]], -1)
@@ -404,13 +535,16 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                             observe_mode=(mode == PA.OBSERVE) & pl_mask, detected=det_valid, target_dist=tdist,
                             final_mode=fin_now, target_dist_prev=tdist_prev, obstacle_clear_m=clr - cfg.vehicle_r_m,
                             speed_xy=v[:, :2].norm(dim=-1), move_angle_from_cam_rad=mv_ang, unknown_frac=unk_frac,
-                            u_policy=u_pol, u_filtered=cmd_now, du=cmd_now - cmd_prev)
+                            u_policy=finfo["u_f_in"] if cfg.reward_filter_f_only else u_pol,
+                            u_filtered=finfo["u_f_out"] if cfg.reward_filter_f_only else cmd_now,
+                            du=cmd_now - cmd_prev)
         ep_return += r * alive
         for k_, v_ in terms.items():
             term_sums[k_] = term_sums.get(k_, torch.zeros(N, device=dev)) + v_ * alive
         tdist_prev = tdist
         cmd_prev = cmd_now
         newly = alive & (oc != OR.NONE)
+        end_mode = torch.where(newly, mode, end_mode)
         outcome = torch.where(newly, oc, outcome)
         t_end = torch.where(newly, torch.full_like(t_end, t + cfg.dt), t_end)
         alive = alive & ~newly
@@ -435,6 +569,15 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "recover_entries": pipe.modes.recover_entries.cpu(), "recover_exits": pipe.modes.recover_exits.cpu(),
         "recover_timeouts": pipe.modes.recover_timeouts.cpu(), "inside_hard_steps": inside_hard_steps.cpu(),
         "inside_soft_steps": inside_soft_steps.cpu(), "dt": cfg.dt,
+        "deadlock_run_max_steps": dl_run_max.cpu(), "deadlock_runs_ge": dl_runs_ge.cpu(), "deadlock_run_steps": dl_steps,
+        "nfhold_run_max_steps": nh_run_max.cpu(), "nfhold_runs_ge": nh_runs_ge.cpu(),
+        "scan_steps": scan_steps.cpu(), "end_mode": end_mode.cpu(),
+        "share_steps": share_steps.cpu(),
+        "scan_entries": pipe.modes.scan_entries.cpu(), "scan_done": pipe.modes.scan_done.cpu(),
+        "scan_timeouts": pipe.modes.scan_timeouts.cpu(), "t_first_move": t_first_move.cpu(),
+        "pre_search_steps": pre_search_steps.cpu(), "pre_search_interv_steps": pre_search_interv.cpu(),
+        "pre_track_steps": pre_track_steps.cpu(), "pre_track_interv_steps": pre_track_interv.cpu(),
+        "command_frame": cfg.command_frame, "end_at_final": cfg.end_at_final, "planner_like": planner_like,
     }
 
 
@@ -466,7 +609,7 @@ def _summarise_v2(res: dict) -> dict:
     if "reason_counts" not in res:
         return {}
     dt = res.get("dt", 0.1)
-    alive = res["alive_steps"].float().clamp(min=1)
+    alive = res.get("share_steps", res["alive_steps"]).float().clamp(min=1)     # SCAN steps excluded (2026-12-01)
     pre = res["pre_final_steps"].float()
     share = res["interv_steps"].float() / alive
     pre_share = torch.where(pre > 0, res["pre_final_interv_steps"].float() / pre.clamp(min=1), torch.zeros_like(pre))
@@ -489,4 +632,15 @@ def _summarise_v2(res: dict) -> dict:
         "min_clear_quantiles": {"q%d" % int(round(float(x) * 100)): float(torch.quantile(mc, float(x))) for x in q},
         "min_clear_per_env": [round(float(x), 4) for x in mc],
         "final_entered_share": float((~torch.isnan(res["t_first_final"])).float().mean()),
+        **({} if "deadlock_run_max_steps" not in res else {
+            "deadlock_episode_share": float(deadlock_flags(res).float().mean()),
+            "deadlock_run_max_s_mean": float(res["deadlock_run_max_steps"].float().mean() * dt),
+            "scan_time_s_mean": float(res["scan_steps"].float().mean() * dt)}),
     }
+
+
+def deadlock_flags(res: dict, key: str = "deadlock") -> torch.Tensor:
+    """Per-episode deadlock (X2-F primary liveness metric, module docstring): a run of >= deadlock_run_s of deadlock
+    steps, or the episode ends in HOLD (planner-like requesters). key 'nfhold' = the narrower 2026-11-30 record."""
+    ends_hold = (res["end_mode"] == PA.HOLD) & bool(res.get("planner_like", True))
+    return (res["%s_run_max_steps" % key] >= res["deadlock_run_steps"]) | ends_hold

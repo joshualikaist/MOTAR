@@ -48,6 +48,23 @@ measured (user request 2026-11-30: "can the six limits be fixed in the existing 
        of the true surface, so "inside HARD" is reachable without contact and would deadlock otherwise).
   R6_ORACLE  the same R6 rule on exact ground-truth surface distances (no unknown space), true position and true
        per-env delay: margin-matched information oracle (review r2 N-P2-9).
+  R6_ORACLE_L  latency oracle (2026-12-01, X2-F prerequisite P5): the R6 rule on the ESTIMATED map and position, with
+       the true per-env command delay in place of latency_s in every rollout. No ground-truth geometry; the plant is
+       unchanged, so R6 - R6_ORACLE_L is the cost of not knowing the delay (paired on the same layouts).
+Free sphere (D-2026-12-01-2): R6's SOFT free sphere free_sphere_r_m is 0.20 m (the vehicle's own radius). With a cold
+map no motion whose stopping rollout leaves the sphere is feasible (tests/test_vnext_x2f.py ColdStartTest), so the mode
+layer runs a start-up scan (planner_a SCAN). NOTE (finding 2026-12-01): the sphere exempts rollout POINTS within the
+radius from the unknown check, not unknown voxels, so slow motion whose whole stopping rollout stays inside the sphere
+(about 0.5 m/s at 0.20 m, 1.0 m/s at 0.60 m; escapes at <= 0.3 m/s) is never checked against unseen space. R4's grid
+behaves the same way. The R4 / R5 grid and planner A's reach grid take their free sphere from
+pipeline.PipelineConfig.reach_free_sphere_r_m (default 0.60 m, unchanged).
+Command frame and arcs (2026-12-01, convention C-H, review r2 N-P2-6 / P1-3; spec 5.2, 21.8): a command is a heading-
+frame velocity re-rotated with the latest yaw at every send, so with a nonzero yaw rate r the executed O-frame velocity
+turns with the vehicle. Every rollout of R2-R6 and the oracles (arc_rollouts, default on, when FilterInputs.yaw_rate_cmd
+is given) therefore rotates the candidate (an O-frame velocity at decision time) by r t: during the latency the current
+velocity turns at r, during the control period the first-order response tracks R(r t) c, braking is along the current
+velocity (a zero command is zero in any frame). R6's escape path is the arc from the latency-predicted position. R1's
+stopping corridor stays straight (no prediction at R1).
 (R6 of the spec ladder, intervention feedback to learning, changes nothing for a non-learned planner and is an output
 here; the level name "R6" above is the filter v2 of 2026-11-30, not that ladder step.)
 Every level returns the intervention magnitude |v_out - v_des| and the reason code (spec 6 ExecutionFeedback).
@@ -61,8 +78,10 @@ import pathlib
 
 import torch
 
-LEVELS = ("OFF", "S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE", "R6", "R6_ORACLE")
-R6_LEVELS = ("R6", "R6_ORACLE")
+LEVELS = ("OFF", "S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE", "R6", "R6_ORACLE", "R6_ORACLE_L")
+R6_LEVELS = ("R6", "R6_ORACLE", "R6_ORACLE_L")
+TRUE_DELAY_LEVELS = ("ORACLE", "R6_ORACLE", "R6_ORACLE_L")      # rollouts use FilterInputs.oracle_latency_s
+GT_LEVELS = ("ORACLE", "R6_ORACLE")                             # read the scene and the true position
 REASON_NONE, REASON_SCALED, REASON_REDIRECTED, REASON_BRAKE, REASON_NO_FEASIBLE = 0, 1, 2, 3, 4
 REASON_ESCAPE = 5        # R6: the selected candidate is feasible only by the escape rule (vehicle inside SOFT)
 REASON_RECOVER = 6       # set by the pipeline, not the filter: D's RECOVER / HOLD replaced the requester's command
@@ -108,7 +127,9 @@ class FilterConfig:
     control_period_s: float = 0.1
     check_dt_s: float = 0.05
     horizon_s: float = 2.5
-    free_sphere_r_m: float = 0.60          # >= vehicle_r + margin + the inflation, else the narrow FOV blocks every start
+    free_sphere_r_m: float = 0.20      # R6's SOFT free sphere (D-2026-12-01-2; was 0.60, kept available as a setting).
+                                       # Needs the start-up scan (planner_a SCAN); point-based exemption (docstring).
+                                       # R4 / R5 use pipeline.PipelineConfig.reach_free_sphere_r_m (0.60) instead
     d_min_target_m: float = 2.0
     final_keepout_m: float = 0.52      # (0.40 contact + 0.05) / 0.862: the target estimate can be 16 % too far (spec 21.2)
     min_range_m: float = 0.315         # OAK-D MinZ (R3)
@@ -126,6 +147,7 @@ class FilterConfig:
     r6_target_keepout: bool = False    # R5's target keep-out inside R6 (off: R6 has R4's component set)
     occ_hold_s: float = 10.0           # R6 (pipeline): a voxel OCCUPIED within this time stays an obstacle for F even if
                                        # later free-carved (0 = off); see pipeline.VNextPipeline.filter_classes
+    arc_rollouts: bool = True          # C-H: rollouts turn with the commanded yaw rate (FilterInputs.yaw_rate_cmd)
 
 
 def candidate_set(v_des_xy: torch.Tensor, cfg: FilterConfig) -> torch.Tensor:
@@ -153,28 +175,61 @@ def straight_corridor_points(p: torch.Tensor, cand_xy: torch.Tensor, cfg: Filter
     return torch.cat([xy, z], -1)
 
 
-def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg: FilterConfig, latency_s=None):
+def _as_env(x, N: int, like: torch.Tensor) -> torch.Tensor:
+    """Scalar or [N] -> [N] tensor of like's dtype / device."""
+    x = torch.as_tensor(x, dtype=like.dtype, device=like.device).reshape(-1)
+    return x.expand(N) if x.numel() == 1 else x
+
+
+def _rot(xy: torch.Tensor, ang: torch.Tensor) -> torch.Tensor:
+    """Rotate [..., 2] by ang (broadcast to [...]); element-wise."""
+    c, s = torch.cos(ang), torch.sin(ang)
+    return torch.stack([xy[..., 0] * c - xy[..., 1] * s, xy[..., 0] * s + xy[..., 1] * c], -1)
+
+
+def rot_integral(xy: torch.Tensor, r: torch.Tensor, T: torch.Tensor) -> torch.Tensor:
+    """Integral over s in [0, T] of R(r s) xy (closed form; xy [..., 2], r and T broadcast to [...]). = xy T at r = 0."""
+    rT = r * T
+    small = r.abs() < 1e-6
+    rs = torch.where(small, torch.ones_like(r), r)
+    a = torch.where(small, T, torch.sin(rT) / rs)                   # int cos
+    b = torch.where(small, 0.5 * r * T * T, (1.0 - torch.cos(rT)) / rs)   # int sin
+    return torch.stack([a * xy[..., 0] - b * xy[..., 1], b * xy[..., 0] + a * xy[..., 1]], -1)
+
+
+def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg: FilterConfig, latency_s=None,
+                   yaw_rate=None):
     """R2+: positions [N, C, M, 3] of: hold the current velocity for the latency, first-order response to the candidate
-    for one control period, then brake at brake_mps2 to rest (horizontal; altitude held)."""
+    for one control period, then brake at brake_mps2 to rest (horizontal; altitude held).
+    yaw_rate [N] or scalar (C-H arcs, module docstring): the commanded yaw rate r. The candidate is an O-frame velocity
+    at decision time; at rollout time t the command is R(r t) c, and during the latency the current velocity turns at r
+    (exact rotation, no other acceleration). None = straight rollouts (the pre-C-H arithmetic, unchanged)."""
     N, C, _ = cand_xy.shape
     lat = cfg.latency_s if latency_s is None else latency_s
-    lat = torch.as_tensor(lat, dtype=p.dtype, device=p.device).reshape(-1)
-    lat = (lat.expand(N) if lat.numel() == 1 else lat)[:, None, None]             # [N, 1, 1]
+    lat = _as_env(lat, N, p)[:, None, None]                                        # [N, 1, 1]
     dt = cfg.check_dt_s
     M = max(2, int(math.ceil(cfg.horizon_s / dt)))
     pos = p[:, None, :2].expand(N, C, 2).clone()
     vel = v[:, None, :2].expand(N, C, 2).clone()
+    arcs = yaw_rate is not None
+    if arcs:
+        r = _as_env(yaw_rate, N, p)[:, None]                                        # [N, 1]
+        rot_dt = r * dt
     out = []
     t = 0.0
     for _ in range(M):
         sp = vel.norm(dim=-1, keepdim=True)
-        a_resp = (cand_xy - vel) / cfg.tau_v_s
+        tgt = _rot(cand_xy, r * t) if arcs else cand_xy
+        a_resp = (tgt - vel) / cfg.tau_v_s
         a_brake = -vel / sp.clamp(min=1e-6) * torch.minimum(sp / dt, torch.full_like(sp, cfg.brake_mps2))
         acc = torch.where(t < lat, torch.zeros_like(vel),
                           torch.where(t < lat + cfg.control_period_s, a_resp, a_brake))
         amag = acc.norm(dim=-1, keepdim=True)
         acc = acc * torch.clamp(cfg.brake_mps2 * 2.0 / amag.clamp(min=1e-9), max=1.0)   # accel limit 2*brake (prior)
-        vel = vel + acc * dt
+        if arcs:
+            vel = torch.where(t < lat, _rot(vel, rot_dt.expand(N, C)), vel + acc * dt)
+        else:
+            vel = vel + acc * dt
         pos = pos + vel * dt
         out.append(pos.clone())
         t += dt
@@ -213,6 +268,7 @@ class FilterInputs:
     oracle_scene: object | None = None               # BarScene (ORACLE, R6_ORACLE only)
     oracle_latency_s: torch.Tensor | None = None     # [N] true delay (ORACLE, R6_ORACLE only)
     map_classes: torch.Tensor | None = None          # (R6) LocalMap.classes() of grid_map, ring layout [N, X, Y, Z]
+    yaw_rate_cmd: torch.Tensor | None = None         # [N] commanded yaw rate (C-H arc rollouts; None = straight)
 
 
 # ---- R6 (filter v2) geometry ------------------------------------------------------------------------------------------
@@ -362,6 +418,7 @@ def apply(cfg: FilterConfig, x: FilterInputs):
     dev = x.p.device
     v_des_xy = x.v_des[:, :2]
     lvl = cfg.level
+    yr = x.yaw_rate_cmd if cfg.arc_rollouts else None
     info = {}
     nonbrake_feasible = torch.ones(N, dtype=torch.bool, device=dev)
     if lvl == "OFF":                     # filter-OFF arm (user rule 2026-11-25): command passes unchanged
@@ -391,10 +448,10 @@ def apply(cfg: FilterConfig, x: FilterInputs):
         elif lvl == "ORACLE":
             pts = None
         else:
-            pts = rollout_points(x.p, x.v, cand, cfg)
+            pts = rollout_points(x.p, x.v, cand, cfg, yaw_rate=yr)
         if lvl == "ORACLE":
             from motar_vnext.scene import nearest_surface_distance
-            pts = rollout_points(x.p, x.v, cand, cfg, latency_s=x.oracle_latency_s)   # true per-env delay
+            pts = rollout_points(x.p, x.v, cand, cfg, latency_s=x.oracle_latency_s, yaw_rate=yr)   # true per-env delay
             C, M = pts.shape[1], pts.shape[2]
             d = nearest_surface_distance(x.oracle_scene, pts.reshape(N, C * M, 3)).reshape(N, C, M)
             blocked = (d < cfg.vehicle_r_m + 0.02).any(-1)
@@ -443,19 +500,25 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     cand = torch.cat([candidate_set(v_des_xy, cfg)[:, :-1], escape_candidates(N, cfg, dev),
                       torch.zeros(N, 1, 2, device=dev)], 1)                                   # brake stays last
     C = cand.shape[1]
-    lat = x.oracle_latency_s if cfg.level == "R6_ORACLE" else cfg.latency_s
-    lat_t = torch.as_tensor(lat, dtype=x.p.dtype, device=dev).reshape(-1)
-    lat_t = lat_t.expand(N) if lat_t.numel() == 1 else lat_t
-    pts_n = rollout_points(x.p, x.v, cand, cfg, latency_s=lat)                                # [N, C, M, 3]
-    pts_e = rollout_points(x.p, x.v, cand, replace(cfg, control_period_s=cfg.escape_hold_s), latency_s=lat)
+    lat = x.oracle_latency_s if cfg.level in TRUE_DELAY_LEVELS else cfg.latency_s
+    lat_t = _as_env(lat, N, x.p)
+    yr = x.yaw_rate_cmd if cfg.arc_rollouts else None
+    pts_n = rollout_points(x.p, x.v, cand, cfg, latency_s=lat, yaw_rate=yr)                   # [N, C, M, 3]
+    pts_e = rollout_points(x.p, x.v, cand, replace(cfg, control_period_s=cfg.escape_hold_s), latency_s=lat, yaw_rate=yr)
     M = pts_n.shape[2]
     pts = pts_n
-    # commanded straight path from the latency-predicted position (escape direction test)
-    p_lat = x.p.clone()
-    p_lat[:, :2] = x.p[:, :2] + x.v[:, :2] * lat_t[:, None]
+    # commanded path from the latency-predicted position (escape direction test); an arc under C-H
     K = max(1, int(round(cfg.escape_hold_s / cfg.check_dt_s)))
     tk = (torch.arange(K, device=dev, dtype=x.p.dtype) + 1) * cfg.check_dt_s
-    pk_xy = p_lat[:, None, None, :2] + cand[:, :, None, :] * tk[None, None, :, None]          # [N, C, K, 2]
+    p_lat = x.p.clone()
+    if yr is None:
+        p_lat[:, :2] = x.p[:, :2] + x.v[:, :2] * lat_t[:, None]
+        pk_xy = p_lat[:, None, None, :2] + cand[:, :, None, :] * tk[None, None, :, None]      # [N, C, K, 2]
+    else:
+        r = _as_env(yr, N, x.p)
+        p_lat[:, :2] = x.p[:, :2] + rot_integral(x.v[:, :2], r, lat_t)
+        c_lat = _rot(cand, (r * lat_t)[:, None])                                               # command at t_lat
+        pk_xy = p_lat[:, None, None, :2] + rot_integral(c_lat[:, :, None, :], r[:, None, None], tk[None, None, :])
     pts_k = torch.cat([pk_xy, x.p[:, None, None, 2:3].expand(N, C, K, 1)], -1)
     cap = float(cfg.soft_r_m)
     allp = torch.cat([x.p[:, None, :], p_lat[:, None, :], pts_n.reshape(N, C * M, 3), pts_e.reshape(N, C * M, 3),
