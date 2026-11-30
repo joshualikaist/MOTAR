@@ -28518,3 +28518,21 @@ the authorized remote push.
   78×58 unless the results review objects.
 - **Next:** independent results review (Opus); then the X1 verdict moves from CONDITIONAL.
 
+## 2026-11-30 — X1 results review r1: PASS_WITH_LIMITS; addendum 09 and the machine-readable amendment-2 reading
+
+- **Review** (Claude Opus 5.5, read-only; copy `docs/evidence/vnext_2026-11-30/REVIEW_x1_results_r1.md`): run executed
+  as preregistered (pins, settings, suite lists identical both ways, marker opened once, faults 0 -> 0, 28/28 hashes);
+  all labels correct; numbers recomputed from the per-episode vectors.
+- **P1-1:** the "0.20 m is the safe setting / 0.60 m unsafe / carry 0.20 forward" sentences in 08 and in this WORKLOG's
+  previous entry overstated X1 -> replaced by the preregistered wording in `09_x1_result_addendum_r1.md` (FFR numbers
+  with their scope; not a collision bound; filter v2 not tested; the radius for filter v2 is a design decision).
+  **P1-2:** M-b at 78×58 is the only recommended pair with configuration-space false-free points (14 in 2 ORBIT
+  episodes, 0.6-1.0 m band) -> caveat attached.
+- **P2 limits** written into 09: Stage B context (the jumps acted on other metrics; STALE/REPOSE cannot fail by
+  construction), only 16 of 28 episodes could produce an event, drift x10 does produce events on STRAFE (the prewritten
+  "cannot detect" sentence is not used), `__init__.py` hash. P3 corrections listed.
+- **Machine-readable reading:** `tools/x1_reading_amendment2.py` -> `x1_sealed_61001/reading_amendment2.json`
+  (recommended Mb_d8, Mc_d8; caveat Mb_d8; Stage B `NOT_INFORMATIVE (LOW_POWER)`, n_B 17), `tests/test_vnext_x1_reading.py`
+  (3 tests with positive controls). Evidence SHA256SUMS extended to 08, 09 and the review; `x1_sealed_61001/SHA256SUMS_folder.txt`.
+- **Next:** site page update (X1 result from the reading JSON, filter v2), X2-F prerequisites.
+

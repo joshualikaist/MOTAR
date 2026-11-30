@@ -1,0 +1,135 @@
+{
+ "controls": {
+  "CONTROL_free_sphere_060": {
+   "event_episodes": 5,
+   "mean": 0.009563470654598167,
+   "verdict": "FAIL"
+  },
+  "CONTROL_unknown_free": {
+   "event_episodes": 16,
+   "mean": 0.29460375901027724,
+   "verdict": "FAIL"
+  }
+ },
+ "e0": "PASS_NO_EVENT",
+ "raw_labels_superseded": {
+  "stage_a": [
+   "A_Mb_tau10_d4",
+   "A_Mb_tau10_d8"
+  ],
+  "stage_b": "HANDLING_NOT_NEEDED"
+ },
+ "source": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+ "stage_a": {
+  "note": "conservatism and cost only, not risk (amendment 1 \u00a74); ties < 1.0 pp, cheaper first, different maps (amendment 2 \u00a73)",
+  "pairs": [
+   {
+    "cell": "A_Ma_tau10_d8",
+    "conservatism_1m": 0.5067485742118175,
+    "cspace_event_episodes_1m": 0,
+    "cspace_false_free_points_1m": 0,
+    "map": "Ma",
+    "pair": "Ma_d8",
+    "res": "d8",
+    "verdict": "PASS_NO_EVENT"
+   },
+   {
+    "cell": "A_Ma_tau10_d4",
+    "conservatism_1m": 0.5053541227150143,
+    "cspace_event_episodes_1m": 0,
+    "cspace_false_free_points_1m": 0,
+    "map": "Ma",
+    "pair": "Ma_d4",
+    "res": "d4",
+    "verdict": "PASS_NO_EVENT"
+   },
+   {
+    "cell": "A_Mb_tau10_d8",
+    "conservatism_1m": 0.38538469551206456,
+    "cspace_event_episodes_1m": 2,
+    "cspace_false_free_points_1m": 14,
+    "map": "Mb",
+    "pair": "Mb_d8",
+    "res": "d8",
+    "verdict": "PASS_NO_EVENT"
+   },
+   {
+    "cell": "A_Mb_tau10_d4",
+    "conservatism_1m": 0.38305446217524397,
+    "cspace_event_episodes_1m": 0,
+    "cspace_false_free_points_1m": 0,
+    "map": "Mb",
+    "pair": "Mb_d4",
+    "res": "d4",
+    "verdict": "PASS_NO_EVENT"
+   },
+   {
+    "cell": "A_Mc_tau10_d8",
+    "conservatism_1m": 0.4437515534663504,
+    "cspace_event_episodes_1m": 0,
+    "cspace_false_free_points_1m": 0,
+    "map": "Mc",
+    "pair": "Mc_d8",
+    "res": "d8",
+    "verdict": "PASS_NO_EVENT"
+   },
+   {
+    "cell": "A_Mc_tau10_d4",
+    "conservatism_1m": 0.44145116340430857,
+    "cspace_event_episodes_1m": 0,
+    "cspace_false_free_points_1m": 0,
+    "map": "Mc",
+    "pair": "Mc_d4",
+    "res": "d4",
+    "verdict": "PASS_NO_EVENT"
+   }
+  ],
+  "ranking": [
+   "Mb_d8",
+   "Mb_d4",
+   "Mc_d8",
+   "Mc_d4",
+   "Ma_d8",
+   "Ma_d4"
+  ],
+  "recommended": [
+   "Mb_d8",
+   "Mc_d8"
+  ],
+  "recommended_with_cspace_caveat": [
+   "Mb_d8"
+  ]
+ },
+ "stage_b": {
+  "arms": {
+   "B_NONE": {
+    "episode_share_upper95": 0.16156611126074016,
+    "event_episodes": 0,
+    "n_episodes": 17,
+    "verdict": "PASS_NO_EVENT"
+   },
+   "B_REPOSE_EST": {
+    "episode_share_upper95": 0.16156611126074016,
+    "event_episodes": 0,
+    "n_episodes": 17,
+    "verdict": "PASS_NO_EVENT"
+   },
+   "B_REPOSE_ORACLE": {
+    "episode_share_upper95": 0.16156611126074016,
+    "event_episodes": 0,
+    "n_episodes": 17,
+    "verdict": "PASS_NO_EVENT"
+   },
+   "B_STALE": {
+    "episode_share_upper95": 0.16156611126074016,
+    "event_episodes": 0,
+    "n_episodes": 17,
+    "verdict": "PASS_NO_EVENT"
+   }
+  },
+  "label": "NOT_INFORMATIVE (LOW_POWER)",
+  "n_B": 17,
+  "note": "B_NONE did not fail -> NOT_INFORMATIVE, never HANDLING_NOT_NEEDED (amendment 2 \u00a72); LOW_POWER below 20 (\u00a71)"
+ },
+ "validity": "VALID"
+}
