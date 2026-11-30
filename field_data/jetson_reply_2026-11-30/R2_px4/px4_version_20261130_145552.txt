@@ -1,0 +1,2 @@
+flight_sw 0x011100ff -> v1.17.0 type 255 | os 0x0b0000ff | board 0x38 vid 0x3185 pid 0x38 | git d6f12ad1c4000000
+received

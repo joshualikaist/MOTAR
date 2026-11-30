@@ -1,0 +1,10 @@
+# PROVISIONAL camera mount for vio_to_mavros (load with: roslaunch motar_bringup vio_bridge.launch extra:=<this file>)
+# Source: operator ruler photos 2026-11-23 (top/front/side). NOT a calibration.
+# Given in PX4 body FRD: X +0.07..+0.08 m (forward), Y ~0 (not measured), Z -0.02..-0.03 m (camera ABOVE the FC),
+# pitch/roll/yaw ~0 (visual). Converted to the bridge's body FLU frame: x = +0.075, y = 0.0, z = +0.025.
+# The bridge compensates this lever arm itself, so PX4 EKF2_EV_POS_X/Y/Z stay 0 (no PX4 parameter change).
+extrinsics:
+  body_T_cam:
+    measured: false
+    translation: [0.075, 0.0, 0.025]
+    rpy_deg: [0.0, 0.0, 0.0]

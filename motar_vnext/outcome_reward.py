@@ -1,0 +1,186 @@
+"""Outcome judgement and reward for MOTAR vNext (spec 21.1 and 21.9).
+
+Outcome priority (user rule 2026-11-30: a miss is a miss of the target drone only; every obstacle must be avoided):
+CRASH (obstacle) > CONTACT (target) > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS (stop-and-hold) > TIMEOUT.
+
+Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
+All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import torch
+
+NONE, CRASH, CONTACT, OUT_OF_BOUNDS, SUCCESS, SAFE_MISS, TIMEOUT = -1, 0, 1, 2, 3, 4, 5
+OUTCOME_NAMES = ("crash", "contact", "out_of_bounds", "success", "safe_miss", "timeout")
+
+
+@dataclass(frozen=True)
+class OutcomeConfig:
+    contact_r_m: float = 0.40          # [user 2026-11-30, D-2026-11-30-3]
+    success_r_m: float = 0.70          # [user 2026-11-30, D-2026-11-30-2]
+    safe_miss_r_m: float = 0.85        # provisional (D-2026-11-30-4)
+    stop_speed_mps: float = 0.15
+    hold_s: float = 2.0
+    det_frac_min: float = 0.80
+    zone_window_s: float = 1.0         # majority window when the hold straddles 0.70 m
+    dt: float = 0.1
+
+
+class OutcomeTracker:
+    """Per-environment stop-and-hold state and the prioritised outcome."""
+
+    def __init__(self, num_envs: int, cfg: OutcomeConfig = OutcomeConfig(), device=None):
+        self.cfg, self.N = cfg, num_envs
+        self.hold_steps_needed = int(round(cfg.hold_s / cfg.dt))
+        self.win = max(1, int(round(cfg.zone_window_s / cfg.dt)))
+        self.hold = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.hold_det = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.zone_hist = torch.zeros(num_envs, self.win, dtype=torch.bool, device=device)   # True = success zone
+
+    def reset(self, env_ids):
+        self.hold[env_ids] = 0
+        self.hold_det[env_ids] = 0
+        self.zone_hist[env_ids] = False
+
+    def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
+             target_visible=None):
+        """All inputs [N]; booleans except target_dist / rel_speed (float). Returns outcome codes [N] (NONE = continue).
+
+        target_visible (GT, judgement only): target centre inside the camera field of view AND the line of sight from
+        the camera to the target not blocked by any obstacle. User rule 2026-11-30 (D-2026-11-30-7): a stop 0.6 m away
+        through a wall or bar is not a success; the hold counts only steps where the target is visible. None = not
+        supplied (unit tests of the older contract); every caller that judges episodes must supply it."""
+        c = self.cfg
+        out = torch.full((self.N,), NONE, dtype=torch.long, device=target_dist.device)
+        # stop-and-hold bookkeeping (only counts while nothing worse happened this step)
+        in_band = (target_dist > c.contact_r_m) & (target_dist <= c.safe_miss_r_m)
+        holding = final_mode & in_band & (rel_speed <= c.stop_speed_mps)
+        if target_visible is not None:
+            holding = holding & target_visible
+        self.hold = torch.where(holding, self.hold + 1, torch.zeros_like(self.hold))
+        self.hold_det = torch.where(holding, self.hold_det + detected.long(), torch.zeros_like(self.hold_det))
+        succ_zone = target_dist <= c.success_r_m
+        self.zone_hist = torch.cat([self.zone_hist[:, 1:], succ_zone[:, None]], dim=1)
+        self.zone_hist = torch.where(holding[:, None], self.zone_hist, torch.zeros_like(self.zone_hist))
+        done_hold = self.hold >= self.hold_steps_needed
+        det_ok = self.hold_det.float() >= c.det_frac_min * self.hold.float()
+        n_win = min(self.win, self.hold_steps_needed)
+        majority_success = self.zone_hist[:, -n_win:].sum(dim=1) * 2 > n_win
+        stop_success = done_hold & det_ok & majority_success
+        stop_miss = done_hold & det_ok & ~majority_success
+        # a completed hold with poor detection is not a result: restart the hold
+        bad = done_hold & ~det_ok
+        self.hold = torch.where(bad, torch.zeros_like(self.hold), self.hold)
+        self.hold_det = torch.where(bad, torch.zeros_like(self.hold_det), self.hold_det)
+        # priority: later assignments are overwritten by earlier (higher-priority) ones
+        for mask, code in ((timeout, TIMEOUT), (stop_miss, SAFE_MISS), (stop_success, SUCCESS),
+                           (out_of_bounds, OUT_OF_BOUNDS), (contact, CONTACT), (crash, CRASH)):
+            out = torch.where(mask, torch.full_like(out, code), out)
+        return out
+
+
+@dataclass(frozen=True)
+class RewardConfig:
+    # terminal (spec 21.9)
+    r_crash: float = -20.0
+    r_contact: float = -15.0
+    r_oob: float = -5.0
+    r_success: float = 10.0
+    r_safe_miss: float = 4.0
+    r_timeout: float = 0.0
+    # step terms
+    k_info: float = 5.0
+    cap_info: float = 5.0
+    r_first_detect: float = 2.0
+    first_detect_gt_m: float = 0.5
+    first_detect_rel: float = 0.25
+    r_observe: float = 0.05
+    cap_observe: float = 3.0
+    observe_band: tuple = (2.0, 3.5)
+    k_observe_near: float = 0.1
+    k_approach: float = 1.0
+    k_overshoot: float = 5.0
+    d_star_m: float = 0.60             # [user 2026-11-30, D-2026-11-30-4]
+    k_clear: float = 0.01               # per step; 600 steps at zero clearance -> -6 (first bench run: 0.2 gave -5 per safe episode)
+    clear_ref_m: float = 0.5
+    r_blind: float = 0.005
+    blind_half_angle_deg: float = 28.0
+    blind_min_speed: float = 0.3
+    k_unknown: float = 0.01
+    k_filter: float = 0.01
+    k_smooth: float = 0.005
+
+    def positive_step_upper_bound(self, final_start_m: float = 2.6) -> float:   # planner_a final_start_d_m
+        """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3). The approach
+        term pays only new closest distances, so it is bounded by k_a * (first FINAL distance - d*) <= this value."""
+        return self.cap_info + self.r_first_detect + self.cap_observe + self.k_approach * (final_start_m - self.d_star_m)
+
+
+TERMINAL_FIELDS = {CRASH: "r_crash", CONTACT: "r_contact", OUT_OF_BOUNDS: "r_oob", SUCCESS: "r_success",
+                   SAFE_MISS: "r_safe_miss", TIMEOUT: "r_timeout"}
+
+
+class RewardComputer:
+    """Step + terminal reward with per-episode caps; returns the total and every term for logging."""
+
+    def __init__(self, num_envs: int, cfg: RewardConfig = RewardConfig(), device=None):
+        self.cfg, self.N = cfg, num_envs
+        self.info_sum = torch.zeros(num_envs, device=device)
+        self.observe_sum = torch.zeros(num_envs, device=device)
+        self.detect_paid = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.d_best = torch.full((num_envs,), float("inf"), device=device)   # closest FINAL distance paid so far
+
+    def reset(self, env_ids):
+        self.info_sum[env_ids] = 0.0
+        self.observe_sum[env_ids] = 0.0
+        self.detect_paid[env_ids] = False
+        self.d_best[env_ids] = float("inf")
+
+    def step(self, *, outcome, mass_ruled_out, confirmed_track, track_gt_err_m, observe_mode, detected, target_dist,
+             final_mode, target_dist_prev, obstacle_clear_m, speed_xy, move_angle_from_cam_rad, unknown_frac,
+             u_policy, u_filtered, du):
+        c, terms = self.cfg, {}
+        z = torch.zeros(self.N, device=target_dist.device)
+        # search information (deployable signal), capped
+        info = c.k_info * mass_ruled_out.clamp(min=0.0)
+        info = torch.minimum(info, (c.cap_info - self.info_sum).clamp(min=0.0))
+        self.info_sum = self.info_sum + info
+        terms["info"] = info
+        # first confirmed detection, only if it is the real target (GT check against detector-gain exploitation)
+        # the gate scales with range: range from box size carries up to 16 % bias (spec 21.2), so a fixed 0.5 m gate
+        # would never pay a correct confirmation beyond ~3 m (Isaac port review 2026-11-30)
+        gate = torch.clamp(c.first_detect_rel * target_dist, min=c.first_detect_gt_m)
+        pay = confirmed_track & ~self.detect_paid & (track_gt_err_m <= gate)
+        self.detect_paid = self.detect_paid | pay
+        terms["first_detect"] = pay.float() * c.r_first_detect
+        # observe band, capped; too close while observing
+        lo, hi = c.observe_band
+        obs_ok = observe_mode & detected & (target_dist >= lo) & (target_dist <= hi)
+        obs = torch.minimum(obs_ok.float() * c.r_observe, (c.cap_observe - self.observe_sum).clamp(min=0.0))
+        self.observe_sum = self.observe_sum + obs
+        terms["observe"] = obs
+        terms["observe_near"] = -c.k_observe_near * (observe_mode & (target_dist < lo)).float() * (lo - target_dist)
+        # final approach: pay only for a NEW closest distance down to d* (leaving FINAL and re-entering cannot farm
+        # it, so the per-episode bound holds); penalty below d*
+        start = final_mode & torch.isinf(self.d_best)
+        self.d_best = torch.where(start, torch.maximum(target_dist_prev, torch.full_like(z, c.d_star_m)), self.d_best)
+        d_clip = torch.clamp(target_dist, min=c.d_star_m)
+        gain = c.k_approach * (self.d_best - d_clip).clamp(min=0.0)
+        self.d_best = torch.where(final_mode, torch.minimum(self.d_best, d_clip), self.d_best)
+        over = -c.k_overshoot * (c.d_star_m - target_dist).clamp(min=0.0)
+        terms["approach"] = torch.where(final_mode, gain + over, z)
+        # obstacle margin shaping (the policy must learn avoidance itself; the filter is auxiliary)
+        terms["clear"] = -c.k_clear * ((c.clear_ref_m - obstacle_clear_m).clamp(min=0.0) / c.clear_ref_m) ** 2
+        blind = (speed_xy > c.blind_min_speed) & (move_angle_from_cam_rad.abs() > c.blind_half_angle_deg * torch.pi / 180)
+        terms["blind"] = -c.r_blind * blind.float()
+        terms["unknown"] = -c.k_unknown * unknown_frac.clamp(0.0, 1.0)
+        terms["filter"] = -c.k_filter * (u_policy - u_filtered).norm(dim=-1)
+        terms["smooth"] = -c.k_smooth * (du ** 2).sum(dim=-1)
+        term_r = z.clone()
+        for code, field in TERMINAL_FIELDS.items():
+            term_r = torch.where(outcome == code, torch.full_like(z, getattr(c, field)), term_r)
+        terms["terminal"] = term_r
+        total = sum(terms.values())
+        return total, terms

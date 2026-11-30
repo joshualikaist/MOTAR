@@ -27839,3 +27839,560 @@ the authorized remote push.
   (`navrl_task.py` `_process_obs_perception`, `navrl_detector.py` `_render`) although the body tilts up to 45 deg; the
   flight runtime rectifies the body-fixed OAK-D into that level camera. S3-W in-flight tilt is NOT_RECORDED in CAM-S3-E.
 - **Next:** first cron publish; tilt-aware evaluation of S3-W only with a preregistration and GPU approval.
+
+## 2026-11-30 — MOTAR vNext: repository-grounded spec v2, new lineage `vnext/dev` (D-2026-11-30-1)
+
+- **What was done.** No code, GPU or result changed.
+  - A read-only audit in five parts went to `docs/evidence/vnext_2026-11-30/` (SHA256SUMS included):
+    - documents and decisions, with 14 conflicts;
+    - vehicle, sensor, latency and data tables with status labels;
+    - a sensor → observation → policy → command → dynamics code trace answering 10 questions;
+    - installed Gazebo, PX4 and ROS versions and simulation throughput;
+    - local 3D memory and world-model literature: 36 references, checked on arXiv or in full text.
+  - Spec v2: `docs/plans/vnext_design_spec_2026-11-30.md`.
+  - `git fetch origin` ran; origin/main stays `a6a428c`. `camonly/s2b` is `b2b2c64`, 3 commits ahead.
+- **Facts the spec relies on (labels as in the evidence):**
+
+  | fact | label |
+  | --- | --- |
+  | vehicle PX4 is v1.17.0 (ULog hash `d6f12ad1c4` = v1.17.0 tag), while SITL is v1.14.3 | MEASURED |
+  | no MAVROS setpoint plugin, so no command path from the policy to PX4 | DECLARED |
+  | S3-W's simulated camera is yaw-only; invalid, unobserved and sky pixels all read as free, in sim and in the runtime | IMPLEMENTED |
+  | obstacle depth is a 40×24 raycast upsampled bilinearly | IMPLEMENTED |
+  | Gazebo SITL is one real-time instance at about 10 env-steps/s; Isaac trains at about 930–1,160 env-steps/s | MEASURED |
+  | intrinsics conflict: driver fx 500.47 vs vehicle team 473.8 | — |
+  | end-to-end latency p50 153.7 / p95 185.2 ms; command transport and PX4 response are unmeasured | DECLARED |
+
+- **User decisions** (D-2026-11-30-1):
+  - Mission: hidden-drone search → detection → non-contact standoff observation → final approach to ≤ 0.5 m, then end.
+  - New local branch, not auto-published.
+  - Gazebo stack install (PX4 v1.17.0 SITL, ROS Noetic, MAVROS) and disk use approved.
+  - Proceed with everything, training included, before the vehicle team's measurements.
+- **Spec contents:**
+  - Structure R: explicit local 3D memory (a depth-frame buffer for re-posing plus a ring-buffer voxel grid) with a
+    hidden-drone presence belief layer, rule modes, local motion (non-learned A first, learned C only if X3 shows a
+    gain), and an execution monitor.
+  - The user asked whether the speed-only filter is optimal. The answer is a predictive, direction-changing,
+    map-coupled filter (§4A), tested as a ladder S0 → +R1…+R6 against an oracle filter.
+  - Strongest alternative S: one policy with a ground-truth-supervised latent memory.
+  - Hypotheses H1–H8.
+- **Final-approach constraint found (INFERRED from DECLARED values):** at 0.5 m centre distance the target's front
+  face is about 0.27 m from the camera, inside OAK-D MinZ 0.315 m, so terminal range must come from the RGB box size
+  and the track, not from depth. The margin to the 0.40 m contact threshold is only 0.1 m.
+- **Blocked:**
+  - ROS Noetic and MAVROS need apt with sudo; this session has no passwordless sudo.
+  - Disk: 2.9 GB free after the worktree. A PX4 v1.17.0 build needs about 2–2.5 GB and ROS about 1 GB. Per-item
+    deletion approval is still needed.
+- **Next:**
+  1. Independent review of the spec.
+  2. P2 simulation scene (hidden start, full-attitude camera, measured invalid masks) with CPU tests.
+  3. Then X1, the memory benchmark (preregistered).
+
+## 2026-11-30 — vNext modules v0 (CPU) + spec review r1 MAJOR_REVISION (scoped)
+
+- **Review r1** (Claude Opus 5.5, fresh context, read-only, commit `f2473a5`; copy
+  `docs/evidence/vnext_2026-11-30/REVIEW_r1.md`): **MAJOR_REVISION (scoped).** Structure R and the evidence base are
+  kept. 24 labelled facts were spot-checked and most hold.
+  - P1-1 final approach: the episode ends at 0.5 m before the stop is simulated, and the about 0.13 m of travel during
+    latency and response exceeds the 0.1 m margin. Success must be "come to rest and hold, minimum distance over the
+    whole stop".
+  - P1-2 belief: the search region must not exclude depth-free space (the target is see-through and moves); lower the
+    belief from detector misses only. The code already does this; the spec text is wrong.
+  - P1-3 the filter must model the yaw arc.
+  - P1-4 a rule for the target volume (inside MinZ, see-through).
+  - P1-5 X2-F is confounded: planner A already keeps the envelope, so the filters need a requester that does not.
+  - P1-6 H1/H2 must classify at the last moment braking was still possible.
+  - 19 P2 items, including: riskcap is misdescribed (2.0 m/s floor, no TTC term); the repository's earlier filter
+    studies are not cited; the oracle is not an upper bound; CBF-QP and backup-controller comparisons are missing;
+    VRAM; VIO epoch; GT data-flow test; statistics.
+  - X0 and B0 may proceed now. The other parts need spec v3 and review r2 before their preregistrations.
+- **Fact confirmed in code** (IMPLEMENTED, `speed_governor.py:465-475`): riskcap never caps below fixed_cap 2.0 m/s.
+  It is a speed ceiling with no stopping rule.
+- **Modules v0, pure torch, no aerial_gym import:** `motar_vnext/`.
+  - `geometry`: body-fixed camera with full attitude, plus the level camera for the H3 comparison.
+  - `scene`: analytic bars, floor and target box with exact raycast and surface distance.
+  - `local_map`: ring-buffer voxel map with clamped log-odds, age and stale classes. Invalid depth never clears space.
+    Dynamic-object pixels are kept out of the static layer. Inflation is split horizontal / vertical. The vehicle's
+    own footprint is marked free.
+  - `belief`: presence belief with negative information from detector misses; when depth is invalid, an arena-scale
+    2-D occluder map decides line of sight. Also a CV track.
+  - `safety_filter` ladder: S0 = riskcap loaded by path from `speed_governor.py` + blind cap; S0b = the same module's
+    stopcap; R1 direction; R2 latency rollout; R3 invalid as near obstacle; R4 memory with unknown blocking;
+    R5 drone keep-out; ORACLE with GT geometry.
+  - `planner_a`: modes SEARCH / CONFIRM / OBSERVE / FINAL, occlusion-aware viewpoint gain, latency-compensated final
+    law.
+  - `bench`: batched episodes with hidden-drone placement (line of sight blocked at start), a first-order velocity
+    model with randomised tau and a 1-2 step command delay, the measured top invalid band plus random invalid blocks,
+    and GT metrics.
+- **Tests:** `tests/test_vnext_modules.py`, 13 OK. Every negative check has a positive control: invalid never clears;
+  re-entered cells are cleared; the dynamic mask; riskcap floor vs stopcap braking; R1 redirects around a bar and
+  keeps a clear request. Together with `test_experiment_index`: 22 OK.
+- **Bench smoke** (CPU, 4 episodes x 60 s, seed 1, 205 bars, hidden start; not evidence, mechanics only;
+  logs `~/motar_tmp/vnext_20261130/smoke_bench_v0{b,c}.log`):
+
+  | filter | outcome | first detection | note |
+  | --- | --- | --- | --- |
+  | R4 | 4 timeouts | 1/4 (9.8 s) | no crash |
+  | S0 | 3 timeouts + 1 crash | 1/4 (11.7 s) | the crash came after detection, min clearance 0.13 m |
+
+  Planner A barely moves (1-3 % of steps), and 3/4 targets stay beyond the 10 m detection range: search tuning is
+  open.
+- **Mechanics bugs found and fixed during the smoke** (each one made the planner stall):
+  - occlusion-blind viewpoint gain;
+  - no negative information where depth is invalid;
+  - planner and filter disagreeing on the reach grid;
+  - the free sphere applied before dilation;
+  - isotropic inflation blocking the near field of the narrow FOV vertically.
+- **Blocked on the user:** the ROS Noetic + MAVROS install needs sudo
+  (`~/motar_tmp/vnext_20261130/install/01_install_ros_noetic_mavros.sh`). Disk is 2.9 GB free; deletion candidates
+  D1-D3 are in `~/motar_tmp/vnext_20261130/install/DISK_PLAN.md`.
+- **Next:**
+  1. Spec v3 answering review r1 P1/P2, then review r2.
+  2. Search tuning in the bench.
+  3. X0 (field replay) and B0 (benchmarks).
+  4. Then the X1 preregistration.
+
+## 2026-11-30 — vNext spec v3 (review r1 response §20); vehicle PX4 = v1.18.0; ROS Noetic + MAVROS installed; PX4 v1.18.0 SITL build started
+
+- **Vehicle firmware:** the user confirmed PX4 v1.18.0 (DECLARED). The 11-26 ULogs carried `d6f12ad1c4`, which equals the
+  v1.17.0 commit (MEASURED), so the flight controller was reflashed after 11-26. v1.18.0 was released 2026-11-24 02:09 UTC
+  (commit `935addf1d6`).
+  - The session's own v1.17.0 SITL tree, built at 02:08 and cited by nothing, was deleted and replaced by
+    `~/workspaces/px4_ws/PX4-Autopilot-v1.18.0` (shallow, build running).
+  - Script and logs: `~/motar_tmp/vnext_20261130/px4_v118/`. The v1.14.3 checkout and its build are untouched.
+- **Workstation:** the user ran `~/motar_tmp/vnext_20261130/install/01_install_ros_noetic_mavros.sh`. It installed ROS
+  Noetic, MAVROS 1.20.1, gazebo_ros 2.9.3 and the GeographicLib datasets.
+  - First attempt failed: `~/.bashrc:137` exports `LD_LIBRARY_PATH=~/miniconda3/envs/aerialgym/lib`, so system curl loaded
+    conda's libffi. The script now clears `LD_LIBRARY_PATH`.
+  - Still missing: `ros-noetic-gazebo-plugins` (needs the user's sudo).
+- **Disk:** the user approved deleting `~/Downloads`. Cited or unique items were moved first to
+  `~/motar_tmp/downloads_preserved_20261130/`, with sha256 and old -> new paths in `MANIFEST.txt`:
+  - four PDFs bound by `docs/research/occlusion_algorithm_v1/paper_manifest.v1.json`;
+  - the 11-25 and 11-26 Jetson transfer zips;
+  - two photos and two summary CSVs.
+
+  The npm cache was also deleted. Log: `~/motar_tmp/disk_cleanup_20261130/deleted.txt`.
+- **Spec v3:** `docs/plans/vnext_design_spec_2026-11-30.md` §20 answers review r1 P1-1..P1-6 and the P2/P3 items. §20
+  replaces the v2 text where they differ.
+  - Success = stop within 0.5 m and hold 2 s, minimum distance > 0.40 m over the whole stop; entry only for a hovering
+    target (≤ 0.2 m/s) at co-altitude; abort rules.
+  - Belief over all flyable space, lowered only by detector misses; p_d(range, image position, occlusion); a viewpoint
+    diversity gate.
+  - Arc rollouts; a target-volume rule (track sphere only, no free-carving through the see-through target).
+  - X2-F behind a requester that is not itself safe; leave-one-out plus 2x2; TOST; information oracle vs latency oracle;
+    CBF-QP and backup comparisons.
+  - Collisions classified at the last brakeable moment from a common sensor record.
+  - Two latencies; epoch on every state; a GT-perturbation invariance test; VRAM per use.
+  - Target range from box size (depth sees through the target).
+  - Mission reward without "progress"; dev / validation / sealed split; adaptive LR arm dropped.
+  - SITL uses the real-vehicle model (1.1 kg, the vehicle's PX4 params, EV-only EKF2, a VIO emulator), not `navrl_quad`.
+- **Vehicle-team request:** `~/motar_tmp/vnext_20261130/vehicle_team_request_R1-R6.md` (Korean, ready to send). R6 (target-
+  drone imagery at 0.4-10 m) was added from review P2-9; R2 now says v1.18.0.
+- **Beads:** epic `motar-5la` with tasks `.1`-`.10`.
+- **Next:**
+  1. Finish the PX4 v1.18.0 build.
+  2. Build the real-vehicle Gazebo model and airframe, plus the OAK-D-like camera once gazebo_plugins is installed.
+  3. B0 benchmark.
+  4. Review r2 of spec v3.
+
+## 2026-11-30 — vNext SITL v0: real-vehicle model on PX4 v1.18.0 takes off on VIO-emulated EV only; spec review r2 ACCEPT_WITH_FIXES
+
+- **PX4 v1.18.0 SITL** (`~/workspaces/px4_ws/PX4-Autopilot-v1.18.0`, commit 935addf1d6): built in 1.8 min; host faults
+  0 -> 0.
+  - Added airframe 10093 `motar_r250` and the Gazebo model; copies are in `ros1/px4_v118_overlay/`.
+  - The model is the real vehicle, not navrl_quad: 1.1 kg DECLARED; diagonal 0.238 m INFERRED; inertia 0.004/0.004/0.007
+    INFERRED prior; T/W about 3.5 INFERRED.
+  - The airframe uses the vehicle's 11-26 parameters (124 values). In v1.18 MC_AT_START, MPC_LAND_RC_HELP and
+    MPC_USE_HTE no longer exist.
+- **ROS 1 package** `ros1/motar_vnext_ros`:
+  - `vio_emulator.py`: Gazebo truth -> `/mavros/vision_pose/pose` at 30 Hz, with noise, drift, jumps and latency; the
+    error topic is for evaluation only.
+  - `sitl_r250.launch`: PX4 + Gazebo + MAVROS + emulator.
+  - `sitl_env.sh`: clears the conda `LD_LIBRARY_PATH`.
+- **Smokes** (`~/motar_tmp/vnext_20261130/sitl_smoke/`):
+  - smoke1: MAVROS connected; vision pose 29.96 Hz; EKF local position present. Arming through MAVROS was denied
+    ("Resolve system health failures first"); early "heading estimate invalid".
+  - smoke2: EKF2 flags cs_ev_pos, cs_ev_hgt, cs_ev_yaw, cs_tilt_align and cs_yaw_align all True. The EV-only estimator
+    works.
+  - smoke3: `commander check` reports FAILED with the reason not printed. `commander takeoff` still armed the vehicle,
+    and it climbed and held 2.5 m (z -2.508 NED, vz -0.002) in AUTO_TAKEOFF.
+  - Open: the failing preflight item and why the MAVROS arming request was denied. The vehicle dump itself has
+    SYS_HAS_MAG 1 with EKF2_MAG_TYPE 5.
+  - Missing: the OAK-D-like camera needs `ros-noetic-gazebo-plugins` (user sudo).
+- **Review r2** (Claude Opus 5.5, commit c14dcb6; copy `docs/evidence/vnext_2026-11-30/REVIEW_r2.md`): ACCEPT_WITH_FIXES
+  for preregistering X1 and X2-F; FINAL_APPROACH and H8 remain MAJOR_REVISION.
+  - N-P1a: box-size ranging cannot keep the stop inside (0.40, 0.50]. The frontal width spread is 1.345x against a band
+    ratio of 1.25.
+  - N-P1b: the target-sphere rule leaves unrefreshed cells (0.45 m to r_t), so FINAL either deadlocks or cannot see the
+    occluders next to the target.
+  - Blocking for X1: the metric contract (envelope, GT rule, denominator, the unknown = free control) and the
+    drift/jump model (% of distance, yaw drift, jump estimate vs truth, frame buffer).
+  - Blocking for X2-F: an explicit arm table, the command-frame convention, the requester family, GT pixel labels in
+    bench inputs, oracle parity, intervention share.
+  - Also: the spec body still says v1.17.0 in seven places; disk was 2.1 GB.
+- **Next:**
+  1. Answer N-P1a with the user: widen the band, use the OAK-D extended-disparity mode for a shorter MinZ, or add a
+     different terminal range sensor.
+  2. Bench fixes for the X1 metric contract and the drift model, then the X1 preregistration.
+  3. MAVROS offboard gateway in SITL.
+  4. Camera, once gazebo_plugins is installed.
+
+## 2026-11-30 — vNext final-approach rule changed by the user (0.7 m stop, > 0.3 m); vehicle request rev 1 with extended-disparity test
+
+- **Decision** D-2026-11-30-2 (user): stop within 0.70 m centre distance and hold 2.0 s; minimum centre distance above
+  0.30 m throughout. Recorded in spec §20.11; §0 row marked as changed.
+- **Effect on N-P1a (INFERRED, arithmetic, not measured):**
+
+  | Quantity | Before (0.40, 0.50] | Now (0.30, 0.70] |
+  |---|---|---|
+  | Band ratio vs size spread 1.345 | 1.25 (narrower) | 2.33 (wider) |
+  | Lens-to-target-front at the outer edge | about 0.27 m (< MinZ 0.315) | about 0.475 m (> MinZ) |
+  | Standard depth invalid below centre distance | about 0.54 m | about 0.54 m |
+  | With extended disparity (MinZ about 0.16 m, unverified) | about 0.385 m | about 0.385 m |
+
+- **Caveat (INFERRED):** 0.30 m is close to head-on prop contact for two identical vehicles (prop-included width about
+  0.30 m); about 0.36 m diagonally. vNext simulation will also count collision-shape overlap as contact; R5 measures
+  the real reach.
+- **Vehicle team request rev 1** (outside the repository, `~/motar_tmp/vnext_20261130/`):
+  - `vehicle_team_request_R1-R6.md` sha256 `7b60bf5218e88f5e226b0ceb59a459ffc688a38cad77ab415e28ed0063301333`
+  - `send/MOTAR_기체측정요청_R1-R6_rev1.pdf` sha256 `3a6465d97566fe89ae90ce368cc529d904c30f68b2a520518723d1681faccc62`
+  - Changes: R5-3 prop-tip reach (front and diagonal), R5-5 target if a different model; R6 distances as lens-to-front
+    0.15–10 m, R6-2 extended disparity at 0.15–1 m with the subpixel/LR-check compatibility note, R6-3 fps/latency,
+    R6-4 IR projector (ground only). Priority now R1, R2, R6, R3.
+  - Not sent by agent: the connected Gmail account has no vehicle-team thread; the user forwards the PDF.
+- **Next:** bench fixes for the X1 metric contract and drift model; re-derive the N-P1b free-sphere radius and the H8
+  law target for the new band; MAVROS offboard gateway in SITL.
+
+## 2026-11-30 — vNext minimum distance set to 0.4 m (D-2026-11-30-3); vehicle request rev 2 (required/optional)
+
+- **Decision** (user): minimum centre distance > 0.40 m, stop within 0.70 m (spec §20.12). Recorded as an amendment;
+  D-2026-11-30-2 and spec §20.11 keep the earlier 0.30 m as history.
+- **Recalculation (INFERRED, arithmetic):** stop target 0.55 m gives an actual stop of 0.474–0.638 m from the size
+  spread alone and 0.418–0.638 m with a 0.056 m latency overshoot, so the near-side margin is about 2 cm in the worst
+  case. About half of the stop outcomes lie below centre 0.54 m, where standard depth is invalid (MinZ 0.315 m).
+- **Correction of my earlier statement:** §20.11 and the chat said extended disparity was only supporting for the 0.7 m
+  rule. With a 0.4 m floor it is close to required for contact avoidance; R6-2 is now required. Still unverified on the
+  vehicle.
+- **Vehicle request rev 2** (outside the repository, `~/motar_tmp/vnext_20261130/`):
+  - `vehicle_team_request_R1-R6.md` sha256 `3a65a30869f3d0405a6a3a28e304f578346439185d5a6f682e127fdfbb69f009`
+  - `send/MOTAR_기체측정요청_R1-R6_rev2.pdf` sha256 `4d11af03820728422e3ea687a254f868d39a58ddaa0c1de31ec288ef5cbc8fcc`
+  - Required: EEPROM calibration dump, mounting photo and position, OpenVINS config, hover log with parameter dump, shadow
+    latency CSV, mass and prop reach, target photos and extended-disparity photos. Optional: checkerboard
+    re-calibration (only if the EEPROM dump disagrees with fx 473.8), step inputs, exposure, VIO loop, IR projector.
+  - rev 1 PDF was never sent; rev 2 replaces it.
+- **Next:** unchanged (X1 bench fixes, N-P1b free-sphere radius for the new band, MAVROS gateway in SITL).
+
+## 2026-11-30 — vNext stop target recomputed with an asymmetric band (proposal); delivery zip for the vehicle team
+
+- **User:** a near miss without contact is also very good; recompute a suitable value and zip the hand-over in Downloads.
+- **Proposal (INFERRED, arithmetic; spec §20.13, awaiting user approval):** stop target d* = 0.62 m; near-side margin to
+  0.40 m about 8 cm, far side up to about 0.72 m; outcomes SUCCESS (0.40 to 0.70 m) / SAFE_MISS (0.70 to 0.85 m,
+  provisional) / CONTACT. Share of stops inside the standard-depth invalid range falls from about 40 % (d* = 0.55) to
+  about 3 %. Corrects "about half" in §20.12 (uniform assumption gives 40 %).
+- **Not changed:** the user-decided rule (0.70 m stop, > 0.40 m) and the request PDF rev 2 (R6-2 stays required until the
+  user approves d* = 0.62).
+- **Delivery zip:** `~/Downloads/MOTAR_기체팀_전달_20261130.zip` sha256
+  `9645c9c640d41f03306f6553d05bdc52d696830b3544678702bf122ad59c5f64`: cover note with a required-items checklist, request
+  PDF rev 2 (sha256 `4d11af03820728422e3ea687a254f868d39a58ddaa0c1de31ec288ef5cbc8fcc`), its markdown source, SHA256SUMS.
+
+## 2026-11-30 — User rule: a miss is a miss of the target drone only; every obstacle must still be avoided
+
+- **User:** "빗나감 시 드론을 빗나감인거지 장애물을 다 피해야돼. 그 부분은 꼭 명심해."
+- **Recorded** in spec §20.13: SUCCESS and SAFE_MISS both require zero obstacle collisions over the whole episode;
+  outcome order CRASH → CONTACT → SUCCESS / SAFE_MISS → other; the stop target never overrides the safety filter.
+- **Still pending:** user approval of d* = 0.62 m and the SAFE_MISS band (0.70 to 0.85 m, provisional).
+
+## 2026-11-30 — vNext detailed design §21 (outcome, perception, control, reward) and outcome_reward.py; d* = 0.60 m approved
+
+- **Decision** D-2026-11-30-4 (user): d* = 0.60 m; a miss is a miss of the target drone only; obstacle collision is
+  always CRASH.
+- **User asked** whether reward design and the perception and control structure had been done. They had not, beyond
+  module responsibilities (§4) and a list of reward terms (§20.7). Spec §21 now fixes numbers, inputs, the mode
+  transition table, the sampling planner, the gateway contract and the reward formulas.
+- **Code:** `motar_vnext/outcome_reward.py` (OutcomeTracker: CRASH > CONTACT > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS >
+  TIMEOUT with stop-and-hold; RewardComputer with per-episode caps), `tests/test_vnext_outcome_reward.py` (10 tests,
+  each negative check paired with a positive control).
+- **Reward checks (CPU, synthetic 1-D FINAL approach from 2.0 m at 0.3 m/s):**
+
+  | Scenario | Outcome | Return |
+  |---|---|---|
+  | drives to 0.30 m | CONTACT | -16.22 |
+  | stops at 0.75 m | SAFE_MISS | +7.25 |
+  | stops at 0.60 m | SUCCESS | +13.38 |
+  | stops at 0.95 m, then an obstacle crash | CRASH | -16.95 |
+  | stops at 0.95 m, no crash | (none, would time out) | +3.05 |
+
+  Positive step reward per episode is bounded by 11.4 < 20 = |CRASH|, so every obstacle-crash episode has a negative
+  return.
+- **Tests:** vNext and index tests 32 OK. Full PUBLIC_CPU (`tools/run_tests.py`, log
+  `~/motar_tmp/vnext_20261130/tests/public_cpu_20261130_s21.log`): 12 failures and 15 errors, all in 13 unrelated modules
+  (missing untracked `results/` and `runs/` in this worktree, the 3 GB free-disk floor with 1.5 GB free, CUDA-only
+  approvals, path allowlists of earlier lineages). The same 27 failed identically on HEAD 95db651 without this change
+  (stash `vnext-s21-baseline-check-20261130`, applied back and dropped; log `baseline_failing13_95db651.log`). The first
+  full run hit my own 900 s timeout and printed nothing.
+- **Next:** bench on the §21.1 outcome set and planner A with §21.5-21.6 numbers; search tuning; X1 and X2-F
+  preregistrations (user approval); MAVROS gateway in SITL.
+
+## 2026-11-30 — Vehicle team reply 1 committed; PX4 on the vehicle is v1.17.0 (correction); intrinsics and latency now measured
+
+- **Data:** `field_data/jetson_reply_2026-11-30/` (41 files, 11 MB, unchanged copy of the user's Downloads package;
+  `SHA256SUMS` 40/40 OK; no credentials or addresses found by a pattern scan). Summary and our checks:
+  `docs/evidence/vnext_2026-11-30/06_vehicle_reply_R1.md`; design consequences: spec §22.
+- **Correction (D-2026-11-30-5):** the flight controller reports PX4 v1.17.0 (`d6f12ad1c4`), so the user's "1.18.0" was
+  wrong. SITL stays on v1.18.0 as a development proxy; ros1 overlay comments corrected (no behaviour change).
+- **Re-derived by us:**
+
+  | Quantity | Value |
+  |---|---|
+  | fx, fy, cx, cy at 624x468 (EEPROM K, crop (108, 440), scale 2/13) | 473.814, 473.619, 309.482, 246.727 |
+  | capture -> result latency, 11,992 steps | p50 153.7, p95 185.2, p99 192.5, max 366.4 ms |
+  | capture -> publish | p50 154.3, p95 185.9 ms |
+  | input age at tick | p50 76.5, p95 107.3 ms |
+
+- **Their review** of the 0.7 / 0.4 m rule (depth minimum, target overfilling the field below about 0.45 m, prop
+  clearance at 0.4 m) is answered in spec §22.3: clipped box -> immediate retreat; MinZ changes only together in training
+  and runtime after R6-2; 0.4 m to be re-confirmed after R5-3.
+- **Pending from them:** R1-2 photo, R2-1 hover, R4-1 VIO bag, R5, R6.
+- **Open decision:** disk for a PX4 v1.17.0 SITL build.
+
+## 2026-11-30 — vNext bench and planner on the §21 contract; reward exploits closed; bench GT leaks removed; search still weak
+
+- **Approval (user):** items 1-11 of the remaining plan, commit included.
+- **Code (CPU):**
+  - `bench.py`: outcome set and priority of §21.1 via `OutcomeTracker`; reward summed per episode via `RewardComputer`;
+    detector emulator range from box size with a per-episode bias (true/estimated 0.862-1.160, log-uniform); edge
+    clipping flag (0.30 m width); scripted behaviours `hover`, `reckless`, `blind_search`; returns and per-term sums.
+  - **GT leaks removed from the bench inputs** (review r2 N-P2-8; Isaac port review): the dynamic mask and the occluder
+    exclusion now come from the track estimate (sphere 0.5 m + 2 sigma), the S0 corridor no longer reads the target label,
+    and the floor test uses the estimated height. GT stays inside the sensor render and the detector emulator.
+  - `planner_a.py`: yaw rate cap 60 deg/s; OBSERVE target 2.5 m, FINAL entry <= 2.6 m after 3 s, d* = 0.60 m,
+    v_term 0.1, v_max 0.5; FINAL aborts on lost detection (0.3 s), a clipped box, or a moving track (> 0.2 m/s);
+    SEARCH candidates are "turn to heading h, then move forward along h" (motion only inside the camera view, §21.6),
+    with commitment and a frontier fallback toward the remaining belief mass.
+  - `safety_filter.py`: level `OFF` (filter-OFF arm); final keep-out 0.52 m about the estimate (= 0.45 / 0.862).
+  - `local_map.py`: inflation rounding fix (0.20 + 0.10 m gave 4 voxels, not 3); tau_trust 5 -> 10 s (spec §21.4; 5 s is
+    shorter than one 360 deg turn at 60 deg/s).
+  - `outcome_reward.py`: step penalties cut 10-20x (first bench run: a safe timeout scored -12.3); approach pays only new
+    closest distances (no FINAL re-entry farming; bound U = 12.0 < 20 holds); first-detect gate max(0.5 m, 0.25 x range).
+  - `tools/vnext_reward_order_check.py` (scripted behaviours, JSON out, refuses to overwrite).
+  - Tests: `tests/test_vnext_outcome_reward.py` 12, `tests/test_vnext_modules.py` 13: 25 OK.
+- **Bench runs (8 envs, seed 1, R4, 60 s; development, not preregistered):**
+
+  | Planner version | Detected | Outcomes | Return mean | Note |
+  |---|---|---|---|---|
+  | §21 numbers, old search | 1/8 | 8 timeout | -12.27 (old penalties) | stays in place 92-100 % of steps |
+  | + inflation/tau fix + heading-aligned moves | 1/8 | 8 timeout | 0.05 | moves, but switches choices while turning |
+  | + commitment + frontier fallback | 1/8 | 8 timeout | 0.44 | 3 envs fly 30-38 m (away from their targets), 5 never move |
+
+  Refuted: "search fails only because reachability is blocked by stale cells" — after the fix 5 of 8 envs still never
+  move; cause not yet found.
+- **Reward ordering (16 envs, seed 7, scripted, development):** `reckless` with filter OFF: 13 crash, 3 out of bounds,
+  return -16.72 (lowest, as intended). `planner`, `hover`, `blind_search` were launched before the search fix and are
+  pre-fix baselines (logs `~/motar_tmp/vnext_20261130/bench_s21/`).
+- **Isaac port plan** (read-only planning agent): `docs/evidence/vnext_2026-11-30/07_isaac_port_plan.md`.
+- **Next:** find why 5 of 8 envs never move; re-run the ordering check on the fixed planner; X1 preregistration
+  (scripted trajectories, does not depend on search); disk decision (user).
+
+## 2026-11-30 — vNext SITL command gateway + OAK-D-like camera work (4 smokes COMPLETED); bench search moves and finds its first SUCCESS
+
+- **SITL (worker agent, Claude Opus 5.5; PX4 v1.18.0 proxy, Gazebo Classic, MAVROS; sim time, RTF 0.9997-0.9998):**
+  - `ros1/motar_vnext_ros/scripts/cmd_gateway.py` (spec §21.8): heading-frame command -> `/mavros/setpoint_raw/local`
+    at 30 Hz, type_mask 1479 (vx, vy, vz, yaw rate), re-rotation with the latest EKF2 yaw, ALT_HOLD PI, clamps 1.5 /
+    0.5 m/s and 60 deg/s, hover after 0.3 s of command silence; diagnostics and an applied-command topic. ROS-free core
+    tests 21/21 PASS.
+  - **Arming denial explained, no parameter change:** the boot mode Hold needs a global position, which vision-only
+    EKF2 never has (`check_modes_global_pos`, reported only as a MAVLink event, hence the reasonless "FAILED"), and
+    OFFBOARD needs a setpoint stream first. The gateway streams from start-up, then OFFBOARD, then arm: first try in 4/4.
+    The SYS_HAS_MAG / MAG_TYPE suspicion is refuted (not among the error flags).
+  - SITL-only parameter: MPC_THR_HOVER 0.25 -> 0.385 (model's PX4 hover-thrust estimate 0.3851); marked "not a vehicle
+    value" in the airframe.
+  - Camera: 624x468 RGB + aligned depth (NaN outside 0.315-10 m) and a 16UC1 mm adapter (`sim_depth_to_mm.py`, the
+    vehicle driver's format), mount 0.075/0/0.025 m, pitched up 1.7 deg, HFOV giving fx 473.81; 30 Hz unique stamps
+    with Gazebo lockstep (the launch now inlines PX4's posix_sitl with `--lockstep`); wall test centre error <= 1.8 mm.
+  - Tracking (r1-r4): steady 0.435-0.506 m/s for 0.5 m/s, leg displacement 1.82-2.18 m for 2.0 m, yaw 41.8-43.9 deg/s
+    for 45, clamp outputs exact, stale -> hover after 0.308-0.332 s, vehicle < 0.1 m/s after 1.16-1.40 s.
+  - Open: AUTO.LAND from OFFBOARD misbehaves (EKF2 height diverged at touchdown in r3; smoke now lands by OFFBOARD
+    descent); vertical-speed transients exceed the 0.5 m/s clamp (0.75-0.86 m/s; no rate limit on the command); a
+    0.25-0.87 deg pitch mismatch between depth frames and their stamps in flight (offset NOT_MEASURED); camera_info
+    principal point 312.5/234.5 vs EEPROM 309.48/246.73 (not renderable in Gazebo).
+  - Records `~/motar_tmp/vnext_20261130/sitl_smoke/` (5.2 MB): `smoke4_tracking_summary.json` sha256 `b496d606…2c2c9`,
+    `.csv` `a6033c46…d629`, `smoke4a_result.txt` `e85e0c3d…8103`, `test_gateway_core_result.txt` `f4d30e7b…1c04`,
+    `smoke4_gateway.sh` `0e2070d4…613c`. The four 32-33 MB ULogs were deleted by the worker after key series were
+    extracted (`smoke4_r2/r3_ulog_extract.txt`), to protect the 1.5 GB of free disk.
+- **Bench search (8 envs, seed 1, R4, development):** two more causes found and fixed.
+  1. Futility: the planner's 2-D occluder model predicted cells visible that the depth never showed, so it stared at
+     them forever -> each predicted-but-unseen look halves that cell's weight.
+  2. Background: rays with no hit within 20 m were invalid, so every gap between bars stayed UNKNOWN -> horizontal rays
+     see a 30 m background (FAR, free up to 5 m, spec §21.2), upward rays stay sky-invalid.
+
+  | Version | Detected | Outcomes | Return mean |
+  |---|---|---|---|
+  | commit 6a691da (commitment + fallback) | 1/8 | 8 timeout | 0.44 |
+  | + futility discount | 3/8 | 1 success, 7 timeout | 1.21 |
+  | + background / sky model, free up to 5 m | 3/8 | 1 success (min distance 0.50 m), 7 timeout | 2.77 |
+
+  All 8 envs now move (min clearance 0.29-0.68 m, no crash). Still weak: 5/8 never detect in 60 s.
+- **Next:** reward ordering re-run on this planner (planner / hover / reckless / blind_search, 16 envs); X1
+  preregistration; disk decision (user).
+
+## 2026-11-30 — vNext yaw-rate cap corrected to 90 deg/s (D-2026-11-30-6)
+
+- **User:** "이거 90도잖아" on the reported 60 deg/s clamp. 60 deg/s was the CAM-S2b contract (vehicle team advice of
+  11-25) carried into vNext by mistake in spec §21.8 on 11-30; planner A had 90 deg/s before that edit.
+- **Changed:** planner A `yaw_rate_max` 1.5708; gateway default and launch `yaw_rate_max_deg` 90; spec §21.6 yaw-rate
+  candidates +-45/+-90; §21.8 and §21.10 text with the correction and the open VIO risk (the 11-25 advice tied 60 deg/s to
+  VIO surviving 90 deg/s, so a 90 deg/s cap needs ~135 deg/s evidence; to check with the R2 yaw-step bag).
+- **Gateway checks** moved into the repository (`ros1/motar_vnext_ros/test/test_gateway_core.py`, run by
+  `tests/test_vnext_gateway_core.py` in a subprocess) with the clamp cases at 120 -> 90 deg/s; all pass.
+- **Made with 60 deg/s and kept as history:** SITL smoke r1-r4, the bench runs of 11-30 including the v2 reward-ordering
+  runs. The X1 worker was told to use 90 deg/s.
+
+## 2026-11-30 — vNext reward ordering check on the bench (development, not a gate): all four orderings hold
+
+- **Runs:** `tools/vnext_reward_order_check.py`, 16 envs, layout seed 7, 60 s, CPU; outputs
+  `~/motar_tmp/vnext_20261130/bench_s21/order_v2_*.json` (planner commit f715341, yaw cap 60 deg/s at that time) and
+  `order_v3_strafe_*.json` (paired strafe controls, yaw cap 90 deg/s, filter OFF).
+
+  | Behaviour (filter) | Crash | OOB | Success | Timeout | Detected | Return mean |
+  |---|---|---|---|---|---|---|
+  | reckless (OFF) | 13 | 3 | 0 | 0 | 2/16 | -16.71 |
+  | hover (R4) | 0 | 0 | 0 | 16 | 0/16 | 0.16 |
+  | planner A (R4) | 0 | 0 | 1 | 15 | 8/16 | 2.21 |
+  | strafe_blind (OFF) | 13 | 3 | 0 | 0 | 2/16 | -17.25 |
+  | strafe_aligned (OFF, same path) | 13 | 3 | 0 | 0 | 2/16 | -16.45 |
+
+- **Spec §21.9 orderings:** (1) reckless < hover < planner A: holds. (2) contact < safe miss < success: holds in the unit
+  test (-16.2 < +7.3 < +13.4). (3) every obstacle-crash return is negative: analytic bound 12.0 < 20 and unit test.
+  (4) blind < aligned on the same path: holds (-17.25 < -16.45; same crash counts, the difference is the blind-motion
+  term and information).
+- `blind_search` (camera held on the start heading inside the planner) equals hover (0.1636 both): the planner moves only
+  inside the field of view, so it never moved; replaced as the item-4 control by the paired strafe behaviours.
+- **Not yet:** the Isaac version of this check (port plan stage 4).
+
+## 2026-11-30 — SITL now on PX4 v1.17.0 (the vehicle's firmware); smoke 5 COMPLETED; v1.18.0 removed
+
+- **Conversion** (user: "1.17.0이 맞아", then "1.18.0 버전으로 되어있는거는 삭제"): the local checkout was converted in place
+  (`~/motar_tmp/vnext_20261130/px4_v117_inplace/convert.sh` sha256 `fb631241ea47…`, status `cd7d4e4a58b1…`): local
+  additions backed up, directory renamed to `~/workspaces/px4_ws/PX4-Autopilot-v1.17.0`, its v1.18 build deleted,
+  `git fetch --depth 1 origin tag v1.17.0`, checkout (HEAD `d6f12ad1c4`, equal to the vehicle), shallow submodules,
+  overlay re-applied from `ros1/`, sdf generated and checked, built in 1.8 min (rc 0, host faults 0). The v1.18.0 tag and
+  objects were pruned (git gc) and the v1.18 build logs deleted (`~/motar_tmp/disk_cleanup_20261130/deleted.txt`).
+- **Repository:** `ros1/px4_v118_overlay/` -> `ros1/px4_overlay/`; `sitl_env.sh` and the launch comment point to
+  v1.17.0; README/airframe wording updated (historical v1.18 statements kept as history).
+- **First smoke attempt failed** (records renamed `failed1_smoke5_v117_*`): PX4 exited 255 with no output under
+  roslaunch because `~/.ros/test_data` (PX4's runtime link in its working directory) still pointed to the deleted v1.18.0
+  path. That link and the v1.18 SITL runtime state (`parameters*.bson`, `dataman`) were moved to
+  `~/motar_tmp/vnext_20261130/px4_v117_inplace/ros_home_v118_runtime_state/`; PX4 then started.
+- **Smoke 5 on v1.17.0** (same driver as smoke 4, yaw clamp test -120 deg/s, cap 90 deg/s; sim time, RTF 0.998):
+  COMPLETED. OFFBOARD and arming on the first try; take-off to 1.4 m in 8.1 s, settled 9.7 s, overshoot 4.5 cm; hover
+  altitude error mean 0.7 cm, max 4.5 cm; yaw clamp: gateway sent -88.0 deg/s mean (cap 90), vehicle -85 to -87 deg/s;
+  vz clamp 0.5 (vehicle peak 0.52); v_xy clamp 1.5 (vehicle peak 1.23-1.25); stale -> hover 0.324 s after the last
+  command; landing by OFFBOARD descent, touchdown at -0.28 m/s, disarmed after 10.8 s; EKF-vs-GT position error max
+  4.8 cm. Records: `smoke5_v117_summary.json` `5ab8830986fa…`, `smoke5_v117_result.txt` `f7f78e7180e3…`,
+  `smoke5_v117.sh` `f6c2100895d2…`, `smoke5_driver.py` `09fd3184eb9c…` (all in `~/motar_tmp/vnext_20261130/sitl_smoke/`).
+- The arming behaviour (Hold needs a global position; OFFBOARD needs the stream first) is the same on v1.17.0: the
+  stream-first sequence armed on the first try.
+
+## 2026-11-30 — Record fixes from the read-only cleanup survey (no deletions yet)
+
+- **Survey** (read-only worker, Claude Opus 5.5): `~/motar_tmp/cleanup_20261130/INVENTORY.md` and `PLAN_DRAFT.md`.
+  Deletable without touching cited evidence: about 350 MB (tier 1) plus about 181 MB of user-choice copies (tier 2);
+  hard-link dedup inside cited evidence (tier 3, <= 0.8 GB) needs its own plan. Most of `~/motar_tmp` (10 GB) is cited
+  evidence. Literal Markdown duplication in the repository is negligible (10 identical sets, 95 KB); the vNext spec has
+  39 superseded or stale passages (~15 % of 1,334 lines) -> consolidation proposal "v4" keeping section numbers.
+- **Fixed now:**
+  - Two vehicle-reply files listed in the committed `SHA256SUMS` were not in git because `.gitignore` has `*.log`:
+    `field_data/jetson_reply_2026-11-30/R2_px4/param_changes.log` and `.../R3_latency/live_20261126_224010/tegrastats.log`
+    (byte-identical to the Downloads copies) -> added with `git add -f`; a fresh clone now passes 40/40.
+  - `docs/evidence/vnext_2026-11-30/SHA256SUMS` now also covers 06 and 07.
+  - EXPERIMENTS `vnext` Question (0.70 / 0.40 m rule) and Status (SITL on v1.17.0); spec §22.2 and D-2026-11-30-5 carry
+    the 16:38 conversion update.
+- **Recorded, not fixable:** committed records cite paths that no longer exist: `~/motar_tmp/vnext_20261130/px4_v118/`
+  (deleted on the user's instruction) and `~/workspaces/px4_ws/PX4-Autopilot-v1.18.0` (renamed to `-v1.17.0`); the rev 1
+  request Markdown (sha256 `7b60bf52…`) was overwritten by rev 2 and survives only as the rev 1 PDF/HTML in
+  `~/motar_tmp/vnext_20261130/send/`.
+- **Next:** independent review of the cleanup plan, then tier 1; spec v4 consolidation after the running workers commit.
+
+## 2026-11-30 — X1 memory benchmark implemented and preregistered (NOT_RUN; independent review next)
+
+- **Files** (worker agent, Claude Opus 5.5; reviewed by the parent): `motar_vnext/x1_memory.py`, `tools/vnext_x1_run.py`,
+  `tests/test_vnext_x1.py` (21 tests, ~4.5 s), `docs/plans/prereg_vnext_x1_v1_2026-11-30.md` (cites the spec at
+  `b927bd5`). Answers review r2 N-P2-10/11: metric contract (reachable disc 1.5 m, exact GT, filter grid at the estimated
+  coordinate, episode unit, cluster bootstrap), open-loop trajectories (FWD_TURN at 90 deg/s, STRAFE, ORBIT_LOOK_IN),
+  drift proportional to distance + yaw drift, jumps 0.7-1.2 m with NONE / STALE / REPOSE_EST / REPOSE_ORACLE, known-bad
+  control (unknown = free), depth resolution as a factor; 25 cells; sealed seeds 61001-61032; projected ~31 min CPU.
+- **Finding in the dev smokes (design input, not a result):** with the 0.60 m free sphere that the R4/R5 filter and
+  planner A use, never-seen bars 0.35-0.69 m beside lateral paths count as free: E0 FFR 1.80 % (220/9,102 points with
+  E1), all of it inside the sphere zone; with 0.20 m, 0/9,102. Decision (parent, within the approved X1 design): gate
+  cells use 0.20 m (the vehicle's own radius), one ungated diagnostic cell keeps 0.60 m and reports that risk for X2-F /
+  N-P1b. Dev smoke 5 (6 envs x 30 s, seeds 69101-69106): E0 0.00 % (CI 0-0), E1 M-a 0.00 %, control 44.9 % (20.6-69.3),
+  diagnostic 1.91 % -> both validity gates hold.
+- **Weak spots noted by the worker:** tau_trust gave identical results in the dev smoke (M-a's window clears cells
+  first); REPOSE_EST equals ORACLE by construction (idealised detector); the DECLARED drift is small over 30 s.
+- **Next:** independent Opus review of the preregistration and code, then the sealed run.
+
+## 2026-11-30 — Cleanup tier 1 executed (~350 MB); STOP-HOLD latch and the visibility rule (D-2026-11-30-7)
+
+- **Cleanup tier 1** (user approved; plan `~/motar_tmp/cleanup_20261130/PLAN_DRAFT.md`; independent review r1, Claude Opus
+  5.5: GO_WITH_FIXES, `review_r1/REVIEW.md` sha256 `5f821718399e…`; the corrected script `review_r1/PLAN_TIER1_FIXED.sh`
+  `9b8b1cd42b49…` was dry-run, then run for T1-1..T1-6): deleted the nested 170 MB outdoor zip (identical member of the
+  cited outer zip, members extracted in the cited folder), the 168 MB staging code zip (reproducible byte for byte by
+  `git archive` of 564fd91 with git 2.25.1), the Downloads copy of the vehicle reply (41 files committed, 40/40 hashes
+  verified at b927bd5), the v2 spec draft in `~/motar_tmp` (= f2473a5 except two path lines), the logs of the deleted
+  first v1.17 clone, and two staging duplicates in `zip_stage2/`. Free disk 4.2 -> 4.5 GB. Log
+  `~/motar_tmp/cleanup_20261130/run/actions.log` (`15a98878fc9f…`). Not done: T1-7 (moving the delivery zip out of
+  Downloads; the user wanted it there); tier 2 waits for the user; tier 3 (hard-link dedup inside cited evidence) needs
+  its own plan. The review found that the draft's open-file guard never fired on this host (`fuser -s --` is a usage
+  error in psmisc 23.3); the corrected script uses `fuser -s PATH` with a start-up canary.
+- **D-2026-11-30-7** (user): STOP-HOLD latch adopted; within 0.60 m the rule stops, success is judged and the episode
+  ends, but only with the target visible in the camera view (no stop through a wall). `OutcomeTracker.step` takes
+  `target_visible` (GT; the hold counts only visible steps and restarts after a hidden one); tests 13 OK incl. a
+  positive control. Spec §21.1 and §21.6 updated. The latch itself is being built in the Isaac-port stage-1 work.
+
+## 2026-11-30 — Isaac port stage 1 (CPU): detector emulator, shared pipeline, mode machine, STOP-HOLD latch, obs schema, scaling rewrites
+
+- **Files** (worker agent, Claude Opus 5.5; parent reviewed): new `motar_vnext/detector_emulator.py` (the only GT entry;
+  `DetectorOutput(detected, u, v, w, h, conf, clipped)`), `motar_vnext/pipeline.py` (`VNextPipeline.step(SensorFrame)` +
+  `command()` with the STOP-HOLD latch, caps 1.5 m/s / 90 deg/s, filter, ALT_HOLD; `critic_state()` is the only function
+  taking GT; TF32 off), `motar_vnext/obs_builder.py`, `tests/test_vnext_pipeline.py` (28 tests); changed `belief.py`
+  (windowed `seen_cells`, batched `los_blocked`, sync-free `CVTrack.correct`, all equal to the old versions), `planner_a.py`
+  (`ModeMachine` D with the §21.5 rows, `LocalMotionA` E_A with 1 m pooled search every 5 steps, `PlannerA` wrapper),
+  `bench.py` (uses the emulator and pipeline; passes GT `target_visible` to the judgement only). `local_map.py`, `scene.py`,
+  `geometry.py` unchanged (bound by the X1 preregistration). Evidence `~/motar_tmp/vnext_20261130/port_stage1/` (INDEX).
+- **Schema:** actor 3,108 float32 = map [2,32,32] at 0.2 m heading-aligned (occupied-or-stale-occupied; unknown-or-stale-
+  free) + belief [1,32,32] at 1 m + vector 36; critic 1,067 = actor vector + GT target rel. position/velocity, GT clearance,
+  GT occupancy crop 32x32 (no copy of the actor crops).
+- **Tests:** T-GT1 (hidden target and far bars moved: actor bytes identical over 216 env-steps; both positive controls
+  change them; a scratch mutation adding 1e-4 x GT to the pose makes it fail), GT-boundary proxy test, every mode row
+  positive/negative, latch on/off and no latch without a fresh unclipped detection. vNext tests 55 OK (pipeline, modules,
+  outcome, gateway) + X1. PUBLIC_CPU: failures outside vNext as before, plus entries the worker attributes to concurrent
+  edits (X1 amendment in progress, `test_sitl_s5_safety`); not re-baselined.
+- **Bench (8 envs, seed 1, R4, 60 s; timing limited-validity, shared cores):** before 5/8 detected, 8 timeout, return 2.97,
+  549 ms/step; after 2/8 detected, 8 timeout, return 2.13, 155 ms/step. Ablation seeds 1-3: the old mode logic thrashed
+  and stopped by accident; the corrected OBSERVE keeps approaching at 1 m/s, overshoots into a bar's 0.30 m inflation and
+  then every filter candidate including braking is blocked -> NO_FEASIBLE and zero command for the rest of the episode.
+  **This deadlock exists in the old filter too (no RECOVER mode) and is the dominant failure.** Searching every 5 steps
+  also cost detections on seed 1.
+- **Next:** RECOVER / deadlock exit in F and D (filter design, X2-F), OBSERVE approach speed near obstacles, search cadence;
+  then stage 2 (Warp render, Isaac wrapper).
+
+## 2026-11-30 — Public page "vNext design" (world model, perception, safety filter) generated from a sourced record
+
+- **User:** the world-model, perception and filter designs are the most important; update the site, give images that are
+  easy to view, push to GitHub.
+- **Files** (worker agent, Claude Opus 5.5; parent checked every figure): `docs/status/vnext-design.html` (mission strip +
+  three inline SVG figures + short text), `docs/status/data/vnext_design_2026-11-30.json` (61 values, each with its
+  source), `tools/build_vnext_design_page.py` (reads only the JSON; `--check`), `tests/test_vnext_design_page.py`
+  (10 tests: byte-identical rebuild, every value re-derived from its source incl. latency percentiles from the CSV and
+  intrinsics from the EEPROM JSON, every page number in the record, no flight/SOTA claim, nav identical on five pages,
+  each check fails on a tampered copy). Nav link added to index/figures/evidence and the field-page generator (page
+  regenerated).
+- **Checks:** test_vnext_design_page 10 OK; `node tests/test_status_site.js` OK; `check_public_docs.py` PASS;
+  `build_vnext_design_page.py --check` PASS.
+- **Images for the user** (`~/motar_tmp/vnext_20261130/site_figures/`): `vnext_mission.png` `7b6d548f531a…`,
+  `vnext_fig1_perception.png` `0d936014e9bd…`, `vnext_fig2_world_model.png` `cec6587146a0…`,
+  `vnext_fig3_safety_filter.png` `0e2bb2bd942c…`, `vnext_page_full.png` `ded963cd1d95…`.
+- **Known gaps on the page:** X1 is shown as preregistration v1 (an amendment is in progress); the filter ladder shows the
+  current levels (filter v2 with a deadlock exit is in progress); the belief cell is 1 m in code vs 0.25 m in spec §21.4
+  (to reconcile in the spec consolidation).
+

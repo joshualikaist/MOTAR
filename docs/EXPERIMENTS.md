@@ -1134,6 +1134,24 @@ family that is in the test's scope.
   `docs/plans/prereg_sitl_s5_safety_v2_amendment2_2026-11-10.md`,
   `docs/plans/prereg_sitl_s4r1_v1_amendment2_2026-11-10.md`
 
+### `vnext` — MOTAR vNext: hidden-drone search and non-contact observation with an explicit local 3D memory
+
+- **Period:** 2026-11-30 –.
+- **Question:** With an OAK-D RGB-D camera and VIO only, can a drone hidden behind obstacles be found, observed at a
+  standoff without contact, and finally approached to a stop within 0.70 m centre distance without coming closer than 0.40 m (D-2026-11-30-2..4; obstacles always avoided)? Does an interpretable local 3D memory with a
+  predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
+- **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
+- **Status:** spec v3 + §21 detailed design (outcome, perception, control, reward) + §22 vehicle reply 1; review r2 ACCEPT_WITH_FIXES (FINAL_APPROACH answered by D-2026-11-30-2..4, not yet re-reviewed). Modules v0 and `outcome_reward.py` (CPU tests). SITL runs on PX4 v1.17.0, the vehicle's firmware (converted 2026-11-30, smoke 5 COMPLETED). Bench reward ordering holds (development). No GPU run yet.
+- **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
+- **Lineage:**
+  - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,
+    memory literature)
+  - → `docs/plans/vnext_design_spec_2026-11-30.md`
+  - → `docs/plans/prereg_vnext_x1_v1_2026-11-30.md` (X1 memory benchmark, NOT_RUN at commit; review pending)
+- **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
+- **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
+  `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`
+
 ## Not yet in the repository
 
 - **C-Planner P0** (2026-10-29 →): its task did not allow commits, so the repository holds no record

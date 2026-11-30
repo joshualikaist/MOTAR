@@ -1,0 +1,10 @@
+{
+ "what": "RGB camera orientation relative to the FC (PX4 IMU body frame), from gravity seen by both IMUs at the same time",
+ "method": "13 still segments (FC gyro < 0.03 rad/s for >= 1 s) in 6 hand-held bags of 2026-11-26 (052033_floor, 052146_target, 051922_poles, 160725_drone_dist, 161121_treeA_approach, 163017_rotate_out). Mean accel of the OAK-D BNO086 rotated into the RGB camera frame with the driver tf_static (oak = oak_rgb_camera_frame, oak -> oak_imu_frame = Luxonis URDF design value) vs mean /mavros/imu/data accel (PX4, base_link FLU).",
+ "pitch_deg": 1.70, "pitch_p10_p90_deg": [1.30, 1.92],
+ "pitch_meaning": "camera optical axis points ~1.7 deg UP relative to the FC body x axis (in the convention +pitch = nose down: -1.7 deg)",
+ "roll_deg": 1.03, "roll_p10_p90_deg": [0.80, 1.34],
+ "yaw": "NOT_MEASURED (all segments near level: body tilt 1.6-6.8 deg, so the rotation about gravity is not observable)",
+ "uncertainty": "about +-1 deg: OAK-D BNO086 accelerometer bias is not calibrated (0.1 m/s^2 = 0.6 deg) and the IMU-to-camera rotation is a design value, not calibrated",
+ "status": "ESTIMATED. Does not replace the side photo (R1-2). It says the camera is within ~3 deg of the FC axis, not exactly 0 or 2.5 deg."
+}

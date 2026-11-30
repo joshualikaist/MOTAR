@@ -1,0 +1,49 @@
+{
+ "source": "OAK-D-PRO-FF mxid 1844301001BB850E00 EEPROM (readCalibration, eeprom v7), CAM_A IMX378 calibrated at 3840x2160",
+ "eeprom_K_at_calib_res": {
+  "fx": 3079.791748046875,
+  "fy": 3078.523681640625,
+  "cx": 1903.633056640625,
+  "cy": 1163.72509765625,
+  "width": 3840,
+  "height": 2160
+ },
+ "assumption": "the 3840x2160 calibration mode is a centred crop of the 4056x3040 sensor at the same pixel pitch (no binning); setting D = 12MP (4056x3040) full sensor, ISP scale 2/13",
+ "crop_offset_px": [
+  108.0,
+  440.0
+ ],
+ "K_12MP_full_sensor": {
+  "fx": 3079.791748046875,
+  "fy": 3078.523681640625,
+  "cx": 2011.633056640625,
+  "cy": 1603.72509765625
+ },
+ "K_setting_D_624x468": {
+  "fx": 473.81411508413464,
+  "fy": 473.61902794471155,
+  "cx": 309.4820087139423,
+  "cy": 246.72693810096155,
+  "scale": "2/13 (4056*2/13=624, 3040*2/13=467.7 -> 468)"
+ },
+ "K_setting_D_pixel_centre_convention_check": {
+  "cx_half_pixel": 309.0589317908654,
+  "cy_half_pixel": 246.30386117788464
+ },
+ "driver_camera_info_P_for_comparison": {
+  "fx": 500.46612548828125,
+  "fy": 500.26007080078125,
+  "cx": 309.3403625488281,
+  "cy": 247.60531616210938,
+  "why_wrong": "depthai getCameraIntrinsics resizes the 3840x2160 K to 624x468 (fx*624/3840 = 500.47) instead of crop+scale"
+ },
+ "used_on_vehicle": {
+  "fx": 473.8,
+  "fy": 473.8,
+  "cx": 309.5,
+  "cy": 246.7,
+  "source": "reports/2026-11-23_camera_profile_tests.md (feature matching scale 0.4615 + this computation)"
+ },
+ "distortion": "EEPROM CAM_A has a 14-coefficient rational model for the 3840x2160 calibration; the vehicle runtime ignores distortion for setting D (ASSUMPTION, residual not measured)",
+ "imu_extrinsics_in_eeprom": "none (imuExtrinsics toCameraSocket -1, zero translation): the IMU pose is the Luxonis URDF design value from the driver tf_static"
+}

@@ -1,0 +1,21 @@
+{
+ "contract": "data/phase6/cams2/contract_cams2a_khat2_bench_nofloor_31a71ad.json",
+ "variant": "CAM-S2a",
+ "checkpoint_sha256": "9fc9dfb7edfc90db0b9a86432eb8cfb172a6e708a6d58eb1d40f15b6ed548996",
+ "runtime_build_s": 2.9,
+ "motar_root": "/home/highspeed/motar_ws/external/MOTAR-camonly_31a71ad",
+ "session_max_age_s": 0.25,
+ "source_decimation": 1,
+ "started": "2026-11-26 13:40:18",
+ "duration_s": 1200.0,
+ "torch_threads": 1,
+ "projection_device": "cuda",
+ "warm_up_s": [
+  1.5571,
+  0.0407,
+  0.0436,
+  0.0461,
+  0.0393
+ ],
+ "cuda_cache_path": "/home/highspeed/motar_ws/data/cuda_cache"
+}

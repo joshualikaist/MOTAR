@@ -1,0 +1,382 @@
+"""VNextPipeline: the one per-step perception -> memory -> belief -> track -> D -> sub-goal -> observation path shared by
+the CPU bench and (Isaac port stage 3) the Isaac Gym wrapper. Pure torch, batched, no host synchronisation in step().
+
+Input contract (`SensorFrame`, FRAME_FIELDS): estimated ego state (position, attitude, velocity, yaw rate), the depth
+image (z along the optical axis, 0 where invalid, plus the validity mask) and the detector output. Nothing else; in
+particular no ground truth. The detector output is the only target information and comes from
+detector_emulator.emulate() in simulation (spec 21.2 GT isolation; T-GT1 and the boundary test in
+tests/test_vnext_pipeline.py). `command()` applies the non-learned D/F layer to the motion command: STOP-HOLD latch,
+the safety filter F, the command caps and ALT_HOLD. `critic_state()` is the only function that takes ground truth, as an
+explicit argument.
+
+Per step (same order as the previous bench): track predict / correct (confidence-thresholded detection; a clipped box
+gives no size-based range, the track's predicted depth is used along the measured bearing, spec 22.3) / expire ->
+dynamic mask from the track sphere (0.5 m + 2 sigma; never from renderer labels) -> recentre, integrate (FAR rule: free
+space up to free_max_m = 5 m, spec 21.2 A1), mark_self_free -> occluder map -> belief seen / update (negative information,
+detection-range window) -> map classes once and the inflated blocked grid once (shared by the sub-goal, the filter and the
+observation) -> D (ModeMachine) -> sub-goal (LocalMotionA) -> actor observation.
+
+Interpretations (spec 21.5 RE_SEARCH; documented in the stage-1 report): the belief is re-seeded about the last track
+estimate on entering RE_SEARCH and again on RE_SEARCH -> SEARCH, both with sigma = 1 m + 0.5 m/s x time since the last
+detection. HOLD / RECOVER are not implemented in v1.
+
+local_map.py is left byte-unchanged here (X1 preregistration draft binds it): the cached-class queries and the separable
+(shift-OR) dilation live in this module (`blocked_grid`, `query_classes`), with exact-equivalence tests against
+LocalMap.blocked_window / query_points.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+import math
+
+import torch
+
+from motar_vnext import belief as B
+from motar_vnext import detector_emulator as DE
+from motar_vnext import geometry as G
+from motar_vnext import local_map as LM
+from motar_vnext import obs_builder as OB
+from motar_vnext import planner_a as PA
+from motar_vnext import safety_filter as SF
+
+FRAME_FIELDS = ("t", "p_est", "q_est", "v_est", "yaw_rate_est", "depth_z", "depth_valid", "det")
+
+
+@dataclass
+class SensorFrame:
+    """Deployable inputs of one step (estimates, sensor data, detector output)."""
+
+    t: float
+    p_est: torch.Tensor           # [N, 3] O
+    q_est: torch.Tensor           # [N, 4] xyzw, O <- B
+    v_est: torch.Tensor           # [N, 3] O
+    yaw_rate_est: torch.Tensor    # [N]
+    depth_z: torch.Tensor         # [N, H, W] z along the optical axis (m), 0 where invalid (OAK-D convention)
+    depth_valid: torch.Tensor     # [N, H, W] bool, VALID or FAR class (spec 21.2 A1)
+    det: DE.DetectorOutput
+
+
+@contextmanager
+def tf32_disabled():
+    """TF32 off for the enclosed code (rl_games turns it on globally; the KF and camera-pose matmuls must stay FP32).
+    No effect on the CPU."""
+    m = torch.backends.cuda.matmul.allow_tf32
+    c = torch.backends.cudnn.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    try:
+        yield
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = m
+        torch.backends.cudnn.allow_tf32 = c
+
+
+# ---- map helpers on a class tensor computed once per step (LocalMap stays unchanged) ------------------------------------
+def _dilate_bool(m: torch.Tensor, k: int, kz: int) -> torch.Tensor:
+    """Box dilation of a window-order bool grid [N, X, Y, Z] by (k, k, kz) cells with shift-OR passes per axis. Equal to
+    LocalMap.blocked_window's max_pool3d (max over a box is separable; cells beyond the border contribute nothing)."""
+    x = m
+    for ax, kk in ((1, k), (2, k), (3, kz)):
+        if kk <= 0:
+            continue
+        out = x.clone()
+        n = x.shape[ax]
+        for s in range(1, min(kk, n - 1) + 1):
+            out.narrow(ax, s, n - s).logical_or_(x.narrow(ax, 0, n - s))
+            out.narrow(ax, 0, n - s).logical_or_(x.narrow(ax, s, n - s))
+        x = out
+    return x
+
+
+def blocked_grid(lmap: LM.LocalMap, cls_ring: torch.Tensor, inflate_m: float, unknown_blocks: bool,
+                 free_sphere_centre_O=None, free_sphere_r_m: float = 0.0, inflate_z_m: float | None = None):
+    """LocalMap.blocked_window from a precomputed class tensor (ring layout), with the separable dilation."""
+    c = lmap.window_order(cls_ring)
+    k = int(math.ceil(inflate_m / lmap.cfg.voxel_m - 1e-6))
+    kz = k if inflate_z_m is None else int(math.ceil(inflate_z_m / lmap.cfg.voxel_m - 1e-6))
+    blocked = _dilate_bool((c == LM.OCCUPIED) | (c == LM.STALE_OCCUPIED), k, kz)
+    if unknown_blocks:
+        unk = _dilate_bool((c == LM.UNKNOWN) | (c == LM.STALE_FREE), k, kz)
+        if free_sphere_centre_O is not None and free_sphere_r_m > 0:
+            unk = unk & ~lmap._sphere_window(free_sphere_centre_O, free_sphere_r_m)
+        blocked = blocked | unk
+    return blocked
+
+
+def query_classes(lmap: LM.LocalMap, cls_ring: torch.Tensor, p_O: torch.Tensor) -> torch.Tensor:
+    """LocalMap.query_points from a precomputed class tensor."""
+    N, M, _ = p_O.shape
+    ix, iy, iz = lmap.world_index(p_O)
+    inwin = lmap._in_window(ix, iy, iz, lmap.origin[:, None, :])
+    env = torch.arange(N, device=p_O.device)[:, None].expand(N, M)
+    cls = cls_ring.reshape(-1)
+    fl = lmap._flat(env, ix, iy, iz.clamp(0, lmap.cfg.dims[2] - 1))
+    out = cls[fl.clamp(0, cls.numel() - 1)]
+    return torch.where(inwin, out, torch.full_like(out, LM.UNKNOWN))
+
+
+def rotate_dirs(R_O_C: torch.Tensor, dirs_C: torch.Tensor) -> torch.Tensor:
+    """R_O_C [N, 3, 3] applied to fixed camera rays dirs_C [P, 3] -> [N, P, 3], element-wise (TF32-safe)."""
+    return torch.stack([R_O_C[:, None, i, 0] * dirs_C[None, :, 0] + R_O_C[:, None, i, 1] * dirs_C[None, :, 1]
+                        + R_O_C[:, None, i, 2] * dirs_C[None, :, 2] for i in range(3)], -1)
+
+
+@dataclass(frozen=True)
+class PipelineConfig:
+    map_cfg: LM.MapConfig = LM.MapConfig()
+    belief_cfg: B.BeliefConfig = B.BeliefConfig()
+    planner_cfg: PA.PlannerConfig = PA.PlannerConfig()
+    filter_cfg: SF.FilterConfig = SF.FilterConfig()
+    w_ref_m: float = 0.191               # spec 21.2 A3 (detector box width reference)
+    dt: float = 0.1
+    free_max_m: float = 5.0              # FAR rule (spec 21.2 A1)
+    self_free_r_m: float = 0.18          # vehicle radius written as FREE around the estimate
+    track_memory_s: float = 5.0
+    track_q_acc: float = 0.5
+    meas_sigma_a: float = 0.05           # track measurement std a + b * range estimate [PRIOR]
+    meas_sigma_b: float = 0.03
+    dyn_r0_m: float = 0.5                # dynamic-mask sphere 0.5 m + 2 sigma about the track
+    dyn_hold_s: float = 1.0
+    arena_half_m: float = 20.0
+    alt_ref_m: float = 1.5               # ALT_HOLD reference (spec 21.8)
+    alt_gain: float = 1.5
+    v_xy_cap_mps: float = 1.5            # our command caps (spec 21.8)
+    start_exclude_r_m: float = 1.0       # belief prior excludes the start cell(s)
+
+
+@dataclass
+class PipelineStep:
+    """Outputs of one step. `actor` is the policy input; the rest is for E_A, F, reward and logging."""
+
+    t: float
+    actor: dict | None
+    det_valid: torch.Tensor
+    mass_ruled_out: torch.Tensor
+    mode: torch.Tensor
+    subgoal: PA.SubGoal
+    cls: torch.Tensor
+    blocked: torch.Tensor
+    p_est: torch.Tensor
+    v_est: torch.Tensor
+    yaw: torch.Tensor
+    yaw_rate_est: torch.Tensor
+    origin_est: torch.Tensor
+    R_est: torch.Tensor
+    dirs: torch.Tensor
+    rng: torch.Tensor
+    valid: torch.Tensor
+    dyn: torch.Tensor
+    clipped_now: torch.Tensor | None = None    # this frame's valid detection has a clipped box
+    r_box_now: torch.Tensor | None = None      # centre distance |p_box - p_est| from this frame's box (inf if none)
+    extras: dict = field(default_factory=dict)
+
+
+class VNextPipeline:
+    def __init__(self, num_envs: int, cfg: PipelineConfig = PipelineConfig(), cam: G.PinholeCamera | None = None,
+                 cam_full: G.PinholeCamera | None = None, device=None):
+        self.cfg, self.N = cfg, int(num_envs)
+        self.device = torch.device(device) if device is not None else torch.device("cpu")
+        dev = self.device
+        self.cam = cam if cam is not None else G.PinholeCamera().scaled(8)
+        self.cam_full = cam_full if cam_full is not None else G.PinholeCamera()
+        rays = self.cam.pixel_rays_C(dev)
+        self.dirs_C = (rays / rays.norm(dim=-1, keepdim=True)).reshape(-1, 3)
+        self.lmap = LM.LocalMap(self.N, cfg.map_cfg, device=dev)
+        self.fmap = None
+        self.belief = B.PresenceBelief(self.N, cfg.belief_cfg, device=dev)
+        self.occl = B.OccluderMap2D(self.N, half_extent_m=cfg.arena_half_m, device=dev)
+        self.track = B.CVTrack(self.N, cfg.dt, q_acc=cfg.track_q_acc, device=dev)
+        self.modes = PA.ModeMachine(self.N, cfg.planner_cfg, device=dev)
+        self.motion = PA.LocalMotionA(self.N, cfg.planner_cfg, device=dev)
+        fc = cfg.filter_cfg
+        self.motion.reach_inflate_m = fc.vehicle_r_m + fc.margin_m
+        self.motion.reach_free_sphere_m = fc.free_sphere_r_m
+        self.motion.reach_inflate_z_m = fc.inflate_z_m
+        self.prev_cmd_H = torch.zeros(self.N, 4, device=dev)
+        self.r_hat = torch.zeros(self.N, device=dev)
+        self.clipped = torch.zeros(self.N, dtype=torch.bool, device=dev)
+        self.no_feasible = torch.zeros(self.N, dtype=torch.bool, device=dev)
+
+    def reset(self, env_ids, p_est: torch.Tensor):
+        """Fresh map (epoch + 1), uniform belief without the start cells, empty track and occluders, SEARCH."""
+        self.lmap.reset(env_ids, p_est)
+        self.belief.reset(env_ids, exclude_xy=p_est[:, :2], exclude_r_m=self.cfg.start_exclude_r_m)
+        self.occl.reset(env_ids)
+        self.track.reset(env_ids)
+        self.modes.reset(env_ids)
+        self.motion.reset(env_ids)
+        self.prev_cmd_H[env_ids] = 0.0
+        self.r_hat[env_ids] = 0.0
+        self.clipped[env_ids] = False
+        self.no_feasible[env_ids] = False
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def step(self, frame, build_obs: bool = True) -> PipelineStep:
+        with tf32_disabled():
+            return self._step(frame, build_obs)
+
+    def _step(self, frame, build_obs: bool) -> PipelineStep:
+        cfg, N = self.cfg, self.N
+        t = float(frame.t)
+        p_est, q_est, v_est = frame.p_est, frame.q_est, frame.v_est
+        yaw_rate_est = frame.yaw_rate_est
+        det = frame.det
+        depth_z, depth_valid = frame.depth_z, frame.depth_valid
+        H, W = depth_z.shape[1], depth_z.shape[2]
+        yaw = G.yaw_of(q_est)
+        origin_est, R_est = G.camera_pose_O(self.cam, p_est, q_est)
+        dirs = rotate_dirs(R_est, self.dirs_C)                                         # [N, P, 3]
+        valid = depth_valid.reshape(N, -1)
+        rng = torch.where(valid, depth_z.reshape(N, -1) / self.dirs_C[None, :, 2], torch.zeros_like(valid, dtype=dirs.dtype))
+        # ---- detection -> track (DetectorOutput only) ------------------------------------------------------------
+        det_valid = det.detected & (det.conf >= cfg.planner_cfg.conf_min)
+        clipped = det_valid & det.clipped
+        self.track.predict()
+        pc_pred = DE.cam_coords(R_est, self.track.x[:, :3] - origin_est)            # predicted target, camera frame
+        use_pred = clipped & self.track.active & (pc_pred[:, 2] > 0.1)
+        z_over = torch.where(use_pred, pc_pred[:, 2], torch.full_like(pc_pred[:, 2], float("inf")))
+        z_meas, r_meas, _ = DE.box_measurement(det, self.cam_full, origin_est, R_est, cfg.w_ref_m, z_override=z_over)
+        sig = cfg.meas_sigma_a + cfg.meas_sigma_b * r_meas
+        self.track.correct(t, z_meas, sig, det_valid)
+        self.track.expire(t, memory_s=cfg.track_memory_s)
+        self.r_hat = torch.where(det_valid & ~clipped, r_meas, self.r_hat)
+        r_box_now = torch.where(det_valid & ~clipped, (z_meas - p_est).norm(dim=-1), torch.full_like(r_meas, float("inf")))
+        self.r_hat = torch.where(self.track.active, self.r_hat, torch.zeros_like(self.r_hat))
+        self.clipped = torch.where(det_valid, clipped, self.clipped & self.track.active)
+        # ---- dynamic mask from the deployable track ---------------------------------------------------------------
+        hit_est = origin_est[:, None, :] + dirs * rng[..., None]
+        r_t = cfg.dyn_r0_m + 2.0 * self.track.pos_sigma()
+        dyn = (self.track.active & (det_valid | (t - self.track.t_last < cfg.dyn_hold_s)))[:, None] \
+            & ((hit_est - self.track.x[:, None, :3]).norm(dim=-1) <= r_t[:, None])
+        # ---- map, occluders, belief ----------------------------------------------------------------------------
+        self.lmap.recentre(p_est)
+        self.lmap.integrate(t, origin_est, dirs, rng, valid, dynamic=dyn, max_range_m=cfg.free_max_m)
+        self.lmap.mark_self_free(t, p_est, cfg.self_free_r_m)
+        self.occl.update(origin_est, dirs, rng, valid & ~dyn)
+        seen = self.belief.seen_cells(self.cam, origin_est, R_est, depth_z, depth_valid, occluder=self.occl)
+        mass_out = cfg.belief_cfg.p_detect * (self.belief.prob() * (seen & ~det_valid[:, None]).float()).sum(-1)
+        self.belief.update(seen, det_valid, cfg.dt)
+        # ---- classes and the inflated grid, once ----------------------------------------------------------------
+        cls = self.lmap.classes(t)
+        fc = cfg.filter_cfg
+        blk = blocked_grid(self.lmap, cls, fc.vehicle_r_m + fc.margin_m, True, free_sphere_centre_O=p_est,
+                           free_sphere_r_m=fc.free_sphere_r_m, inflate_z_m=fc.inflate_z_m)
+        # ---- D and sub-goal ---------------------------------------------------------------------------------------
+        self.modes.update(t, det_now=det_valid, clipped=clipped, track_active=self.track.active,
+                          track_p=self.track.x[:, :3], track_v=self.track.x[:, 3:], p_est=p_est, belief=self.belief,
+                          no_feasible=self.no_feasible)
+        sg = self.motion.subgoal(t, self.modes.mode, p_est, yaw, self.belief, self.lmap, self.cam.hfov_rad,
+                                 occluder=self.occl, track_p=self.track.x[:, :3], blk=blk, entered=self.modes.entered)
+        actor = None
+        if build_obs:
+            actor = self.build_actor(t, frame, yaw, cls, sg)
+        return PipelineStep(t=t, actor=actor, det_valid=det_valid, mass_ruled_out=mass_out,
+                            mode=self.modes.mode.clone(), subgoal=sg, cls=cls, blocked=blk, p_est=p_est, v_est=v_est,
+                            yaw=yaw, yaw_rate_est=yaw_rate_est, origin_est=origin_est, R_est=R_est, dirs=dirs, rng=rng,
+                            valid=valid, dyn=dyn, clipped_now=clipped, r_box_now=r_box_now,
+                            extras={"depth_hw": (H, W)})
+
+    def build_actor(self, t, frame, yaw, cls, sg) -> dict:
+        p_est = frame.p_est
+        bc = self.cfg.belief_cfg
+        prob, cxy, _ = self.belief.pooled(OB.BELIEF_CROP_RES_M)
+        m = int(round(math.sqrt(prob.shape[1])))
+        cell = 2.0 * bc.half_extent_m / m
+        amap = OB.map_crop(self.lmap, cls, p_est, yaw)
+        abel = OB.belief_crop(prob, m, cell, bc.half_extent_m, p_est, yaw)
+        vec = OB.actor_vector(t=t, p_est=p_est, q_est=frame.q_est, v_est=frame.v_est, yaw_rate_est=frame.yaw_rate_est,
+                              yaw=yaw, track_x=self.track.x, track_P=self.track.P, track_active=self.track.active,
+                              track_confirmed=self.modes.confirmed, r_hat=self.r_hat, t_last_det=self.modes.t_last_det,
+                              clipped=self.clipped, prev_cmd_H=self.prev_cmd_H, mode=self.modes.mode,
+                              subgoal_xy=sg.xy, subgoal_heading=sg.heading, latched=self.modes.latched,
+                              num_modes=PA.NUM_MODES, t_lat_s=self.cfg.planner_cfg.latency_s)
+        return {"actor_map": amap, "actor_belief": abel, "actor_vec": vec}
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def motion_a(self, out: PipelineStep, search_yaw_hold: bool = False):
+        """E_A (scripted local motion) for this step: O-frame velocity request [N, 3] and yaw rate [N]."""
+        return self.motion.act(self.modes.mode, out.p_est, out.yaw, self.track.x[:, :3], self.track.x[:, 3:],
+                               out.subgoal, search_yaw_hold=search_yaw_hold)
+
+    def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool = True,
+                filter_level: str | None = None, oracle: dict | None = None):
+        """Non-learned D/F layer on a motion command (v_des O-frame [N, 3], yaw rate [N]): STOP-HOLD latch (when
+        allow_latch), velocity / yaw-rate caps, safety filter F at filter_level, ALT_HOLD. Returns (v_cmd [N, 3], yaw
+        rate [N], filter info). oracle: {'scene', 'latency_s', 'p_true'} for the ORACLE level only (bench)."""
+        with tf32_disabled():
+            return self._command(out, v_des, yaw_rate_des, allow_latch, filter_level, oracle)
+
+    def _command(self, out, v_des, yaw_rate_des, allow_latch, filter_level, oracle):
+        cfg, N = self.cfg, self.N
+        pc = cfg.planner_cfg
+        fcfg = cfg.filter_cfg if filter_level is None else replace(cfg.filter_cfg, level=filter_level)
+        if allow_latch:
+            # STOP-HOLD may engage only on this frame's unclipped detection with r_box - v t_lat <= d* (user 2026-11-30)
+            v_des, yaw_rate_des = self.modes.stop_hold(v_des, yaw_rate_des, p_est=out.p_est, v_est=out.v_est,
+                                                       yaw=out.yaw, track_p=self.track.x[:, :3],
+                                                       det_now=out.det_valid, clipped=out.clipped_now,
+                                                       r_now=out.r_box_now)
+        else:
+            self.modes.latched = torch.zeros_like(self.modes.latched)
+        sp = v_des[:, :2].norm(dim=-1, keepdim=True)
+        v_des = v_des.clone()
+        v_des[:, :2] = v_des[:, :2] * torch.clamp(cfg.v_xy_cap_mps / sp.clamp(min=1e-9), max=1.0)
+        yaw_rate_des = yaw_rate_des.clamp(-pc.yaw_rate_max, pc.yaw_rate_max)
+        mode = self.modes.mode
+        trk_mode = PA.mode_in(mode, PA.TRACKING_MODES)
+        fin = (mode == PA.FINAL) & torch.full_like(trk_mode, allow_latch)
+        fx = SF.FilterInputs(t=out.t, p=out.p_est, v=out.v_est, yaw=out.yaw, v_des=v_des,
+                             half_fov=self.cam.hfov_rad * 0.5, target_p=self.track.x[:, :3],
+                             target_v=self.track.x[:, 3:], target_sigma=self.track.pos_sigma(),
+                             target_active=self.track.active & trk_mode & torch.full_like(trk_mode, allow_latch),
+                             final_approach=fin)
+        lvl = fcfg.level
+        if lvl == "ORACLE":
+            fx.p = oracle["p_true"]
+            fx.oracle_scene = oracle["scene"]
+            fx.oracle_latency_s = oracle["latency_s"]
+        elif lvl in ("S0", "S0b"):
+            pts_O = out.origin_est[:, None, :] + out.dirs * out.rng[..., None]
+            vd = v_des[:, :2]
+            dn = vd / vd.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+            rel_pts = pts_O[..., :2] - out.p_est[:, None, :2]
+            fwd = (rel_pts * dn[:, None, :]).sum(-1)
+            lat = (rel_pts[..., 0] * dn[:, None, 1] - rel_pts[..., 1] * dn[:, None, 0]).abs()
+            dz = (pts_O[..., 2] - out.p_est[:, None, 2]).abs()
+            inpath = out.valid & ~out.dyn & (fwd > 0) & (lat <= fcfg.path_half_width_m) & (dz <= 0.6) \
+                & (pts_O[..., 2] > 0.15)               # FLOOR class by estimated height (spec 21.2 A1)
+            fx.corridor_clearance = torch.where(inpath, fwd, torch.full_like(fwd, 20.0)).amin(-1)
+        elif lvl in ("R1", "R2", "R3"):
+            if self.fmap is None:
+                self.fmap = LM.LocalMap(N, cfg.map_cfg, device=self.device)
+            self.fmap.reset(torch.arange(N, device=self.device), out.p_est)
+            if lvl == "R3":
+                dz_c = self.dirs_C[None, :, 2]
+                inval = ~out.valid & (dz_c > 0)
+                rng3 = torch.where(out.valid, out.rng, self.cam.min_range_m / dz_c)
+                self.fmap.integrate(out.t, out.origin_est, out.dirs, rng3, out.valid | inval, dynamic=out.dyn)
+                fx.frame_blocked_invalid = self.fmap.blocked_window(out.t, fcfg.vehicle_r_m + fcfg.margin_m, False,
+                                                                    inflate_z_m=fcfg.inflate_z_m)
+            else:
+                self.fmap.integrate(out.t, out.origin_est, out.dirs, out.rng, out.valid, dynamic=out.dyn)
+                fx.frame_blocked = self.fmap.blocked_window(out.t, fcfg.vehicle_r_m + fcfg.margin_m, False,
+                                                            inflate_z_m=fcfg.inflate_z_m)
+            fx.grid_map = self.fmap
+        elif lvl in ("R4", "R5"):
+            fx.memory_blocked = out.blocked
+            fx.grid_map = self.lmap
+        v_cmd, finfo = SF.apply(fcfg, fx)
+        v_cmd[:, 2] = cfg.alt_gain * (cfg.alt_ref_m - out.p_est[:, 2])
+        self.no_feasible = finfo["reason"] == SF.REASON_NO_FEASIBLE
+        vx, vy = OB._rot_O_to_H(v_cmd[:, 0], v_cmd[:, 1], out.yaw)
+        self.prev_cmd_H = torch.stack([vx, vy, v_cmd[:, 2], yaw_rate_des], -1)
+        finfo["v_des_filtered_in"] = v_des
+        return v_cmd, yaw_rate_des, finfo
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def critic_state(self, out: PipelineStep, *, target_p, target_v, p_true, yaw_true, min_clear_m, occ_inside_fn):
+        """Asymmetric critic state (ground truth passed explicitly; never read by step())."""
+        gt_occ = OB.gt_occupancy_crop(occ_inside_fn, p_true, yaw_true)
+        return OB.critic_state(out.actor["actor_vec"], gt_target_rel_O=target_p - p_true, gt_target_vel_O=target_v,
+                               yaw_true=yaw_true, gt_min_clear_m=min_clear_m, gt_occ=gt_occ)

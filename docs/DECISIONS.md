@@ -584,3 +584,122 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     (`EXCLUDED.json`).
 - **Consequence.** A commit on `camonly/s2b` reaches the public site within about a day without a separate review;
   anything not meant to be public must not be committed to that branch.
+
+## D-2026-11-30-1 — MOTAR vNext lineage: hidden-drone search and non-contact observation, local branch, Gazebo stack
+
+- **Source (user, 2026-11-30).**
+  - Asked for a repository-grounded vNext spec covering RGB-D spatial perception and non-contact navigation.
+  - Excluded: contact guidance with people or vehicles, subduing a vehicle, and tactical interception or collision
+    optimisation against an evader. Moving objects are dynamic objects for perception evaluation or avoidance.
+  - Mission: "목표 지점이 아니라 가려진 곳에 있는 드론을 탐지해서 비접촉으로 항법하는거지." Then: "탐지 후: 접촉 없이
+    안전거리를 지키며 그 드론을 계속 관측합니다. 최종은 0.5M이내로 최종 접근해서 종료하기."
+  - On the spec's questions: "2번 승인, 3번 디스크랑 설치 승인할게. 기체 팀 측정 전에 가능한 부분 다 진행해. 학습도
+    사실 가능하잖아."
+- **Decision.**
+  - **New lineage MOTAR vNext**, separate from the S3-W Transformer line. For vNext only, it supersedes D-2026-11-13-1's
+    "do not change the agreed camera-only architecture". Frozen Policy F and the camera-only records are unchanged.
+  - **Mission:** search for a drone hidden behind obstacles, confirm detection, observe it at a standoff without
+    contact, and finally approach to a centre distance of 0.5 m or less and end.
+    - The target is cooperative (scripted or hovering) and never evasive.
+    - Contact is a failure.
+    - There is no fixed goal point.
+    - The proposed numbers (standoff d_min 2.0 m, terminal closing speed <= 0.3 m/s, contact < 0.40 m) are fixed in
+      each preregistration, not here.
+  - **Branch:** work happens on the local branch `vnext/dev` (worktree `src/MOTAR-vnext`, created from `camonly/s2b`
+    `b2b2c64`).
+    - `tools/daily_publish.sh` pushes `camonly/s2b` only, so vNext commits are not published automatically.
+    - Pushing or merging vNext needs its own approval.
+  - **Gazebo validation stack:** the user approved disk use and the installation of PX4 v1.17.0 SITL (the vehicle's
+    version) plus ROS 1 Noetic and MAVROS.
+    - The existing v1.14.3 PX4 checkout and its build stay as they are; earlier SITL evidence cites them.
+    - Deleting anything still needs a per-item approval.
+  - **Scope before vehicle measurements:** everything that does not need the vehicle team's measurements may proceed,
+    including training.
+    - Every GPU run still needs a committed preregistration and the independent review rule of AGENTS.md.
+    - Measurement-dependent values (dynamics, latency, intrinsics) are randomised around the current DECLARED values
+      and revalidated once measured.
+- **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md`; evidence `docs/evidence/vnext_2026-11-30/`.
+
+## D-2026-11-30-2 — vNext final approach: stop within 0.7 m centre distance, keep more than 0.3 m
+
+- **Source (user, 2026-11-30).** After the review r2 finding N-P1a (box-size ranging cannot hold a stop inside
+  (0.40, 0.50] m) and three options (extended-disparity depth, a wider success band, an added sensor): "추가하고, 중심
+  거리 0.7m, 최소거리 0.3m초과로 진행해서 문서 작성해서 저쪽에다가 보내자."
+- **Decision.**
+  - vNext FINAL_APPROACH succeeds when the vehicle stops (relative speed at most 0.15 m/s) at a centre distance of at
+    most 0.70 m and holds for 2.0 s; the minimum centre distance over approach, stop and hold must stay above 0.30 m.
+    Other conditions of spec §20.1 are unchanged.
+  - The OAK-D extended-disparity test is added to the vehicle team request (R6-2), together with the propeller-tip
+    reach (R5-3).
+  - Applies to vNext only; the earlier lineage's 0.4 m contact rule and its results are unchanged.
+- **Caveat raised to the user (INFERRED).** With a prop-included width of about 0.30 m, two identical vehicles touch
+  head-on at about 0.30 m centre distance (about 0.36 m diagonally). vNext simulation therefore also counts any overlap
+  of the two collision shapes as contact; the shapes are replaced by the R5 measurement.
+- **Supersedes** the 0.5 m terminal radius in D-2026-11-30-1 for vNext.
+- **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md` §20.11. Request sent from
+  `~/motar_tmp/vnext_20261130/send/` (PDF sha256 `3a6465d97566fe89ae90ce368cc529d904c30f68b2a520518723d1681faccc62`).
+
+## D-2026-11-30-3 — vNext final approach: minimum centre distance 0.4 m (amends D-2026-11-30-2)
+
+- **Source (user, 2026-11-30).** After the agent flagged that 0.3 m is about the head-on prop contact distance of two
+  identical vehicles and recommended 0.4 m: "오케이 0.4m로 설정하자."
+- **Decision.** vNext FINAL_APPROACH: stop at a centre distance of at most 0.70 m and hold 2.0 s; the minimum centre
+  distance over approach, stop and hold must stay above **0.40 m** (was 0.30 m in D-2026-11-30-2). The 0.70 m stop
+  radius is unchanged. D-2026-11-30-2 stays as the record of the earlier value.
+- **Consequence (INFERRED).** With size-based ranging only, the worst-case margin on the near side is about 2 cm, and
+  about half of the expected stop distances fall below the standard depth minimum range. Extended disparity (unverified)
+  moves from supporting to near-required; the vehicle request marks it as required (R6-2). Spec §20.12.
+- **Vehicle request** rev 2 also splits items into required and optional (camera re-calibration with a checkerboard is
+  optional until the EEPROM dump contradicts the corrected intrinsics).
+
+## D-2026-11-30-4 — vNext stop target 0.60 m; a miss is a miss of the target drone only
+
+- **Source (user, 2026-11-30).**
+  - "접촉을 하지 않고 살짝 빗나가는 정도도 아주 좋으니까 다시 계산해서 적당한 값으로 알려줘."
+  - "빗나감 시 드론을 빗나감인거지 장애물을 다 피해야돼. 그 부분은 꼭 명심해."
+  - "0.6이나 0.62나 똑같아. 그 부분 다시 명심해서 승인하고, 그 다음 과정 진행해."
+- **Decision.**
+  - FINAL_APPROACH stop target d* = 0.60 m (0.62 m considered equivalent). Outcomes SUCCESS (0.40 to 0.70 m) and
+    SAFE_MISS (0.70 to 0.85 m, upper bound provisional) are reported separately.
+  - **Obstacles are never missed on purpose.** Any obstacle collision is CRASH, judged before every other outcome;
+    SUCCESS and SAFE_MISS both require zero obstacle collisions over the episode. The stop target never reduces obstacle
+    margins or overrides the safety filter.
+- **Spec:** §20.13 (calculation), §21 (detailed design: outcome priority, perception, control, reward).
+
+## D-2026-11-30-5 — Correction: the vehicle runs PX4 v1.17.0, not v1.18.0
+
+- **Source.** The vehicle team read AUTOPILOT_VERSION from the flight controller on 2026-11-30 14:55: v1.17.0 official
+  release, git `d6f12ad1c4`, FMUv6C (`field_data/jetson_reply_2026-11-30/R2_px4/px4_version_20261130_145552.txt`). The
+  firmware has not changed since 11-26. This corrects the user statement recorded on 2026-11-30 ("1.18.0이야") and
+  every record that followed it (spec §20.0, WORKLOG, the SITL overlay and the request R2 wording). Those records stay as
+  history; spec §22.1 holds the corrected fact.
+- **Consequence.** The existing SITL (PX4 v1.18.0) is a development proxy. Vehicle-representative SITL results need a
+  v1.17.0 build, which needs disk the workstation does not have (1.5 GB free); the user decides what to free.
+- **Update (same day, 16:38; user "1.17.0이 맞아", "1.18.0 버전으로 되어있는거는 삭제").** After the disk cleanup the
+  checkout was converted in place to v1.17.0 (`d6f12ad1c4`) and rebuilt; SITL smoke 5 on v1.17.0 COMPLETED. The v1.18.0
+  objects, build and build logs were deleted.
+
+## D-2026-11-30-6 — vNext yaw-rate cap 90 deg/s (correction of 60)
+
+- **Source (user, 2026-11-30).** On the report "yaw 상한 60°/s 정확히 적용": "이거 90도잖아".
+- **Decision.** vNext commands are clamped at |yaw rate| <= 90 deg/s (planner A, command gateway, spec §21.6/§21.8).
+  60 deg/s was the CAM-S2b contract value (vehicle team advice of 11-25) and was carried into vNext by mistake on 11-30.
+- **Open risk.** The 11-25 advice made 60 deg/s conditional on VIO surviving 90 deg/s (1.5x margin). The same margin for
+  a 90 deg/s cap means about 135 deg/s; not measured (to check with the R2 yaw-step flight bag).
+- **Records made with 60 deg/s stay as history:** SITL smoke r1-r4 (clamp test -90 -> -60) and the bench runs of
+  2026-11-30 up to and including the v2 reward-ordering runs.
+
+## D-2026-11-30-7 — vNext STOP-HOLD latch; the target must be visible (no "0.6 m through a wall")
+
+- **Source (user, 2026-11-30).** On the proposal of a rule-based stop once the estimated distance is <= 0.60 m: "이게 맞아.
+  0.6m안에 들어가면 규칙 정지 후 성공 판정하고 종료. 다만 벽을 끼고 0.6m가 아니라 카메라 시야 안에 있어야돼."
+- **Decision.**
+  - In FINAL_APPROACH a non-learned latch stops and holds the vehicle when, in the same frame, the detector sees the
+    target, its box is not clipped at the image edge, and r_hat - v * t_lat <= 0.60 m. Success is then judged (§21.1) and
+    the episode ends. For learned policies it is a switch `stop_hold_latch`, default ON.
+  - Success and SAFE_MISS require the target to be visible during the whole stop-and-hold: centre inside the camera field
+    of view and a line of sight not blocked by any obstacle (simulator ground truth, judgement only). A stop 0.6 m away
+    through a wall or bar is neither.
+- **Spec:** §21.1 and §21.6. Code: `motar_vnext/outcome_reward.py` (`target_visible`), the latch in the Isaac-port stage-1
+  work (ModeMachine / pipeline).
+

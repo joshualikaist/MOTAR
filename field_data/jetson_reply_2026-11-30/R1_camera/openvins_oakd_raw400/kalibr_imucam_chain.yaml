@@ -1,0 +1,54 @@
+%YAML:1.0 # need to specify the file type at the top!
+# =====================================================================================
+# MOTAR PHASE 4 - OpenVINS camera config: OAK-D-PRO-FF stereo, RAW 640x400
+# Driver must run in RAW mode (tools/vio_rec.sh bags are raw). Rect mode uses the same topic
+# names, so nothing warns you if rectified images arrive instead.
+#
+# Convention (Kalibr / OpenVINS): T_imu_cam = camera -> IMU,  p_I = R_CtoI * p_C + p_CinI,
+# metres, camera frame = RAW OPTICAL frame of each camera (x right, y down, z forward).
+# Source: data/phase4/derived/extrinsics_methodA.json, T_imu_cam*_raw
+#   (EEPROM factory stereo extrinsics + tf_static oak->oak_imu_frame URDF DESIGN value).
+# The raw cameras are rotated 1.69 deg against each other (T_cam0raw_cam1raw, EEPROM), so the two
+# rotations below differ - this is correct for raw images.
+#
+# Intrinsics + distortion: radtan4 (k1 k2 p1 p2) FITTED to the 14-coefficient factory model
+# (EEPROM, incl. sensor tilt) over the whole 640x400 image with fx fy cx cy free
+# (data/phase4/derived/distortion_fit.json, tools/fit_distortion.py). The fitted fx is ~2 %
+# larger than the EEPROM fx because EEPROM fx is only the centre limit of the rational model.
+# Use K and D only TOGETHER; never mix them with the EEPROM / camera_info values.
+# Error vs the factory model: left 0.411 px RMS, right 0.419 px RMS (full image);
+# <= 0.74 px for normalised radius < 0.85 (~97 % of the image); 0.9 % of pixels > 1 px.
+# Absolute accuracy of the factory model itself was not checked against a target.
+# =====================================================================================
+
+cam0:
+  # LEFT camera (CAM_B, socket 1), raw.
+  T_imu_cam: # rotation from camera to IMU R_CtoI, position of camera in IMU p_CinI
+    - [-0.008446332823949012, 0.9999568660760827, 0.0038633468814648626, -0.00010643759008337975]
+    - [0.9998199805612005, 0.008510694146091744, -0.01695802334451818, -0.07558267593486591]
+    - [-0.016990171642117833, 0.0037194182947235905, -0.9998487385575477, -0.006184311913251223]
+    - [0.0, 0.0, 0.0, 1.0]
+  cam_overlaps: [1]
+  camera_model: pinhole
+  distortion_coeffs: [-0.04576352920913216, 0.02810571329515241, -0.0012998352963913787, -0.0006598736602025425] # k1 k2 p1 p2 (fitted)
+  distortion_model: radtan
+  intrinsics: [408.35726466124544, 408.4617933153657, 322.88269492933705, 195.04258333166132] # fx fy cx cy (fitted, EEPROM - 399.96 399.95 322.83 195.01)
+  resolution: [640, 400]
+  rostopic: /oak/left/image_raw
+  # t_imu = t_cam + timeshift_cam_imu; start at 0, estimated online (calib_cam_timeoffset: true)
+  timeshift_cam_imu: 0.0
+
+cam1:
+  # RIGHT camera (CAM_C, socket 2), raw.
+  T_imu_cam: # rotation from camera to IMU R_CtoI, position of camera in IMU p_CinI
+    - [-0.026216189473676772, 0.9996539421563284, -0.0021696407058675524, -0.0011666246885061265]
+    - [0.9996384604800427, 0.026228625059626056, 0.005916718395542107, -0.000524362392425537]
+    - [0.0059715775613208375, -0.0020137424844882896, -0.9999801423541543, -0.006261869698762894]
+    - [0.0, 0.0, 0.0, 1.0]
+  cam_overlaps: [0]
+  camera_model: pinhole
+  distortion_coeffs: [-0.04344789442993426, 0.0282090912321313, -0.00028728871135852245, -0.0025556420075886002] # k1 k2 p1 p2 (fitted)
+  distortion_model: radtan
+  intrinsics: [406.2731672818919, 406.41418032099483, 318.7160891450701, 210.68746967414586] # fx fy cx cy (fitted, EEPROM - 398.10 398.15 318.70 210.66)
+  resolution: [640, 400]
+  rostopic: /oak/right/image_raw

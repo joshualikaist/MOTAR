@@ -1,0 +1,169 @@
+#!/bin/sh
+#
+# @name MOTAR real 250-class (vNext SITL, real-vehicle approximation)
+#
+# @type Quadrotor x
+#
+# @maintainer MOTAR (2026-11-30, D-2026-11-30-1)
+#
+# Geometry: motar_r250 Gazebo model (motor diagonal ~0.238 m, INFERRED). The parameters below are the vehicle's own
+# PX4 values from field_data/oakd_2026-11-26/outdoor_20261126/px4/px4_params_20261126_070248.params (that dump was taken
+# on v1.17.0, which the vehicle still runs: FC read 2026-11-30 14:55, field_data/jetson_reply_2026-11-30/R2_px4/;
+# this SITL runs the same v1.17.0). EKF2 fuses external vision only (no GNSS, no rangefinder),
+# as on the vehicle; in SITL the vision input comes from the MOTAR VIO emulator node.
+
+. ${R}etc/init.d/rc.mc_defaults
+
+param set-default CA_AIRFRAME 0
+param set-default CA_ROTOR_COUNT 4
+param set-default CA_ROTOR0_PX 0.084
+param set-default CA_ROTOR0_PY 0.084
+param set-default CA_ROTOR0_KM 0.02
+param set-default CA_ROTOR1_PX -0.084
+param set-default CA_ROTOR1_PY -0.084
+param set-default CA_ROTOR1_KM 0.02
+param set-default CA_ROTOR2_PX 0.084
+param set-default CA_ROTOR2_PY -0.084
+param set-default CA_ROTOR2_KM -0.02
+param set-default CA_ROTOR3_PX -0.084
+param set-default CA_ROTOR3_PY 0.084
+param set-default CA_ROTOR3_KM -0.02
+
+param set-default PWM_MAIN_FUNC1 101
+param set-default PWM_MAIN_FUNC2 102
+param set-default PWM_MAIN_FUNC3 103
+param set-default PWM_MAIN_FUNC4 104
+
+# --- vehicle parameters (11-26 dump) ---
+param set-default EKF2_BARO_CTRL 1
+param set-default EKF2_EV_CTRL 11
+param set-default EKF2_EV_DELAY 15
+param set-default EKF2_EV_NOISE_MD 0
+param set-default EKF2_EV_QMIN 0
+param set-default EKF2_GPS_CTRL 0
+param set-default EKF2_HGT_REF 3
+param set-default EKF2_MAG_TYPE 5
+param set-default IMU_DGYRO_CUTOFF 20
+param set-default IMU_GYRO_CUTOFF 40
+param set-default MC_ACRO_EXPO 0
+param set-default MC_ACRO_EXPO_Y 0
+param set-default MC_ACRO_P_MAX 100
+param set-default MC_ACRO_R_MAX 100
+param set-default MC_ACRO_SUPEXPO 0
+param set-default MC_ACRO_SUPEXPOY 0
+param set-default MC_ACRO_Y_MAX 100
+param set-default MC_AIRMODE 0
+param set-default MC_AT_APPLY 1
+param set-default MC_AT_EN 1
+param set-default MC_AT_RISE_TIME 0.14
+param set-default MC_AT_START 0
+param set-default MC_AT_SYSID_AMP 0.7
+param set-default MC_BAT_SCALE_EN 0
+param set-default MC_MAN_TILT_TAU 0
+param set-default MC_ORBIT_RAD_MAX 1000
+param set-default MC_ORBIT_YAW_MOD 0
+param set-default MC_PITCHRATE_D 0.003
+param set-default MC_PITCHRATE_FF 0
+param set-default MC_PITCHRATE_I 0.2
+param set-default MC_PITCHRATE_K 1
+param set-default MC_PITCHRATE_MAX 220
+param set-default MC_PITCHRATE_P 0.15
+param set-default MC_PITCH_P 4
+param set-default MC_PR_INT_LIM 0.3
+param set-default MC_ROLLRATE_D 0.003
+param set-default MC_ROLLRATE_FF 0
+param set-default MC_ROLLRATE_I 0.2
+param set-default MC_ROLLRATE_K 1
+param set-default MC_ROLLRATE_MAX 220
+param set-default MC_ROLLRATE_P 0.15
+param set-default MC_ROLL_P 4
+param set-default MC_RR_INT_LIM 0.3
+param set-default MC_SLOW_DEF_HVEL 3
+param set-default MC_SLOW_DEF_VVEL 1
+param set-default MC_SLOW_DEF_YAWR 45
+param set-default MC_SLOW_MAP_HVEL 0
+param set-default MC_SLOW_MAP_PTCH 0
+param set-default MC_SLOW_MAP_VVEL 0
+param set-default MC_SLOW_MAP_YAWR 0
+param set-default MC_SLOW_MIN_HVEL 0.3
+param set-default MC_SLOW_MIN_VVEL 0.3
+param set-default MC_SLOW_MIN_YAWR 3
+param set-default MC_YAWRATE_D 0
+param set-default MC_YAWRATE_FF 0
+param set-default MC_YAWRATE_I 0.1
+param set-default MC_YAWRATE_K 1
+param set-default MC_YAWRATE_MAX 200
+param set-default MC_YAWRATE_P 0.2
+param set-default MC_YAW_P 2.8
+param set-default MC_YAW_TQ_CUTOFF 2
+param set-default MC_YAW_WEIGHT 0.4
+param set-default MC_YR_INT_LIM 0.3
+param set-default MPC_ACC_DECOUPLE 1
+param set-default MPC_ACC_DOWN_MAX 3
+param set-default MPC_ACC_HOR 3
+param set-default MPC_ACC_HOR_MAX 5
+param set-default MPC_ACC_UP_MAX 4
+param set-default MPC_ALT_MODE 2
+param set-default MPC_HOLD_MAX_XY 0.8
+param set-default MPC_HOLD_MAX_Z 0.6
+param set-default MPC_JERK_AUTO 4
+param set-default MPC_JERK_MAX 8
+param set-default MPC_LAND_ALT1 10
+param set-default MPC_LAND_ALT2 5
+param set-default MPC_LAND_ALT3 1
+param set-default MPC_LAND_CRWL 0.3
+param set-default MPC_LAND_RADIUS 1000
+param set-default MPC_LAND_RC_HELP 0
+param set-default MPC_LAND_SPEED 0.7
+param set-default MPC_MANTHR_MIN 0.08
+param set-default MPC_MAN_TILT_MAX 35
+param set-default MPC_MAN_Y_MAX 150
+param set-default MPC_MAN_Y_TAU 0.08
+param set-default MPC_POS_MODE 4
+param set-default MPC_THR_CURVE 0
+param set-default MPC_THR_HOVER 0.25
+param set-default MPC_THR_MAX 1
+param set-default MPC_THR_MIN 0.12
+param set-default MPC_THR_XY_MARG 0.3
+param set-default MPC_TILTMAX_AIR 45
+param set-default MPC_TILTMAX_LND 12
+param set-default MPC_TKO_RAMP_T 3
+param set-default MPC_TKO_SPEED 1.5
+param set-default MPC_USE_HTE 1
+param set-default MPC_VELD_LP 5
+param set-default MPC_VEL_LP 0
+param set-default MPC_VEL_MANUAL 10
+param set-default MPC_VEL_MAN_BACK -1
+param set-default MPC_VEL_MAN_SIDE -1
+param set-default MPC_VEL_NF_BW 5
+param set-default MPC_VEL_NF_FRQ 0
+param set-default MPC_XY_CRUISE 5
+param set-default MPC_XY_ERR_MAX 2
+param set-default MPC_XY_P 0.95
+param set-default MPC_XY_TRAJ_P 0.5
+param set-default MPC_XY_VEL_ALL -10
+param set-default MPC_XY_VEL_D_ACC 0.2
+param set-default MPC_XY_VEL_I_ACC 0.4
+param set-default MPC_XY_VEL_MAX 12
+param set-default MPC_XY_VEL_P_ACC 1.8
+param set-default MPC_YAWRAUTO_ACC 20
+param set-default MPC_YAWRAUTO_MAX 60
+param set-default MPC_YAW_MODE 0
+param set-default MPC_Z_P 1
+param set-default MPC_Z_VEL_ALL -3
+param set-default MPC_Z_VEL_D_ACC 0
+param set-default MPC_Z_VEL_I_ACC 2
+param set-default MPC_Z_VEL_MAX_DN 1.5
+param set-default MPC_Z_VEL_MAX_UP 3
+param set-default MPC_Z_VEL_P_ACC 4
+param set-default MPC_Z_V_AUTO_DN 1.5
+param set-default MPC_Z_V_AUTO_UP 3
+param set-default THR_MDL_FAC 0
+
+# --- SITL-only deviations from the vehicle dump (each with its reason) ---
+# MPC_THR_HOVER: vehicle 0.25 -> 0.385 in SITL. The motar_r250 Gazebo model hovers at a normalized thrust of 0.385
+# (PX4 hover_thrust_estimate, valid, t = 64-130 s of smoke4 2026-11-30; mean thrust setpoint 0.3856 in hover): the
+# Gazebo rotor thrust is quadratic in rotor speed while THR_MDL_FAC = 0, and the motor constants are priors. With the
+# vehicle's 0.25 the offboard take-off sat ~10 s on the ground while the vertical-velocity integrator wound the thrust
+# up from 0.25 to 0.45, then climbed at 0.73 m/s against a 0.5 m/s setpoint. Not a vehicle value; do not copy back.
+param set-default MPC_THR_HOVER 0.385

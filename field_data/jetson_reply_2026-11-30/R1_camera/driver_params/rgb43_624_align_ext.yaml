@@ -1,0 +1,17 @@
+# Setting D + OAK-D extended disparity (2026-11-30, training request R6-2: near depth for the final approach).
+# Same as rgb43_624_align.yaml (colour 12MP ISP 2/13 -> 624x468, depth aligned to colour) plus extended disparity:
+# disparity search 0..190 instead of 0..95, so the minimum depth drops from ~0.32 m to ~0.16 m
+# (400P stereo: f ~400 px, baseline 7.5 cm). Every other stereo setting stays as in oakd_400p.yaml
+# (HIGH_ACCURACY, LR check on, subpixel on, confidence 240, median 5). Ground tests only; not for flight yet.
+/oak:
+  rgb_i_resolution: '12MP'
+  rgb_i_set_isp_scale: true
+  rgb_i_isp_num: 2
+  rgb_i_isp_den: 13
+  stereo_i_align_depth: true
+  stereo_i_board_socket_id: 0
+  stereo_i_width: 624
+  stereo_i_height: 468
+  rgb_i_width: 624
+  rgb_i_height: 468
+  stereo_i_extended_disp: true

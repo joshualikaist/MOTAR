@@ -1,0 +1,1032 @@
+{
+ "schema": "motar.vnext_design_page.v1",
+ "page": "docs/status/vnext-design.html",
+ "generator": "tools/build_vnext_design_page.py",
+ "test": "tests/test_vnext_design_page.py",
+ "date": "2026-11-30",
+ "base_commit": "c946b2d",
+ "scope": "Design and simulation development of the MOTAR vNext lineage. Gated experiments NOT_RUN. No real-flight claim. No state-of-the-art claim.",
+ "labels": {
+  "MEASURED": "recorded data (vehicle team files committed under field_data/)",
+  "ESTIMATED": "derived from recorded data by the vehicle team, with stated uncertainty",
+  "DECLARED": "stated by the vehicle team or the user, not measured by us",
+  "DECIDED": "the user's decision (docs/DECISIONS.md), as implemented in code",
+  "IMPLEMENTED": "a default in committed code",
+  "PROPOSED": "a design value of the spec or code, not yet validated",
+  "PREREGISTERED": "fixed in a committed preregistration before measurement",
+  "DEV_SMOKE": "development smoke on development seeds; not a result",
+  "SITL": "PX4 software-in-the-loop simulation (Gazebo); not a flight"
+ },
+ "source_kinds": {
+  "py_default": "default of a dataclass field or __init__ argument, read with ast (no import)",
+  "json": "key path in a committed JSON file (sha256 of the file recorded)",
+  "csv_percentile": "numpy.percentile of a CSV column over rows with a value",
+  "csv_count": "number of CSV rows with a value in the column",
+  "regex": "first capture of a regex in a committed text file",
+  "text": "number quoted from a committed prose record; line_at_base is the line at base_commit",
+  "derived": "arithmetic on other values of this record",
+  "external_json": "record outside the repository, bound by sha256; checked only where present"
+ },
+ "values": {
+  "outcome_contact_r_m": {
+   "value": 0.4,
+   "display": "0.40",
+   "unit": "m",
+   "label": "DECIDED",
+   "decimals": 2,
+   "note": "D-2026-11-30-3; CONTACT = target centre distance <= this",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "contact_r_m"
+   }
+  },
+  "outcome_success_r_m": {
+   "value": 0.7,
+   "display": "0.70",
+   "unit": "m",
+   "label": "DECIDED",
+   "decimals": 2,
+   "note": "D-2026-11-30-2",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "success_r_m"
+   }
+  },
+  "outcome_safe_miss_r_m": {
+   "value": 0.85,
+   "display": "0.85",
+   "unit": "m",
+   "label": "DECIDED",
+   "decimals": 2,
+   "note": "provisional upper bound, D-2026-11-30-4",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "safe_miss_r_m"
+   }
+  },
+  "outcome_hold_s": {
+   "value": 2.0,
+   "display": "2",
+   "unit": "s",
+   "label": "DECIDED",
+   "decimals": 0,
+   "note": "D-2026-11-30-2",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "hold_s"
+   }
+  },
+  "stop_target_d_star_m": {
+   "value": 0.6,
+   "display": "0.60",
+   "unit": "m",
+   "label": "DECIDED",
+   "decimals": 2,
+   "note": "D-2026-11-30-4; also the STOP-HOLD latch threshold (D-2026-11-30-7)",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "RewardConfig",
+    "field": "d_star_m"
+   },
+   "also": [
+    {
+     "kind": "py_default",
+     "path": "motar_vnext/planner_a.py",
+     "class": "PlannerConfig",
+     "field": "final_r_end_m",
+     "optional": true
+    }
+   ]
+  },
+  "observe_band_m": {
+   "value": [
+    2.0,
+    3.5
+   ],
+   "display": "2.0–3.5",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 1,
+   "join": "–",
+   "note": "OBSERVE standoff band, spec 21.5",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "RewardConfig",
+    "field": "observe_band"
+   }
+  },
+  "rgb_width_px": {
+   "value": 624,
+   "display": "624",
+   "unit": "px",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/geometry.py",
+    "class": "PinholeCamera",
+    "field": "width"
+   }
+  },
+  "rgb_height_px": {
+   "value": 468,
+   "display": "468",
+   "unit": "px",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/geometry.py",
+    "class": "PinholeCamera",
+    "field": "height"
+   }
+  },
+  "intrinsics_fx": {
+   "value": 473.81411508413464,
+   "display": "473.81",
+   "unit": "px",
+   "label": "MEASURED",
+   "decimals": 2,
+   "note": "factory EEPROM calibration scaled to 624x468 (vehicle team; recomputed in evidence 06)",
+   "source": {
+    "kind": "json",
+    "path": "field_data/jetson_reply_2026-11-30/R1_camera/intrinsics_624x468_from_eeprom.json",
+    "key": "K_setting_D_624x468.fx",
+    "sha256": "80f11fbb2444ef7cf86a76c56b4d46c6e093dd4d2eefaf9811fe230bf33040b5"
+   }
+  },
+  "intrinsics_fy": {
+   "value": 473.61902794471155,
+   "display": "473.62",
+   "unit": "px",
+   "label": "MEASURED",
+   "decimals": 2,
+   "note": "factory EEPROM calibration scaled to 624x468 (vehicle team; recomputed in evidence 06)",
+   "source": {
+    "kind": "json",
+    "path": "field_data/jetson_reply_2026-11-30/R1_camera/intrinsics_624x468_from_eeprom.json",
+    "key": "K_setting_D_624x468.fy",
+    "sha256": "80f11fbb2444ef7cf86a76c56b4d46c6e093dd4d2eefaf9811fe230bf33040b5"
+   }
+  },
+  "intrinsics_cx": {
+   "value": 309.4820087139423,
+   "display": "309.48",
+   "unit": "px",
+   "label": "MEASURED",
+   "decimals": 2,
+   "note": "factory EEPROM calibration scaled to 624x468 (vehicle team; recomputed in evidence 06)",
+   "source": {
+    "kind": "json",
+    "path": "field_data/jetson_reply_2026-11-30/R1_camera/intrinsics_624x468_from_eeprom.json",
+    "key": "K_setting_D_624x468.cx",
+    "sha256": "80f11fbb2444ef7cf86a76c56b4d46c6e093dd4d2eefaf9811fe230bf33040b5"
+   }
+  },
+  "intrinsics_cy": {
+   "value": 246.72693810096155,
+   "display": "246.73",
+   "unit": "px",
+   "label": "MEASURED",
+   "decimals": 2,
+   "note": "factory EEPROM calibration scaled to 624x468 (vehicle team; recomputed in evidence 06)",
+   "source": {
+    "kind": "json",
+    "path": "field_data/jetson_reply_2026-11-30/R1_camera/intrinsics_624x468_from_eeprom.json",
+    "key": "K_setting_D_624x468.cy",
+    "sha256": "80f11fbb2444ef7cf86a76c56b4d46c6e093dd4d2eefaf9811fe230bf33040b5"
+   }
+  },
+  "latency_p50_ms": {
+   "value": 153.7,
+   "display": "153.7",
+   "unit": "ms",
+   "label": "MEASURED",
+   "decimals": 1,
+   "note": "capture -> result, 11-26 shadow run on the vehicle computer",
+   "source": {
+    "kind": "csv_percentile",
+    "path": "field_data/jetson_reply_2026-11-30/R3_latency/steps_abs_20261126_224010.csv",
+    "column": "latency_to_result_ms",
+    "q": 50,
+    "sha256": "4530f98375ebdc6f81d2b7165b17c31a86614c0e4b62b0c091acad58b5f47a46",
+    "method": "numpy.percentile (linear) over rows with a non-empty value"
+   }
+  },
+  "latency_p95_ms": {
+   "value": 185.2,
+   "display": "185.2",
+   "unit": "ms",
+   "label": "MEASURED",
+   "decimals": 1,
+   "note": "capture -> result, 11-26 shadow run on the vehicle computer",
+   "source": {
+    "kind": "csv_percentile",
+    "path": "field_data/jetson_reply_2026-11-30/R3_latency/steps_abs_20261126_224010.csv",
+    "column": "latency_to_result_ms",
+    "q": 95,
+    "sha256": "4530f98375ebdc6f81d2b7165b17c31a86614c0e4b62b0c091acad58b5f47a46",
+    "method": "numpy.percentile (linear) over rows with a non-empty value"
+   }
+  },
+  "latency_steps": {
+   "value": 11992,
+   "display": "11,992",
+   "unit": "steps",
+   "label": "MEASURED",
+   "decimals": 0,
+   "thousands": true,
+   "source": {
+    "kind": "csv_count",
+    "path": "field_data/jetson_reply_2026-11-30/R3_latency/steps_abs_20261126_224010.csv",
+    "column": "latency_to_result_ms",
+    "sha256": "4530f98375ebdc6f81d2b7165b17c31a86614c0e4b62b0c091acad58b5f47a46"
+   }
+  },
+  "mount_pitch_up_deg": {
+   "value": 1.7,
+   "display": "1.7",
+   "unit": "deg",
+   "label": "ESTIMATED",
+   "decimals": 1,
+   "note": "optical axis above the flight-controller x axis, from gravity in 13 still segments (vehicle team)",
+   "source": {
+    "kind": "json",
+    "path": "field_data/jetson_reply_2026-11-30/R1_camera/mount_from_gravity_ESTIMATED.json",
+    "key": "pitch_deg",
+    "sha256": "13cf51dd171faac805326fa38f62f7783c2f06a8d251b16d3ac601779d941b73"
+   }
+  },
+  "px4_version": {
+   "value": "v1.17.0",
+   "display": "v1.17.0",
+   "label": "MEASURED",
+   "note": "AUTOPILOT_VERSION read from the vehicle flight controller, 2026-11-30 (D-2026-11-30-5)",
+   "source": {
+    "kind": "regex",
+    "path": "field_data/jetson_reply_2026-11-30/R2_px4/px4_version_20261130_145552.txt",
+    "regex": "-> (v\\d+\\.\\d+\\.\\d+)",
+    "sha256": "cc4173c61898e6c961d366c77f0f8791cd05030c67b19a2b950c1795cdf0ef60"
+   }
+  },
+  "depth_min_m": {
+   "value": 0.315,
+   "display": "0.315",
+   "unit": "m",
+   "label": "DECLARED",
+   "decimals": 3,
+   "note": "OAK-D MinZ",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/geometry.py",
+    "class": "PinholeCamera",
+    "field": "min_range_m"
+   },
+   "also": [
+    {
+     "kind": "py_default",
+     "path": "motar_vnext/x1_memory.py",
+     "class": "X1Config",
+     "field": "min_range_m"
+    }
+   ]
+  },
+  "depth_far_m": {
+   "value": 5.0,
+   "display": "5",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 0,
+   "note": "VALID / FAR split, spec 21.2 A1",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "free_max_m"
+   },
+   "also": [
+    {
+     "kind": "py_default",
+     "path": "motar_vnext/bench.py",
+     "class": "BenchConfig",
+     "field": "free_max_m",
+     "optional": true
+    }
+   ]
+  },
+  "box_width_ref_m": {
+   "value": 0.191,
+   "display": "0.191",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 3,
+   "note": "geometric mean of the measured 11-26 box widths (spec 21.2 A3, 22.3)",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/vnext_design_spec_2026-11-30.md",
+    "line_at_base": 1168,
+    "base_commit": "c946b2d",
+    "quote": "r̂_box = f_x · W_ref / w_px, W_ref = 0.191 m",
+    "regex": "W_ref = ([\\d.]+) m"
+   },
+   "also": [
+    {
+     "kind": "py_default",
+     "path": "motar_vnext/detector_emulator.py",
+     "class": "DetectorConfig",
+     "field": "w_ref_m",
+     "optional": true
+    }
+   ]
+  },
+  "range_low_factor": {
+   "value": 0.862,
+   "display": "0.862",
+   "label": "PROPOSED",
+   "decimals": 3,
+   "note": "conservative lower bound used by the contact rules (spec 21.2 A3)",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/vnext_design_spec_2026-11-30.md",
+    "line_at_base": 1169,
+    "base_commit": "c946b2d",
+    "quote": "r_low = 0.862 · r̂_box − v_close · t_lat",
+    "regex": "r_low = ([\\d.]+) ·"
+   }
+  },
+  "track_confirm_hits": {
+   "value": 3,
+   "display": "3",
+   "label": "PROPOSED",
+   "decimals": 0,
+   "note": "spec 21.3: confirmed after 3 detections in the last 5 frames",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/vnext_design_spec_2026-11-30.md",
+    "line_at_base": 1180,
+    "base_commit": "c946b2d",
+    "quote": "확정: 최근 5 프레임 중 3회 탐지",
+    "regex": "중 (\\d+)회"
+   },
+   "also": [
+    {
+     "kind": "py_default",
+     "path": "motar_vnext/planner_a.py",
+     "class": "PlannerConfig",
+     "field": "confirm_hits",
+     "optional": true
+    }
+   ]
+  },
+  "track_confirm_window": {
+   "value": 5,
+   "display": "5",
+   "label": "PROPOSED",
+   "decimals": 0,
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/vnext_design_spec_2026-11-30.md",
+    "line_at_base": 1180,
+    "base_commit": "c946b2d",
+    "quote": "확정: 최근 5 프레임 중 3회 탐지",
+    "regex": "최근 (\\d+) 프레임"
+   },
+   "also": [
+    {
+     "kind": "py_default",
+     "path": "motar_vnext/planner_a.py",
+     "class": "PlannerConfig",
+     "field": "confirm_window",
+     "optional": true
+    }
+   ]
+  },
+  "vio_jump_m": {
+   "value": 0.3,
+   "display": "0.30",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 2,
+   "note": "jump = position change minus velocity x dt above this (spec 21.3)",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "jump_detect_m"
+   }
+  },
+  "map_voxel_m": {
+   "value": 0.1,
+   "display": "0.10",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/local_map.py",
+    "class": "MapConfig",
+    "field": "voxel_m"
+   }
+  },
+  "map_dims": {
+   "value": [
+    64,
+    64,
+    24
+   ],
+   "display": "64 × 64 × 24",
+   "unit": "voxels",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "join": " × ",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/local_map.py",
+    "class": "MapConfig",
+    "field": "dims"
+   }
+  },
+  "map_extent_m": {
+   "value": [
+    6.4,
+    6.4,
+    2.4000000000000004
+   ],
+   "display": "6.4 × 6.4 × 2.4",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "join": " × ",
+   "source": {
+    "kind": "derived",
+    "op": "mul_each",
+    "of": [
+     "map_dims",
+     "map_voxel_m"
+    ]
+   }
+  },
+  "map_stale_s": {
+   "value": 10.0,
+   "display": "10",
+   "unit": "s",
+   "label": "PROPOSED",
+   "decimals": 0,
+   "note": "a voxel not observed for this long is STALE; planning treats stale as unknown (spec 21.4)",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/local_map.py",
+    "class": "MapConfig",
+    "field": "tau_trust_s"
+   }
+  },
+  "frame_buffer_frames": {
+   "value": 30,
+   "display": "30",
+   "unit": "frames",
+   "label": "PROPOSED",
+   "decimals": 0,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "buffer_frames"
+   }
+  },
+  "x1_dt_s": {
+   "value": 0.1,
+   "display": "0.1",
+   "unit": "s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "dt"
+   }
+  },
+  "frame_buffer_s": {
+   "value": 3.0,
+   "display": "3",
+   "unit": "s",
+   "label": "PROPOSED",
+   "decimals": 0,
+   "note": "depth frames + poses kept for re-posing the map after a VIO jump (spec 21.4)",
+   "source": {
+    "kind": "derived",
+    "op": "mul",
+    "of": [
+     "frame_buffer_frames",
+     "x1_dt_s"
+    ]
+   }
+  },
+  "belief_cell_m": {
+   "value": 1.0,
+   "display": "1",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "note": "presence belief cell in code; spec 21.4 text says 0.25 m (see belief_cell_spec_m)",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/belief.py",
+    "class": "BeliefConfig",
+    "field": "cell_m"
+   }
+  },
+  "belief_cell_spec_m": {
+   "value": 0.25,
+   "display": "0.25",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 2,
+   "note": "spec 21.4 wording; differs from the implemented 1 m belief cell",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/vnext_design_spec_2026-11-30.md",
+    "line_at_base": 1187,
+    "base_commit": "c946b2d",
+    "quote": "표적 존재 확률: 0.25 m 2D 격자",
+    "regex": "확률: ([\\d.]+) m"
+   }
+  },
+  "occluder_cell_m": {
+   "value": 0.25,
+   "display": "0.25",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "note": "2-D map of measured surfaces, used only for line of sight in search",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/belief.py",
+    "class": "OccluderMap2D",
+    "function": "__init__",
+    "arg": "cell_m"
+   }
+  },
+  "x1_reach_r_m": {
+   "value": 1.5,
+   "display": "1.5",
+   "unit": "m",
+   "label": "PREREGISTERED",
+   "decimals": 1,
+   "note": "reachable disc of the X1 false-free metric",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "r_env_m"
+   }
+  },
+  "x1_jump_m": {
+   "value": [
+    0.7,
+    1.2
+   ],
+   "display": "0.7–1.2",
+   "unit": "m",
+   "label": "PREREGISTERED",
+   "decimals": 1,
+   "join": "–",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "jump_m_range"
+   }
+  },
+  "x1_ffr_threshold_pct": {
+   "value": 1.0,
+   "display": "1.0",
+   "unit": "%",
+   "label": "PREREGISTERED",
+   "decimals": 1,
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
+    "line_at_base": 193,
+    "base_commit": "c946b2d",
+    "quote": "**FFR upper 95 % CI ≤ 1.0 %.**",
+    "regex": "≤ ([\\d.]+) %"
+   }
+  },
+  "x1_free_sphere_m": {
+   "value": 0.2,
+   "display": "0.20",
+   "unit": "m",
+   "label": "PREREGISTERED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/x1_memory.py",
+    "class": "X1Config",
+    "field": "free_sphere_r_m"
+   }
+  },
+  "filter_free_sphere_m": {
+   "value": 0.6,
+   "display": "0.60",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "free_sphere_r_m"
+   }
+  },
+  "dev_ffr_fs60_e0_pct": {
+   "value": 1.8,
+   "display": "1.80",
+   "unit": "%",
+   "label": "DEV_SMOKE",
+   "decimals": 2,
+   "note": "dev smoke2, 6 episodes, dev seeds, 0.60 m free sphere; not a result",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
+    "line_at_base": 298,
+    "base_commit": "c946b2d",
+    "quote": "| E0_reference | 1.80 % | 0.19–4.40 % | 9,102 | 0.437 |",
+    "regex": "\\| E0_reference \\| ([\\d.]+) %"
+   }
+  },
+  "dev_ffr_fs60_e1_pct": {
+   "value": 1.91,
+   "display": "1.91",
+   "unit": "%",
+   "label": "DEV_SMOKE",
+   "decimals": 2,
+   "note": "dev smoke5 diagnostic cell (= smoke2 E1 cell), 6 episodes; not a result",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
+    "line_at_base": 281,
+    "base_commit": "c946b2d",
+    "quote": "| DIAG_E1_Ma_tau10_d8_fs60 (ungated) | 0.60 m | 1.91 % (220 / 9,102) |",
+    "regex": "0\\.60 m \\| ([\\d.]+) %"
+   }
+  },
+  "dev_ffr_fs20_pct": {
+   "value": 0.0,
+   "display": "0.00",
+   "unit": "%",
+   "label": "DEV_SMOKE",
+   "decimals": 2,
+   "note": "dev smoke5, 6 episodes; not a result",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
+    "line_at_base": 279,
+    "base_commit": "c946b2d",
+    "quote": "| A_Ma_tau10_d8 (E1) | 0.20 m | 0.00 % (0 / 9,102) |",
+    "regex": "0\\.20 m \\| ([\\d.]+) %"
+   }
+  },
+  "dev_control_ffr_pct": {
+   "value": 44.9,
+   "display": "44.9",
+   "unit": "%",
+   "label": "DEV_SMOKE",
+   "decimals": 1,
+   "note": "known-bad control (unknown = free) in dev smoke5; not a result",
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
+    "line_at_base": 280,
+    "base_commit": "c946b2d",
+    "quote": "| CONTROL_unknown_free | — | 44.9 % |",
+    "regex": "\\| — \\| ([\\d.]+) %"
+   }
+  },
+  "dev_episodes": {
+   "value": 6,
+   "display": "6",
+   "label": "DEV_SMOKE",
+   "decimals": 0,
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
+    "line_at_base": 274,
+    "base_commit": "c946b2d",
+    "quote": "smoke5 (final design; 6 episodes, 9,102 GT-occupied points per cell",
+    "regex": "design; (\\d+) episodes"
+   }
+  },
+  "riskcap_floor_mps": {
+   "value": 2.0,
+   "display": "2.0",
+   "unit": "m/s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "note": "riskcap never caps below this (speed_governor.py riskcap law)",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "fixed_cap_mps"
+   }
+  },
+  "blind_cap_mps": {
+   "value": 1.0,
+   "display": "1",
+   "unit": "m/s",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "note": "camsafe cap outside the camera field of view (S0-R3)",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "blind_mps"
+   }
+  },
+  "filter_latency_s": {
+   "value": 0.2,
+   "display": "0.20",
+   "unit": "s",
+   "label": "PROPOSED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "latency_s"
+   }
+  },
+  "filter_vehicle_r_m": {
+   "value": 0.2,
+   "display": "0.20",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "vehicle_r_m"
+   }
+  },
+  "filter_margin_m": {
+   "value": 0.1,
+   "display": "0.10",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "margin_m"
+   }
+  },
+  "filter_inflation_m": {
+   "value": 0.30000000000000004,
+   "display": "0.30",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "note": "obstacle inflation of the R4/R5 memory grid",
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "filter_vehicle_r_m",
+     "filter_margin_m"
+    ]
+   }
+  },
+  "target_d_min_m": {
+   "value": 2.0,
+   "display": "2.0",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 1,
+   "note": "R5 keep-out radius outside FINAL",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "d_min_target_m"
+   }
+  },
+  "keepout_margin_m": {
+   "value": 0.05,
+   "display": "0.05",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 2,
+   "source": {
+    "kind": "text",
+    "path": "docs/plans/vnext_design_spec_2026-11-30.md",
+    "line_at_base": 1223,
+    "base_commit": "c946b2d",
+    "quote": "금지 구역 반경은 (0.40 + 0.05)/0.862 = 0.52 m",
+    "regex": "\\(0\\.40 \\+ ([\\d.]+)\\)"
+   }
+  },
+  "keepout_final_m": {
+   "value": 0.52,
+   "display": "0.52",
+   "unit": "m",
+   "label": "PROPOSED",
+   "decimals": 2,
+   "note": "(contact 0.40 + 0.05) / 0.862 around the target estimate, FINAL only",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "final_keepout_m"
+   },
+   "also": [
+    {
+     "kind": "derived",
+     "op": "keepout",
+     "of": [
+      "outcome_contact_r_m",
+      "keepout_margin_m",
+      "range_low_factor"
+     ]
+    }
+   ]
+  },
+  "gw_vxy_max_mps": {
+   "value": 1.5,
+   "display": "1.5",
+   "unit": "m/s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "vxy_max"
+   }
+  },
+  "gw_vz_max_mps": {
+   "value": 0.5,
+   "display": "0.5",
+   "unit": "m/s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "vz_max"
+   }
+  },
+  "gw_yaw_rate_max_dps": {
+   "value": 90.0,
+   "display": "90",
+   "unit": "deg/s",
+   "label": "DECIDED",
+   "decimals": 0,
+   "note": "D-2026-11-30-6",
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "yaw_rate_max",
+    "call": "math.radians"
+   }
+  },
+  "gw_stale_s": {
+   "value": 0.3,
+   "display": "0.3",
+   "unit": "s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "note": "command older than this -> hover",
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "stale_s"
+   }
+  },
+  "sitl_yaw_cmd_dps": {
+   "value": -120,
+   "display": "−120",
+   "unit": "deg/s",
+   "label": "SITL",
+   "decimals": 0,
+   "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
+   "source": {
+    "kind": "text",
+    "path": "WORKLOG.md",
+    "line_at_base": 28279,
+    "base_commit": "c946b2d",
+    "quote": "yaw clamp test -120 deg/s",
+    "regex": "test (-?\\d+) deg"
+   },
+   "also": [
+    {
+     "kind": "external_json",
+     "path": "~/motar_tmp/vnext_20261130/sitl_smoke/smoke5_v117_summary.json",
+     "key": "yaw_clamp.cmd_yaw_rate_deg_s",
+     "sha256": "5ab8830986fa683407adf4316c25684728fad99730fd5cab8c49cb6dcf861a0b",
+     "optional": true,
+     "note": "outside the repository; the WORKLOG entry binds it by sha256 prefix 5ab8830986fa"
+    }
+   ]
+  },
+  "sitl_yaw_sent_dps": {
+   "value": -88.0,
+   "display": "−88.0",
+   "unit": "deg/s",
+   "label": "SITL",
+   "decimals": 1,
+   "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
+   "source": {
+    "kind": "text",
+    "path": "WORKLOG.md",
+    "line_at_base": 28281,
+    "base_commit": "c946b2d",
+    "quote": "gateway sent -88.0 deg/s mean (cap 90)",
+    "regex": "sent (-?[\\d.]+) deg"
+   },
+   "also": [
+    {
+     "kind": "external_json",
+     "path": "~/motar_tmp/vnext_20261130/sitl_smoke/smoke5_v117_summary.json",
+     "key": "yaw_clamp.applied_yaw_rate_deg_s",
+     "sha256": "5ab8830986fa683407adf4316c25684728fad99730fd5cab8c49cb6dcf861a0b",
+     "optional": true,
+     "note": "outside the repository; the WORKLOG entry binds it by sha256 prefix 5ab8830986fa"
+    }
+   ]
+  },
+  "sitl_hover_after_s": {
+   "value": 0.324,
+   "display": "0.324",
+   "unit": "s",
+   "label": "SITL",
+   "decimals": 3,
+   "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
+   "source": {
+    "kind": "text",
+    "path": "WORKLOG.md",
+    "line_at_base": 28282,
+    "base_commit": "c946b2d",
+    "quote": "stale -> hover 0.324 s after the last command",
+    "regex": "hover ([\\d.]+) s"
+   },
+   "also": [
+    {
+     "kind": "external_json",
+     "path": "~/motar_tmp/vnext_20261130/sitl_smoke/smoke5_v117_summary.json",
+     "key": "stale.gateway_first_hover_send_after_last_cmd_s",
+     "sha256": "5ab8830986fa683407adf4316c25684728fad99730fd5cab8c49cb6dcf861a0b",
+     "optional": true,
+     "note": "outside the repository; the WORKLOG entry binds it by sha256 prefix 5ab8830986fa"
+    }
+   ]
+  },
+  "sitl_ekf_err_cm": {
+   "value": 4.8,
+   "display": "4.8",
+   "unit": "cm",
+   "label": "SITL",
+   "decimals": 1,
+   "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
+   "source": {
+    "kind": "text",
+    "path": "WORKLOG.md",
+    "line_at_base": 28283,
+    "base_commit": "c946b2d",
+    "quote": "EKF-vs-GT position error max 4.8 cm",
+    "regex": "max ([\\d.]+) cm"
+   },
+   "also": [
+    {
+     "kind": "external_json",
+     "path": "~/motar_tmp/vnext_20261130/sitl_smoke/smoke5_v117_summary.json",
+     "key": "est_vs_gt_pos_err_max_m",
+     "sha256": "5ab8830986fa683407adf4316c25684728fad99730fd5cab8c49cb6dcf861a0b",
+     "optional": true,
+     "note": "outside the repository; the WORKLOG entry binds it by sha256 prefix 5ab8830986fa",
+     "scale": 100.0
+    }
+   ]
+  }
+ }
+}
