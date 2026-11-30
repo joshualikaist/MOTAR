@@ -28606,3 +28606,20 @@ the authorized remote push.
   m/s). C1 uses R6 with the policy penalised for interventions; this risk goes into the C1 preregistration.
 - **Next:** fill the preregistration placeholders (B0, ordering, C1), commit them, one Opus review, then B0.
 
+## 2026-12-01 — B0 preregistration and tools committed (NOT_RUN; GPU smoke approved by D-2026-12-01-3)
+
+- **Preregistration** `docs/plans/prereg_vnext_b0_v1_2026-12-01.md` (36 pins against c752730; worker agent, Claude Opus
+  5.5): preflight (prereg committed, clean tree, pins, one GPU, display <= 450 MiB, load <= 3.0, crash log readable) ->
+  B0-M mask pooling (CPU; `centre`, 14.52 % vs native 14.48 %) -> B0-E Warp on `cuda:0` vs CPU references (interior
+  mismatches 0; controls) -> two 20-epoch smokes (torch and Warp paths, seed 69601, vz cap 0.5 m/s) -> path choice ->
+  T-GT3 (13 two-epoch runs, seeds 69601/69602, twins, gt, move, in-view, positive controls det/differ) -> analysis.
+  VRAM limit 7,444 MiB whole GPU polled every 0.25 s. About 35-40 min GPU, cap 75 min. One `last_*` checkpoint per
+  process is written by rl_games at max_epochs (~14 MB each); recorded, never evaluated or used.
+- **Tools:** `tools/vnext_b0_run.py` (real/dry-run/analyse-only/replacement), `tools/vnext_b0_warp_gpu.py`,
+  `tools/vnext_tgt3_compare.py`, `tests/test_vnext_b0_tools.py` (11 OK). Dry run: VRAM poller, B0-M, B0-E on Warp CPU,
+  launcher env, six synthetic labels (`~/motar_tmp/vnext_20261130/b0_prep/dry_run_1/`).
+- **Open (not blocking B0):** the Isaac wrapper's filter penalty still compares the request with the final command (incl.
+  D overrides) -> fix to F-only before the ordering check; drift model E1 before C1; launcher vz default; RECOVER choice.
+- **Launch:** from a clean clone of the commit holding this entry (the shared worktree has another session's untracked
+  files), as for X1.
+
