@@ -28088,3 +28088,10 @@ the authorized remote push.
   `9645c9c640d41f03306f6553d05bdc52d696830b3544678702bf122ad59c5f64`: cover note with a required-items checklist, request
   PDF rev 2 (sha256 `4d11af03820728422e3ea687a254f868d39a58ddaa0c1de31ec288ef5cbc8fcc`), its markdown source, SHA256SUMS.
 
+## 2026-11-30 — User rule: a miss is a miss of the target drone only; every obstacle must still be avoided
+
+- **User:** "빗나감 시 드론을 빗나감인거지 장애물을 다 피해야돼. 그 부분은 꼭 명심해."
+- **Recorded** in spec §20.13: SUCCESS and SAFE_MISS both require zero obstacle collisions over the whole episode;
+  outcome order CRASH → CONTACT → SUCCESS / SAFE_MISS → other; the stop target never overrides the safety filter.
+- **Still pending:** user approval of d* = 0.62 m and the SAFE_MISS band (0.70 to 0.85 m, provisional).
+
