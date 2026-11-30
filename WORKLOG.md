@@ -28623,3 +28623,14 @@ the authorized remote push.
 - **Launch:** from a clean clone of the commit holding this entry (the shared worktree has another session's untracked
   files), as for X1.
 
+## 2026-12-01 — B0 pre-run review r1 GO_WITH_FIXES (no P1); amendment 1 (reading rules, clean-clone launch)
+
+- **Review r1** (Claude Opus 5.5, read-only; copy `docs/evidence/vnext_2026-11-30/REVIEW_b0_prerun_r1.md`): no P1; B0 cannot
+  train beyond the smoke, write tracked files, put GT into the actor, run unbounded or start C1. Blocking items were
+  operational: the shared worktree is not clean (another session's ordering-check files) and the host load was ~8.6.
+- **Amendment 1** `docs/plans/prereg_vnext_b0_v1_amendment1_2026-12-01.md` (text only; v1 pins unchanged): launch from a
+  clean clone of 1cf065d (deviation from v1 §9); other CPU jobs paused, load <= 3.0 recorded before every GPU process;
+  T-GT3 claims read "start-up scan phase only" (SEARCH..FINAL covered by CPU T-GT2; GPU coverage moves to the next Isaac
+  preregistration); a missing stats.json fails rule O; a CUDA OOM is a V failure; B0's VRAM is a floor for C1, its step
+  time biased upward. P3 items fixed before C1.
+

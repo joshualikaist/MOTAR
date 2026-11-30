@@ -1155,7 +1155,7 @@ family that is in the test's scope.
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,
-  `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md`, `docs/plans/prereg_vnext_b0_v1_2026-12-01.md`
+  `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md`, `docs/plans/prereg_vnext_b0_v1_2026-12-01.md`, `docs/plans/prereg_vnext_b0_v1_amendment1_2026-12-01.md`
 
 ## Not yet in the repository
 
