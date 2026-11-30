@@ -652,3 +652,17 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Vehicle request** rev 2 also splits items into required and optional (camera re-calibration with a checkerboard is
   optional until the EEPROM dump contradicts the corrected intrinsics).
 
+## D-2026-11-30-4 — vNext stop target 0.60 m; a miss is a miss of the target drone only
+
+- **Source (user, 2026-11-30).**
+  - "접촉을 하지 않고 살짝 빗나가는 정도도 아주 좋으니까 다시 계산해서 적당한 값으로 알려줘."
+  - "빗나감 시 드론을 빗나감인거지 장애물을 다 피해야돼. 그 부분은 꼭 명심해."
+  - "0.6이나 0.62나 똑같아. 그 부분 다시 명심해서 승인하고, 그 다음 과정 진행해."
+- **Decision.**
+  - FINAL_APPROACH stop target d* = 0.60 m (0.62 m considered equivalent). Outcomes SUCCESS (0.40 to 0.70 m) and
+    SAFE_MISS (0.70 to 0.85 m, upper bound provisional) are reported separately.
+  - **Obstacles are never missed on purpose.** Any obstacle collision is CRASH, judged before every other outcome;
+    SUCCESS and SAFE_MISS both require zero obstacle collisions over the episode. The stop target never reduces obstacle
+    margins or overrides the safety filter.
+- **Spec:** §20.13 (calculation), §21 (detailed design: outcome priority, perception, control, reward).
+

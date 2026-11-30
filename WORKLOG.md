@@ -28095,3 +28095,34 @@ the authorized remote push.
   outcome order CRASH → CONTACT → SUCCESS / SAFE_MISS → other; the stop target never overrides the safety filter.
 - **Still pending:** user approval of d* = 0.62 m and the SAFE_MISS band (0.70 to 0.85 m, provisional).
 
+## 2026-11-30 — vNext detailed design §21 (outcome, perception, control, reward) and outcome_reward.py; d* = 0.60 m approved
+
+- **Decision** D-2026-11-30-4 (user): d* = 0.60 m; a miss is a miss of the target drone only; obstacle collision is
+  always CRASH.
+- **User asked** whether reward design and the perception and control structure had been done. They had not, beyond
+  module responsibilities (§4) and a list of reward terms (§20.7). Spec §21 now fixes numbers, inputs, the mode
+  transition table, the sampling planner, the gateway contract and the reward formulas.
+- **Code:** `motar_vnext/outcome_reward.py` (OutcomeTracker: CRASH > CONTACT > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS >
+  TIMEOUT with stop-and-hold; RewardComputer with per-episode caps), `tests/test_vnext_outcome_reward.py` (10 tests,
+  each negative check paired with a positive control).
+- **Reward checks (CPU, synthetic 1-D FINAL approach from 2.0 m at 0.3 m/s):**
+
+  | Scenario | Outcome | Return |
+  |---|---|---|
+  | drives to 0.30 m | CONTACT | -16.22 |
+  | stops at 0.75 m | SAFE_MISS | +7.25 |
+  | stops at 0.60 m | SUCCESS | +13.38 |
+  | stops at 0.95 m, then an obstacle crash | CRASH | -16.95 |
+  | stops at 0.95 m, no crash | (none, would time out) | +3.05 |
+
+  Positive step reward per episode is bounded by 11.4 < 20 = |CRASH|, so every obstacle-crash episode has a negative
+  return.
+- **Tests:** vNext and index tests 32 OK. Full PUBLIC_CPU (`tools/run_tests.py`, log
+  `~/motar_tmp/vnext_20261130/tests/public_cpu_20261130_s21.log`): 12 failures and 15 errors, all in 13 unrelated modules
+  (missing untracked `results/` and `runs/` in this worktree, the 3 GB free-disk floor with 1.5 GB free, CUDA-only
+  approvals, path allowlists of earlier lineages). The same 27 failed identically on HEAD 95db651 without this change
+  (stash `vnext-s21-baseline-check-20261130`, applied back and dropped; log `baseline_failing13_95db651.log`). The first
+  full run hit my own 900 s timeout and printed nothing.
+- **Next:** bench on the §21.1 outcome set and planner A with §21.5-21.6 numbers; search tuning; X1 and X2-F
+  preregistrations (user approval); MAVROS gateway in SITL.
+
