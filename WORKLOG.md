@@ -28550,3 +28550,25 @@ the authorized remote push.
 - PNGs for the user: `~/motar_tmp/vnext_20261130/site_figures/` (fig 2 `b5cd4ed4dd44…`, fig 3 `01223eb62a36…`).
 - **Next:** merge into camonly/s2b (fast-forward) and publish with the daily-publish checks.
 
+## 2026-12-01 — Isaac port stage 2 (Warp on CPU device): body-fixed render and map integration, equivalent to the torch references
+
+- **Decisions:** D-2026-12-01-1 withdrawn (an explanation request read as approval); D-2026-12-01-2 R6 free sphere
+  0.20 m + start-up scan (approved after explanation); D-2026-12-01-3 GPU approved for B0 and the Isaac reward-ordering
+  check (each with a committed preregistration), map size M-c (0.20 m, 64x64x12).
+- **Files** (worker agent, Claude Opus 5.5; no GPU, Warp `device="cpu"`): `aerial_gym/task/navrl_task/vnext_warp_render.py`
+  (one thread per env-pixel; full-attitude camera pose without matmul; mount 0.075/0/0.025 m, pitch -1.7 deg in the
+  geometry.py convention, optional +-1.5 deg per episode; EEPROM intrinsics scaled to 78x58; mesh ids, boxes, floor,
+  optional ceiling, oriented target box; depth model in torch; `MeasuredInvalidMasks`; float64 `render_reference`),
+  `motar_vnext/warp_integrate.py` (`integrate_warp`, `WarpLocalMap`, presets M-a/M-b/M-c, `ISAAC_MAP_PRESET` = M-c),
+  `tests/test_vnext_warp_cpu.py` (24 tests, 9.6 s).
+- **Equivalence (criteria fixed before the first run):** render vs analytic float64 ray cast, 5 cases x 72,384 pixels, roll
+  and pitch up to +-35 deg: 0 hit-type and 0 range mismatches (largest 1.45e-5 m); integration vs `LocalMap.integrate`
+  (M-a/M-b/M-c, 5 and 10 m, 8 rendered frames + a voxel-boundary stress frame): byte-identical log-odds, times, counts,
+  evidence and classes after every frame; positive controls detected.
+- **CPU timing (informative):** 32 envs M-c: Warp render 40 ms (mesh), torch reference 172 ms; Warp integrate 36 ms vs
+  torch 164 ms.
+- **For stage 3 / B0:** pass the EEPROM camera and the -1.7 deg mount into the pipeline (PinholeCamera defaults differ);
+  the obs_builder crop was tuned for 0.10 m voxels (re-decide for M-c); 0.30 m dilation rounds to 0.40 m at 0.20 m voxels
+  (R6 uses exact distances); mask-library pooling rule (7.7 % vs 14.7 % invalid); GPU equivalence on `cuda:0` (FMA,
+  float32 reciprocal) with a mismatch limit fixed in the B0 preregistration. Notes `~/motar_tmp/vnext_20261130/port_stage2/NOTES.md`.
+
