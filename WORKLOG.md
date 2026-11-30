@@ -28148,3 +28148,41 @@ the authorized remote push.
 - **Pending from them:** R1-2 photo, R2-1 hover, R4-1 VIO bag, R5, R6.
 - **Open decision:** disk for a PX4 v1.17.0 SITL build.
 
+## 2026-11-30 — vNext bench and planner on the §21 contract; reward exploits closed; bench GT leaks removed; search still weak
+
+- **Approval (user):** items 1-11 of the remaining plan, commit included.
+- **Code (CPU):**
+  - `bench.py`: outcome set and priority of §21.1 via `OutcomeTracker`; reward summed per episode via `RewardComputer`;
+    detector emulator range from box size with a per-episode bias (true/estimated 0.862-1.160, log-uniform); edge
+    clipping flag (0.30 m width); scripted behaviours `hover`, `reckless`, `blind_search`; returns and per-term sums.
+  - **GT leaks removed from the bench inputs** (review r2 N-P2-8; Isaac port review): the dynamic mask and the occluder
+    exclusion now come from the track estimate (sphere 0.5 m + 2 sigma), the S0 corridor no longer reads the target label,
+    and the floor test uses the estimated height. GT stays inside the sensor render and the detector emulator.
+  - `planner_a.py`: yaw rate cap 60 deg/s; OBSERVE target 2.5 m, FINAL entry <= 2.6 m after 3 s, d* = 0.60 m,
+    v_term 0.1, v_max 0.5; FINAL aborts on lost detection (0.3 s), a clipped box, or a moving track (> 0.2 m/s);
+    SEARCH candidates are "turn to heading h, then move forward along h" (motion only inside the camera view, §21.6),
+    with commitment and a frontier fallback toward the remaining belief mass.
+  - `safety_filter.py`: level `OFF` (filter-OFF arm); final keep-out 0.52 m about the estimate (= 0.45 / 0.862).
+  - `local_map.py`: inflation rounding fix (0.20 + 0.10 m gave 4 voxels, not 3); tau_trust 5 -> 10 s (spec §21.4; 5 s is
+    shorter than one 360 deg turn at 60 deg/s).
+  - `outcome_reward.py`: step penalties cut 10-20x (first bench run: a safe timeout scored -12.3); approach pays only new
+    closest distances (no FINAL re-entry farming; bound U = 12.0 < 20 holds); first-detect gate max(0.5 m, 0.25 x range).
+  - `tools/vnext_reward_order_check.py` (scripted behaviours, JSON out, refuses to overwrite).
+  - Tests: `tests/test_vnext_outcome_reward.py` 12, `tests/test_vnext_modules.py` 13: 25 OK.
+- **Bench runs (8 envs, seed 1, R4, 60 s; development, not preregistered):**
+
+  | Planner version | Detected | Outcomes | Return mean | Note |
+  |---|---|---|---|---|
+  | §21 numbers, old search | 1/8 | 8 timeout | -12.27 (old penalties) | stays in place 92-100 % of steps |
+  | + inflation/tau fix + heading-aligned moves | 1/8 | 8 timeout | 0.05 | moves, but switches choices while turning |
+  | + commitment + frontier fallback | 1/8 | 8 timeout | 0.44 | 3 envs fly 30-38 m (away from their targets), 5 never move |
+
+  Refuted: "search fails only because reachability is blocked by stale cells" — after the fix 5 of 8 envs still never
+  move; cause not yet found.
+- **Reward ordering (16 envs, seed 7, scripted, development):** `reckless` with filter OFF: 13 crash, 3 out of bounds,
+  return -16.72 (lowest, as intended). `planner`, `hover`, `blind_search` were launched before the search fix and are
+  pre-fix baselines (logs `~/motar_tmp/vnext_20261130/bench_s21/`).
+- **Isaac port plan** (read-only planning agent): `docs/evidence/vnext_2026-11-30/07_isaac_port_plan.md`.
+- **Next:** find why 5 of 8 envs never move; re-run the ordering check on the fixed planner; X1 preregistration
+  (scripted trajectories, does not depend on search); disk decision (user).
+

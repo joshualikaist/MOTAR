@@ -37,7 +37,7 @@ class MapConfig:
     l_max: float = 3.5
     t_occ: float = 0.85                 # class thresholds on log-odds
     t_free: float = -0.4
-    tau_trust_s: float = 5.0            # spec 7-6: older evidence is STALE (to be fixed from the measured drift rate)
+    tau_trust_s: float = 10.0           # spec 21.4 (was 5 s: shorter than one 360 deg turn at 60 deg/s = 6 s)
     step_frac: float = 0.5              # ray-march step as a fraction of the voxel size
 
     @property
@@ -228,8 +228,9 @@ class LocalMap:
         STALE_FREE), dilated by inflate_m. A small sphere around the vehicle is treated as free before dilation
         (spec 7-4, Oleynikova et al. JFR 2020)."""
         c = self.window_order(self.classes(t))
-        k = int(math.ceil(inflate_m / self.cfg.voxel_m))
-        kz = k if inflate_z_m is None else int(math.ceil(inflate_z_m / self.cfg.voxel_m))
+        # 1e-6 guard: 0.20 + 0.10 = 0.30000000000000004 m must give 3 voxels, not 4 (found 2026-11-30)
+        k = int(math.ceil(inflate_m / self.cfg.voxel_m - 1e-6))
+        kz = k if inflate_z_m is None else int(math.ceil(inflate_z_m / self.cfg.voxel_m - 1e-6))
 
         def dilate(m):
             if k <= 0 and kz <= 0:

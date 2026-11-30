@@ -87,6 +87,7 @@ class RewardConfig:
     cap_info: float = 5.0
     r_first_detect: float = 2.0
     first_detect_gt_m: float = 0.5
+    first_detect_rel: float = 0.25
     r_observe: float = 0.05
     cap_observe: float = 3.0
     observe_band: tuple = (2.0, 3.5)
@@ -94,17 +95,18 @@ class RewardConfig:
     k_approach: float = 1.0
     k_overshoot: float = 5.0
     d_star_m: float = 0.60             # [user 2026-11-30, D-2026-11-30-4]
-    k_clear: float = 0.2
+    k_clear: float = 0.01               # per step; 600 steps at zero clearance -> -6 (first bench run: 0.2 gave -5 per safe episode)
     clear_ref_m: float = 0.5
-    r_blind: float = 0.05
+    r_blind: float = 0.005
     blind_half_angle_deg: float = 28.0
     blind_min_speed: float = 0.3
-    k_unknown: float = 0.1
-    k_filter: float = 0.1
-    k_smooth: float = 0.01
+    k_unknown: float = 0.01
+    k_filter: float = 0.01
+    k_smooth: float = 0.005
 
-    def positive_step_upper_bound(self, final_start_m: float = 2.0) -> float:
-        """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3)."""
+    def positive_step_upper_bound(self, final_start_m: float = 2.6) -> float:   # planner_a final_start_d_m
+        """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3). The approach
+        term pays only new closest distances, so it is bounded by k_a * (first FINAL distance - d*) <= this value."""
         return self.cap_info + self.r_first_detect + self.cap_observe + self.k_approach * (final_start_m - self.d_star_m)
 
 
@@ -120,11 +122,13 @@ class RewardComputer:
         self.info_sum = torch.zeros(num_envs, device=device)
         self.observe_sum = torch.zeros(num_envs, device=device)
         self.detect_paid = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.d_best = torch.full((num_envs,), float("inf"), device=device)   # closest FINAL distance paid so far
 
     def reset(self, env_ids):
         self.info_sum[env_ids] = 0.0
         self.observe_sum[env_ids] = 0.0
         self.detect_paid[env_ids] = False
+        self.d_best[env_ids] = float("inf")
 
     def step(self, *, outcome, mass_ruled_out, confirmed_track, track_gt_err_m, observe_mode, detected, target_dist,
              final_mode, target_dist_prev, obstacle_clear_m, speed_xy, move_angle_from_cam_rad, unknown_frac,
@@ -137,7 +141,10 @@ class RewardComputer:
         self.info_sum = self.info_sum + info
         terms["info"] = info
         # first confirmed detection, only if it is the real target (GT check against detector-gain exploitation)
-        pay = confirmed_track & ~self.detect_paid & (track_gt_err_m <= c.first_detect_gt_m)
+        # the gate scales with range: range from box size carries up to 16 % bias (spec 21.2), so a fixed 0.5 m gate
+        # would never pay a correct confirmation beyond ~3 m (Isaac port review 2026-11-30)
+        gate = torch.clamp(c.first_detect_rel * target_dist, min=c.first_detect_gt_m)
+        pay = confirmed_track & ~self.detect_paid & (track_gt_err_m <= gate)
         self.detect_paid = self.detect_paid | pay
         terms["first_detect"] = pay.float() * c.r_first_detect
         # observe band, capped; too close while observing
@@ -147,11 +154,15 @@ class RewardComputer:
         self.observe_sum = self.observe_sum + obs
         terms["observe"] = obs
         terms["observe_near"] = -c.k_observe_near * (observe_mode & (target_dist < lo)).float() * (lo - target_dist)
-        # final approach: progress down to d*, penalty below d*
-        above = target_dist > c.d_star_m
-        appr = torch.where(above, c.k_approach * (target_dist_prev - target_dist),
-                           -c.k_overshoot * (c.d_star_m - target_dist))
-        terms["approach"] = torch.where(final_mode, appr, z)
+        # final approach: pay only for a NEW closest distance down to d* (leaving FINAL and re-entering cannot farm
+        # it, so the per-episode bound holds); penalty below d*
+        start = final_mode & torch.isinf(self.d_best)
+        self.d_best = torch.where(start, torch.maximum(target_dist_prev, torch.full_like(z, c.d_star_m)), self.d_best)
+        d_clip = torch.clamp(target_dist, min=c.d_star_m)
+        gain = c.k_approach * (self.d_best - d_clip).clamp(min=0.0)
+        self.d_best = torch.where(final_mode, torch.minimum(self.d_best, d_clip), self.d_best)
+        over = -c.k_overshoot * (c.d_star_m - target_dist).clamp(min=0.0)
+        terms["approach"] = torch.where(final_mode, gain + over, z)
         # obstacle margin shaping (the policy must learn avoidance itself; the filter is auxiliary)
         terms["clear"] = -c.k_clear * ((c.clear_ref_m - obstacle_clear_m).clamp(min=0.0) / c.clear_ref_m) ** 2
         blind = (speed_xy > c.blind_min_speed) & (move_angle_from_cam_rad.abs() > c.blind_half_angle_deg * torch.pi / 180)

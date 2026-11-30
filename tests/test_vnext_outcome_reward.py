@@ -102,7 +102,7 @@ class TestReward(unittest.TestCase):
     def test_crash_episode_return_always_negative_analytic(self):
         rc = OR.RewardConfig()
         U = rc.positive_step_upper_bound()
-        self.assertAlmostEqual(U, 11.4, places=6)
+        self.assertAlmostEqual(U, 12.0, places=6)
         self.assertLess(U + rc.r_crash, 0.0)
         self.assertLess(U + rc.r_contact, 0.0)
         self.assertGreater(rc.r_success, rc.r_safe_miss)
@@ -141,6 +141,34 @@ class TestReward(unittest.TestCase):
         self.assertAlmostEqual(float(got[0]), rc.cap_info, places=5)     # capped (50 x 1.0 uncapped)
         self.assertGreater(float(got[0]), 0.0)
         self.assertEqual(fd.tolist(), [rc.r_first_detect, 0.0])           # paid once, not for a false track
+
+    def test_final_cycling_cannot_farm_approach(self):
+        rc = OR.RewardConfig()
+        rw = OR.RewardComputer(1, rc)
+        total = 0.0
+        d_prev = 2.6
+        # approach 2.6 -> 1.6, leave FINAL, back off to 2.6, re-enter and approach 2.6 -> 1.6 again, five cycles
+        for cyc in range(5):
+            for final, path in ((True, [2.6 - 0.1 * k for k in range(1, 11)]), (False, [1.6 + 0.1 * k for k in range(1, 11)])):
+                for d in path:
+                    _, t = rw.step(outcome=torch.full((1,), OR.NONE), mass_ruled_out=F(0), confirmed_track=B(True),
+                                   track_gt_err_m=F(0.1), observe_mode=B(not final), detected=B(True), target_dist=F(d),
+                                   final_mode=B(final), target_dist_prev=F(d_prev), obstacle_clear_m=F(1.0),
+                                   speed_xy=F(0.0), move_angle_from_cam_rad=F(0.0), unknown_frac=F(0.0),
+                                   u_policy=torch.zeros(1, 4), u_filtered=torch.zeros(1, 4), du=torch.zeros(1, 4))
+                    total += float(t["approach"][0])
+                    d_prev = d
+        self.assertAlmostEqual(total, rc.k_approach * 1.0, places=4)       # paid once for 2.6 -> 1.6
+        self.assertGreater(total, 0.0)                                       # positive control: it does pay
+
+    def test_first_detect_gate_scales_with_range(self):
+        rw = OR.RewardComputer(2)
+        _, t = rw.step(outcome=torch.full((2,), OR.NONE), mass_ruled_out=F(0, 0), confirmed_track=B(True, True),
+                       track_gt_err_m=F(1.0, 1.0), observe_mode=B(False, False), detected=B(True, True),
+                       target_dist=F(6.0, 2.0), final_mode=B(False, False), target_dist_prev=F(6.0, 2.0),
+                       obstacle_clear_m=F(1.0, 1.0), speed_xy=F(0, 0), move_angle_from_cam_rad=F(0, 0),
+                       unknown_frac=F(0, 0), u_policy=torch.zeros(2, 4), u_filtered=torch.zeros(2, 4), du=torch.zeros(2, 4))
+        self.assertEqual(t["first_detect"].tolist(), [2.0, 0.0])     # 1.0 m error: OK at 6 m (gate 1.5), not at 2 m
 
     def test_blind_motion_penalised_aligned_not(self):
         rw = OR.RewardComputer(2)

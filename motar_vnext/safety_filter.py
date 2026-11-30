@@ -29,7 +29,7 @@ import pathlib
 
 import torch
 
-LEVELS = ("S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE")
+LEVELS = ("OFF", "S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE")
 REASON_NONE, REASON_SCALED, REASON_REDIRECTED, REASON_BRAKE, REASON_NO_FEASIBLE = 0, 1, 2, 3, 4
 
 _SG = None
@@ -74,7 +74,7 @@ class FilterConfig:
     horizon_s: float = 2.5
     free_sphere_r_m: float = 0.60          # >= vehicle_r + margin + the inflation, else the narrow FOV blocks every start
     d_min_target_m: float = 2.0
-    final_keepout_m: float = 0.45      # contact < 0.40 m (camera-only line) + 0.05 m
+    final_keepout_m: float = 0.52      # (0.40 contact + 0.05) / 0.862: the target estimate can be 16 % too far (spec 21.2)
     min_range_m: float = 0.315         # OAK-D MinZ (R3)
     invalid_check_range_m: float = 3.0
 
@@ -174,7 +174,11 @@ def apply(cfg: FilterConfig, x: FilterInputs):
     v_des_xy = x.v_des[:, :2]
     lvl = cfg.level
     info = {}
-    if lvl in ("S0", "S0b"):
+    if lvl == "OFF":                     # filter-OFF arm (user rule 2026-11-25): command passes unchanged
+        out_xy = v_des_xy.clone()
+        reason = torch.full((N,), REASON_NONE, dtype=torch.long, device=dev)
+        feas_share = torch.ones(N, device=dev)
+    elif lvl in ("S0", "S0b"):
         SG = _speed_governor_module()
         gcfg = SG.SpeedGovernorConfig(mode="riskcap" if lvl == "S0" else "stopcap",
                                       fixed_cap_mps=cfg.fixed_cap_mps, free_speed_cap_mps=cfg.free_speed_cap_mps,
