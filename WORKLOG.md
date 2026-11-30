@@ -28656,3 +28656,25 @@ the authorized remote push.
 - **Next:** pre-C1 fixes (filter penalty F-only, E1 drift, vz 0.5, VRAM guard, kind binding, env stripping) -> commit ->
   ordering and C1 preregistrations -> review -> ordering check (GPU, approved) -> C1 approval request.
 
+## 2026-12-01 — B0 results review r1: PASS_WITH_LIMITS (label B0_PASS_O_REVIEW on the Warp path stands)
+
+- **Review** (Claude Opus 5.5, read-only; copy `docs/evidence/vnext_2026-11-30/REVIEW_b0_results_r1.md`; records
+  `docs/evidence/vnext_2026-11-30/b0_run1/`): run as preregistered (36 pins, settings, seeds, crash counts 0, no C1, no
+  checkpoint used); one procedural deviation: load was traced every 30 s instead of read before each GPU process, and
+  three readings above 3.0 fall in GPU windows (torch main smoke and three T-GT3 runs) -> their step times
+  LIMITED_VALIDITY; the Warp main window was clean (1.31-1.70) and the path choice cannot flip (torch 2.05x slower).
+- **Labels:** M PASS; E E_PASS (controls fired); V met (6,857 / 6,790 MiB, gaps <= 0.255 s, no OOM); O stats present for
+  all 15 runs, `track_corr_xy` constant -> B0_PASS_O_REVIEW correct; T-GT3 all 10 comparisons PASS, every compared
+  observation in SCAN (scope: start-up scan only).
+- **track_corr_xy:** zero by construction (CVTrack isotropic P0/Q/R keeps the x-y term 0; x/y std duplicates) -> design
+  gap: the emulator's range error is along the ray but the actor cannot see it. Parent decision: ray-aligned measurement
+  covariance before C1 (pre-C1 fixes).
+- **EXITED_1:** all 13 T-GT3 runs ended with `UnboundLocalError: checkpoint_name` (`early_stop_a2c_agent.py:1678`) because
+  no episode finished in 64 steps; after the compared window, digests complete -> T-GT3 not invalidated; prereg §8
+  expected 15 checkpoints, 2 written. Shared training code is not changed; C1's 3,000 epochs do not hit it.
+- **C1 planning:** projection 3.5-3.7 h on an idle host (TensorBoard wall 4.169 s/epoch), 4.2-4.7 h with disjoint-core
+  load -> other CPU work paused during C1. VRAM: plan from the 7,244 MiB first-update spike (200 MiB to the V line) ->
+  display <= 350 MiB at launch, in-run guard, minibatch-1,024 fallback committed. 3 out-of-bounds of 128 finished
+  episodes (random policy; no arena-bound term in F) -> record OOB by bound in C1. PyTorch memory ~2x the inferred
+  estimate (1.97 GB reserved).
+

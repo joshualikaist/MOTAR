@@ -1,0 +1,43 @@
+{
+ "driver_sha256": "efd5d4c3317a1042f0046728d36bc95a0133af0b619d69c31eb5cba8f66d28e2",
+ "head": "1cf065d1d3bc021428d55cf19fe4755400de5bda",
+ "preflight": {
+  "crash_count": 0,
+  "display_baseline_mib": 324.0,
+  "display_samples": [
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324,
+   324
+  ],
+  "foreign_apps": [],
+  "gpus": [
+   "NVIDIA GeForce RTX 3070, 8192 MiB"
+  ],
+  "load1": 2.66,
+  "problems": []
+ },
+ "prereg": "docs/plans/prereg_vnext_b0_v1_2026-12-01.md",
+ "prereg_sha256": "7847cfd713c29bbb6ab2d49a28f4b399ea97a1ab728185ecf91376d97527e24f",
+ "seeds": [
+  69601,
+  69602
+ ],
+ "started": 1796061663.4555163
+}

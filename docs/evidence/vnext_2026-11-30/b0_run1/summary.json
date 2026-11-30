@@ -1,0 +1,539 @@
+{
+ "aborted": null,
+ "b0e": {
+  "pass": true,
+  "verdict": "E_PASS"
+ },
+ "b0m": {
+  "chosen": "centre",
+  "expected": "centre",
+  "frames": 1849,
+  "library_sha256": "55c781136c3ce26635cab61d11c2e5fe4cbdcd28a7433cb6c315f858c603a351",
+  "native_share": 0.1447889357805252,
+  "ratio": 4,
+  "rows_cols": [
+   232,
+   312
+  ],
+  "shares_78x58": {
+   "all": 0.07744430750608444,
+   "any": 0.2322440892457962,
+   "centre": 0.14522558450698853
+  },
+  "verdict": "PASS"
+ },
+ "chosen_path": "warp",
+ "crash_count_after": 0,
+ "crash_count_before": 0,
+ "gpu_seconds": 565.9,
+ "host_fault": null,
+ "label": "B0_PASS_O_REVIEW",
+ "obs": {
+  "allowed_constant": [
+   "mode_onehot[3]",
+   "mode_onehot[5]",
+   "mode_onehot[6]",
+   "stop_hold_latched"
+  ],
+  "map_all_constant": false,
+  "map_constant_cells": 0,
+  "unexplained": [
+   "track_corr_xy"
+  ]
+ },
+ "paths": {
+  "torch": {
+   "checkpoints_written": [
+    {
+     "bytes": 14016850,
+     "path": "/home/fair/motar_tmp/vnext_20261130/b0_clone/clone_1cf065d/aerial_gym/rl_training/rl_games/runs/ppo_261201_0301_navrl_b0-main-torch-s69601/nn/last_vnext_c_ep_20_rew_-2.3160245.pth",
+     "sha256": "2b4545303d77e78658ccdad9845f95b8958d68c3b3315a4c389791b92fc43e39"
+    }
+   ],
+   "completed": true,
+   "eligible": true,
+   "modes_seen": [
+    0,
+    1,
+    2,
+    4,
+    7
+   ],
+   "nonfinite": false,
+   "poll_samples": 735,
+   "projection": {
+    "c1_projected_h": 7.531,
+    "c1_within_launch_rule": false,
+    "epochs_used": 15,
+    "median_step_s": 8.1559
+   },
+   "stats": {
+    "actor": {
+     "constant_dims": 7,
+     "constant_vector_fields": [
+      "track_corr_xy",
+      "mode_onehot[3]",
+      "mode_onehot[5]",
+      "mode_onehot[6]",
+      "stop_hold_latched"
+     ],
+     "map_constant_cells": 2,
+     "samples": 81920
+    },
+    "critic": {
+     "constant_dims": 12,
+     "constant_vector_fields": [
+      "track_corr_xy",
+      "mode_onehot[3]",
+      "mode_onehot[5]",
+      "mode_onehot[6]",
+      "stop_hold_latched"
+     ],
+     "map_constant_cells": null,
+     "samples": 81920
+    }
+   },
+   "verdict": "COMPLETED",
+   "vnext_last": {
+    "interv": 0.0251,
+    "latched": 0.0,
+    "ms_per_obs": {
+     "critic": 1.84,
+     "depth_model": 0.4,
+     "emulator": 1.02,
+     "pipeline": 63.28,
+     "render": 95.49
+    },
+    "outcomes": {
+     "contact": 0,
+     "crash": 0,
+     "final_reached": 0,
+     "out_of_bounds": 3,
+     "safe_miss": 0,
+     "success": 0,
+     "timeout": 125
+    },
+    "placement": {
+     "fallback": 0,
+     "observe_band": 0,
+     "occluded": 255,
+     "other": 1,
+     "outfov": 0,
+     "test_final": 0
+    },
+    "raw": "[vnext] steps=640 t=63.9 outcomes crash=0(0.000) contact=0(0.000) out_of_bounds=3(0.023) success=0(0.000) safe_miss=0(0.000) timeout=125(0.977) final_reached=0(0.000) | per-env-step interv=0.0251 scan=0.1290 latched=0.0000 | placement occluded=255 outfov=0 other=1 observe_band=0 test_final=0 fallback=0 | terms/env-step approach=0.0000 blind=-0.0004 clear=-0.0002 filter=-0.0023 first_detect=0.0002 info=0.0023 observe=0.0000 observe_near=0.0000 smooth=-0.0034 terminal=-0.0002 unknown=-0.0000 | vram_max_alloc_mb=1674 vram_max_reserved_mb=1934 | ms/obs critic=1.84 depth_model=0.40 emulator=1.02 pipeline=63.28 render=95.49",
+    "scan": 0.129,
+    "steps": 640,
+    "t": 63.9,
+    "vram_max_alloc_mb": 1674.0,
+    "vram_max_reserved_mb": 1934.0
+   },
+   "vram_ok": true,
+   "vram_peak_mib": 6857
+  },
+  "warp": {
+   "checkpoints_written": [
+    {
+     "bytes": 14016850,
+     "path": "/home/fair/motar_tmp/vnext_20261130/b0_clone/clone_1cf065d/aerial_gym/rl_training/rl_games/runs/ppo_261201_0304_navrl_b0-main-warp-s69601/nn/last_vnext_c_ep_20_rew_-2.2870295.pth",
+     "sha256": "34bef5777c35962904514ee7a0bacf21b75a4e68f03f4d0ca91f43280ab3b688"
+    }
+   ],
+   "completed": true,
+   "eligible": true,
+   "modes_seen": [
+    0,
+    1,
+    2,
+    4,
+    7
+   ],
+   "nonfinite": false,
+   "poll_samples": 402,
+   "projection": {
+    "c1_projected_h": 3.667,
+    "c1_within_launch_rule": true,
+    "epochs_used": 15,
+    "median_step_s": 3.9714
+   },
+   "stats": {
+    "actor": {
+     "constant_dims": 5,
+     "constant_vector_fields": [
+      "track_corr_xy",
+      "mode_onehot[3]",
+      "mode_onehot[5]",
+      "mode_onehot[6]",
+      "stop_hold_latched"
+     ],
+     "map_constant_cells": 0,
+     "samples": 81920
+    },
+    "critic": {
+     "constant_dims": 12,
+     "constant_vector_fields": [
+      "track_corr_xy",
+      "mode_onehot[3]",
+      "mode_onehot[5]",
+      "mode_onehot[6]",
+      "stop_hold_latched"
+     ],
+     "map_constant_cells": null,
+     "samples": 81920
+    }
+   },
+   "verdict": "COMPLETED",
+   "vnext_last": {
+    "interv": 0.0257,
+    "latched": 0.0,
+    "ms_per_obs": {
+     "critic": 1.85,
+     "depth_model": 0.39,
+     "emulator": 1.01,
+     "pipeline": 26.31,
+     "render": 2.7
+    },
+    "outcomes": {
+     "contact": 0,
+     "crash": 0,
+     "final_reached": 0,
+     "out_of_bounds": 3,
+     "safe_miss": 0,
+     "success": 0,
+     "timeout": 125
+    },
+    "placement": {
+     "fallback": 0,
+     "observe_band": 0,
+     "occluded": 255,
+     "other": 1,
+     "outfov": 0,
+     "test_final": 0
+    },
+    "raw": "[vnext] steps=640 t=63.9 outcomes crash=0(0.000) contact=0(0.000) out_of_bounds=3(0.023) success=0(0.000) safe_miss=0(0.000) timeout=125(0.977) final_reached=0(0.000) | per-env-step interv=0.0257 scan=0.1290 latched=0.0000 | placement occluded=255 outfov=0 other=1 observe_band=0 test_final=0 fallback=0 | terms/env-step approach=0.0000 blind=-0.0004 clear=-0.0002 filter=-0.0022 first_detect=0.0002 info=0.0023 observe=0.0000 observe_near=0.0000 smooth=-0.0034 terminal=-0.0002 unknown=-0.0000 | vram_max_alloc_mb=1685 vram_max_reserved_mb=1968 | ms/obs critic=1.85 depth_model=0.39 emulator=1.01 pipeline=26.31 render=2.70",
+    "scan": 0.129,
+    "steps": 640,
+    "t": 63.9,
+    "vram_max_alloc_mb": 1685.0,
+    "vram_max_reserved_mb": 1968.0
+   },
+   "vram_ok": true,
+   "vram_peak_mib": 6790
+  }
+ },
+ "reasons": [
+  "constant fields to explain: ['track_corr_xy']; map_all_constant=False"
+ ],
+ "seeds": [
+  69601,
+  69602
+ ],
+ "status": "CONDITIONAL (independent results review pending)",
+ "tgt3": {
+  "det/69601": {
+   "baseline_sensed_envs": 117,
+   "env_observations_compared": 503,
+   "envs": 128,
+   "envs_differing": 117,
+   "first_differences": [
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     2
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     8,
+     2
+    ],
+    [
+     9,
+     1
+    ]
+   ],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "det",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "differ/69601": {
+   "baseline_sensed_envs": 21,
+   "env_observations_compared": 414,
+   "envs": 128,
+   "envs_differing": 128,
+   "first_differences": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     1
+    ],
+    [
+     6,
+     1
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     9,
+     13
+    ]
+   ],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "differ",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "gt/69601": {
+   "baseline_sensed_envs": 21,
+   "env_observations_compared": 4224,
+   "envs": 128,
+   "envs_differing": 0,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "gt",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "gt/69602": {
+   "baseline_sensed_envs": 16,
+   "env_observations_compared": 4224,
+   "envs": 128,
+   "envs_differing": 0,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "gt",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "gtobs/69601": {
+   "baseline_sensed_envs": 117,
+   "env_observations_compared": 4224,
+   "envs": 128,
+   "envs_differing": 0,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "gt",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "move/69601": {
+   "baseline_sensed_envs": 21,
+   "env_observations_compared": 2408,
+   "envs": 128,
+   "envs_differing": 0,
+   "envs_with_min_compared": 77,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "move",
+   "move_stops": 78,
+   "verdict": "PASS"
+  },
+  "move/69602": {
+   "baseline_sensed_envs": 16,
+   "env_observations_compared": 2301,
+   "envs": 128,
+   "envs_differing": 0,
+   "envs_with_min_compared": 69,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "move",
+   "move_stops": 79,
+   "verdict": "PASS"
+  },
+  "twin/69601": {
+   "baseline_sensed_envs": 21,
+   "env_observations_compared": 4224,
+   "envs": 128,
+   "envs_differing": 0,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "twin",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "twin/69602": {
+   "baseline_sensed_envs": 16,
+   "env_observations_compared": 4224,
+   "envs": 128,
+   "envs_differing": 0,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "twin",
+   "move_stops": 0,
+   "verdict": "PASS"
+  },
+  "twinobs/69601": {
+   "baseline_sensed_envs": 117,
+   "env_observations_compared": 4224,
+   "envs": 128,
+   "envs_differing": 0,
+   "first_differences": [],
+   "k_range": [
+    1,
+    33
+   ],
+   "mode": "twin",
+   "move_stops": 0,
+   "verdict": "PASS"
+  }
+ },
+ "tgt3_runs": {
+  "b0-tgt3-A-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6790
+  },
+  "b0-tgt3-A-s69602": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6826
+  },
+  "b0-tgt3-A2-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6780
+  },
+  "b0-tgt3-A2-s69602": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6790
+  },
+  "b0-tgt3-Aobs-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6818
+  },
+  "b0-tgt3-Aobs2-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6790
+  },
+  "b0-tgt3-det-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6792
+  },
+  "b0-tgt3-gt-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6780
+  },
+  "b0-tgt3-gt-s69602": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 7244
+  },
+  "b0-tgt3-gtobs-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6780
+  },
+  "b0-tgt3-move-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6826
+  },
+  "b0-tgt3-move-s69602": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6790
+  },
+  "b0-tgt3-movefar5-s69601": {
+   "checkpoints_written": [],
+   "nonfinite": false,
+   "verdict": "EXITED_1",
+   "vram_peak_mib": 6780
+  }
+ },
+ "vram_limit_mib": 7444
+}
