@@ -5,6 +5,12 @@ deployable signals: the depth image decides whether a cell was actually in view 
 lowers the cell's probability by (1 - p_detect) (negative information); a detection collapses the belief onto the
 track. Invalid depth gives no evidence (the cell is not counted as seen). Motion is a diffusion with a speed bound.
 No ground truth is read (the observation contract); GT is used only by the bench for metrics.
+
+Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_plan.md): `seen_cells` works on a
+detection-range window of cells instead of the whole arena, `OccluderMap2D.los_blocked` is batched with a bounded
+transient, `CVTrack.correct` has no host synchronisation, and camera projections are element-wise (no einsum: rl_games
+enables TF32, under which a GPU matmul/einsum loses precision). Equivalence with the previous implementation is tested in
+tests/test_vnext_pipeline.py.
 """
 from __future__ import annotations
 
@@ -58,28 +64,60 @@ class PresenceBelief:
     def prob(self):
         return self.logp.exp()
 
-    def seen_cells(self, cam, origin_O, R_O_C, depth_z, depth_valid, los_clear_if_invalid=None):
+    def window_cells(self, origin_xy: torch.Tensor, radius_m: float):
+        """Flat indices [N, Wn] of the square cell window around origin_xy [N, 2] that holds every cell whose centre is
+        within radius_m in xy, and its in-grid mask [N, Wn]. Out-of-grid entries point at index n*n (a dummy slot)."""
+        n, c, h = self.n, self.cfg.cell_m, self.cfg.half_extent_m
+        R = int(math.ceil(radius_m / c)) + 1
+        d = torch.arange(-R, R + 1, device=origin_xy.device)
+        ci = torch.floor((origin_xy[:, 0] + h) / c).long()
+        cj = torch.floor((origin_xy[:, 1] + h) / c).long()
+        ii = ci[:, None, None] + d[None, :, None]
+        jj = cj[:, None, None] + d[None, None, :]
+        ingrid = ((ii >= 0) & (ii < n) & (jj >= 0) & (jj < n)).reshape(origin_xy.shape[0], -1)
+        flat = (ii * n + jj).reshape(origin_xy.shape[0], -1)
+        flat = torch.where(ingrid, flat, torch.full_like(flat, n * n))
+        return flat, ingrid
+
+    def seen_cells(self, cam, origin_O, R_O_C, depth_z, depth_valid, los_clear_if_invalid=None, occluder=None):
         """[N, Cn] cells that were in view, in detection range and not occluded according to the MEASURED depth.
-        Where the depth pixel is invalid (stereo failure or no return), the cell counts as unoccluded only if
-        los_clear_if_invalid [N, Cn] (no measured surface on the line of sight in the occluder map) says so; the RGB
-        detector's miss is then still negative information."""
-        rel = self.centres[None] - origin_O[:, None, :]                            # [N, Cn, 3]
-        pc = torch.einsum("nji,ncj->nci", R_O_C, rel)                              # camera frame (R^T rel)
-        z = pc[..., 2]
-        u = cam.fx * pc[..., 0] / z.clamp(min=1e-6) + cam.cx
-        v = cam.fy * pc[..., 1] / z.clamp(min=1e-6) + cam.cy
+        Where the depth pixel is invalid (stereo failure or no return), the cell counts as unoccluded only if there is
+        no measured surface on the line of sight in the occluder map: either given as los_clear_if_invalid [N, Cn] or
+        computed here for the window cells only from `occluder` (an OccluderMap2D); the RGB detector's miss is then
+        still negative information.
+
+        Only the cells of a detection-range window around the camera are evaluated (every other cell is beyond
+        det_range_m, so not seen); memory is O(N * window) instead of O(N * arena). The camera projection is
+        element-wise (R^T rel without einsum)."""
+        N = depth_z.shape[0]
+        dev = depth_z.device
+        flat, ingrid = self.window_cells(origin_O[:, :2], self.cfg.det_range_m)            # [N, Wn]
+        cpad = torch.cat([self.centres, torch.zeros(1, 3, device=self.centres.device)], 0)  # dummy slot n*n
+        cen = cpad[flat]                                                                    # [N, Wn, 3]
+        rel = cen - origin_O[:, None, :]
+        rx, ry, rz = rel.unbind(-1)
+        pc = [R_O_C[:, 0, i, None] * rx + R_O_C[:, 1, i, None] * ry + R_O_C[:, 2, i, None] * rz for i in range(3)]
+        z = pc[2]
+        u = cam.fx * pc[0] / z.clamp(min=1e-6) + cam.cx
+        v = cam.fy * pc[1] / z.clamp(min=1e-6) + cam.cy
         inimg = (z > 0.1) & (u >= 0) & (u <= cam.width - 1) & (v >= 0) & (v <= cam.height - 1)
         dist = rel.norm(dim=-1)
         inrange = dist <= self.cfg.det_range_m
         ui, vi = u.round().long().clamp(0, cam.width - 1), v.round().long().clamp(0, cam.height - 1)
-        N = depth_z.shape[0]
-        env = torch.arange(N, device=depth_z.device)[:, None].expand_as(ui)
+        env = torch.arange(N, device=dev)[:, None].expand_as(ui)
         dz = depth_z[env, vi, ui]
         dv = depth_valid[env, vi, ui]
         unocc = dv & (dz >= z - self.cfg.occlusion_tol_m)
         if los_clear_if_invalid is not None:
-            unocc = unocc | (~dv & los_clear_if_invalid)
-        return inimg & inrange & unocc
+            lc = torch.cat([los_clear_if_invalid, torch.zeros(N, 1, dtype=torch.bool, device=dev)], 1)
+            unocc = unocc | (~dv & torch.gather(lc, 1, flat))
+        elif occluder is not None:
+            clear = ~occluder.los_blocked(origin_O[:, None, :2], cen[..., :2])[:, 0]
+            unocc = unocc | (~dv & clear)
+        seen_w = inimg & inrange & unocc & ingrid
+        out = torch.zeros(N, self.n * self.n + 1, dtype=torch.bool, device=dev)
+        out.scatter_(1, flat, seen_w)                       # in-grid indices are unique; out-of-grid go to the dummy
+        return out[:, :-1]
 
     def update(self, seen, detected, dt: float):
         """Negative information on seen cells without a detection; diffusion for a moving drone."""
@@ -102,6 +140,36 @@ class PresenceBelief:
         lp = torch.where(self.region, lp, torch.full_like(lp, -1e9))
         self.logp = torch.where(env_mask[:, None], lp, self.logp)
         self._normalise()
+
+    def reseed(self, env_mask, p_xy, sigma_m):
+        """Belief of the masked envs := Gaussian around p_xy [N, 2] with per-env sigma_m [N] (or a float), restricted to
+        the region and normalised. Other envs are left bit-identical (no renormalisation), and there is no host sync
+        (spec 21.5 RE_SEARCH: sigma = 1 m + 0.5 m/s x elapsed)."""
+        sig = torch.as_tensor(sigma_m, dtype=self.logp.dtype, device=self.logp.device)
+        sig = sig.expand(self.N) if sig.dim() == 0 else sig
+        d2 = ((self.centres[None, :, :2] - p_xy[:, None, :]) ** 2).sum(-1)
+        lp = -0.5 * d2 / sig.clamp(min=1e-6)[:, None] ** 2
+        lp = torch.where(self.region, lp, torch.full_like(lp, -1e9))
+        lp = lp - torch.logsumexp(lp, dim=-1, keepdim=True)
+        self.logp = torch.where(env_mask[:, None], lp, self.logp)
+
+    def pooled(self, pool_m: float = 1.0):
+        """(prob [N, m*m], centres_xy [m*m, 2], last_seen [N, m*m] or None) on a grid of pool_m cells (sum of the
+        probability, any-seen). Identity (the same tensors) when cell_m >= pool_m, so the 1 m default changes nothing."""
+        k = int(round(pool_m / self.cfg.cell_m))
+        seen = getattr(self, "last_seen", None)
+        if k <= 1:
+            return self.prob(), self.centres[:, :2], seen
+        if self.n % k:
+            raise ValueError("belief grid %d is not divisible by the pool factor %d" % (self.n, k))
+        m = self.n // k
+        p = F.avg_pool2d(self.prob().view(self.N, 1, self.n, self.n), k, stride=k).view(self.N, -1) * (k * k)
+        c = (torch.arange(m, device=self.centres.device).float() + 0.5) * (k * self.cfg.cell_m) - self.cfg.half_extent_m
+        gx, gy = torch.meshgrid(c, c, indexing="ij")
+        cxy = torch.stack([gx, gy], -1).reshape(-1, 2)
+        if seen is not None:
+            seen = F.max_pool2d(seen.float().view(self.N, 1, self.n, self.n), k, stride=k).view(self.N, -1) > 0.5
+        return p, cxy, seen
 
 
 class CVTrack:
@@ -135,26 +203,32 @@ class CVTrack:
         self.P = self.F @ self.P @ self.F.T + self.Q
 
     def correct(self, t: float, z, meas_sigma, detected):
-        """z [N, 3] measured position; meas_sigma [N] isotropic std; detected [N]."""
+        """z [N, 3] measured position; meas_sigma [N] isotropic std; detected [N].
+
+        No host synchronisation: the initialisation and the Kalman update are computed for every env and selected with
+        torch.where (the per-matrix arithmetic is the same as the previous masked-subset version; equivalence test in
+        tests/test_vnext_pipeline.py). Envs without a detection may carry any finite z / sigma > 0; they are unchanged.
+        Matmuls here are 3x3/6x6: run with TF32 off on the GPU (pipeline.tf32_disabled)."""
+        dev = self.x.device
+        z = torch.where(detected[:, None], z, torch.zeros_like(z))
+        sig = torch.where(detected, meas_sigma, torch.ones_like(meas_sigma))
         new = detected & ~self.active
-        self.x[new, :3] = z[new]
-        self.x[new, 3:] = 0
-        P0 = torch.eye(6, device=self.x.device).repeat(int(new.sum()), 1, 1)
-        P0[:, :3, :3] *= (meas_sigma[new] ** 2)[:, None, None]
-        P0[:, 3:, 3:] *= 1.0
-        self.P[new] = P0
+        x_new = torch.cat([z, torch.zeros_like(z)], -1)
+        P0 = torch.eye(6, device=dev).repeat(self.N, 1, 1)
+        P0[:, :3, :3] *= (sig ** 2)[:, None, None]
+        H = torch.zeros(3, 6, device=dev)
+        H[:, :3] = torch.eye(3)
+        P = self.P
+        R = torch.eye(3, device=dev)[None] * (sig ** 2)[:, None, None]
+        S = H @ P @ H.T + R
+        K = P @ H.T @ torch.linalg.inv(S)
+        innov = z - self.x[:, :3]
+        x_upd = self.x + (K @ innov[..., None])[..., 0]
+        I = torch.eye(6, device=dev)
+        P_upd = (I - K @ H) @ P
         upd = detected & self.active
-        if bool(upd.any()):
-            H = torch.zeros(3, 6, device=self.x.device)
-            H[:, :3] = torch.eye(3)
-            P = self.P[upd]
-            R = torch.eye(3, device=self.x.device)[None] * (meas_sigma[upd] ** 2)[:, None, None]
-            S = H @ P @ H.T + R
-            K = P @ H.T @ torch.linalg.inv(S)
-            innov = z[upd] - self.x[upd, :3]
-            self.x[upd] = self.x[upd] + (K @ innov[..., None])[..., 0]
-            I = torch.eye(6, device=self.x.device)
-            self.P[upd] = (I - K @ H) @ P
+        self.x = torch.where(new[:, None], x_new, torch.where(upd[:, None], x_upd, self.x))
+        self.P = torch.where(new[:, None, None], P0, torch.where(upd[:, None, None], P_upd, self.P))
         self.active = self.active | detected
         self.hits = torch.where(detected, self.hits + 1, self.hits)
         self.t_last = torch.where(detected, torch.full_like(self.t_last, float(t)), self.t_last)
@@ -199,20 +273,36 @@ class OccluderMap2D:
         occ = self.occ.view(-1)
         occ[flat] = True
 
-    def los_blocked(self, from_xy, to_xy, samples: int = 16, skip_end_m: float = 0.4):
-        """from_xy [N, Pc, 2], to_xy [Cn, 2] -> [N, Pc, Cn] True if a measured surface lies on the segment (the last
-        skip_end_m before the cell is ignored so the target's own surface does not block it)."""
+    def los_blocked(self, from_xy, to_xy, samples: int = 16, skip_end_m: float = 0.4, max_elems: int = 1 << 21):
+        """from_xy [N, Pc, 2], to_xy [Cn, 2] (shared) or [N, Cn, 2] (per env) -> [N, Pc, Cn] True if a measured surface
+        lies on the segment (the last skip_end_m before the cell is ignored so the target's own surface does not block
+        it).
+
+        Batched over viewpoints and cells; the transient is bounded by chunking so that one chunk holds at most
+        max_elems segment samples (~40 bytes each, ~80 MB at the default). The chunk count depends on shapes only (no
+        host sync). Same sample points and arithmetic as the previous per-viewpoint loop, so the result is identical
+        (tests/test_vnext_pipeline.py). A 2-D DDA (exact cell traversal) is the Warp-kernel option for stage 2."""
         N, Pc, _ = from_xy.shape
-        Cn = to_xy.shape[0]
-        fr = (torch.arange(samples, device=from_xy.device).float() + 0.5) / samples
-        out = torch.zeros(N, Pc, Cn, dtype=torch.bool, device=from_xy.device)
-        for k in range(Pc):
-            a = from_xy[:, k, None, None, :]                                           # [N, 1, 1, 2]
-            seg = a + (to_xy[None, :, None, :] - a) * fr[None, None, :, None]            # [N, Cn, S, 2]
-            L = (to_xy[None, :, :] - from_xy[:, k, None, :]).norm(dim=-1)               # [N, Cn]
-            keep = fr[None, None, :] * L[..., None] < (L[..., None] - skip_end_m)
-            idx, inside = self._idx(seg)
-            env = torch.arange(N, device=seg.device)[:, None, None].expand_as(idx)
-            hit = self.occ.view(-1)[(env * self.n * self.n + idx).reshape(-1)].reshape(idx.shape)
-            out[:, k] = (hit & inside & keep).any(-1)
+        per_env = to_xy.dim() == 3
+        Cn = to_xy.shape[-2]
+        S = int(samples)
+        dev = from_xy.device
+        fr = (torch.arange(S, device=dev).float() + 0.5) / S
+        out = torch.empty(N, Pc, Cn, dtype=torch.bool, device=dev)
+        cn_chunk = max(1, min(Cn, max_elems // max(1, N * S)))
+        pc_chunk = max(1, min(Pc, max_elems // max(1, N * S * cn_chunk)))
+        occ = self.occ.view(-1)
+        base = (torch.arange(N, device=dev) * (self.n * self.n))[:, None, None, None]
+        for p0 in range(0, Pc, pc_chunk):
+            p1 = min(Pc, p0 + pc_chunk)
+            a = from_xy[:, p0:p1, None, None, :]                                       # [N, p, 1, 1, 2]
+            for c0 in range(0, Cn, cn_chunk):
+                c1 = min(Cn, c0 + cn_chunk)
+                b = to_xy[:, None, c0:c1, None, :] if per_env else to_xy[None, None, c0:c1, None, :]
+                seg = a + (b - a) * fr[None, None, None, :, None]                      # [N, p, c, S, 2]
+                L = (b[..., 0, :] - a[..., 0, :]).norm(dim=-1)                        # [N, p, c]
+                keep = fr * L[..., None] < (L[..., None] - skip_end_m)
+                idx, inside = self._idx(seg)
+                hit = occ[(base + idx).reshape(-1)].reshape(idx.shape)
+                out[:, p0:p1, c0:c1] = (hit & inside & keep).any(-1)
         return out

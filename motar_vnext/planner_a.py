@@ -1,13 +1,27 @@
 """Planner A: the non-learned baseline for D (mission modes) and E (local motion) of structure R (spec 3-4, 9).
 
-Modes: SEARCH -> CONFIRM -> OBSERVE -> FINAL -> (bench ends the episode). A lost track sends OBSERVE back to SEARCH
-with the belief collapsed around the last track (RE-SEARCH); FINAL falls back to OBSERVE.
-SEARCH picks a viewpoint (position candidate x heading) by expected revealed belief mass per unit time, a geometric
-observation prediction (spec 8 function 3): the cells in the candidate FOV and detection range, without occlusion
-reasoning beyond the map (v0). Position candidates must be reachable along known-FREE space (map query).
-OBSERVE keeps the drone at the standoff d_obs, centred in view. FINAL closes with the latency-compensated distance law
-of spec H8: v_close = min(v_max, sqrt(v_term^2 + 2 a_f (d_eff - d*))), d_eff = d - v_close_prev * t_l, on the
-nominal range estimate (spec 21.6; the conservative lower bound is for the filter keep-out only).
+Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_plan.md) splits it in two:
+
+- `ModeMachine` (D, spec 21.5 table): SEARCH -> CONFIRM (one detection with confidence >= 0.5) -> OBSERVE (3 of the last
+  5 frames detected) or back to SEARCH (not confirmed within 0.5 s); OBSERVE -> RE_SEARCH after 1.0 s without detection
+  (belief re-seeded as a Gaussian about the last track estimate, sigma = 1 m + 0.5 m/s x time since the last detection);
+  RE_SEARCH -> CONFIRM on a detection, -> SEARCH after 5 s (belief re-seeded again with the same sigma law);
+  OBSERVE <-> FINAL with the entry and abort rules of the previous planner (OBSERVE held 3 s, horizontal track distance
+  <= 2.6 m, detection within 0.3 s, track speed <= 0.2 m/s, box not clipped; abort on 0.3 s without detection, a clipped
+  box or a moving track; F's NO_FEASIBLE optional, default off).
+  STOP-HOLD latch (D/F, `stop_hold_latch`, default ON; adopted by the user 2026-11-30): in FINAL it engages only on a
+  detection in this frame whose box is not clipped and whose centre-distance estimate satisfies
+  r_hat - v_close * t_lat <= d* (0.60 m); then the non-learned layer commands zero horizontal velocity and yaws to the
+  track bearing until FINAL is left on a spec 21.5 abort. OFF: the policy / planner command passes.
+  NOT IMPLEMENTED in v1 (documented): HOLD and RECOVER (VIO jump / stale odometry / stale command path; E without a
+  feasible candidate for 0.5 s), and the spec's extra FINAL entry conditions (altitude difference <= 0.1 m, map line
+  of sight free, VIO quality). Their mode slots exist so the observation schema does not change when they are added.
+- `LocalMotionA` (E_A): the scripted local motion. SEARCH / RE_SEARCH pick a viewpoint (position candidate x heading) by
+  expected revealed belief mass per unit time on a 1 m pooled belief, recomputed every `search_every_steps` steps (the
+  choice is held in between, with a per-step reachability check of the held move); motion is only along the camera
+  heading. OBSERVE keeps the standoff d_obs; FINAL closes with the latency-compensated law of spec H8 on the nominal range
+  estimate.
+- `PlannerA`: thin wrapper (D then E_A then the latch) with the previous call signature.
 Inputs are deployable estimates only (estimated pose, track, belief, map).
 """
 from __future__ import annotations
@@ -19,7 +33,23 @@ import torch
 
 from motar_vnext import local_map as LM
 
-SEARCH, CONFIRM, OBSERVE, FINAL = 0, 1, 2, 3
+SEARCH, CONFIRM, OBSERVE, FINAL, RE_SEARCH, HOLD, RECOVER = 0, 1, 2, 3, 4, 5, 6
+MODE_NAMES = ("SEARCH", "CONFIRM", "OBSERVE", "FINAL", "RE_SEARCH", "HOLD", "RECOVER")
+NUM_MODES = len(MODE_NAMES)
+TRACKING_MODES = (CONFIRM, OBSERVE, FINAL)
+TIME_EPS = 1e-4     # s; times are float32 tensors, so an exact-boundary step must not flip by one step
+SEARCHING_MODES = (SEARCH, RE_SEARCH)
+
+
+def mode_in(mode: torch.Tensor, modes) -> torch.Tensor:
+    out = torch.zeros_like(mode, dtype=torch.bool)
+    for m in modes:
+        out = out | (mode == m)
+    return out
+
+
+def _wrap(a):
+    return torch.atan2(torch.sin(a), torch.cos(a))
 
 
 @dataclass(frozen=True)
@@ -32,7 +62,10 @@ class PlannerConfig:
     yaw_rate_max: float = 1.5708         # 90 deg/s, our cap (user 2026-11-30, D-2026-11-30-6; PX4 limits offboard only by
                                          # MC_YAWRATE_MAX 200 deg/s). 60 deg/s was the CAM-S2b contract, not vNext
     det_range_m: float = 10.0
-    confirm_hits: int = 3
+    confirm_hits: int = 3                # 3 of the last confirm_window frames (spec 21.3)
+    confirm_window: int = 5
+    confirm_timeout_s: float = 0.5       # CONFIRM -> SEARCH (spec 21.5)
+    conf_min: float = 0.5                # detection confidence for SEARCH -> CONFIRM (spec 21.5)
     observe_d_m: float = 2.5             # OBSERVE band [2.0, 3.5] m (spec 21.5)
     observe_gain: float = 0.8
     observe_vmax: float = 1.0
@@ -46,115 +79,206 @@ class PlannerConfig:
     lost_observe_s: float = 1.0
     lost_final_s: float = 0.3
     final_target_vmax: float = 0.2      # static-target rule: no FINAL if the track moves faster (spec 20.1)
+    research_s: float = 5.0             # RE_SEARCH -> SEARCH (spec 21.5)
+    research_sigma0_m: float = 1.0      # re-seed sigma = sigma0 + rate x time since the last detection (spec 21.5)
+    research_sigma_rate_mps: float = 0.5
+    reseed_on_research_entry: bool = True   # interpretation (see module docstring of pipeline.py)
+    reseed_on_research_exit: bool = True
+    abort_on_no_feasible: bool = False  # spec 21.5 FINAL abort on F's NO_FEASIBLE; off = the previous rules
+    stop_hold_latch: bool = True        # D/F STOP-HOLD latch (port plan risk 4); False = command passes
     hysteresis: float = 1.1
     fov_move_half_deg: float = 28.0     # move only along the camera heading (HFOV/2 - 5 deg, spec 21.6)
     min_gain: float = 1e-4              # below this every viewpoint is 'exhausted' -> frontier fallback
+    search_every_steps: int = 5         # viewpoint choice recomputed every k steps (port plan: scaling)
+    search_pool_m: float = 1.0          # belief pooled to this cell size for the viewpoint choice
 
 
-class PlannerA:
+class ModeMachine:
+    """D: mode transitions of spec 21.5 (batched, no host sync) and the STOP-HOLD latch."""
+
     def __init__(self, num_envs: int, cfg: PlannerConfig = PlannerConfig(), device=None):
         self.cfg, self.N = cfg, num_envs
         self.mode = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.mode_since = torch.zeros(num_envs, device=device)
-        self.prev_choice = torch.zeros(num_envs, dtype=torch.long, device=device)
-        self.v_close_prev = torch.zeros(num_envs, device=device)
-        self.commit_until = torch.full((num_envs,), -1.0, device=device)   # SEARCH move commitment (spec 21.6)
-        self.futile = None        # [N, Cn] times a cell was predicted visible from here but not actually seen
-        self.reach_inflate_m = 0.30          # = filter vehicle_r + margin (bench sets it from the filter config)
-        self.reach_free_sphere_m = 0.35
-        self.reach_inflate_z_m = 0.10        # vertical: vehicle half height + margin
+        self.det_hist = torch.zeros(num_envs, cfg.confirm_window, dtype=torch.bool, device=device)
+        self.t_last_det = torch.full((num_envs,), -1e9, device=device)
+        self.last_est_xy = torch.zeros(num_envs, 2, device=device)
+        self.latched = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.entered = torch.zeros(num_envs, dtype=torch.bool, device=device)   # mode changed in the last update
+        self.confirmed = torch.zeros(num_envs, dtype=torch.bool, device=device)
 
     def reset(self, env_ids):
         self.mode[env_ids] = SEARCH
         self.mode_since[env_ids] = 0.0
-        self.prev_choice[env_ids] = 0
-        self.v_close_prev[env_ids] = 0.0
-        self.commit_until[env_ids] = -1.0
-        if self.futile is not None:
-            self.futile[env_ids] = 0
+        self.det_hist[env_ids] = False
+        self.t_last_det[env_ids] = -1e9
+        self.last_est_xy[env_ids] = 0.0
+        self.latched[env_ids] = False
+        self.entered[env_ids] = True
+        self.confirmed[env_ids] = False
 
-    def _set_mode(self, mask, m, t):
+    def _set(self, mask, m, t):
         changed = mask & (self.mode != m)
         self.mode = torch.where(mask, torch.full_like(self.mode, m), self.mode)
         self.mode_since = torch.where(changed, torch.full_like(self.mode_since, float(t)), self.mode_since)
+        self.entered = self.entered | changed
 
-    def step(self, t: float, p, v, yaw, track, belief, lmap, hfov: float, occluder=None, box_clipped=None,
-             search_yaw_hold: bool = False):
+    def _sigma(self, t):
+        c = self.cfg
+        return c.research_sigma0_m + c.research_sigma_rate_mps * (float(t) - self.t_last_det).clamp(min=0.0, max=60.0)
+
+    def update(self, t: float, *, det_now, clipped, track_active, track_p, track_v, p_est, belief=None,
+               no_feasible=None):
+        """One step of the table. det_now [N]: a detection with confidence >= conf_min this frame (the caller applies
+        the threshold); clipped [N]: that detection's box touches the image edge; track_* from the KF; p_est [N, 3]."""
         cfg = self.cfg
-        N, dev = self.N, p.device
-        since_det = float(t) - track.t_last
-        # ---- mode transitions -----------------------------------------------------------------------------------
-        self._set_mode((self.mode == SEARCH) & track.active & (track.hits >= 1), CONFIRM, t)
-        self._set_mode((self.mode == CONFIRM) & (track.hits >= cfg.confirm_hits), OBSERVE, t)
-        self._set_mode((self.mode == CONFIRM) & ~track.active, SEARCH, t)
-        tp = track.x[:, :3]
-        rel = tp - p
+        t = float(t)
+        self.entered = torch.zeros_like(self.entered)
+        self.det_hist = torch.cat([self.det_hist[:, 1:], det_now[:, None]], 1)
+        self.t_last_det = torch.where(det_now, torch.full_like(self.t_last_det, t), self.t_last_det)
+        confirmed = self.det_hist.sum(1) >= cfg.confirm_hits
+        self.confirmed = confirmed
+        since_det = t - self.t_last_det
+        # SEARCH / RE_SEARCH -> CONFIRM
+        self._set(mode_in(self.mode, SEARCHING_MODES) & det_now, CONFIRM, t)
+        # CONFIRM -> OBSERVE (3 of 5); CONFIRM -> SEARCH (not confirmed within 0.5 s)
+        self._set((self.mode == CONFIRM) & confirmed, OBSERVE, t)
+        self._set((self.mode == CONFIRM) & ~confirmed & ((t - self.mode_since) >= cfg.confirm_timeout_s - TIME_EPS),
+                  SEARCH, t)
+        # OBSERVE -> RE_SEARCH (1.0 s without detection), belief re-seeded about the last estimate
+        lost = (self.mode == OBSERVE) & (since_det > cfg.lost_observe_s + TIME_EPS)
+        self.last_est_xy = torch.where(lost[:, None], track_p[:, :2], self.last_est_xy)
+        if belief is not None and cfg.reseed_on_research_entry:
+            belief.reseed(lost, self.last_est_xy, self._sigma(t))
+        self._set(lost, RE_SEARCH, t)
+        # OBSERVE -> FINAL (entry rules of the previous planner)
+        rel = track_p - p_est
         d = rel[:, :2].norm(dim=-1)
-        lost_obs = (self.mode == OBSERVE) & (since_det > cfg.lost_observe_s)
-        if bool(lost_obs.any()):
-            belief.collapse_to(lost_obs, tp[:, :2], sigma_m=2.0)
-        self._set_mode(lost_obs, SEARCH, t)
-        clipped = box_clipped if box_clipped is not None else torch.zeros(N, dtype=torch.bool, device=dev)
-        slow = track.x[:, 3:5].norm(dim=-1) <= cfg.final_target_vmax
-        go_final = (self.mode == OBSERVE) & ((float(t) - self.mode_since) >= cfg.observe_hold_s) \
-            & (d <= cfg.final_start_d_m) & (since_det < 0.3) & slow & ~clipped
-        self._set_mode(go_final, FINAL, t)
-        # FINAL aborts (spec 20.1, 22.3): detection lost, box clipped at the image edge (range from size invalid,
-        # target closer than ~0.45 m), or the track starts moving
-        abort = (self.mode == FINAL) & ((since_det > cfg.lost_final_s) | clipped | ~slow)
-        self._set_mode(abort, OBSERVE, t)
-        # ---- commands -------------------------------------------------------------------------------------------
-        v_des = torch.zeros(N, 3, device=dev)
-        yaw_target = yaw.clone()
-        # SEARCH: viewpoint choice
-        srch = self.mode == SEARCH
-        if bool(srch.any()):
-            vt, yt = self._search(t, p, yaw, belief, lmap, hfov, occluder)
-            v_des = torch.where(srch[:, None], vt, v_des)
-            if not search_yaw_hold:                 # search_yaw_hold: scripted 'blind' control behaviour only
-                yaw_target = torch.where(srch, yt, yaw_target)
-        bearing = torch.atan2(rel[:, 1], rel[:, 0])
-        trk = (self.mode == CONFIRM) | (self.mode == OBSERVE) | (self.mode == FINAL)
-        yaw_target = torch.where(trk, bearing, yaw_target)
-        u = rel[:, :2] / d.clamp(min=1e-6)[:, None]
-        obs = self.mode == OBSERVE
-        vo = (cfg.observe_gain * (d - cfg.observe_d_m)).clamp(-cfg.observe_vmax, cfg.observe_vmax)
-        v_des[:, :2] = torch.where(obs[:, None], u * vo[:, None], v_des[:, :2])
-        fin = self.mode == FINAL
-        d_eff = d - self.v_close_prev * cfg.latency_s
-        vc = torch.sqrt((cfg.final_v_term ** 2 + 2 * cfg.final_a_f * (d_eff - cfg.final_r_end_m)).clamp(min=0.0))
-        vc = torch.minimum(vc, torch.full_like(vc, cfg.final_vmax))
-        vc = torch.where(d_eff <= cfg.final_r_end_m, torch.zeros_like(vc), vc)
-        v_des[:, :2] = torch.where(fin[:, None], track.x[:, 3:5] + u * vc[:, None], v_des[:, :2])
-        self.v_close_prev = torch.where(fin, vc, torch.zeros_like(vc))
-        dy = torch.atan2(torch.sin(yaw_target - yaw), torch.cos(yaw_target - yaw))
-        yaw_rate = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
-        return v_des, yaw_rate
+        slow = track_v[:, :2].norm(dim=-1) <= cfg.final_target_vmax
+        go_final = (self.mode == OBSERVE) & ((t - self.mode_since) >= cfg.observe_hold_s - TIME_EPS) \
+            & (d <= cfg.final_start_d_m) & (since_det < 0.3) & slow & ~clipped & track_active
+        self._set(go_final, FINAL, t)
+        # FINAL -> OBSERVE (spec 20.1, 21.5, 22.3)
+        nf = no_feasible if (no_feasible is not None and cfg.abort_on_no_feasible) else torch.zeros_like(clipped)
+        abort = (self.mode == FINAL) & ((since_det > cfg.lost_final_s + TIME_EPS) | clipped | ~slow | nf)
+        self._set(abort, OBSERVE, t)
+        # RE_SEARCH -> SEARCH after research_s, belief re-seeded again
+        expired = (self.mode == RE_SEARCH) & ((t - self.mode_since) >= cfg.research_s - TIME_EPS)
+        if belief is not None and cfg.reseed_on_research_exit:
+            belief.reseed(expired, self.last_est_xy, self._sigma(t))
+        self._set(expired, SEARCH, t)
+        self.latched = self.latched & (self.mode == FINAL)
+        return {"confirmed": confirmed, "since_det": since_det}
 
-    def _search(self, t, p, yaw, belief, lmap, hfov, occluder=None):
+    def stop_hold(self, v_des, yaw_rate, *, p_est, v_est, yaw, track_p, det_now, clipped, r_now):
+        """STOP-HOLD latch (user decision 2026-11-30: adopted). It may ENGAGE only when all hold in this frame:
+        mode FINAL, (a) a detection in THIS frame (det_now: confidence-thresholded detector output, not a track
+        prediction), (b) that box is not clipped at the image edge, (c) r_now - v_close * t_lat <= d* (0.60 m), with r_now
+        the centre distance measured from this frame's box and v_close the estimated closing speed (>= 0) toward the
+        track. So the target must be in view with a clear line of sight; a stop 0.6 m 'through' a bar cannot latch.
+        While latched: zero horizontal velocity, yaw rate toward the track bearing. It stays latched until FINAL is left
+        on a spec 21.5 abort (update()). With stop_hold_latch False the commands pass and it never latches."""
+        cfg = self.cfg
+        if not cfg.stop_hold_latch:
+            self.latched = torch.zeros_like(self.latched)
+            return v_des, yaw_rate
+        fin = self.mode == FINAL
+        rel = track_p[:, :2] - p_est[:, :2]
+        d = rel.norm(dim=-1)
+        u = rel / d.clamp(min=1e-6)[:, None]
+        v_close = (v_est[:, :2] * u).sum(-1).clamp(min=0.0)
+        trigger = fin & det_now & ~clipped & (r_now - v_close * cfg.latency_s <= cfg.final_r_end_m)
+        self.latched = (self.latched | trigger) & fin
+        v_out = v_des.clone()
+        v_out[:, :2] = torch.where(self.latched[:, None], torch.zeros_like(v_des[:, :2]), v_des[:, :2])
+        dy = _wrap(torch.atan2(rel[:, 1], rel[:, 0]) - yaw)
+        yr = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
+        return v_out, torch.where(self.latched, yr, yaw_rate)
+
+
+@dataclass
+class SubGoal:
+    xy: torch.Tensor          # [N, 2] O
+    heading: torch.Tensor     # [N] desired yaw
+    v_search: torch.Tensor    # [N, 3] search velocity request (zero outside SEARCH / RE_SEARCH or when not moving)
+
+
+class LocalMotionA:
+    """E_A: scripted local motion and the search sub-goal (viewpoint choice)."""
+
+    def __init__(self, num_envs: int, cfg: PlannerConfig = PlannerConfig(), device=None):
+        self.cfg, self.N = cfg, num_envs
+        self.prev_choice = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.v_close_prev = torch.zeros(num_envs, device=device)
+        self.commit_until = torch.full((num_envs,), -1.0, device=device)   # SEARCH move commitment (spec 21.6)
+        self.pending = torch.ones(num_envs, dtype=torch.bool, device=device)  # no valid choice since (re)entering search
+        self.futile = None        # [N, Cn] times a cell was predicted visible from here but not actually seen
+        self.reach_inflate_m = 0.30          # = filter vehicle_r + margin (bench sets it from the filter config)
+        self.reach_free_sphere_m = 0.35
+        self.reach_inflate_z_m = 0.10        # vertical: vehicle half height + margin
+        self._k = 0                          # sub-goal call counter (search schedule; Python int, no host sync)
+        dev = device
+        heads = torch.arange(cfg.n_headings, device=dev).float() * (2 * math.pi / cfg.n_headings)
+        self.heads = heads
+        fwd = torch.stack([torch.cos(heads), torch.sin(heads)], -1) * cfg.step_m
+        self.offs = torch.cat([torch.zeros(1, 2, device=dev), fwd], 0)       # [1 + H, 2]
+
+    def reset(self, env_ids):
+        self.prev_choice[env_ids] = 0
+        self.v_close_prev[env_ids] = 0.0
+        self.commit_until[env_ids] = -1.0
+        self.pending[env_ids] = True
+        if self.futile is not None:
+            self.futile[env_ids] = 0
+
+    # ---- search: futility, scoring, command --------------------------------------------------------------------
+    def _blocked(self, t, p, lmap, blk):
+        if blk is not None:
+            return blk
+        return lmap.blocked_window(t, inflate_m=self.reach_inflate_m, unknown_blocks=True,
+                                   free_sphere_centre_O=p, free_sphere_r_m=self.reach_free_sphere_m,
+                                   inflate_z_m=self.reach_inflate_z_m)
+
+    def update_futility(self, p, yaw, prob, cxy, last_seen, hfov, occluder=None):
+        """Per-step futility discount of the current view (spec 21.6 bench fix 2026-11-30): each time the current view
+        predicted a cell visible but the belief update did not see it, its weight halves; a seen cell resets it."""
+        cfg = self.cfg
+        if self.futile is None or self.futile.shape != prob.shape:
+            self.futile = torch.zeros_like(prob, dtype=torch.uint8)
+        if last_seen is None:
+            return
+        N = p.shape[0]
+        rel0 = cxy[None] - p[:, None, :2]                                                         # [N, Cn, 2]
+        dist0 = rel0.norm(dim=-1)
+        brg0 = torch.atan2(rel0[..., 1], rel0[..., 0])
+        inr0 = (dist0 <= cfg.det_range_m) & (dist0 > 0.5)
+        blocked0 = occluder.los_blocked(p[:, None, :2], cxy)[:, 0] if occluder is not None else torch.zeros(
+            N, cxy.shape[0], dtype=torch.bool, device=p.device)
+        dd0 = torch.atan2(torch.sin(brg0 - yaw[:, None]), torch.cos(brg0 - yaw[:, None])).abs()
+        vis_now = (dd0 <= hfov * 0.5) & inr0 & ~blocked0
+        miss = vis_now & ~last_seen
+        self.futile = torch.where(miss, (self.futile + 1).clamp(max=20), self.futile)
+        self.futile = torch.where(last_seen, torch.zeros_like(self.futile), self.futile)
+
+    def _search(self, t, p, yaw, prob, cxy, last_seen, lmap, hfov, occluder=None, blk=None, update_futility=True):
         """Viewpoint choice (spec 21.6): candidates are 'turn to heading h and stay' or 'turn to h, then move forward
         along h by step_m'. Motion is only ever along the camera heading (the corridor must be known FREE in the map, so
         the vehicle never flies into space it has not seen); a move starts only once the heading error is within
-        fov_move_half_deg. Score = expected revealed belief mass / (1 + turn time + move time)."""
+        fov_move_half_deg. Score = expected revealed belief mass / (1 + turn time + move time).
+        Same arithmetic as the previous PlannerA._search (equivalence test); prob / cxy may be a pooled belief."""
         cfg = self.cfg
         N, dev = self.N, p.device
-        heads = torch.arange(cfg.n_headings, device=dev).float() * (2 * math.pi / cfg.n_headings)   # [H]
+        heads, offs = self.heads, self.offs
         Hn = heads.shape[0]
-        fwd = torch.stack([torch.cos(heads), torch.sin(heads)], -1) * cfg.step_m                 # [H, 2]
-        offs = torch.cat([torch.zeros(1, 2, device=dev), fwd], 0)                                 # [1 + H, 2]
         Pc = offs.shape[0]
         pos = p[:, None, :2] + offs[None]                                                         # [N, Pc, 2]
         frac = torch.linspace(0.15, 1.0, 8, device=dev)
         seg = p[:, None, None, :2] + offs[None, :, None, :] * frac[None, None, :, None]           # [N, Pc, 8, 2]
         segz = torch.cat([seg, p[:, None, None, 2:3].expand(N, Pc, 8, 1)], -1)
         # the same inflated "occupied or unknown" grid the R4/R5 filter uses (review: planner and filter must agree)
-        blk = lmap.blocked_window(t, inflate_m=self.reach_inflate_m, unknown_blocks=True,
-                                  free_sphere_centre_O=p, free_sphere_r_m=self.reach_free_sphere_m,
-                                  inflate_z_m=self.reach_inflate_z_m)
-        reach = ~lmap.window_lookup(blk, segz.reshape(N, -1, 3)).reshape(N, Pc, 8).any(-1)
+        blkw = self._blocked(t, p, lmap, blk)
+        reach = ~lmap.window_lookup(blkw, segz.reshape(N, -1, 3)).reshape(N, Pc, 8).any(-1)
         reach[:, 0] = True
-        prob = belief.prob()                                                                       # [N, Cn]
-        cxy = belief.centres[:, :2]                                                                # [Cn, 2]
         rel = cxy[None, None] - pos[:, :, None, :]                                                 # [N, Pc, Cn, 2]
         dist = rel.norm(dim=-1)
         brg = torch.atan2(rel[..., 1], rel[..., 0])
@@ -164,13 +288,9 @@ class PlannerA:
         dd = brg[:, :, None, :] - heads[None, None, :, None]                                        # [N, Pc, H, Cn]
         dd = torch.atan2(torch.sin(dd), torch.cos(dd)).abs()
         vis = (dd <= hfov * 0.5) & (inr & ~blocked)[:, :, None, :]
-        # futility discount: the 2-D occluder model can predict a cell visible that the depth never shows (thin or
-        # unmapped occluders, invalid pixels). Each time the current view predicted a cell visible but the belief update
-        # did not see it, its weight halves, so the planner does not stare at it forever (bench 2026-11-30).
         if self.futile is None or self.futile.shape != prob.shape:
             self.futile = torch.zeros_like(prob, dtype=torch.uint8)
-        last_seen = getattr(belief, "last_seen", None)
-        if last_seen is not None:
+        if update_futility and last_seen is not None:
             dd0 = torch.atan2(torch.sin(brg[:, 0] - yaw[:, None]), torch.cos(brg[:, 0] - yaw[:, None])).abs()
             vis_now = (dd0 <= hfov * 0.5) & inr[:, 0] & ~blocked[:, 0]
             miss = vis_now & ~last_seen
@@ -208,14 +328,158 @@ class PlannerA:
         self.commit_until = torch.where(new_move, torch.full_like(self.commit_until, float(t)) + budget,
                                         torch.where(keep, self.commit_until, torch.full_like(self.commit_until, -1.0)))
         self.prev_choice = choice
+        return self._search_command(p, yaw, choice)
+
+    def _search_command(self, p, yaw, choice, reach_ok=None):
+        cfg = self.cfg
+        N, dev = self.N, p.device
+        Hn = self.heads.shape[0]
+        pos = p[:, None, :2] + self.offs[None]
         pi, hi = choice // Hn, choice % Hn
-        h_sel = heads[hi]
+        h_sel = self.heads[hi]
         tgt = pos[torch.arange(N, device=dev), pi]
         vxy = tgt - p[:, :2]
         nrm = vxy.norm(dim=-1, keepdim=True)
         vxy = vxy / nrm.clamp(min=1e-6) * torch.minimum(nrm, torch.full_like(nrm, cfg.v_search_mps))
         herr = torch.atan2(torch.sin(h_sel - yaw), torch.cos(h_sel - yaw)).abs()
         go = (pi > 0) & (herr <= math.radians(cfg.fov_move_half_deg))
+        if reach_ok is not None:
+            go = go & reach_ok
         v = torch.zeros(N, 3, device=dev)
         v[:, :2] = torch.where(go[:, None], vxy, torch.zeros_like(vxy))
         return v, h_sel
+
+    def _held_reach(self, t, p, lmap, blk):
+        """Reachability of the held move only (8 corridor points), checked every step between recomputations."""
+        N, dev = self.N, p.device
+        Hn = self.heads.shape[0]
+        pi = self.prev_choice // Hn
+        frac = torch.linspace(0.15, 1.0, 8, device=dev)
+        off = self.offs[pi]                                                                        # [N, 2]
+        seg = p[:, None, :2] + off[:, None, :] * frac[None, :, None]                               # [N, 8, 2]
+        segz = torch.cat([seg, p[:, None, 2:3].expand(N, 8, 1)], -1)
+        blkw = self._blocked(t, p, lmap, blk)
+        return ~lmap.window_lookup(blkw, segz).any(-1) | (pi == 0)
+
+    def subgoal(self, t, mode, p, yaw, belief, lmap, hfov, occluder=None, track_p=None, blk=None, entered=None):
+        """Sub-goal for every env (spec 21.6 'mode-specific sub-goals'): SEARCH / RE_SEARCH = the chosen viewpoint
+        (position, heading) with its search velocity; CONFIRM = hold, face the track; OBSERVE = the standoff point;
+        FINAL = the stop point at d*. The viewpoint choice is recomputed for all envs every search_every_steps calls
+        (no host sync); an env that has (re)entered search since the last recomputation holds still until the next
+        one."""
+        cfg = self.cfg
+        N, dev = self.N, p.device
+        prob, cxy, seen = belief.pooled(cfg.search_pool_m)
+        srch = mode_in(mode, SEARCHING_MODES)
+        if entered is not None:
+            self.pending = self.pending | (entered & srch)
+        every = max(1, int(cfg.search_every_steps))
+        recompute = (self._k % every) == 0
+        self._k += 1
+        self.update_futility(p, yaw, prob, cxy, seen, hfov, occluder)
+        if recompute:
+            v_s, h_s = self._search(t, p, yaw, prob, cxy, seen, lmap, hfov, occluder, blk=blk, update_futility=False)
+            self.pending = torch.zeros_like(self.pending)
+        else:
+            v_s, h_s = self._search_command(p, yaw, self.prev_choice, reach_ok=self._held_reach(t, p, lmap, blk))
+        v_s = torch.where(self.pending[:, None], torch.zeros_like(v_s), v_s)
+        h_s = torch.where(self.pending, yaw, h_s)
+        Hn = self.heads.shape[0]
+        pos_s = p[:, :2] + self.offs[self.prev_choice // Hn]
+        pos_s = torch.where(self.pending[:, None], p[:, :2], pos_s)          # 'turn and stay' (pi = 0) gives p itself
+        xy, head = pos_s, h_s
+        if track_p is not None:
+            rel = track_p[:, :2] - p[:, :2]
+            d = rel.norm(dim=-1)
+            u = rel / d.clamp(min=1e-6)[:, None]
+            brg = torch.atan2(rel[:, 1], rel[:, 0])
+            xy = torch.where((mode == CONFIRM)[:, None], p[:, :2], xy)
+            xy = torch.where((mode == OBSERVE)[:, None], track_p[:, :2] - u * cfg.observe_d_m, xy)
+            xy = torch.where((mode == FINAL)[:, None], track_p[:, :2] - u * cfg.final_r_end_m, xy)
+            head = torch.where(mode_in(mode, TRACKING_MODES), brg, head)
+        v_s = torch.where(srch[:, None], v_s, torch.zeros_like(v_s))
+        return SubGoal(xy=xy, heading=head, v_search=v_s)
+
+    # ---- command ---------------------------------------------------------------------------------------------------
+    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False):
+        """E_A command (O-frame velocity [N, 3], yaw rate [N]) from the mode, the track and the sub-goal."""
+        cfg = self.cfg
+        N, dev = self.N, p.device
+        v_des = torch.zeros(N, 3, device=dev)
+        yaw_target = yaw.clone()
+        srch = mode_in(mode, SEARCHING_MODES)
+        v_des = torch.where(srch[:, None], sg.v_search, v_des)
+        if not search_yaw_hold:                 # search_yaw_hold: scripted 'blind' control behaviour only
+            yaw_target = torch.where(srch, sg.heading, yaw_target)
+        rel = track_p - p
+        d = rel[:, :2].norm(dim=-1)
+        bearing = torch.atan2(rel[:, 1], rel[:, 0])
+        trk = mode_in(mode, TRACKING_MODES)
+        yaw_target = torch.where(trk, bearing, yaw_target)
+        u = rel[:, :2] / d.clamp(min=1e-6)[:, None]
+        obs = mode == OBSERVE
+        vo = (cfg.observe_gain * (d - cfg.observe_d_m)).clamp(-cfg.observe_vmax, cfg.observe_vmax)
+        v_des[:, :2] = torch.where(obs[:, None], u * vo[:, None], v_des[:, :2])
+        fin = mode == FINAL
+        d_eff = d - self.v_close_prev * cfg.latency_s
+        vc = torch.sqrt((cfg.final_v_term ** 2 + 2 * cfg.final_a_f * (d_eff - cfg.final_r_end_m)).clamp(min=0.0))
+        vc = torch.minimum(vc, torch.full_like(vc, cfg.final_vmax))
+        vc = torch.where(d_eff <= cfg.final_r_end_m, torch.zeros_like(vc), vc)
+        v_des[:, :2] = torch.where(fin[:, None], track_v[:, :2] + u * vc[:, None], v_des[:, :2])
+        self.v_close_prev = torch.where(fin, vc, torch.zeros_like(vc))
+        dy = torch.atan2(torch.sin(yaw_target - yaw), torch.cos(yaw_target - yaw))
+        yaw_rate = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
+        return v_des, yaw_rate
+
+
+class PlannerA:
+    """Thin wrapper with the previous call signature: D (ModeMachine) -> E_A (LocalMotionA) -> STOP-HOLD latch.
+    The detection of this step is read from the track (t_last == t); a caller with a DetectorOutput should use
+    pipeline.VNextPipeline instead, which feeds the confidence-thresholded detection directly."""
+
+    def __init__(self, num_envs: int, cfg: PlannerConfig = PlannerConfig(), device=None):
+        self.cfg, self.N = cfg, num_envs
+        self.modes = ModeMachine(num_envs, cfg, device=device)
+        self.motion = LocalMotionA(num_envs, cfg, device=device)
+
+    # attributes of the previous class, forwarded
+    @property
+    def mode(self):
+        return self.modes.mode
+
+    @property
+    def mode_since(self):
+        return self.modes.mode_since
+
+    def __getattr__(self, name):
+        if name in ("reach_inflate_m", "reach_free_sphere_m", "reach_inflate_z_m", "futile", "prev_choice",
+                    "commit_until", "v_close_prev"):
+            return getattr(self.__dict__["motion"], name)
+        raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        if name in ("reach_inflate_m", "reach_free_sphere_m", "reach_inflate_z_m"):
+            setattr(self.motion, name, value)
+        else:
+            object.__setattr__(self, name, value)
+
+    def reset(self, env_ids):
+        self.modes.reset(env_ids)
+        self.motion.reset(env_ids)
+
+    def step(self, t: float, p, v, yaw, track, belief, lmap, hfov: float, occluder=None, box_clipped=None,
+             search_yaw_hold: bool = False):
+        N, dev = self.N, p.device
+        det_now = track.active & (track.t_last >= float(t) - 1e-3)   # t_last is float32
+        clipped = box_clipped if box_clipped is not None else torch.zeros(N, dtype=torch.bool, device=dev)
+        self.modes.update(t, det_now=det_now, clipped=clipped & det_now, track_active=track.active,
+                          track_p=track.x[:, :3], track_v=track.x[:, 3:], p_est=p, belief=belief)
+        sg = self.motion.subgoal(t, self.modes.mode, p, yaw, belief, lmap, hfov, occluder, track.x[:, :3],
+                                 entered=self.modes.entered)
+        v_des, yaw_rate = self.motion.act(self.modes.mode, p, yaw, track.x[:, :3], track.x[:, 3:], sg,
+                                          search_yaw_hold=search_yaw_hold)
+        # the previous signature carries no box range: the corrected track's centre distance stands in for r_now here
+        # (the pipeline uses this frame's box measurement)
+        r_now = (track.x[:, :3] - p).norm(dim=-1)
+        return self.modes.stop_hold(v_des, yaw_rate, p_est=p, v_est=v, yaw=yaw, track_p=track.x[:, :3],
+                                    det_now=det_now, clipped=clipped & det_now, r_now=r_now)

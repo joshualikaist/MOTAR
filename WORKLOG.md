@@ -28342,3 +28342,30 @@ the authorized remote push.
   `target_visible` (GT; the hold counts only visible steps and restarts after a hidden one); tests 13 OK incl. a
   positive control. Spec §21.1 and §21.6 updated. The latch itself is being built in the Isaac-port stage-1 work.
 
+## 2026-11-30 — Isaac port stage 1 (CPU): detector emulator, shared pipeline, mode machine, STOP-HOLD latch, obs schema, scaling rewrites
+
+- **Files** (worker agent, Claude Opus 5.5; parent reviewed): new `motar_vnext/detector_emulator.py` (the only GT entry;
+  `DetectorOutput(detected, u, v, w, h, conf, clipped)`), `motar_vnext/pipeline.py` (`VNextPipeline.step(SensorFrame)` +
+  `command()` with the STOP-HOLD latch, caps 1.5 m/s / 90 deg/s, filter, ALT_HOLD; `critic_state()` is the only function
+  taking GT; TF32 off), `motar_vnext/obs_builder.py`, `tests/test_vnext_pipeline.py` (28 tests); changed `belief.py`
+  (windowed `seen_cells`, batched `los_blocked`, sync-free `CVTrack.correct`, all equal to the old versions), `planner_a.py`
+  (`ModeMachine` D with the §21.5 rows, `LocalMotionA` E_A with 1 m pooled search every 5 steps, `PlannerA` wrapper),
+  `bench.py` (uses the emulator and pipeline; passes GT `target_visible` to the judgement only). `local_map.py`, `scene.py`,
+  `geometry.py` unchanged (bound by the X1 preregistration). Evidence `~/motar_tmp/vnext_20261130/port_stage1/` (INDEX).
+- **Schema:** actor 3,108 float32 = map [2,32,32] at 0.2 m heading-aligned (occupied-or-stale-occupied; unknown-or-stale-
+  free) + belief [1,32,32] at 1 m + vector 36; critic 1,067 = actor vector + GT target rel. position/velocity, GT clearance,
+  GT occupancy crop 32x32 (no copy of the actor crops).
+- **Tests:** T-GT1 (hidden target and far bars moved: actor bytes identical over 216 env-steps; both positive controls
+  change them; a scratch mutation adding 1e-4 x GT to the pose makes it fail), GT-boundary proxy test, every mode row
+  positive/negative, latch on/off and no latch without a fresh unclipped detection. vNext tests 55 OK (pipeline, modules,
+  outcome, gateway) + X1. PUBLIC_CPU: failures outside vNext as before, plus entries the worker attributes to concurrent
+  edits (X1 amendment in progress, `test_sitl_s5_safety`); not re-baselined.
+- **Bench (8 envs, seed 1, R4, 60 s; timing limited-validity, shared cores):** before 5/8 detected, 8 timeout, return 2.97,
+  549 ms/step; after 2/8 detected, 8 timeout, return 2.13, 155 ms/step. Ablation seeds 1-3: the old mode logic thrashed
+  and stopped by accident; the corrected OBSERVE keeps approaching at 1 m/s, overshoots into a bar's 0.30 m inflation and
+  then every filter candidate including braking is blocked -> NO_FEASIBLE and zero command for the rest of the episode.
+  **This deadlock exists in the old filter too (no RECOVER mode) and is the dominant failure.** Searching every 5 steps
+  also cost detections on seed 1.
+- **Next:** RECOVER / deadlock exit in F and D (filter design, X2-F), OBSERVE approach speed near obstacles, search cadence;
+  then stage 2 (Warp render, Isaac wrapper).
+

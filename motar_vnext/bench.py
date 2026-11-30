@@ -6,6 +6,15 @@ parallel episodes, CPU or CUDA. It is NOT the training simulator (Isaac Gym) and
 a randomised prior and is labelled so.
 
 One call of run_batch() plays N independent episodes (one per environment) to completion or timeout.
+
+Isaac port stage 1 (2026-11-30): the bench is split into the simulation side (scene, renderer, detector emulator,
+dynamics, delay, outcome and reward; ground truth allowed) and `pipeline.VNextPipeline` (everything deployable, shared
+with the Isaac wrapper). GT reaches the pipeline only through detector_emulator.emulate()'s DetectorOutput and the
+rendered depth image. Noise streams have separate generators (layout and episode parameters: seed, unchanged order;
+depth invalid blobs: seed + 1,000,003; detector: seed + 2,000,003; ego drift / jumps: seed + 3,000,003).
+The outcome judgement also receives the GT target visibility (centre in the image and line of sight clear,
+gt_target_visible; user decision 2026-11-30): the stop-and-hold only counts while the target is really in view. It is a
+judgement input only, never an actor or latch input.
 """
 from __future__ import annotations
 
@@ -22,13 +31,21 @@ from motar_vnext import belief as B
 from motar_vnext import planner_a as PA
 from motar_vnext import safety_filter as SF
 from motar_vnext import outcome_reward as OR
+from motar_vnext import detector_emulator as DE
+from motar_vnext import obs_builder as OB
+from motar_vnext import pipeline as PL
 
 # outcome codes and priority: spec 21.1 (outcome_reward.py); NONE while an episode is still running
 OUTCOME_NAMES = OR.OUTCOME_NAMES
 BEHAVIOURS = ("planner", "hover", "reckless", "blind_search", "strafe_blind", "strafe_aligned")
+PLANNER_BEHAVIOURS = ("planner", "blind_search")
 # all but "planner" are scripted controls for the reward ordering check (spec 21.9). strafe_*: the same open-loop path
 # (sideways to the start heading at search speed); _blind keeps the camera on the start heading, _aligned turns it to
-# the motion direction. Run them with the filter OFF so the paths stay identical.
+# the motion direction. Run them with the filter OFF so the paths stay identical. For the scripted behaviours D still
+# runs inside the pipeline (observation), but its mode never enters the reward, the filter or the STOP-HOLD latch, as
+# before (the previous bench did not step the planner for them).
+
+STREAM_DEPTH, STREAM_DET, STREAM_EGO = 1_000_003, 2_000_003, 3_000_003
 
 
 @dataclass(frozen=True)
@@ -52,11 +69,11 @@ class BenchConfig:
     level_camera: bool = False                # True = S3-W-style yaw-only rendering (H3 arm)
     top_invalid_frac: float = 19.0 / 468.0    # rows 0-18 invalid in all 4,685 field frames (MEASURED)
     blob_invalid_p: float = 0.10              # extra random invalid blocks (field: median 6.2-36.9 % per scene)
-    det_range_m: float = 10.0
-    det_min_px: float = 6.0                   # projected width at full resolution
-    p_detect: float = 0.85
-    meas_sigma_a: float = 0.05
-    meas_sigma_b: float = 0.03                # sigma = a + b * range
+    background_m: float = 30.0               # distant scenery for horizontal rays with no hit (FAR class)
+    sky_elev_sin: float = 0.17                # rays steeper than ~10 deg up with no hit = sky (invalid)
+    free_max_m: float = 5.0                   # VALID / FAR split: free space integrated up to 5 m (spec 21.2 A1)
+    # detector emulator (spec 21.2 A2/A3; range from box size with the per-episode factor, 0.30 m clip width)
+    detector_cfg: DE.DetectorConfig = DE.DetectorConfig()
     # ego estimate (VIO) error model
     drift_mps: float = 0.0                    # random-walk drift speed scale (hand-held 0.4-0.7 % of distance, DECLARED)
     jump_rate_hz: float = 0.0                 # VIO jumps (hand-held: two of 0.73 / 1.19 m, DECLARED)
@@ -65,13 +82,6 @@ class BenchConfig:
     target_dist_range: tuple = (5.0, 15.0)
     hidden: str = "occluded"                  # "occluded" (LOS blocked by a bar at start) | "any"
     d_min_m: float = 2.0
-    # range from box size (spec 21.2 A3): true/estimated = 0.862-1.160 (frontal width 0.165-0.222 m about 0.191 m);
-    # one factor per episode (orientation), log-uniform
-    range_scale_range: tuple = (1 / 1.160, 1 / 0.862)
-    box_width_m: float = 0.30                 # prop-included width for the edge-clipping test (vehicle team, 11-30)
-    background_m: float = 30.0               # distant scenery for horizontal rays with no hit (FAR class)
-    sky_elev_sin: float = 0.17                # rays steeper than ~10 deg up with no hit = sky (invalid)
-    free_max_m: float = 5.0                   # VALID / FAR split: free space integrated up to 5 m (spec 21.2 A1)
     behaviour: str = "planner"
     outcome_cfg: OR.OutcomeConfig = OR.OutcomeConfig()
     reward_cfg: OR.RewardConfig = OR.RewardConfig()
@@ -80,7 +90,37 @@ class BenchConfig:
     filter_cfg: SF.FilterConfig = SF.FilterConfig()
     planner_cfg: PA.PlannerConfig = PA.PlannerConfig()
     belief_cfg: B.BeliefConfig = B.BeliefConfig()
+    compute_critic: bool = False              # GT critic state each step (only needed for tests / training)
     seed: int = 0
+
+
+def true_camera(cam, p, acc, yaw, level_camera: bool = False):
+    """True attitude from the first-order dynamics (tilt from the horizontal acceleration) and the true camera pose."""
+    a_H = G.world_to_heading(acc, yaw)
+    pitch = torch.atan2(a_H[:, 0], torch.full_like(a_H[:, 0], 9.81))
+    roll = -torch.atan2(a_H[:, 1], torch.full_like(a_H[:, 1], 9.81))
+    q_true = G.quat_from_euler(roll, pitch, yaw)
+    origin, R = G.camera_pose_O(cam, p, q_true, level_camera=level_camera)
+    return q_true, origin, R
+
+
+def gt_target_visible(cam_full, cam_origin, R_O_C, target_p, los_fn):
+    """GT, judgement only (user decision 2026-11-30; OutcomeTracker target_visible): the target centre projects inside the
+    camera image and the line of sight camera -> target centre is not blocked by any obstacle. Never an actor input and
+    never an input of the STOP-HOLD latch."""
+    pc = DE.cam_coords(R_O_C, target_p - cam_origin)
+    z = pc[:, 2]
+    u = cam_full.fx * pc[:, 0] / z.clamp(min=1e-6) + cam_full.cx
+    v = cam_full.fy * pc[:, 1] / z.clamp(min=1e-6) + cam_full.cy
+    infov = (z > 0.05) & (u >= 0) & (u < cam_full.width) & (v >= 0) & (v < cam_full.height)
+    return infov & ~los_fn(cam_origin, target_p[:, None, :])[:, 0]
+
+
+def pipeline_config(cfg: BenchConfig, fcfg: SF.FilterConfig) -> PL.PipelineConfig:
+    return PL.PipelineConfig(map_cfg=cfg.map_cfg, belief_cfg=cfg.belief_cfg, planner_cfg=cfg.planner_cfg,
+                             filter_cfg=fcfg, w_ref_m=cfg.detector_cfg.w_ref_m, dt=cfg.dt, free_max_m=cfg.free_max_m,
+                             self_free_r_m=cfg.vehicle_r_m, arena_half_m=cfg.arena_half_m, alt_ref_m=cfg.alt_m)
+
 
 
 def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
@@ -114,11 +154,22 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
     return cand[ar, idx], occl[ar, idx], outfov[ar, idx]
 
 
+
 def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, max_steps: int | None = None,
-              log_every: int = 0):
+              log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None):
+    """Play cfg.num_envs episodes. Test hooks (default off): scene_hook(scene) may change the scene after the hidden
+    placement (e.g. move the target or far bars); det_hook(step, DetectorOutput) -> DetectorOutput may perturb the
+    emulator output; trace (a dict) receives per-step lists 'actor' (packed actor observation, CPU), 'det' (emulator
+    detected), 'target_in_depth' (a valid depth pixel's first hit is the target), 'p' (true position)."""
     dev = torch.device(device)
     g = torch.Generator(device=dev)
     g.manual_seed(int(cfg.seed))
+    g_depth = torch.Generator(device=dev)
+    g_depth.manual_seed(int(cfg.seed) + STREAM_DEPTH)
+    g_det = torch.Generator(device=dev)
+    g_det.manual_seed(int(cfg.seed) + STREAM_DET)
+    g_ego = torch.Generator(device=dev)
+    g_ego.manual_seed(int(cfg.seed) + STREAM_EGO)
     N = cfg.num_envs
     fcfg = replace(cfg.filter_cfg, level=filter_level or cfg.filter_cfg.level)
     cam = G.PinholeCamera().scaled(cfg.cam_downsample)
@@ -133,6 +184,10 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     # bars overlapping the target are removed (target hovers in free space)
     dtb = (scene.bar_xy - tgt[:, None, :2]).norm(dim=-1) - scene.bar_r
     scene.bar_r = torch.where(dtb < 0.6, torch.zeros_like(scene.bar_r), scene.bar_r)
+    if scene_hook is not None:
+        scene_hook(scene)
+    los_fn = DE.bar_scene_los(scene, max_range_m=cfg.detector_cfg.det_range_m + 2.0)
+    los_gt = DE.bar_scene_los(scene, max_range_m=4.0 * cfg.arena_half_m)          # judgement only
     # state
     p = start.clone()
     v = torch.zeros(N, 3, device=dev)
@@ -144,31 +199,19 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     K = int(cfg.delay_steps_range[1]) + 1
     cmd_hist = torch.zeros(N, K, 4, device=dev)
     drift = torch.zeros(N, 3, device=dev)
-    # modules
     if cfg.behaviour not in BEHAVIOURS:
         raise ValueError("unknown behaviour %r" % cfg.behaviour)
-    lo_s, hi_s = cfg.range_scale_range
-    rscale = torch.exp(math.log(lo_s) + torch.rand(N, generator=g, device=dev) * (math.log(hi_s) - math.log(lo_s)))
+    planner_like = cfg.behaviour in PLANNER_BEHAVIOURS
+    rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
     outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev)
     rew = OR.RewardComputer(N, cfg.reward_cfg, device=dev)
     ep_return = torch.zeros(N, device=dev)
     term_sums = {}
     tdist_prev = (start - scene.target_p).norm(dim=-1)
     cmd_prev = torch.zeros(N, 4, device=dev)
-    lmap = LM.LocalMap(N, cfg.map_cfg, device=dev)
-    lmap.reset(torch.arange(N, device=dev), p)
-    fmap = LM.LocalMap(N, cfg.map_cfg, device=dev) if fcfg.level in ("R1", "R2", "R3") else None
-    bel = B.PresenceBelief(N, cfg.belief_cfg, device=dev)
-    bel.reset(torch.arange(N, device=dev), exclude_xy=start[:, :2], exclude_r_m=1.0)
-    occl = B.OccluderMap2D(N, half_extent_m=cfg.arena_half_m, device=dev)
-    trk = B.CVTrack(N, cfg.dt, device=dev)
-    plan = PA.PlannerA(N, cfg.planner_cfg, device=dev)
-    plan.reset(torch.arange(N, device=dev))
-    plan.reach_inflate_m = fcfg.vehicle_r_m + fcfg.margin_m
-    plan.reach_free_sphere_m = fcfg.free_sphere_r_m
-    plan.reach_inflate_z_m = fcfg.inflate_z_m
-    rays_C = cam.pixel_rays_C(dev)
-    dirs_C = rays_C / rays_C.norm(dim=-1, keepdim=True)
+    pipe = PL.VNextPipeline(N, pipeline_config(cfg, fcfg), cam=cam, cam_full=cam_full, device=dev)
+    pipe.reset(torch.arange(N, device=dev), start)
+    dirs_C = pipe.dirs_C                                                               # [P, 3] unit rays
     H, W = cam.height, cam.width
     top_rows = int(round(cfg.top_invalid_frac * H))
     # metrics
@@ -183,89 +226,63 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     interv_n = torch.zeros(N, device=dev)
     no_feasible = torch.zeros(N, dtype=torch.long, device=dev)
     false_free = torch.zeros(N, dtype=torch.long, device=dev)
+    latched_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    critic = None
     steps_total = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
     wall0 = time.time()
     for step in range(steps_total):
         t = step * cfg.dt
-        # ---- sensing (true pose -> camera; estimated pose -> mapping) -------------------------------------------
-        a_H = G.world_to_heading(acc, yaw)
-        pitch = torch.atan2(a_H[:, 0], torch.full_like(a_H[:, 0], 9.81))
-        roll = -torch.atan2(a_H[:, 1], torch.full_like(a_H[:, 1], 9.81))
-        q_true = G.quat_from_euler(roll, pitch, yaw)
-        origin, R = G.camera_pose_O(cam, p, q_true, level_camera=cfg.level_camera)
-        dirs = torch.einsum("nij,hwj->nhwi", R, dirs_C).reshape(N, -1, 3)
+        # ---- sensing (true pose -> camera; simulation side) -----------------------------------------------------
+        q_true, origin, R = true_camera(cam, p, acc, yaw, cfg.level_camera)
+        dirs = PL.rotate_dirs(R, dirs_C)                                               # renderer rays [N, P, 3]
         rng, kind, _ = S.raycast(scene, origin, dirs, max_range=20.0)
         # background: a ray with no hit within 20 m sees distant scenery (forest, walls) unless it points up into the
         # sky (elevation > ~10 deg) -> FAR return at 30 m (free up to 5 m only, spec 21.2 A1); sky stays invalid.
-        # Without this, every gap between bars stayed UNKNOWN and blocked planning (bench 2026-11-30)
         no_ret = ~torch.isfinite(rng)
         rng = torch.where(no_ret & (dirs[..., 2] < cfg.sky_elev_sin), torch.full_like(rng, cfg.background_m), rng)
-        z_depth = rng * dirs_C[..., 2].reshape(1, -1)
+        z_depth = rng * dirs_C[:, 2].reshape(1, -1)
         valid = torch.isfinite(rng) & (z_depth >= cam.min_range_m)
         valid = valid.view(N, H, W)
         if top_rows > 0:
             valid[:, :top_rows, :] = False
         if cfg.blob_invalid_p > 0:
-            blk = torch.rand(N, (H + 7) // 8, (W + 7) // 8, generator=g, device=dev) < cfg.blob_invalid_p
+            blk = torch.rand(N, (H + 7) // 8, (W + 7) // 8, generator=g_depth, device=dev) < cfg.blob_invalid_p
             blk = blk.repeat_interleave(8, 1).repeat_interleave(8, 2)[:, :H, :W]
             valid = valid & ~blk
-        valid = valid.view(N, -1)
-        # ---- detection (RGB detector model: LOS to the target centre, in image, range, projected size) ----------
-        rel_t = scene.target_p - origin
-        dist_t = rel_t.norm(dim=-1)
-        pc = torch.einsum("nji,nj->ni", R, rel_t)
-        in_img = (pc[:, 2] > 0.05)
-        u = cam_full.fx * pc[:, 0] / pc[:, 2].clamp(min=1e-6) + cam_full.cx
-        vv = cam_full.fy * pc[:, 1] / pc[:, 2].clamp(min=1e-6) + cam_full.cy
-        in_img = in_img & (u >= 0) & (u < cam_full.width) & (vv >= 0) & (vv < cam_full.height)
-        width_px = 0.2 * cam_full.fx / dist_t.clamp(min=1e-3)
-        r_los, k_los, _ = S.raycast(scene, origin, (rel_t / dist_t[:, None])[:, None, :], max_range=30.0)
-        los = k_los[:, 0] == S.HIT_TARGET
-        detectable = in_img & los & (dist_t <= cfg.det_range_m) & (width_px >= cfg.det_min_px)
-        detected = detectable & (torch.rand(N, generator=g, device=dev) < cfg.p_detect) & alive
-        sig = cfg.meas_sigma_a + cfg.meas_sigma_b * dist_t
-        # detector emulator output: bearing + range from box size (biased per episode) + noise. Only z_meas, sig,
-        # detected and box_clipped leave this block (GT-isolation contract, spec 21.2)
-        z_meas = origin + rel_t / dist_t[:, None].clamp(min=1e-6) * (dist_t * rscale)[:, None] \
-            + torch.randn(N, 3, generator=g, device=dev) * sig[:, None] + drift
-        hw = 0.5 * cfg.box_width_m * cam_full.fx / pc[:, 2].clamp(min=1e-3)
-        box_clipped = detected & ((u - hw < 0) | (u + hw > cam_full.width))
-        t_first_det = torch.where(detected & torch.isnan(t_first_det), torch.full_like(t_first_det, t), t_first_det)
+        depth_z = torch.where(valid, torch.nan_to_num(z_depth, posinf=0.0).view(N, H, W), torch.zeros(N, H, W, device=dev))
+        # ---- detector emulator: the only place GT target data enters (spec 21.2) --------------------------------
+        det = DE.emulate(cfg.detector_cfg, cam_full, scene.target_p, scene.target_half, origin, R, los_fn, rscale,
+                         generator=g_det, active=alive)
+        if det_hook is not None:
+            det = det_hook(step, det)
         # ---- ego estimate (drift / jumps) ------------------------------------------------------------------------
         if cfg.drift_mps > 0:
-            drift = drift + torch.randn(N, 3, generator=g, device=dev) * cfg.drift_mps * math.sqrt(cfg.dt) \
+            drift = drift + torch.randn(N, 3, generator=g_ego, device=dev) * cfg.drift_mps * math.sqrt(cfg.dt) \
                 * torch.tensor([1.0, 1.0, 0.3], device=dev)
         if cfg.jump_rate_hz > 0:
-            jump = torch.rand(N, generator=g, device=dev) < cfg.jump_rate_hz * cfg.dt
-            jd = torch.randn(N, 3, generator=g, device=dev) * torch.tensor([1.0, 1.0, 0.2], device=dev)
+            jump = torch.rand(N, generator=g_ego, device=dev) < cfg.jump_rate_hz * cfg.dt
+            jd = torch.randn(N, 3, generator=g_ego, device=dev) * torch.tensor([1.0, 1.0, 0.2], device=dev)
             jd = jd / jd.norm(dim=-1, keepdim=True).clamp(min=1e-6) * cfg.jump_m
             drift = drift + jump[:, None].float() * jd
         p_est = p + drift
-        origin_est = origin + drift
-        # ---- perception -> memory, belief, track -----------------------------------------------------------------
-        trk.predict()
-        trk.correct(t, z_meas, sig, detected)
-        trk.expire(t, memory_s=5.0)
-        # dynamic mask from the deployable track (sphere r_t = 0.5 m + 2 sigma around the estimate), never from the
-        # renderer's per-pixel target label (GT; review r2 N-P2-8, Isaac port review 2026-11-30)
-        hit_est = origin_est[:, None, :] + dirs * torch.nan_to_num(rng, posinf=1e3)[..., None]
-        r_t = 0.5 + 2.0 * trk.pos_sigma()
-        dyn = (trk.active & (detected | (float(t) - trk.t_last < 1.0)))[:, None] \
-            & ((hit_est - trk.x[:, None, :3]).norm(dim=-1) <= r_t[:, None])
-        lmap.recentre(p_est)
-        lmap.integrate(t, origin_est, dirs, torch.nan_to_num(rng, posinf=1e3), valid, dynamic=dyn,
-                       max_range_m=cfg.free_max_m)
-        lmap.mark_self_free(t, p_est, cfg.vehicle_r_m)
-        depth_img = torch.nan_to_num(z_depth, posinf=1e3).view(N, H, W)
-        occl.update(origin_est, dirs, torch.nan_to_num(rng, posinf=1e3), valid & ~dyn)
-        los_clear = ~occl.los_blocked(origin_est[:, None, :2], bel.centres[:, :2])[:, 0]
-        seen = bel.seen_cells(cam, origin_est, R, depth_img, valid.view(N, H, W), los_clear_if_invalid=los_clear)
-        mass_out = cfg.belief_cfg.p_detect * (bel.prob() * (seen & ~detected[:, None]).float()).sum(-1)
-        bel.update(seen, detected, cfg.dt)
-        # ---- plan ------------------------------------------------------------------------------------------------
-        if cfg.behaviour in ("planner", "blind_search"):
-            v_des, yaw_rate_des = plan.step(t, p_est, v, yaw, trk, bel, lmap, cam.hfov_rad, occluder=occl,
-                                            box_clipped=box_clipped, search_yaw_hold=cfg.behaviour == "blind_search")
+        # ---- deployable pipeline ---------------------------------------------------------------------------------
+        frame = PL.SensorFrame(t=t, p_est=p_est, q_est=q_true, v_est=v, yaw_rate_est=yaw_rate, depth_z=depth_z,
+                               depth_valid=valid, det=det)
+        out = pipe.step(frame, build_obs=True)
+        mode = out.mode
+        det_valid = out.det_valid & alive
+        t_first_det = torch.where(det_valid & torch.isnan(t_first_det), torch.full_like(t_first_det, t), t_first_det)
+        if trace is not None:
+            trace.setdefault("actor", []).append(OB.pack_actor(out.actor).cpu().clone())
+            trace.setdefault("det", []).append(det.detected.cpu().clone())
+            seen_t = (kind == S.HIT_TARGET) & valid.view(N, -1)
+            trace.setdefault("target_in_depth", []).append(seen_t.any(-1).cpu())
+            trace.setdefault("p", []).append(p.cpu().clone())
+            trace.setdefault("mode", []).append(mode.cpu().clone())
+            trace.setdefault("det_valid", []).append(det_valid.cpu().clone())
+        # ---- motion (E): planner A or a scripted control ---------------------------------------------------------
+        if planner_like:
+            v_des, yaw_rate_des = pipe.motion_a(out, search_yaw_hold=cfg.behaviour == "blind_search")
         elif cfg.behaviour == "hover":
             v_des, yaw_rate_des = torch.zeros(N, 3, device=dev), torch.zeros(N, device=dev)
         elif cfg.behaviour == "reckless":       # straight along the start heading at search speed
@@ -281,55 +298,26 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             tgt_yaw = yaw0 if cfg.behaviour == "strafe_blind" else mdir
             dy = torch.atan2(torch.sin(tgt_yaw - yaw), torch.cos(tgt_yaw - yaw))
             yaw_rate_des = (2.0 * dy).clamp(-cfg.planner_cfg.yaw_rate_max, cfg.planner_cfg.yaw_rate_max)
-        # ---- filter ----------------------------------------------------------------------------------------------
-        fin = plan.mode == PA.FINAL
-        fx = SF.FilterInputs(t=t, p=p_est, v=v, yaw=yaw, v_des=v_des, half_fov=cam.hfov_rad * 0.5,
-                             target_p=trk.x[:, :3], target_v=trk.x[:, 3:], target_sigma=trk.pos_sigma(),
-                             target_active=trk.active & (plan.mode >= PA.CONFIRM), final_approach=fin,
-                             oracle_scene=scene, oracle_latency_s=k_delay.float() * cfg.dt)
-        lvl = fcfg.level
-        if lvl == "ORACLE":
-            fx.p = p                                   # oracle: true state
-        pts_O = origin_est[:, None, :] + dirs * torch.nan_to_num(rng, posinf=1e3)[..., None]
-        if lvl in ("S0", "S0b"):
-            vd = v_des[:, :2]
-            sp = vd.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-            dn = vd / sp
-            rel_pts = pts_O[..., :2] - p_est[:, None, :2]
-            fwd = (rel_pts * dn[:, None, :]).sum(-1)
-            lat = (rel_pts[..., 0] * dn[:, None, 1] - rel_pts[..., 1] * dn[:, None, 0]).abs()
-            dz = (pts_O[..., 2] - p_est[:, None, 2]).abs()
-            inpath = valid & ~dyn & (fwd > 0) & (lat <= fcfg.path_half_width_m) & (dz <= 0.6) \
-                & (pts_O[..., 2] > 0.15)                  # FLOOR class by estimated height (spec 21.2 A1), not the GT label
-            fx.corridor_clearance = torch.where(inpath, fwd, torch.full_like(fwd, 20.0)).amin(-1)
-        elif lvl in ("R1", "R2", "R3"):
-            fmap.reset(torch.arange(N, device=dev), p_est)
-            if lvl == "R3":
-                inv_rng = torch.full_like(rng, cam.min_range_m)
-                inval = ~valid & (dirs_C[..., 2].reshape(1, -1) > 0)
-                rng3 = torch.where(valid, torch.nan_to_num(rng, posinf=1e3), inv_rng / dirs_C[..., 2].reshape(1, -1))
-                fmap.integrate(t, origin_est, dirs, rng3, valid | inval, dynamic=dyn)
-                fx.frame_blocked_invalid = fmap.blocked_window(t, fcfg.vehicle_r_m + fcfg.margin_m, False,
-                                                               inflate_z_m=fcfg.inflate_z_m)
-            else:
-                fmap.integrate(t, origin_est, dirs, torch.nan_to_num(rng, posinf=1e3), valid, dynamic=dyn)
-                fx.frame_blocked = fmap.blocked_window(t, fcfg.vehicle_r_m + fcfg.margin_m, False,
-                                                       inflate_z_m=fcfg.inflate_z_m)
-            fx.grid_map = fmap
-        elif lvl in ("R4", "R5"):
-            fx.memory_blocked = lmap.blocked_window(t, fcfg.vehicle_r_m + fcfg.margin_m, True,
-                                                    free_sphere_centre_O=p_est, free_sphere_r_m=fcfg.free_sphere_r_m,
-                                                    inflate_z_m=fcfg.inflate_z_m)
-            fx.grid_map = lmap
-        v_cmd, finfo = SF.apply(fcfg, fx)
-        v_cmd[:, 2] = 1.5 * (cfg.alt_m - p_est[:, 2])                                   # ALT_HOLD
+        # ---- non-learned D/F layer: STOP-HOLD latch, caps, filter, ALT_HOLD ----------------------------------------
+        oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p} if fcfg.level == "ORACLE" else None
+        u_pol = torch.cat([v_des, yaw_rate_des[:, None]], -1)
+        v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=planner_like, oracle=oracle)
+        latched_steps += (pipe.modes.latched & alive).long()
         interv_sum += finfo["intervention_mps"] * alive
         interv_n += alive.float()
         no_feasible += ((finfo["reason"] == SF.REASON_NO_FEASIBLE) & alive).long()
+        if cfg.compute_critic:
+            inside = OB.discs_inside_fn(scene.bar_xy, scene.bar_r, scene.bar_h, p[:, 2])
+            clr0 = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
+            critic = pipe.critic_state(out, target_p=scene.target_p, target_v=torch.zeros_like(scene.target_p),
+                                       p_true=p, yaw_true=yaw, min_clear_m=clr0 - cfg.vehicle_r_m,
+                                       occ_inside_fn=inside)
+            if trace is not None:
+                trace.setdefault("critic", []).append(critic.cpu().clone())
         # ---- command delay buffer --------------------------------------------------------------------------------
         cmd_hist = torch.roll(cmd_hist, 1, dims=1)
         cmd_hist[:, 0, :3] = v_cmd
-        cmd_hist[:, 0, 3] = yaw_rate_des
+        cmd_hist[:, 0, 3] = yaw_cmd
         applied = cmd_hist[torch.arange(N, device=dev), k_delay]
         applied = torch.where(alive[:, None], applied, torch.zeros_like(applied))
         # ---- dynamics --------------------------------------------------------------------------------------------
@@ -349,9 +337,10 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         tdist = (p - scene.target_p).norm(dim=-1)
         min_clear = torch.where(alive, torch.minimum(min_clear, clr), min_clear)
         min_tdist = torch.where(alive, torch.minimum(min_tdist, tdist), min_tdist)
-        standoff_viol += (alive & (plan.mode == PA.OBSERVE) & (tdist < cfg.d_min_m)).long()
+        standoff_viol += (alive & (mode == PA.OBSERVE) & (tdist < cfg.d_min_m)
+                          & torch.full_like(alive, planner_like)).long()
         # false-free: memory says FREE at the vehicle's own true position while GT says inside an obstacle envelope
-        cls_here = lmap.query_points(t, p[:, None, :])[:, 0]
+        cls_here = PL.query_classes(pipe.lmap, out.cls, p[:, None, :])[:, 0]
         false_free += (alive & (cls_here == LM.FREE) & (clr < 0.0)).long()
         # outcome (spec 21.1; GT used for judgement only). Static target: relative speed = own speed
         crash = alive & (clr < cfg.vehicle_r_m)
@@ -359,25 +348,30 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         oob = alive & ((p[:, :2].abs() > cfg.arena_half_m).any(-1) | (p[:, 2] < 0.2) | (p[:, 2] > 2.9))
         last = step == steps_total - 1
         timeout = alive & torch.full_like(alive, bool(last))
-        fin_now = plan.mode == PA.FINAL if cfg.behaviour in ("planner", "blind_search") else torch.zeros_like(alive)
-        oc = outc.step(crash, contact, oob, fin_now & alive, tdist, v.norm(dim=-1), detected, timeout)
+        pl_mask = torch.full_like(alive, planner_like)
+        fin_now = (mode == PA.FINAL) & pl_mask
+        # GT visibility at the post-step true camera pose (the same instant as tdist and the speed it is judged with)
+        _, origin_j, R_j = true_camera(cam, p, acc, yaw, cfg.level_camera)
+        tvis = gt_target_visible(cam_full, origin_j, R_j, scene.target_p, los_gt)
+        if trace is not None:
+            trace.setdefault("target_visible", []).append(tvis.cpu())
+        oc = outc.step(crash, contact, oob, fin_now & alive, tdist, v.norm(dim=-1), det_valid, timeout,
+                       target_visible=tvis)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))
         # reward (spec 21.9), summed while alive (the terminal step included)
-        cmd_now = torch.cat([v_cmd, yaw_rate_des[:, None]], -1)
-        u_pol = torch.cat([v_des, yaw_rate_des[:, None]], -1)
+        cmd_now = torch.cat([v_cmd, yaw_cmd[:, None]], -1)
         ahead = p_est[:, None, :] + v[:, None, :] * (cfg.dt * torch.linspace(0.2, 1.0, 5, device=dev))[None, :, None]
-        cls_ahead = lmap.query_points(t, ahead)
+        cls_ahead = PL.query_classes(pipe.lmap, out.cls, ahead)
         unk_frac = ((cls_ahead == LM.UNKNOWN) | (cls_ahead == LM.STALE_FREE) | (cls_ahead == LM.STALE_OCCUPIED)).float().mean(-1)
         mv_ang = torch.atan2(v[:, 1], v[:, 0]) - yaw
         mv_ang = torch.atan2(torch.sin(mv_ang), torch.cos(mv_ang))
-        confirmed = (plan.mode >= PA.OBSERVE) if cfg.behaviour in ("planner", "blind_search") else torch.zeros_like(alive)
-        r, terms = rew.step(outcome=oc, mass_ruled_out=mass_out, confirmed_track=confirmed & trk.active,
-                            track_gt_err_m=(trk.x[:, :3] - scene.target_p).norm(dim=-1),
-                            observe_mode=(plan.mode == PA.OBSERVE) & torch.full_like(alive, cfg.behaviour != "hover"),
-                            detected=detected, target_dist=tdist, final_mode=fin_now, target_dist_prev=tdist_prev,
-                            obstacle_clear_m=clr - cfg.vehicle_r_m, speed_xy=v[:, :2].norm(dim=-1),
-                            move_angle_from_cam_rad=mv_ang, unknown_frac=unk_frac, u_policy=u_pol, u_filtered=cmd_now,
-                            du=cmd_now - cmd_prev)
+        confirmed = PA.mode_in(mode, (PA.OBSERVE, PA.FINAL)) & pl_mask
+        r, terms = rew.step(outcome=oc, mass_ruled_out=out.mass_ruled_out, confirmed_track=confirmed & pipe.track.active,
+                            track_gt_err_m=(pipe.track.x[:, :3] - scene.target_p).norm(dim=-1),
+                            observe_mode=(mode == PA.OBSERVE) & pl_mask, detected=det_valid, target_dist=tdist,
+                            final_mode=fin_now, target_dist_prev=tdist_prev, obstacle_clear_m=clr - cfg.vehicle_r_m,
+                            speed_xy=v[:, :2].norm(dim=-1), move_angle_from_cam_rad=mv_ang, unknown_frac=unk_frac,
+                            u_policy=u_pol, u_filtered=cmd_now, du=cmd_now - cmd_prev)
         ep_return += r * alive
         for k_, v_ in terms.items():
             term_sums[k_] = term_sums.get(k_, torch.zeros(N, device=dev)) + v_ * alive
@@ -389,7 +383,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         alive = alive & ~newly
         if log_every and step % log_every == 0:
             print("step %d t=%.1f alive=%d modes=%s" % (step, t, int(alive.sum()),
-                                                        torch.bincount(plan.mode[alive], minlength=4).tolist()))
+                                                        torch.bincount(mode[alive], minlength=PA.NUM_MODES).tolist()))
         if not bool(alive.any()):
             break
     wall = time.time() - wall0
@@ -401,6 +395,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "delay_steps": k_delay.cpu(), "tau_v": tau_v.cpu(), "steps": step + 1, "wall_s": wall,
         "filter_level": fcfg.level, "num_envs": N, "seed": cfg.seed, "behaviour": cfg.behaviour,
         "return": ep_return.cpu(), "terms": {k: v.cpu() for k, v in term_sums.items()}, "range_scale": rscale.cpu(),
+        "latched_steps": latched_steps.cpu(), "critic_last": None if critic is None else critic.cpu(),
     }
 
 
