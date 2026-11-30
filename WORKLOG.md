@@ -28634,3 +28634,25 @@ the authorized remote push.
   preregistration); a missing stats.json fails rule O; a CUDA OOM is a V failure; B0's VRAM is a floor for C1, its step
   time biased upward. P3 items fixed before C1.
 
+## 2026-12-01 — B0 GPU smoke ran (B0_PASS_O_REVIEW, CONDITIONAL); Isaac ordering-check runner and analysis committed
+
+- **B0** (clean clone of 1cf065d, launched 03:01 after other CPU jobs were paused, load 2-3; host faults 0 -> 0; GPU
+  566 s): Warp GPU equivalence E_PASS; mask pooling `centre`; torch path VRAM peak 6,857 MiB, median step 8.16 s, C1
+  projection 7.53 h (outside the launch rule); **Warp path 6,790 MiB, 3.97 s, C1 projection 3.67 h -> chosen**; T-GT3
+  (start-up scan phase only): twins identical, gt and move byte-identical, det and differ positive controls fired; highest
+  T-GT3 VRAM 7,244 MiB (limit 7,444); every T-GT3 process exited with code 1 after writing (under review); one actor field,
+  `track_corr_xy`, constant in every smoke -> label B0_PASS_O_REVIEW. Records `~/motar_tmp/vnext_20261130/b0_run1/`
+  (summary.json), launch and load traces `~/motar_tmp/vnext_20261130/b0_clone/`. Results review (Opus) running.
+- **Ordering check tools** (worker agent): `tools/vnext_order_run.py` (plan/launch/worker; 12 behaviours; isaac and CPU
+  bench backends; scripted commands through the policy action path; guards: committed prereg, clean tree, origin, CUDA
+  count, environment vs the B0 receipt, pins, exclusive files, per-process caps, crash counts, GPU guard, VRAM poll; Warp
+  path required; nonzero exit after a complete write counts as completed), `tools/vnext_order_analyse.py` (W, items
+  I1a-I6, known-bads KB1-KB7, validity V1-V8, planner-A baseline), `tests/test_vnext_order_tools.py` (24 OK). Log 102
+  bytes per env-step (compressed npz). Filled preregistration draft outside the repo
+  (`~/motar_tmp/vnext_20261130/prereg_drafts/prereg_vnext_isaac_order_v1_DRAFT_filled.md`).
+- **Parent decisions for the ordering prereg:** final-start text amended to the committed wrapper (1.5-2.5 m in view);
+  KB7 accepted; planner-A RECOVER off as in B0; files changed by the pre-C1 fixes listed as named pin exceptions;
+  dropped instrumentation keys accepted; GPU T-GT3 over non-scan modes goes into the C1 start-line smoke.
+- **Next:** pre-C1 fixes (filter penalty F-only, E1 drift, vz 0.5, VRAM guard, kind binding, env stripping) -> commit ->
+  ordering and C1 preregistrations -> review -> ordering check (GPU, approved) -> C1 approval request.
+

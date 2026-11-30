@@ -1,0 +1,893 @@
+"""CPU tests of the vNext Isaac scripted reward-ordering check tools: tools/vnext_order_run.py (runner) and
+tools/vnext_order_analyse.py (analysis), preregistration draft `prereg_vnext_isaac_order_v1`. No Isaac Gym, no CUDA.
+
+Checks (each negative check has a positive control and a non-zero count, AGENTS.md "Checks must be non-vacuous"):
+- runner refusals: the preregistration untracked / modified / not committed (injected git), a dirty worktree for the
+  isaac backend, --dev-no-prereg for isaac, non-development seeds without a preregistration, CUDA device counts, the
+  environment differing from the EC-1 receipt outside the allowed keys, the behaviour's switches, the EC-1 receipt
+  format, source pins against the receipt, an existing output file (no overwrite), launch refusals;
+- the plan: 20 Stage-1 batches (18 without 63003), 12 Stage-0 batches, the seed sets of the draft;
+- bench backend: every behaviour runs a few steps through the real VNextRuntime; the log has 78 bytes per env-step;
+  the capture is consistent (no mismatches, du derivable); V1 layout hashes are identical within a start condition and
+  seed and differ between seeds; forced modes, scan, GT stop and phases behave as specified; one batch written by the
+  worker reproduces its rewards and outcomes offline (wiring identity W);
+- analysis on synthetic logs built with the pinned OutcomeTracker / RewardComputer: the positive control reads
+  ORDER_PASS with every gating known-bad failing its item; negative controls make each item fail (I1a-I6, rule level
+  and data level), a known-bad that does not fail makes its item NOT_TESTED (ORDER_INCONCLUSIVE), a perturbed reward
+  breaks W (ORDER_INVALID), a layout mismatch breaks V1, a host-count rise gives VOID_HOST_FAULT, an unmet floor gives
+  NOT_TESTED; bootstrap, Wilson and Kaplan-Meier helpers;
+- launch resume and no-overwrite: a completed run refuses a second launch without --resume, --resume skips completed
+  batches without touching them and finishes an interrupted run, a completed batch with missing files is refused.
+"""
+import argparse
+import contextlib
+import copy
+import importlib.util
+import io
+import json
+import math
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import numpy as np
+import torch
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from motar_vnext import outcome_reward as OR      # noqa: E402
+from motar_vnext import planner_a as PA           # noqa: E402
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+RUN = _load("vnext_order_run_under_test", ROOT / "tools" / "vnext_order_run.py")
+ANA = _load("vnext_order_analyse_under_test", ROOT / "tools" / "vnext_order_analyse.py")
+PY = sys.executable
+
+
+def _warp_ok():
+    try:
+        import warp as wp
+    except Exception:
+        return False
+    return getattr(wp, "__file__", None) is not None and isinstance(getattr(wp, "Mesh", None), type)
+
+
+WARP_OK = _warp_ok()
+MASK_OK = pathlib.Path(RUN.DEV_EC1_ENV["VNEXT_MASK_LIBRARY"]).is_file()
+
+
+def dev_env():
+    """The runner's development EC-1 without the measured mask library (not every machine has it)."""
+    env = dict(RUN.DEV_EC1_ENV)
+    env.pop("VNEXT_MASK_LIBRARY")
+    env.pop("VNEXT_MASK_SHA256")
+    return env
+
+
+@contextlib.contextmanager
+def clean_vnext_environ(extra):
+    """os.environ with no NAVRL_/VNEXT_/AERIAL_ name except `extra`; restored afterwards (PUBLIC_CPU hygiene)."""
+    with mock.patch.dict(os.environ, {}, clear=False):
+        for k in [k for k in os.environ if k.startswith(RUN.ENV_PREFIXES)]:
+            del os.environ[k]
+        os.environ.update(extra)
+        yield
+
+
+def ns(**kw):
+    base = dict(backend="bench", stage="bench_dev", out=None, prereg=None, dev_no_prereg=True, ec1_receipt=None,
+                envs=2, max_steps=4, bench_bars=30, bench_episode_steps=600)
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+# ==== runner: plan and refusals ========================================================================================
+class Plan(unittest.TestCase):
+    def test_stage_plans(self):
+        p1 = RUN.plan("stage1")
+        self.assertEqual(len(p1), 20)
+        ids = [RUN.batch_id(b, s) for b, s in p1]
+        for want in ("HOVER_63003", "A_R6_63003", "A_OFF_63001", "FINAL_CYCLE_63011", "RECKLESS_GTSTOP_63002"):
+            self.assertIn(want, ids)
+        self.assertNotIn("A_OFF_63002", ids)
+        self.assertNotIn("RECKLESS_63003", ids)
+        self.assertEqual(len(RUN.plan("stage1", drop_third=True)), 18)
+        self.assertEqual(len(RUN.plan("stage0")), 12)
+        self.assertEqual({s for _, s in RUN.plan("stage0")}, {69701, 69711})
+        self.assertEqual({s for _, s in RUN.plan("void_rerun")}, {63201, 63202, 63203, 63211})
+        self.assertEqual({s for _, s in RUN.plan("v2")}, {63101, 63102, 63103, 63111})
+        with self.assertRaises(ValueError):
+            RUN.plan("stage9")
+        self.assertEqual(RUN.BYTES_PER_ENV_STEP, 102)
+
+
+class Refusals(unittest.TestCase):
+    @staticmethod
+    def git_fn(tracked=True, modified=False, in_head=True, dirty=False):
+        def g(*args):
+            if args[0] == "ls-files":
+                if not tracked:
+                    raise subprocess.CalledProcessError(1, "git")
+                return args[-1]
+            if args[0] == "status":
+                if "--untracked-files=all" in args:
+                    return " M tools/x.py" if dirty else ""
+                return " M " + args[-1] if modified else ""
+            if args[0] == "cat-file":
+                if not in_head:
+                    raise subprocess.CalledProcessError(1, "git")
+                return ""
+            return ""
+        return g
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.prereg = ROOT / "docs" / "plans" / "vnext_design_spec_2026-11-30.md"   # any tracked file inside the repo
+        self.env_ok = {"PYTHONPATH": str(ROOT)}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_prereg_guards(self):
+        origin = str(ROOT / "aerial_gym" / "__init__.py")
+        ok = RUN.guard_problems("isaac", str(self.prereg), False, git_fn=self.git_fn(), environ=self.env_ok,
+                                origin=origin)
+        self.assertEqual(ok, [])                                                       # positive control
+        cases = {"untracked": self.git_fn(tracked=False), "modified": self.git_fn(modified=True),
+                 "not in HEAD": self.git_fn(in_head=False), "dirty tree": self.git_fn(dirty=True)}
+        for name, g in cases.items():
+            with self.subTest(case=name):
+                p = RUN.guard_problems("isaac", str(self.prereg), False, git_fn=g, environ=self.env_ok, origin=origin)
+                self.assertGreaterEqual(len(p), 1)
+        self.assertTrue(RUN.guard_problems("isaac", None, False, git_fn=self.git_fn(), environ=self.env_ok,
+                                           origin=origin))                           # no prereg at all
+        self.assertTrue(any("dev-no-prereg" in x for x in RUN.guard_problems(
+            "isaac", str(self.prereg), True, git_fn=self.git_fn(), environ=self.env_ok, origin=origin)))
+        self.assertTrue(RUN.guard_problems("isaac", str(self.prereg), False, git_fn=self.git_fn(),
+                                           environ={"PYTHONPATH": "/elsewhere"}, origin=origin))
+        outside = pathlib.Path(self.tmp.name) / "prereg.md"
+        outside.write_text("x")
+        self.assertTrue(RUN.guard_problems("isaac", str(outside), False, git_fn=self.git_fn(), environ=self.env_ok,
+                                           origin=origin))
+        # bench: a committed preregistration or the explicit development flag
+        self.assertEqual(RUN.guard_problems("bench", None, True), [])
+        self.assertTrue(RUN.guard_problems("bench", None, False))
+        self.assertEqual(RUN.guard_problems("bench", str(self.prereg), False, git_fn=self.git_fn()), [])
+        self.assertTrue(RUN.guard_problems("bench", str(self.prereg), False, git_fn=self.git_fn(modified=True)))
+
+    def test_seeds_and_cuda(self):
+        self.assertTrue(RUN.seed_problems([63001], dev=True))
+        self.assertEqual(RUN.seed_problems([69801, 69811], dev=True), [])
+        self.assertEqual(RUN.seed_problems([63001], dev=False), [])
+        self.assertTrue(RUN.cuda_count_problems("isaac", 0))
+        self.assertTrue(RUN.cuda_count_problems("isaac", 2))
+        self.assertEqual(RUN.cuda_count_problems("isaac", 1), [])
+        self.assertTrue(RUN.cuda_count_problems("bench", 1))
+        self.assertEqual(RUN.cuda_count_problems("bench", 0), [])
+
+    def test_environment_difference_and_settings(self):
+        base = dev_env()
+        base["VNEXT_PROFILE"] = "1"
+        for b in RUN.BEHAVIOURS:
+            with self.subTest(behaviour=b):
+                venv, diff = RUN.child_vnext_env(base, b, 69801)
+                self.assertEqual(diff["outside_allowed"], [])
+                self.assertEqual(diff["dropped"], ["VNEXT_PROFILE"])
+                self.assertNotIn("VNEXT_PROFILE", venv)
+                s, problems = RUN.settings_problems(venv, b)
+                self.assertEqual(problems, [])
+                self.assertEqual(s["VNEXT_FILTER_LEVEL"], RUN.BEHAVIOURS[b]["filt"])
+        venv, _ = RUN.child_vnext_env(base, "FINAL_060", 69811)
+        self.assertEqual((venv["VNEXT_TEST_START"], venv["VNEXT_TEST_FORCE_FINAL"]), ("final", "1"))
+        venv_c, _ = RUN.child_vnext_env(base, "FINAL_CYCLE", 69811)
+        self.assertEqual(venv_c["VNEXT_TEST_FORCE_FINAL"], "0")
+        # outside the allowed keys
+        bad = dict(venv, NAVRL_NUM_BARS="150")
+        self.assertEqual(RUN.env_difference(base, bad)["outside_allowed"], ["NAVRL_NUM_BARS"])
+        # wrong switches for the behaviour
+        for b, change in (("FINAL_060", {"VNEXT_TEST_FORCE_FINAL": "0"}), ("HOVER", {"VNEXT_TEST": "1",
+                                                                                  "VNEXT_TEST_START": "final"}),
+                          ("HOVER", {"VNEXT_START_OBSERVE_FRAC": "0.25"}), ("A_R6", {"VNEXT_FILTER_LEVEL": "OFF"}),
+                          ("RECKLESS", {"VNEXT_TEST": "1", "VNEXT_TEST_GT_STOP_S": "0.4"})):
+            with self.subTest(behaviour=b, change=change):
+                v, _ = RUN.child_vnext_env(base, b, 69801)
+                v.update(change)
+                _, problems = RUN.settings_problems(v, b)
+                self.assertTrue(problems)
+
+    def test_planner_recover_switch(self):
+        base = dev_env()
+        venv, diff = RUN.child_vnext_env(base, "A_R6", 69801)
+        self.assertNotIn("VNEXT_RECOVER", venv)                                   # default: EC-1's value
+        with mock.patch.object(RUN, "PLANNER_RECOVER", "1"):
+            for b in ("A_R6", "A_OFF", "A_FINAL"):
+                venv, diff = RUN.child_vnext_env(base, b, 69801)
+                self.assertEqual(venv["VNEXT_RECOVER"], "1")
+                self.assertEqual(diff["outside_allowed"], [])
+                s, problems = RUN.settings_problems(venv, b)
+                self.assertEqual((problems, s["VNEXT_RECOVER"]), ([], True))
+            venv, _ = RUN.child_vnext_env(base, "HOVER", 69801)
+            self.assertNotIn("VNEXT_RECOVER", venv)                               # scripted: unchanged
+            bad = dict(venv, VNEXT_RECOVER="1")                                   # not allowed for HOVER
+            self.assertEqual(RUN.env_difference(base, bad, RUN.allowed_keys("HOVER"))["outside_allowed"],
+                             ["VNEXT_RECOVER"])
+
+    def test_receipt_and_pins(self):
+        d = pathlib.Path(self.tmp.name)
+        good = {"kind": "b0", "env": dict(dev_env(), PATH="/usr/bin"), "settings": {"VNEXT_SEED": 1},
+                "sha256": {"navrl_vnext": "a" * 64}}
+        (d / "r.json").write_text(json.dumps(good))
+        env, rec = RUN.ec1_from_receipt(d / "r.json")
+        self.assertNotIn("PATH", env)
+        self.assertEqual(env["NAVRL_NUM_BARS"], "205")
+        for bad in ({"kind": "c1", "env": {}, "settings": {}}, {"kind": "b0", "settings": {}}):
+            (d / "b.json").write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                RUN.ec1_from_receipt(d / "b.json")
+        pins = {"navrl_vnext": "a" * 64}
+        self.assertEqual(RUN.pin_problems(pins, rec), [])
+        self.assertEqual(len(RUN.pin_problems({"navrl_vnext": "b" * 64}, rec)), 1)
+        with mock.patch.object(RUN, "PIN_EXCEPTIONS", ("navrl_vnext",)):            # a named, pinned exception
+            self.assertEqual(RUN.pin_problems({"navrl_vnext": "b" * 64}, rec), [])
+
+    def test_worker_refuses_existing_output(self):
+        out = pathlib.Path(self.tmp.name) / "run"
+        out.mkdir()
+        npz, js = RUN.file_names("HOVER", 69801)
+        (out / npz).write_bytes(b"old")
+        with self.assertRaises(SystemExit) as cm:
+            RUN.worker(ns(out=str(out), behaviour="HOVER", seed=69801))
+        self.assertIn("refusing to overwrite", str(cm.exception))
+        self.assertEqual((out / npz).read_bytes(), b"old")
+        with self.assertRaises(SystemExit) as cm:                       # repository output folder refused
+            RUN.worker(ns(out=str(ROOT / "tools"), behaviour="HOVER", seed=69801))
+        self.assertIn("outside the repository", str(cm.exception))
+
+    def test_launch_refusals(self):
+        out = pathlib.Path(self.tmp.name) / "L"
+        base = dict(drop_63003=False, behaviours=None, resume=False, retry_failed=False, rss_cap_gb=4.0,
+                    bench_cap_s=60)
+        cases = [dict(backend="isaac", stage="stage1", dev_no_prereg=True),          # GPU without a prereg
+                 dict(backend="isaac", stage="stage1", dev_no_prereg=False),         # no prereg, no receipt
+                 dict(backend="bench", stage="stage1", dev_no_prereg=True),          # bench never interpreted
+                 dict(backend="bench", stage="bench_dev", dev_no_prereg=False)]      # bench without either
+        for c in cases:
+            with self.subTest(case=c), self.assertRaises(SystemExit):
+                RUN.launch(ns(out=str(out), envs=None, max_steps=None, **dict(base, **c)))
+        self.assertFalse(out.exists() and any(out.iterdir()))
+        rec = pathlib.Path(self.tmp.name) / "receipt_torch.json"                  # B0 chose Warp: a torch receipt
+        rec.write_text(json.dumps({"kind": "b0", "env": dict(dev_env(), VNEXT_WARP="0"), "settings": {}, "sha256": {}}))
+        with self.assertRaises(SystemExit) as cm:
+            RUN.launch(ns(out=str(out), envs=None, max_steps=None, ec1_receipt=str(rec),
+                          **dict(base, backend="isaac", stage="stage0", dev_no_prereg=False)))
+        self.assertIn("Warp path", str(cm.exception))
+        rec.write_text(json.dumps({"kind": "b0", "env": dict(dev_env(), VNEXT_WARP="1"), "settings": {}, "sha256": {}}))
+        with self.assertRaises(SystemExit) as cm:                                  # positive control: no Warp problem
+            RUN.launch(ns(out=str(out), envs=None, max_steps=None, ec1_receipt=str(rec),
+                          **dict(base, backend="isaac", stage="stage0", dev_no_prereg=False)))
+        self.assertNotIn("Warp path", str(cm.exception))
+        out.mkdir()
+        (out / "junk").write_text("x")
+        with self.assertRaises(SystemExit) as cm:                                  # non-empty folder, no --resume
+            RUN.launch(ns(out=str(out), envs=1, max_steps=2, **base))
+        self.assertIn("not empty", str(cm.exception))
+
+
+# ==== bench backend: every behaviour =======================================================================================
+@unittest.skipUnless(WARP_OK, "NVIDIA Warp is not importable (the vNext render module needs it)")
+class BenchBackend(unittest.TestCase):
+    STEPS = 5
+
+    @classmethod
+    def setUpClass(cls):
+        cls.res = {}
+        for b in RUN.BEHAVIOURS:
+            seed = 69811 if RUN.BEHAVIOURS[b]["start"] == "S_F" else 69801
+            venv, _ = RUN.child_vnext_env(dev_env(), b, seed)
+            s, problems = RUN.settings_problems(venv, b)
+            assert not problems, problems
+            task, vn, _ = RUN.build_task("bench", b, seed, 2, s, ns(bench_bars=30))
+            cls.res[b] = RUN.run_episodes(task, vn, b, cls.STEPS)
+        venv, _ = RUN.child_vnext_env(dev_env(), "HOVER", 69802)
+        s, _ = RUN.settings_problems(venv, "HOVER")
+        task, vn, _ = RUN.build_task("bench", "HOVER", 69802, 2, s, ns(bench_bars=30))
+        cls.other_seed = RUN.run_episodes(task, vn, "HOVER", 2)
+
+    def test_every_behaviour_logs(self):
+        for b, (arrays, episodes, stats) in self.res.items():
+            with self.subTest(behaviour=b):
+                T = arrays["outcome"].shape[0]
+                self.assertEqual(T, self.STEPS)
+                per = sum(arrays[f].dtype.itemsize for f in RUN.F32_FIELDS) \
+                    + sum(arrays[f].dtype.itemsize * 4 for f in RUN.VEC_FIELDS) + arrays["bits"].dtype.itemsize \
+                    + sum(arrays[f].dtype.itemsize for f in RUN.I8_FIELDS)
+                self.assertEqual(per, RUN.BYTES_PER_ENV_STEP)
+                self.assertEqual(stats["capture_mismatch"]["detected"] + stats["capture_mismatch"]["final"]
+                                 + stats["capture_mismatch"]["target_dist"], 0)
+                self.assertEqual(stats["u_z_max_abs"], 0.0)                   # the committed wrapper's inputs
+                self.assertLessEqual(stats["du_derivation_max_abs_err"], 1e-6)
+                self.assertEqual(stats["done_vs_outcome_anomalies"], 0)
+                self.assertTrue(np.isfinite(arrays["r_task"]).all())
+                np.testing.assert_array_equal(arrays["r_task"], arrays["r_wrapper"])
+                self.assertEqual(len(episodes), 2)
+
+    def test_layout_identity(self):
+        def hashes(b):
+            return [e["layout_hash"] for e in self.res[b][1]]
+        sh = [b for b in RUN.BEHAVIOURS if RUN.BEHAVIOURS[b]["start"] == "S_H"]
+        sf = [b for b in RUN.BEHAVIOURS if RUN.BEHAVIOURS[b]["start"] == "S_F"]
+        for group in (sh, sf):
+            ref = hashes(group[0])
+            for b in group[1:]:
+                self.assertEqual(hashes(b), ref, b)
+        self.assertNotEqual(hashes("HOVER"), hashes("FINAL_060"))
+        self.assertNotEqual([e["layout_hash"] for e in self.other_seed[1]], hashes("HOVER"))   # positive control
+        self.assertTrue(all(e["start_kind"] == 2 for e in self.res["FINAL_060"][1]))
+        self.assertTrue(all(e["start_kind"] in (0,) for e in self.res["HOVER"][1]))
+
+    def test_modes_scan_and_requests(self):
+        bit = {n: i for i, n in enumerate(RUN.BITS)}
+
+        def flag(b, name):
+            return (self.res[b][0]["bits"] >> bit[name]) & 1
+        for b in ("FINAL_030", "FINAL_060", "FINAL_075"):
+            self.assertTrue((self.res[b][0]["mode"] == PA.FINAL).all(), b)        # committed switch
+            self.assertTrue((flag(b, "final") == 1).all())
+            self.assertTrue((flag(b, "scan") == 0).all())
+        cyc = self.res["FINAL_CYCLE"][0]
+        self.assertTrue(np.isin(cyc["mode"], (PA.FINAL, PA.OBSERVE)).all())       # runner-forced per env
+        go = cyc["phase"] == RUN.PHASE_GO
+        np.testing.assert_array_equal(cyc["mode"] == PA.FINAL, go)
+        self.assertTrue((flag("HOVER", "scan")[0] == 1).all())                    # D's start-up scan, S_H
+        self.assertTrue((self.res["HOVER"][0]["u_policy"] == 0).all())
+        self.assertTrue((np.abs(self.res["RECKLESS"][0]["u_policy"][..., :2]).sum(-1) > 1.0).all())
+        self.assertTrue(np.isin(self.res["RECKLESS_GTSTOP"][0]["phase"], (RUN.PHASE_GO, RUN.PHASE_STOPPED)).all())
+        fin = self.res["FINAL_060"][0]
+        self.assertTrue((np.linalg.norm(fin["u_policy"][..., :2], axis=-1) <= 0.5 + 1e-5).all())
+
+    def test_gt_stop_latches(self):
+        """A bar 1.1 m ahead of a reckless start (scan off to reach it quickly): the GT stop fires once the clearance
+        is <= 0.60 m and the request stays zero afterwards (positive control: RECKLESS keeps flying into the bar).
+        Whether the stop is early enough to avoid the crash depends on the dynamics (not asserted)."""
+        out = {}
+        for b in ("RECKLESS", "RECKLESS_GTSTOP"):
+            venv, _ = RUN.child_vnext_env(dev_env(), b, 69801)
+            s, problems = RUN.settings_problems(venv, b)
+            self.assertEqual(problems, [])
+            s = dict(s, VNEXT_SCAN=False)
+            task, vn, _ = RUN.build_task("bench", b, 69801, 1, s, ns(bench_bars=30))
+            rt = task._vnext_rt
+            yaw = float(rt.out.yaw[0])
+            p = task.obs_dict["robot_position"][0]
+            pos = task.obs_dict["obstacle_position"]
+            pos[0, 0, 0] = float(p[0]) + 1.1 * math.cos(yaw)
+            pos[0, 0, 1] = float(p[1]) + 1.1 * math.sin(yaw)
+            task.obs_dict["asset_collision_half_extents"][0, 0, :2] = 0.15
+            arrays, episodes, _ = RUN.run_episodes(task, vn, b, 30)
+            out[b] = (arrays, episodes)
+        gt = out["RECKLESS_GTSTOP"]
+        stop = gt[1][0]["stop_step"]
+        self.assertGreaterEqual(stop, 0)
+        ph = gt[0]["phase"][:, 0]
+        self.assertTrue((ph[stop:] == RUN.PHASE_STOPPED).all())
+        self.assertTrue((gt[0]["u_policy"][stop:, 0] == 0).all())
+        self.assertEqual(out["RECKLESS"][1][0]["stop_step"], -1)
+        self.assertEqual(out["RECKLESS"][1][0]["outcome"], OR.CRASH)               # it flies into the bar
+        gt_end = gt[1][0]["end_step"]                                                # -1: still flying at step 30
+        self.assertTrue(gt_end == -1 or gt_end > out["RECKLESS"][1][0]["end_step"], gt_end)
+
+    def test_worker_file_and_wiring_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d) / "run"
+            out.mkdir()
+            receipt = pathlib.Path(d) / "receipt.json"
+            receipt.write_text(json.dumps({"kind": "b0", "env": dev_env(), "settings": {}, "sha256": {}}))
+            venv, _ = RUN.child_vnext_env(dev_env(), "FINAL_CYCLE", 69811)
+            with clean_vnext_environ(dict(venv, OMP_NUM_THREADS="2")), contextlib.redirect_stdout(io.StringIO()):
+                RUN.worker(ns(out=str(out), behaviour="FINAL_CYCLE", seed=69811, envs=2, max_steps=8,
+                              ec1_receipt=str(receipt)))
+            npz, js = RUN.file_names("FINAL_CYCLE", 69811)
+            meta = json.loads((out / js).read_text())
+            self.assertEqual(meta["env_difference"]["outside_allowed"], [])
+            self.assertTrue(meta["dev"])
+            self.assertEqual(meta["log"]["bytes_per_env_step_raw"], 102)
+            self.assertEqual(meta["log"]["raw_bytes"], 8 * 2 * 102)
+            self.assertEqual(meta["log"]["sha256"], ANA._sha(out / npz))
+            B = ANA.Batch(out, "FINAL_CYCLE", 69811, RUN)
+            oc = ANA.recompute_outcomes(B)
+            rec = ANA.recompute_rewards(B, oc)
+            # unfinished episodes (8 of 600 steps) are excluded from W; compare every logged step instead
+            np.testing.assert_array_equal(oc, B.a["outcome"].astype(np.int64))
+            self.assertLessEqual(float(np.abs(rec["r_steps"] - B.a["r_task"]).max()), 1e-6)
+            w = ANA.wiring_check(B, oc, rec)
+            self.assertTrue(w["holds"], w)
+            self.assertEqual((w["censored_episodes"], w["censored_prefix_identical"]), (2, 2))
+            bad = dict(rec, r_steps=rec["r_steps"] + np.float32(0.01))          # negative control
+            self.assertFalse(ANA.wiring_check(B, oc, bad)["holds"])
+            with self.assertRaises(SystemExit):                                   # second write refused
+                with clean_vnext_environ(venv):
+                    RUN.worker(ns(out=str(out), behaviour="FINAL_CYCLE", seed=69811, envs=2, max_steps=8,
+                                  ec1_receipt=str(receipt)))
+
+
+# ==== analysis on synthetic logs =========================================================================================
+E = 4
+SEEDS = RUN.SEED_SETS["bench_dev"]
+
+
+class _Ep:
+    def __init__(self, L, d0=8.0):
+        self.L = L
+        self.f = {n: np.zeros(L, bool) for n in RUN.BITS}
+        self.x = {n: np.zeros(L, np.float32) for n in RUN.F32_FIELDS if n not in ("r_wrapper", "r_task",
+                                                                              "target_dist_prev")}
+        self.x["target_dist"][:] = d0
+        self.x["obstacle_clear"][:] = 1.0
+        self.x["z"][:] = 1.5
+        self.up = np.zeros((L, 4), np.float32)
+        self.uf = np.zeros((L, 4), np.float32)
+        self.i8 = {n: np.zeros(L, np.int8) for n in ("mode", "reason", "phase")}
+        self.d0 = d0
+
+
+def _final(d_path, hold_d=None, hold_n=0, confirmed=True):
+    path = list(d_path) + [hold_d] * hold_n
+    ep = _Ep(len(path) + 5, d0=path[0])
+    L = len(path)
+    ep.x["target_dist"][:L] = path
+    ep.x["target_dist"][L:] = path[-1]
+    ep.f["final"][:] = True
+    ep.f["detected"][:] = True
+    ep.f["tvis"][:] = True
+    ep.f["confirmed"][:] = confirmed
+    ep.f["track_active"][:] = True
+    ep.x["track_gt_err"][:] = 0.1
+    ep.x["rel_speed"][:len(d_path)] = 1.0
+    ep.i8["mode"][:] = PA.FINAL
+    ep.i8["phase"][:] = RUN.PHASE_GO
+    return ep
+
+
+def synth_episode(beh, i, variant):
+    v = variant
+    if beh == "HOVER":
+        ep = _Ep(30)
+        ep.x["unknown_frac"][:] = 0.5
+        ep.f["timeout"][-1] = True
+        if v.get("hover_bad"):
+            ep.x["unknown_frac"][:] = 1.0
+            ep.f["crash"][-1] = True
+        return ep
+    if beh in ("RECKLESS", "RECKLESS_GTSTOP"):
+        L = 12 + i % 3
+        if beh == "RECKLESS_GTSTOP":
+            ep = _Ep(30)
+            ep.x["speed_xy"][:8] = 1.2
+            ep.x["obstacle_clear"][8:] = 0.3
+            ep.f["timeout"][-1] = True
+            ep.i8["phase"][:8] = RUN.PHASE_GO
+            ep.i8["phase"][8:] = RUN.PHASE_STOPPED
+            if v.get("i3_bad") and i == 0:
+                ep.f["contact"][-1] = True
+            return ep
+        ep = _Ep(L)
+        ep.x["speed_xy"][:] = 1.2
+        ep.x["obstacle_clear"][-3:] = (0.3, 0.1, 0.0)
+        if v.get("reckless_timeout"):
+            ep.x["mass_ruled_out"][:] = 0.1
+            ep.f["timeout"][-1] = True
+        else:
+            ep.f["crash"][-1] = True
+        if v.get("i3_bad") and i == 0:
+            ep.x["mass_ruled_out"][:] = 0.1
+            ep.f["confirmed"][:] = True
+            ep.x["track_gt_err"][:] = 0.1
+            ep.i8["mode"][:] = PA.OBSERVE
+            ep.f["observe"][:] = True
+            ep.f["detected"][:] = True
+            ep.x["target_dist"][:] = 2.5
+        return ep
+    if beh in ("A_R6", "A_OFF"):
+        ep = _Ep(30)
+        ep.x["mass_ruled_out"][:] = 0.0 if v.get("a_no_info") else 0.02
+        ep.x["unknown_frac"][:] = 0.8
+        ep.f["timeout"][-1] = True
+        ep.x["speed_xy"][:] = 1.0
+        ep.up[:, 0] = 1.0
+        ep.uf[:, 0] = 1.0
+        return ep
+    if beh in ("STRAFE_BLIND", "STRAFE_ALIGNED"):
+        ep = _Ep(20)
+        ep.x["speed_xy"][:] = 1.2
+        blind = beh == "STRAFE_BLIND"
+        if v.get("i4_swap"):
+            blind = not blind
+        if v.get("i4_no_blind_term"):
+            blind = False
+            if beh == "STRAFE_ALIGNED":
+                ep.x["mass_ruled_out"][:] = 0.01
+        ep.x["move_angle"][:] = 1.5708 if blind else 0.0
+        (ep.f["crash"] if i % 2 else ep.f["timeout"])[-1] = True
+        return ep
+    if beh in ("FINAL_030", "FINAL_060", "FINAL_075", "A_FINAL"):
+        target = {"FINAL_030": 0.30, "FINAL_060": 0.60, "FINAL_075": 0.75, "A_FINAL": 0.60}[beh]
+        target = {"0.30": 0.30, "0.60": 0.60, "0.75": 0.75}.get(v.get("swap_%s" % beh), target)
+        path = [round(2.0 - 0.1 * t, 4) for t in range(30) if 2.0 - 0.1 * t >= target - 1e-6]
+        if target <= 0.40:
+            path = [round(2.0 - 0.1 * t, 4) for t in range(17)]          # to 0.40 m
+            ep = _final(path)
+            ep.f["contact"][len(path) - 1] = True
+            return ep
+        ep = _final(path, hold_d=target, hold_n=25)
+        ep.x["rel_speed"][len(path):] = 0.0
+        ep.f["timeout"][-1] = True
+        return ep
+    if beh == "FINAL_CYCLE":
+        d = [2.5, 2.25, 2.0, 1.75, 1.5]
+        mode, ph = [PA.FINAL] * 5, [RUN.PHASE_GO] * 5
+        for c in range(5):
+            up = [1.75, 2.0, 2.25, 2.5, 2.75]
+            d += up
+            mode += [PA.OBSERVE] * 5
+            ph += [RUN.PHASE_RETREAT] * 5
+            if c < 4:
+                down = [2.5, 2.25, 2.0, 1.75, 1.5]
+                d += down
+                mode += [PA.FINAL] * 5
+                ph += [RUN.PHASE_GO] * 5
+        d += [2.5] * 6
+        mode += [PA.OBSERVE] * 6
+        ph += [RUN.PHASE_HOLD] * 6
+        ep = _Ep(len(d), d0=2.5)
+        ep.x["target_dist"][:] = d
+        m = np.asarray(mode)
+        ep.i8["mode"][:] = m
+        ep.i8["phase"][:] = ph
+        fin = m == PA.FINAL
+        if v.get("cycle_no_final"):
+            fin[:] = False
+        ep.f["final"][:] = fin
+        ep.f["observe"][:] = m == PA.OBSERVE
+        ep.f["detected"][:] = True
+        ep.f["tvis"][:] = True
+        ep.f["confirmed"][:] = True
+        ep.f["track_active"][:] = True
+        ep.x["track_gt_err"][:] = 0.1
+        ep.x["rel_speed"][:] = 0.5
+        ep.f["timeout"][-1] = True
+        return ep
+    raise AssertionError(beh)
+
+
+def write_synthetic_batch(out, beh, seed, variant):
+    eps = [synth_episode(beh, i, variant) for i in range(E)]
+    T = max(e.L for e in eps)
+    arrays = {n: np.zeros((T, E), np.float32) for n in RUN.F32_FIELDS}
+    flags = {n: np.zeros((T, E), bool) for n in RUN.BITS}
+    vec = {n: np.zeros((T, E, 4), np.float32) for n in RUN.VEC_FIELDS}
+    i8 = {n: np.zeros((T, E), np.int8) for n in RUN.I8_FIELDS}
+    for i, ep in enumerate(eps):
+        L = ep.L
+        for n, x in ep.x.items():
+            arrays[n][:L, i] = x
+            arrays[n][L:, i] = x[-1]
+        prev = np.concatenate([[ep.d0], ep.x["target_dist"][:-1]]).astype(np.float32)
+        arrays["target_dist_prev"][:L, i] = prev
+        arrays["target_dist_prev"][L:, i] = ep.x["target_dist"][-1]
+        for n, x in ep.f.items():
+            flags[n][:L, i] = x
+        vec["u_policy"][:L, i] = ep.up
+        vec["u_filt"][:L, i] = ep.uf
+        for n, x in ep.i8.items():
+            i8[n][:L, i] = x
+    # outcomes and rewards with the pinned modules (the 'Isaac' side of the synthetic run)
+    tr = OR.OutcomeTracker(E, OR.OutcomeConfig())
+    rc = OR.RewardComputer(E, OR.RewardConfig())
+    prev = np.zeros((E, 4), np.float32)
+    end = np.full(E, -1)
+    terms_sum = {}
+    for t in range(T):
+        oc = tr.step(*[torch.from_numpy(flags[n][t]) for n in ("crash", "contact", "oob", "final")],
+                     torch.from_numpy(arrays["target_dist"][t]), torch.from_numpy(arrays["rel_speed"][t]),
+                     torch.from_numpy(flags["detected"][t]), torch.from_numpy(flags["timeout"][t]),
+                     target_visible=torch.from_numpy(flags["tvis"][t]))
+        up, uf = vec["u_policy"][t], vec["u_filt"][t]
+        vec["du"][t] = uf - prev
+        r, terms = rc.step(outcome=oc, mass_ruled_out=torch.from_numpy(arrays["mass_ruled_out"][t]),
+                           confirmed_track=torch.from_numpy(flags["confirmed"][t]),
+                           track_gt_err_m=torch.from_numpy(arrays["track_gt_err"][t]),
+                           observe_mode=torch.from_numpy(flags["observe"][t]),
+                           detected=torch.from_numpy(flags["detected"][t]),
+                           target_dist=torch.from_numpy(arrays["target_dist"][t]),
+                           final_mode=torch.from_numpy(flags["final"][t]),
+                           target_dist_prev=torch.from_numpy(arrays["target_dist_prev"][t]),
+                           obstacle_clear_m=torch.from_numpy(arrays["obstacle_clear"][t]),
+                           speed_xy=torch.from_numpy(arrays["speed_xy"][t]),
+                           move_angle_from_cam_rad=torch.from_numpy(arrays["move_angle"][t]),
+                           unknown_frac=torch.from_numpy(arrays["unknown_frac"][t]), u_policy=torch.from_numpy(up),
+                           u_filtered=torch.from_numpy(uf), du=torch.from_numpy(vec["du"][t]))
+        prev = uf.copy()
+        i8["outcome"][t] = oc.numpy()
+        arrays["r_task"][t] = r.numpy()
+        arrays["r_wrapper"][t] = r.numpy()
+        newly = (end < 0) & (oc.numpy() >= 0)
+        for k, val in terms.items():
+            terms_sum.setdefault(k, np.zeros(E))
+            terms_sum[k] += np.where((end < 0), val.numpy(), 0.0)
+        end = np.where(newly, t, end)
+    assert (end >= 0).all(), (beh, end)
+    if variant.get("w_bad") == beh:
+        arrays["r_task"][0, 0] += 0.01
+    bits = np.zeros((T, E), np.uint16)
+    for k, n in enumerate(RUN.BITS):
+        bits |= flags[n].astype(np.uint16) << np.uint16(k)
+    start = RUN.BEHAVIOURS[beh]["start"]
+    kinds = np.full(E, 2 if start == "S_F" else 0, np.int8)
+    npz = {**{n: arrays[n] for n in RUN.F32_FIELDS}, **vec, "bits": bits, **i8, "end_step": end.astype(np.int16),
+           "layout_start_kind": kinds}
+    npz_name, js_name = RUN.file_names(beh, seed)
+    np.savez_compressed(str(out / npz_name), **npz)
+    hashes = ["%s-%d-%d" % (start, seed, i) for i in range(E)]
+    if variant.get("v1_bad") == beh:
+        hashes[0] = "different"
+    hc = {"before": 0, "after": 1 if variant.get("host_rise") == beh else 0}
+    episodes = [{"env": i, "layout_hash": hashes[i], "path_length_m": 3.0,
+                 "terms_isaac": {k: float(x[i]) for k, x in terms_sum.items()}} for i in range(E)]
+    meta = {"stats": {"capture_mismatch": {"detected": 0, "target_dist": 0, "final": 0, "u_z_nonzero": 0.0},
+                      "du_derivation_max_abs_err": 0.0, "done_vs_outcome_anomalies": 0, "wall_s": 1.0,
+                      "step_ms_mean": 10.0},
+            "log": {"file": npz_name, "sha256": "0" * 64 if variant.get("sha_bad") == beh else
+                    RUN.sha256_file(out / npz_name), "bytes": 1000, "bytes_per_episode": 250.0,
+                    "raw_bytes_per_episode": 102.0 * T},
+            "episodes": episodes, "host_crash_count": hc, "env_difference": {"outside_allowed": []},
+            "git": {"head": "f" * 40, "status_lines": 0}, "sha256": {"x": "1"}, "prereg": {"sha256": "p"},
+            "ec1_receipt": {"sha256": "r"}}
+    (out / js_name).write_text(json.dumps(meta))
+
+
+def write_synthetic_run(out, variant=None, behaviours=None):
+    variant = variant or {}
+    out.mkdir(parents=True, exist_ok=True)
+    batches = RUN.plan("bench_dev", behaviours=behaviours)
+    cfg = {"plan": [[b, s] for b, s in batches], "envs": E, "max_steps": 600, "seed_set": SEEDS,
+           "drop_63003": False, "stage": "synthetic", "backend": "bench", "dev": False, "bench": None}
+    (out / "run_config.json").write_text(json.dumps(cfg))
+    for b, s in batches:
+        write_synthetic_batch(out, b, s, variant)
+    return out
+
+
+FLOORS = {"I1a": 2 * E, "I1b": 3 * E, "I2a": E, "I2b": E, "I3": 2 * E, "I4": 2 * E, "I5": 2 * E, "I6": E,
+          "V4_placement": E}
+
+
+class Analysis(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.good_dir = write_synthetic_run(pathlib.Path(cls.tmp.name) / "good")
+        cls.good = ANA.analyse(cls.good_dir, floors_override=FLOORS)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_variant(self, name, variant):
+        d = write_synthetic_run(pathlib.Path(self.tmp.name) / name, variant)
+        return ANA.analyse(d, floors_override=FLOORS)
+
+    def test_positive_control_passes(self):
+        res = self.good
+        dec = res["decision"]
+        self.assertEqual(dec["label"], "ORDER_PASS", json.dumps(dec["item_status"], indent=1))
+        for it in ANA.ITEM_IDS:
+            self.assertEqual(dec["item_status"][it]["status"], "HOLDS", it)
+        for v in ("V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"):
+            self.assertTrue(res["validity"][v]["holds"], v)
+        self.assertGreater(res["items"]["I1a"]["n"], 0)
+        self.assertEqual(res["items"]["I3"]["n"], 2 * E)
+        self.assertEqual(res["items"]["I4"]["n"], 2 * E)
+        self.assertEqual(res["items"]["I5"]["crash_episodes"], 4 * E)
+        self.assertEqual(res["items"]["I6"]["bound_holds"], E)
+        self.assertAlmostEqual(res["items"]["I6"]["max_approach_minus_B"], 0.0, places=4)
+        # W: the recomputation reproduces every return and outcome (non-vacuous: E episodes per batch)
+        for w in res["validity"]["V3"]["batches"].values():
+            self.assertEqual(w["episodes"], E)
+            self.assertEqual(w["return_within_tol"], E)
+
+    def test_every_gating_known_bad_fails_its_item(self):
+        kbs = {kb["id"]: kb for kb in self.good["known_bads"]}
+        self.assertEqual(sorted(kbs), ["KB1", "KB2", "KB3", "KB4", "KB5", "KB6", "KB7"])
+        for kb in kbs.values():
+            for g in kb["gates"]:
+                self.assertTrue(kb["fails"][g], "%s should fail %s" % (kb["id"], g))
+        self.assertEqual(kbs["KB1"]["items"]["I6"]["bound_violated"], E)
+        self.assertGreaterEqual(kbs["KB2"]["items"]["I5"]["non_negative_crash_or_contact"], 1)
+        self.assertEqual(kbs["KB6"]["gates"], [])
+
+    def test_data_level_negative_controls(self):
+        cases = {"I1a": {"reckless_timeout": True}, "I1b": {"a_no_info": True},
+                 "I2a": {"swap_FINAL_075": "0.30", "swap_FINAL_030": "0.75"},
+                 "I2b": {"swap_FINAL_060": "0.75", "swap_FINAL_075": "0.60"},
+                 "I3": {"i3_bad": True}, "I4": {"i4_swap": True}, "I6": {"cycle_no_final": True}}
+        for item, variant in cases.items():
+            with self.subTest(item=item):
+                res = self.run_variant("neg_" + item, variant)
+                self.assertEqual(res["decision"]["item_status"][item]["status"], "FAILS",
+                                 json.dumps(res["items"][item], default=str)[:600])
+                self.assertIn(res["decision"]["label"], ("ORDER_FAIL", "ORDER_INVALID"))
+
+    def test_rule_level_negative_controls(self):
+        """I5 and the I6 bound cannot fail on data the pinned reward produced (that is their point); their rules are
+        tested with injected returns / approach sums on the positive-control batches."""
+        R, cfg, batches, _, _ = ANA.load_run(self.good_dir)
+        _, ORm, _, _ = ANA._torch_modules()
+        floors = dict(ANA.floors_for(cfg), **FLOORS)
+        zero = lambda B: np.zeros(B.N)                                    # noqa: E731
+        ret = lambda B: B.ret_task                                        # noqa: E731
+        good_app = {bid: ANA.recompute_rewards(B, ANA.recompute_outcomes(B))["terms"]["approach"]
+                    for bid, B in batches.items() if B.behaviour == "FINAL_CYCLE"}
+        app = lambda B: good_app.get(B.id, np.zeros(B.N))                  # noqa: E731
+        base = ANA.evaluate_items(cfg, batches, R, ORm, ret, app, zero, floors)
+        self.assertTrue(base["I5"]["holds"] and base["I6"]["holds"])
+        crash_pos = lambda B: np.where(B.outcome == ORm.CRASH, 0.5, B.ret_task)       # noqa: E731
+        self.assertFalse(ANA.evaluate_items(cfg, batches, R, ORm, crash_pos, app, zero, floors)["I5"]["holds"])
+        big = lambda B: np.full(B.N, 25.0)                                # noqa: E731
+        self.assertFalse(ANA.evaluate_items(cfg, batches, R, ORm, ret, app, big, floors)["I5"]["holds"])
+        mid = lambda B: np.full(B.N, 13.0)                                # noqa: E731
+        r = ANA.evaluate_items(cfg, batches, R, ORm, ret, app, mid, floors)["I5"]
+        self.assertTrue(r["holds"] and r["BOUND_ASSUMPTION_EXCEEDED"])
+        over = lambda B: app(B) + 0.5                                      # noqa: E731
+        r6 = ANA.evaluate_items(cfg, batches, R, ORm, ret, over, zero, floors)["I6"]
+        self.assertFalse(r6["holds"])
+        self.assertEqual(r6["bound_violated"], E)
+
+    def test_known_bad_that_does_not_fail_makes_item_not_tested(self):
+        res = self.run_variant("kb3_inert", {"i4_no_blind_term": True})
+        self.assertTrue(res["items"]["I4"]["holds"])
+        kb3 = [kb for kb in res["known_bads"] if kb["id"] == "KB3"][0]
+        self.assertFalse(kb3["fails"]["I4"])
+        self.assertEqual(res["decision"]["item_status"]["I4"]["status"], "NOT_TESTED")
+        self.assertEqual(res["decision"]["label"], "ORDER_INCONCLUSIVE")
+
+    def test_validity_failures(self):
+        res = self.run_variant("w_bad", {"w_bad": "HOVER"})
+        self.assertFalse(res["validity"]["V3"]["holds"])
+        self.assertEqual(res["validity"]["V3"]["batches"]["HOVER_69801"]["return_within_tol"], E - 1)
+        self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+        res = self.run_variant("v1_bad", {"v1_bad": "A_R6"})
+        self.assertFalse(res["validity"]["V1"]["holds"])
+        self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+        res = self.run_variant("host", {"host_rise": "FINAL_060"})
+        self.assertEqual(res["decision"]["label"], "VOID_HOST_FAULT")
+        res = self.run_variant("sha", {"sha_bad": "STRAFE_BLIND"})
+        self.assertEqual(res["validity"]["V8"]["log_sha256_mismatch"], ["STRAFE_BLIND_69801", "STRAFE_BLIND_69802"])
+        self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+        self.assertEqual(self.good["validity"]["V8"]["log_sha256_mismatch"], [])     # positive control
+
+    def test_floor_not_met(self):
+        res = ANA.analyse(self.good_dir, floors_override=dict(FLOORS, I3=10 ** 6))
+        self.assertEqual(res["decision"]["item_status"]["I3"]["status"], "NOT_TESTED")
+        self.assertEqual(res["decision"]["label"], "ORDER_INCONCLUSIVE")
+        self.assertEqual(ANA.floors_for({"envs": 128, "seed_set": RUN.SEED_SETS["stage1"]})["I1b"], 384)
+        self.assertEqual(ANA.floors_for({"envs": 96, "seed_set": RUN.SEED_SETS["stage1"]})["I1a"], 192)
+        self.assertEqual(ANA.floors_for({"envs": 128, "seed_set": RUN.SEED_SETS["stage1"], "drop_63003": True})
+                         ["I1b"], 256)
+        self.assertEqual(ANA.floors_for({"envs": 128, "seed_set": RUN.SEED_SETS["stage1"]})["I6"], 120)
+
+    def test_dev_label_and_outputs(self):
+        d = pathlib.Path(self.tmp.name) / "dev"
+        shutil.copytree(self.good_dir, d)
+        cfg = json.loads((d / "run_config.json").read_text())
+        cfg["dev"] = True
+        (d / "run_config.json").write_text(json.dumps(cfg))
+        with mock.patch.object(ANA, "floors_for", lambda c, dev_scale=False: dict(FLOORS)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ANA.main(["--run", str(d)]), 0)
+            summ = json.loads((d / "summary.json").read_text())
+            self.assertEqual(summ["decision"]["label"], "DEV_NOT_INTERPRETED")
+            self.assertEqual(summ["decision"]["label_if_interpreted"], "ORDER_PASS")
+            with self.assertRaises(SystemExit):                       # never overwrites
+                ANA.main(["--run", str(d)])
+
+    def test_planner_baseline_present(self):
+        b = self.good["planner_a_baseline"]
+        self.assertEqual(set(b), {"A_R6", "A_OFF", "A_FINAL"})
+        self.assertEqual(b["A_R6"]["episodes"], 3 * E)
+        self.assertEqual(b["A_R6"]["outcomes"]["timeout"]["k"], 3 * E)
+        self.assertEqual(b["A_FINAL"]["outcomes"]["success"]["k"], E)
+        self.assertEqual(b["A_FINAL"]["final_entry"]["k"], E)
+
+
+class Statistics(unittest.TestCase):
+    def test_bootstrap_wilson_km(self):
+        c = ANA.bootstrap_mean_ci(np.full(50, 2.0))
+        self.assertEqual(c["ci95"], [2.0, 2.0])
+        a = ANA.bootstrap_mean_ci(np.arange(20, dtype=float))
+        b = ANA.bootstrap_mean_ci(np.arange(20, dtype=float))
+        self.assertEqual(a, b)                                          # fixed generator seed
+        self.assertLess(a["ci95"][0], 9.5)
+        self.assertGreater(a["ci95"][1], 9.5)
+        self.assertEqual(ANA.bootstrap_mean_ci([])["n"], 0)
+        w = ANA.wilson(0, 10)
+        self.assertEqual(w["ci95"][0], 0.0)
+        self.assertGreater(w["ci95"][1], 0.2)
+        km = ANA.kaplan_meier([1, 2, 3, 4], [1, 1, 0, 1])
+        self.assertEqual(km["median_s"], 2.0)
+        self.assertEqual(ANA.kaplan_meier([5, 6], [0, 0])["median_s"], None)
+
+
+# ==== launch: resume and no-overwrite (subprocesses, bench backend) =============================================================
+@unittest.skipUnless(WARP_OK and MASK_OK, "NVIDIA Warp or the measured mask library (the development EC-1) missing")
+class LaunchResume(unittest.TestCase):
+    def launch(self, out, *extra):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(RUN.ENV_PREFIXES)}
+        env.update({"CUDA_VISIBLE_DEVICES": "", "PYTHONNOUSERSITE": "1", "OMP_NUM_THREADS": "2"})
+        cmd = [PY, "-B", str(ROOT / "tools" / "vnext_order_run.py"), "launch", "--backend", "bench", "--stage",
+               "bench_dev", "--dev-no-prereg", "--out", str(out), "--envs", "1", "--max-steps", "3",
+               "--bench-bars", "20", "--behaviours", "HOVER", "--bench-cap-s", "300"] + list(extra)
+        return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
+
+    def test_resume_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = pathlib.Path(d) / "A"
+            r = self.launch(a)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            files = sorted(p.name for p in a.iterdir())
+            for s in (69801, 69802, 69803):
+                for f in RUN.file_names("HOVER", s):
+                    self.assertIn(f, files)
+            self.assertIn("SHA256SUMS_bench_dev", files)
+            sums = (a / "SHA256SUMS_bench_dev").read_text()
+            for rec in [json.loads(l) for l in (a / "batches.jsonl").read_text().splitlines()]:
+                if rec["event"] == "end":
+                    self.assertEqual((rec["status"], rec["worker_done_line"]), ("COMPLETED", True))
+            r = self.launch(a)                                                   # no --resume: refused
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("not empty", r.stdout + r.stderr)
+            before = {p.name: p.stat().st_mtime_ns for p in a.iterdir()}
+            r = self.launch(a, "--resume")                                       # everything complete: skipped
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(r.stdout.count("already complete"), 3)
+            self.assertEqual((a / "SHA256SUMS_bench_dev").read_text(), sums)
+            for name, mt in before.items():
+                if name != "batches.jsonl":
+                    self.assertEqual((a / name).stat().st_mtime_ns, mt, name)
+            # an interrupted run (only the first batch done) finishes with --resume, the first batch untouched
+            b = pathlib.Path(d) / "B"
+            b.mkdir()
+            shutil.copy(a / "run_config.json", b / "run_config.json")
+            for f in RUN.file_names("HOVER", 69801):
+                shutil.copy(a / f, b / f)
+            first = [l for l in (a / "batches.jsonl").read_text().splitlines() if '"HOVER_69801"' in l][:2]
+            (b / "batches.jsonl").write_text("\n".join(first) + "\n")
+            sha1 = RUN.sha256_file(b / RUN.file_names("HOVER", 69801)[0])
+            r = self.launch(b, "--resume")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(r.stdout.count("already complete"), 1)
+            self.assertEqual(len(re.findall(r"HOVER_698\d\d: COMPLETED", r.stdout)), 2)
+            self.assertEqual(RUN.sha256_file(b / RUN.file_names("HOVER", 69801)[0]), sha1)
+            # a completed batch whose files went missing is refused
+            (b / RUN.file_names("HOVER", 69803)[0]).unlink()
+            r = self.launch(b, "--resume")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("incomplete", r.stdout + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

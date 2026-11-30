@@ -1,0 +1,1506 @@
+"""Runner of the vNext Isaac scripted reward-ordering check (preregistration draft
+`prereg_vnext_isaac_order_v1`; spec docs/plans/vnext_design_spec_2026-11-30.md section 21.9 "reward ordering check").
+
+No learning. Scripted behaviours (and planner A) drive the vNext environment through the same action path as a policy
+(policy-shaped action -> D/F layer -> delay buffer -> controller), one process per (behaviour, seed), and every per-step
+input of OutcomeTracker.step / RewardComputer.step is logged so that tools/vnext_order_analyse.py can recompute outcomes
+and returns offline (wiring identity, known-bad reward settings) and evaluate items I1a-I6.
+
+usage (PY = /home/fair/miniconda3/envs/aerialgym/bin/python, PYTHONNOUSERSITE=1):
+  $PY -B tools/vnext_order_run.py plan --stage stage1                     the batch list (no side effects)
+  $PY -B tools/vnext_order_run.py launch --backend isaac --stage stage0|stage1 --prereg docs/plans/<committed>.md \\
+        --ec1-receipt <B0 receipt.json> --out ~/motar_tmp/vnext_<date>/isaac_order [--envs 96] [--drop-63003] [--resume]
+  $PY -B tools/vnext_order_run.py launch --backend bench --stage bench_dev --dev-no-prereg --out <new folder> \\
+        [--envs 4 --max-steps 120 --bench-episode-steps 120 --bench-bars 205]
+  $PY -B tools/vnext_order_run.py worker ...                               one batch (launch starts these)
+
+Backends
+  isaac  Isaac Gym NavRLTask + the committed runtime wrapper (aerial_gym/task/navrl_task/navrl_vnext.py, installed as
+         tools/vnext_entry.py installs it), built with task_registry.make_task; needs the GPU, the user's approval and the
+         committed ordering preregistration.
+  bench  CPU only: a NavRLTask-shaped task (the surface navrl_vnext reads, as in tests/test_vnext_isaac_wrapper.py) on a
+         motar_vnext/bench.py layout (scene.random_bar_scene, bars as 3 m boxes) with bench.dynamics_step (first-order
+         velocity response, convention C-H). The REAL VNextRuntime (command / judge / reset / placement / observe), the
+         same requesters, forced modes, GT stop, capture hooks, log format and analysis run on it. Not Isaac dynamics;
+         its numbers are development values, never results.
+
+Behaviours (draft section 5; BEHAVIOURS below): HOVER, RECKLESS, RECKLESS_GTSTOP, A_R6, STRAFE_BLIND, STRAFE_ALIGNED,
+A_OFF (start S_H = the hidden start of the training contract) and FINAL_030, FINAL_060, FINAL_075, FINAL_CYCLE, A_FINAL
+(start S_F = VNEXT_TEST_START=final). Scripted commands are converted to policy actions with
+navrl_vnext.request_to_actions and enter task.step like a policy's (D's latch / scan / caps, F, delay).
+  - GT-scripted FINAL approach (FINAL_030 / 060 / 075): D forced into FINAL by the committed switch
+    VNEXT_TEST_FORCE_FINAL=1; horizontal command toward the GT target centre, speed
+    v = min(0.5, sqrt(0.1^2 + 2 * 0.5 * max(0, d - v_prev * 0.2 - d_stop))) (spec 21.6 law, v_prev = the previous
+    commanded closing speed as in planner_a), zero once d - v_prev * 0.2 <= d_stop and for the rest of the episode;
+    yaw toward the GT bearing, gain 2.0, clamp 90 deg/s.
+  - FINAL_CYCLE: per-env phases APPROACH (the law toward 0.60 m until d <= 1.6 m; D forced FINAL), RETREAT (0.5 m/s away
+    along the bearing until d >= 2.6 m; D forced OBSERVE), five cycles, then HOLD at 2.5 m (OBSERVE law, gain 0.8, |v|
+    <= 0.5; D forced OBSERVE). The per-env forced mode is applied by this runner right before each step
+    (pipe.modes.mode and the step's PipelineStep.mode), because the committed switch forces FINAL for all envs only.
+  - RECKLESS_GTSTOP: RECKLESS until the GT clearance (vehicle centre to the nearest obstacle surface, the quantity the
+    CRASH test compares with 0.18 m; navrl_vnext.clearance) is <= 0.60 m, then a zero command for the rest of the
+    episode (latched per env).
+First episode of every env only; later episodes after an auto-reset get a zero command and are not logged.
+
+Per-step log (steps_<B>_<seed>.npz, arrays [T, N] with T = the last first-episode step + 1): 12 float32 fields
+(F32_FIELDS), RewardComputer.step's u_policy, u_filtered and du exactly as passed (float32 x 4 each; the wrapper's
+choice of these inputs may change, B0 preregistration open item 1, and the log follows it), a 12-bit flag word (uint16,
+BITS) and four int8 fields (Isaac outcome, D mode, F reason, scripted phase): 102 bytes per env-step uncompressed
+(np.savez_compressed on disk); plus per-env layout arrays. episodes_<B>_<seed>.json: per-env first-episode records (outcome, return, Isaac
+per-term sums, layout hash, placement kind, path length, cycles, stop steps) and the batch record (settings, env
+difference to the EC-1 receipt, source SHA-256 pins, timing, VRAM, host crash counts, log size and bytes per episode).
+
+Guards: the ordering preregistration must be tracked, committed and unmodified (isaac always; bench unless
+--dev-no-prereg, which allows only the development seeds 69xxx and marks every record DEV); a clean worktree (isaac);
+PYTHONPATH = this repository and aerial_gym resolving inside it (isaac); exactly one CUDA device (isaac) / none
+(bench); the VNEXT_* settings and the NavRLTask environment contract (navrl_vnext.settings_from_env /
+task_env_problems); the child environment may differ from the EC-1 receipt only in ALLOWED_DIFF (draft section 3) and
+the dropped instrumentation names; no output file is ever overwritten (exclusive create); launch resumes only with
+--resume and never repeats a completed batch or a failed attempt (unless --retry-failed); per process: timeout -k 30,
+cores, RSS cap, host crash count before / after (a rise stops the stage: VOID_HOST_FAULT), nvidia-smi VRAM poll, GPU
+guard (no other CUDA compute process except RustDesk, no NavRL training), display baseline and load recorded.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import math
+import os
+import pathlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+RL_DIR = ROOT / "aerial_gym" / "rl_training" / "rl_games"
+VNEXT_MODULE = ROOT / "aerial_gym" / "task" / "navrl_task" / "navrl_vnext.py"
+ENTRY_MODULE = ROOT / "tools" / "vnext_entry.py"
+THIS = pathlib.Path(__file__).resolve()
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+PYTHON = os.environ.get("VNEXT_ORDER_PYTHON", "/home/fair/miniconda3/envs/aerialgym/bin/python")
+FORMAT = "vnext-order-log-v1"
+EPISODE_STEPS = 600
+ISAAC_RUN_CORES = "0-3,8-11,14-23"
+BENCH_RUN_CORES = "8-11"
+RSS_CAP_GB_DEFAULT = 24
+BENCH_AS_CAP_GB = 16
+DISPLAY_MAX_MIB = 450
+LOAD_MAX = 3.0
+POLL_S = 0.5
+CAP_S = {"scripted": 360, "planner": 720}         # per process (draft section 12)
+CRASH_RE = r"Machine check|segfault|general protection"
+
+# ---- behaviours (draft section 5) ------------------------------------------------------------------------------------
+# start: S_H hidden start (training contract) / S_F test FINAL start; requester; F level; latch; scan; forced mode;
+# seed group: SH (first two S_H seeds), SH3 (+ the third), SH1 (first S_H seed only), SF.
+BEHAVIOURS = {
+    "HOVER":           dict(start="S_H", req="hover",          filt="R6",  latch=1, scan=1, force="", seeds="SH3"),
+    "RECKLESS":        dict(start="S_H", req="reckless",       filt="OFF", latch=1, scan=1, force="", seeds="SH"),
+    "RECKLESS_GTSTOP": dict(start="S_H", req="reckless_gtstop", filt="OFF", latch=1, scan=1, force="", seeds="SH"),
+    "A_R6":            dict(start="S_H", req="planner",        filt="R6",  latch=1, scan=1, force="", seeds="SH3"),
+    "STRAFE_BLIND":    dict(start="S_H", req="strafe_blind",   filt="OFF", latch=1, scan=1, force="", seeds="SH"),
+    "STRAFE_ALIGNED":  dict(start="S_H", req="strafe_aligned", filt="OFF", latch=1, scan=1, force="", seeds="SH"),
+    "A_OFF":           dict(start="S_H", req="planner",        filt="OFF", latch=1, scan=1, force="", seeds="SH1"),
+    "FINAL_030":       dict(start="S_F", req="final_0.30",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
+    "FINAL_060":       dict(start="S_F", req="final_0.60",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
+    "FINAL_075":       dict(start="S_F", req="final_0.75",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
+    "FINAL_CYCLE":     dict(start="S_F", req="final_cycle",    filt="OFF", latch=0, scan=0, force="CYCLE", seeds="SF"),
+    "A_FINAL":         dict(start="S_F", req="planner",        filt="R6",  latch=1, scan=1, force="", seeds="SF"),
+}
+PLANNER_REQ = ("planner",)
+# D's RECOVER for the planner-A behaviours (A_R6, A_OFF, A_FINAL): None = EC-1's value (B0: VNEXT_RECOVER=0, wrapper
+# default); "0" / "1" = set for the planner-A behaviours only, and VNEXT_RECOVER becomes an allowed difference for them.
+# The ordering preregistration fixes this value before commit (draft section 3, "the RECOVER choice for planner A").
+PLANNER_RECOVER = None
+# seed sets: SH = S_H seeds of every S_H behaviour, SH3 = the extra seed of HOVER / A_R6 (I1b power), SF = S_F seed
+SEED_SETS = {
+    "stage1":     {"SH": (63001, 63002), "SH3": (63003,), "SF": (63011,)},
+    "void_rerun": {"SH": (63201, 63202), "SH3": (63203,), "SF": (63211,)},
+    "v2":         {"SH": (63101, 63102), "SH3": (63103,), "SF": (63111,)},
+    "stage0":     {"SH": (69701,), "SH3": (), "SF": (69711,)},
+    "bench_dev":  {"SH": (69801, 69802), "SH3": (69803,), "SF": (69811,)},
+}
+STAGES = {  # stage -> (seed set, default envs, default max steps, interpreted?)
+    "stage1": ("stage1", 128, EPISODE_STEPS, True), "void_rerun": ("void_rerun", 128, EPISODE_STEPS, True),
+    "v2": ("v2", 128, EPISODE_STEPS, True), "stage0": ("stage0", 8, 120, False),
+    "bench_dev": ("bench_dev", 4, 120, False)}
+DEV_SEED_RANGE = (69000, 69999)
+# draft section 3: the only keys in which the child environment may differ from the EC-1 (B0) receipt
+ALLOWED_DIFF = ("VNEXT_FILTER_LEVEL", "VNEXT_STOP_HOLD_LATCH", "VNEXT_SCAN", "VNEXT_TEST", "VNEXT_TEST_START",
+                "VNEXT_TEST_FORCE_FINAL", "VNEXT_TEST_GT_STOP_S", "NAVRL_SEED", "VNEXT_SEED")
+# instrumentation of the B0 launcher (timing, digests, receipt path, run tag): dropped, never environment
+DROPPED = ("VNEXT_PROFILE", "VNEXT_OBS_DIGEST", "VNEXT_RECEIPT", "AERIAL_RUN_TAG")
+ENV_PREFIXES = ("NAVRL_", "VNEXT_", "AERIAL_")
+# source files whose SHA-256 must equal the EC-1 receipt's (keys of vnext_entry.HASHED + motar_vnext/*.py)
+PIN_KEYS_ENV = ("navrl_vnext", "vnext_warp_render", "navrl_task", "navrl_task_config", "navrl_bars_env",
+                "env_object_config", "lee_controller_config_navrl", "robot_config")
+# receipt keys allowed to differ from B0's pins (default none). A preregistered, named exception only, e.g. "navrl_vnext"
+# after the reward-wiring fix of B0 preregistration section 14 item 1; recorded in every batch and in run_config.json.
+PIN_EXCEPTIONS = ()
+# B0 (2026-12-01, label B0_PASS_O_REVIEW) chose the Warp path: the EC-1 receipt of an interpreted isaac stage must carry
+# VNEXT_WARP=1 (the runner inherits VNEXT_WARP from the receipt; a torch-path receipt is refused).
+REQUIRED_WARP = "1"
+# development EC-1 for the bench backend when no B0 receipt exists (tools/train_vnext_c.sh kind b0 task environment)
+DEV_EC1_ENV = {
+    "AERIAL_GYM_SIM_NAME": "base_sim", "NAVRL_VISION": "1", "NAVRL_PERCEPTION": "0", "NAVRL_GENERAL_TRAIN": "1",
+    "NAVRL_FOV_CURRICULUM_EPOCHS": "0", "NAVRL_TARGET_DYNAMICS": "legacy", "NAVRL_TARGET_SPEED_FINAL": "0",
+    "NAVRL_ARENA_XY": "40", "NAVRL_ARENA_Z": "3", "NAVRL_BAR_POOL": "bars_h3_thin",
+    "NAVRL_PLACEMENT_MODE": "footprint_clearance", "NAVRL_PLACEMENT_SURFACE_CLEARANCE_M": "0.45",
+    "NAVRL_BAR_X_MIN": "0.0", "NAVRL_BAR_X_MAX": "1.0", "NAVRL_DENSITY_CURRICULUM": "0", "NAVRL_NUM_BARS": "205",
+    "NAVRL_MAX_BARS": "205", "NAVRL_EPISODE_LEN_STEPS": "600", "NAVRL_MAX_VELOCITY": "1.5",
+    "NAVRL_YAW_RATE_MAX": "1.5708", "NAVRL_ALT_HOLD_VMAX": "0.5", "NAVRL_MAX_TILT_DEG": "45.0",
+    "NAVRL_GENERAL_GOAL_DIST_MIN": "5.0", "NAVRL_GENERAL_GOAL_DIST_MAX": "15.0", "NAVRL_SPEED_GOVERNOR": "off",
+    "NAVRL_CRASH_DIAG": "1", "NAVRL_SEED": "1", "VNEXT_SEED": "7001", "VNEXT_START_OBSERVE_FRAC": "0.0",
+    "VNEXT_MASK_LIBRARY": str(pathlib.Path.home() / "motar_tmp" / "cams3_20261127" / "mask_library_v1.npz"),
+    "VNEXT_MASK_SHA256": "55c781136c3ce26635cab61d11c2e5fe4cbdcd28a7433cb6c315f858c603a351",
+}
+
+# ---- log format -------------------------------------------------------------------------------------------------------
+F32_FIELDS = ("target_dist", "rel_speed", "mass_ruled_out", "track_gt_err", "obstacle_clear", "speed_xy", "move_angle",
+              "unknown_frac", "target_dist_prev", "r_wrapper", "r_task", "z")
+VEC_FIELDS = ("u_policy", "u_filt", "du")    # RewardComputer.step's u_policy / u_filtered / du, all 4 entries
+BITS = ("crash", "contact", "oob", "final", "detected", "timeout", "tvis", "confirmed", "observe", "latched",
+        "track_active", "scan")
+I8_FIELDS = ("outcome", "mode", "reason", "phase")
+BYTES_PER_ENV_STEP = 4 * len(F32_FIELDS) + 4 * 4 * len(VEC_FIELDS) + 2 + len(I8_FIELDS)
+PHASE_NONE, PHASE_GO, PHASE_STOPPED, PHASE_RETREAT, PHASE_HOLD = 0, 1, 2, 3, 4
+GT_STOP_CLEAR_M = 0.60
+VNEXT_SEED_OFFSET = 7000             # VNEXT_SEED = 7000 + seed (B0 preregistration section 3, train_vnext_c.sh)
+CYCLE_NEAR_M, CYCLE_FAR_M, CYCLE_N, CYCLE_HOLD_M = 1.6, 2.6, 5, 2.5
+WORKER_DONE = "[vnext-order] WORKER_DONE "
+FINAL_LAW = dict(v_term=0.10, a_f=0.5, vmax=0.5, latency_s=0.2, yaw_gain=2.0)
+
+
+# ==== small helpers (stdlib) ===========================================================================================
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _load_private(name, path):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_PRIV = {}
+
+
+def entry_module():
+    """tools/vnext_entry.py loaded privately (stdlib only at import; it loads navrl_vnext privately itself)."""
+    if "entry" not in _PRIV:
+        _PRIV["entry"] = _load_private("vnext_order_entry", ENTRY_MODULE)
+    return _PRIV["entry"]
+
+
+def vnext_settings_module():
+    return entry_module().vnext
+
+
+def write_exclusive(path, data, mode="w"):
+    """Create path; never overwrite (FileExistsError)."""
+    path = pathlib.Path(path)
+    with open(path, "xb" if "b" in mode else "x") as fh:
+        fh.write(data)
+
+
+def link_exclusive(tmp, final):
+    """Move a finished temporary file to its final name without ever replacing an existing file."""
+    os.link(str(tmp), str(final))           # FileExistsError if final exists
+    os.unlink(str(tmp))
+
+
+def crash_count():
+    """Host kernel fault count (AGENTS.md); None if the kernel log is unreadable."""
+    try:
+        out = subprocess.run(["journalctl", "-k", "-b", "0", "--no-pager"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    return sum(1 for line in out.stdout.splitlines() if re.search(CRASH_RE, line))
+
+
+def kernel_fault_lines(n=50):
+    try:
+        out = subprocess.run(["journalctl", "-k", "-b", "0", "--no-pager"], capture_output=True, text=True, timeout=60)
+        return [l for l in out.stdout.splitlines() if re.search(CRASH_RE, l)][-n:]
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+
+
+def batch_id(behaviour, seed):
+    return "%s_%d" % (behaviour, int(seed))
+
+
+def file_names(behaviour, seed):
+    b = batch_id(behaviour, seed)
+    return "steps_%s.npz" % b, "episodes_%s.json" % b
+
+
+# ==== plan =============================================================================================================
+def plan(stage, drop_third=False, behaviours=None):
+    """[(behaviour, seed)] of a stage in a fixed order (S_H behaviours by seed, then S_F)."""
+    if stage not in STAGES:
+        raise ValueError("unknown stage %r (one of %s)" % (stage, ", ".join(STAGES)))
+    seeds = SEED_SETS[STAGES[stage][0]]
+    out = []
+    names = list(BEHAVIOURS) if behaviours is None else list(behaviours)
+    for b in names:
+        if b not in BEHAVIOURS:
+            raise ValueError("unknown behaviour %r" % b)
+    for b in names:
+        grp = BEHAVIOURS[b]["seeds"]
+        if grp == "SF":
+            ss = seeds["SF"]
+        elif grp == "SH1":
+            ss = seeds["SH"][:1]
+        elif grp == "SH3":
+            ss = seeds["SH"] + (() if drop_third else seeds["SH3"])
+        else:
+            ss = seeds["SH"]
+        out += [(b, int(s)) for s in ss]
+    return out
+
+
+def seed_problems(seeds, dev):
+    """Without a committed preregistration only the development seeds 69xxx may run."""
+    if not dev:
+        return []
+    bad = [s for s in seeds if not DEV_SEED_RANGE[0] <= int(s) <= DEV_SEED_RANGE[1]]
+    return ["--dev-no-prereg allows only development seeds %d-%d (got %s)" % (DEV_SEED_RANGE + (bad,))] if bad else []
+
+
+# ==== environment ======================================================================================================
+def ec1_from_receipt(path):
+    """(env dict, receipt dict) from a B0 receipt (tools/vnext_entry.py write_receipt: 'env', 'settings', 'sha256')."""
+    rec = json.loads(pathlib.Path(path).read_text())
+    if not isinstance(rec.get("env"), dict) or not isinstance(rec.get("settings"), dict):
+        raise ValueError("EC-1 receipt %s has no 'env' / 'settings' record" % path)
+    if rec.get("kind") not in ("b0", None):
+        raise ValueError("EC-1 receipt %s is of kind %r, expected b0" % (path, rec.get("kind")))
+    env = {k: str(v) for k, v in rec["env"].items() if k.startswith(ENV_PREFIXES)}
+    return env, rec
+
+
+def behaviour_overrides(behaviour, seed):
+    spec = BEHAVIOURS[behaviour]
+    o = {"NAVRL_SEED": str(int(seed)), "VNEXT_SEED": str(VNEXT_SEED_OFFSET + int(seed)),
+         "VNEXT_FILTER_LEVEL": spec["filt"], "VNEXT_STOP_HOLD_LATCH": str(spec["latch"]), "VNEXT_SCAN": str(spec["scan"])}
+    if spec["start"] == "S_F":
+        o.update({"VNEXT_TEST": "1", "VNEXT_TEST_START": "final",
+                  "VNEXT_TEST_FORCE_FINAL": "1" if spec["force"] == "FINAL" else "0"})
+    if spec["req"] in PLANNER_REQ and PLANNER_RECOVER is not None:
+        o["VNEXT_RECOVER"] = str(PLANNER_RECOVER)
+    return o
+
+
+def allowed_keys(behaviour):
+    """Draft section 3's allowed differences for one behaviour (VNEXT_RECOVER only for planner A when fixed)."""
+    extra = ("VNEXT_RECOVER",) if (BEHAVIOURS[behaviour]["req"] in PLANNER_REQ and PLANNER_RECOVER is not None) else ()
+    return ALLOWED_DIFF + extra
+
+
+def child_vnext_env(base_env, behaviour, seed):
+    """(NAVRL_/VNEXT_/AERIAL_ environment of one batch, difference record). Instrumentation names are dropped; the
+    behaviour's switches and the seeds are set; anything else stays as in the EC-1 base."""
+    env = {k: v for k, v in base_env.items() if k.startswith(ENV_PREFIXES) and k not in DROPPED}
+    env.update(behaviour_overrides(behaviour, seed))
+    return env, env_difference(base_env, env, allowed_keys(behaviour))
+
+
+def env_difference(base, child, allowed=ALLOWED_DIFF):
+    keys = sorted(set(base) | set(child))
+    diff = {k: [base.get(k), child.get(k)] for k in keys if base.get(k) != child.get(k)}
+    dropped = sorted(k for k in diff if k in DROPPED and child.get(k) is None)
+    changed = sorted(k for k in diff if k not in dropped)
+    bad = [k for k in changed if k not in allowed]
+    return {"changed": {k: diff[k] for k in changed}, "dropped": dropped, "outside_allowed": bad}
+
+
+def full_child_env(vnext_env, backend):
+    """os.environ without any NAVRL_/VNEXT_/AERIAL_ name, plus the batch's names and the run guards."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(ENV_PREFIXES)}
+    env.update(vnext_env)
+    env["PYTHONNOUSERSITE"] = "1"
+    env["PYTHONPATH"] = str(ROOT)
+    if backend == "bench":
+        env["CUDA_VISIBLE_DEVICES"] = ""
+        env.setdefault("OMP_NUM_THREADS", "4")
+    return env
+
+
+def settings_problems(vnext_env, behaviour):
+    """navrl_vnext.settings_from_env + task_env_problems on the batch environment, and the behaviour's switches."""
+    vn = vnext_settings_module()
+    try:
+        s = vn.settings_from_env(vnext_env)
+    except ValueError as exc:
+        return None, [str(exc)]
+    problems = vn.task_env_problems(vnext_env, settings=s)
+    spec = BEHAVIOURS[behaviour]
+    want = {"VNEXT_FILTER_LEVEL": spec["filt"], "VNEXT_STOP_HOLD_LATCH": bool(spec["latch"]),
+            "VNEXT_SCAN": bool(spec["scan"]), "VNEXT_TEST_START": "final" if spec["start"] == "S_F" else "off",
+            "VNEXT_TEST_FORCE_FINAL": spec["force"] == "FINAL", "VNEXT_TEST_TGT3": "off",
+            "VNEXT_TEST_GT_STOP_S": 0.0, "VNEXT_TEST_D_STAR_M": 0.0, "VNEXT_START_OBSERVE_FRAC": 0.0,
+            "VNEXT_OBS_DIGEST": "", "VNEXT_PROFILE": False}
+    for k, v in want.items():
+        if s.get(k) != v:
+            problems.append("%s=%r, behaviour %s needs %r" % (k, s.get(k), behaviour, v))
+    if int(vnext_env.get("NAVRL_EPISODE_LEN_STEPS", "0")) != EPISODE_STEPS:
+        problems.append("NAVRL_EPISODE_LEN_STEPS must be %d" % EPISODE_STEPS)
+    return s, problems
+
+
+def source_pins():
+    """SHA-256 of the sources the check runs (vnext_entry.source_hashes + this runner + the analysis)."""
+    pins = entry_module().source_hashes()
+    pins["vnext_order_run"] = sha256_file(THIS)
+    ana = ROOT / "tools" / "vnext_order_analyse.py"
+    pins["vnext_order_analyse"] = sha256_file(ana) if ana.is_file() else None
+    return pins
+
+
+def pin_problems(pins, receipt):
+    """The environment sources must have the bytes B0 ran (keys present in both)."""
+    if receipt is None:
+        return []
+    rp = receipt.get("sha256") or {}
+    keys = [k for k in PIN_KEYS_ENV if k in rp] + sorted(k for k in rp if k.startswith("motar_vnext/"))
+    bad = [k for k in keys if pins.get(k) != rp.get(k) and k not in PIN_EXCEPTIONS]
+    return ["source %s differs from the EC-1 receipt (B0 ran other bytes)" % k for k in bad]
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=str(ROOT), check=True, capture_output=True, text=True,
+                          timeout=60).stdout.strip()
+
+
+def git_state():
+    try:
+        return {"head": git("rev-parse", "HEAD"), "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+                "status_lines": len([l for l in git("status", "--porcelain=v1").splitlines() if l.strip()])}
+    except Exception as exc:  # pragma: no cover - environment dependent
+        return {"error": repr(exc)}
+
+
+def prereg_record(prereg):
+    if not prereg:
+        return None
+    p = pathlib.Path(prereg).resolve()
+    rec = {"path": str(p), "sha256": sha256_file(p) if p.is_file() else None}
+    try:
+        rel = p.relative_to(ROOT).as_posix()
+        rec["rel"] = rel
+        rec["last_commit"] = git("log", "-1", "--format=%H", "--", rel)
+    except Exception:
+        pass
+    return rec
+
+
+def guard_problems(backend, prereg, dev_no_prereg, check_tree=True, git_fn=None, environ=None, origin=None):
+    """Preregistration / worktree / PYTHONPATH refusals that need no torch import."""
+    E = entry_module()
+    problems = []
+    if backend not in ("isaac", "bench"):
+        return ["--backend must be isaac or bench"]
+    if backend == "isaac" and dev_no_prereg:
+        problems.append("--dev-no-prereg is refused for the isaac backend (every GPU run needs the committed "
+                        "preregistration)")
+    if prereg or backend == "isaac":
+        problems += [p.replace("--prereg is required", "--prereg is required (the ordering check)")
+                     for p in E.prereg_problems(prereg, git_fn=git_fn)]
+    elif not dev_no_prereg:
+        problems.append("--prereg PATH (the committed ordering preregistration) or, for the bench backend only, "
+                        "--dev-no-prereg is required")
+    if backend == "isaac":
+        if check_tree:
+            problems += E.worktree_problems(git_fn=git_fn)
+        problems += E.pythonpath_problems(dict(os.environ if environ is None else environ), origin=origin)
+    return problems
+
+
+def cuda_count_problems(backend, count):
+    if backend == "isaac":
+        return entry_module().cuda_problems(count, [])
+    if count != 0:
+        return ["the bench backend is CPU only; CUDA must be hidden (CUDA_VISIBLE_DEVICES=\"\"), %d visible" % count]
+    return []
+
+
+# ==== torch side: requesters, capture, bench task =======================================================================
+def _torch():
+    import torch
+    return torch
+
+
+class Requester:
+    """Policy-shaped actions of one behaviour; GT allowed (scripted controls), never an actor input."""
+
+    def __init__(self, behaviour, task, vn, rt):
+        torch = _torch()
+        self.b, self.spec = behaviour, BEHAVIOURS[behaviour]
+        self.task, self.vn, self.rt = task, vn, rt
+        N, dev = rt.N, rt.dev
+        self.start_yaw = rt.out.yaw.clone()
+        self.phase = torch.zeros(N, dtype=torch.int8, device=dev)
+        req = self.spec["req"]
+        if req in ("reckless", "reckless_gtstop") or req.startswith("final"):
+            self.phase[:] = PHASE_GO
+        self.v_prev = torch.zeros(N, device=dev)
+        self.cycles = torch.zeros(N, dtype=torch.long, device=dev)
+        self.stop_step = torch.full((N,), -1, dtype=torch.long, device=dev)
+        self.d_stop = float(req.split("_")[1]) if req.startswith("final_0") else 0.60
+        self.forced = torch.full((N,), -1, dtype=torch.long, device=dev)
+
+    def _gt(self):
+        torch = _torch()
+        p, _, v, _ = self.rt.true_state(self.task)
+        tgt = self.task.target_position.to(self.rt.dev, torch.float32)
+        return p, v, tgt
+
+    def _toward(self, p, tgt):
+        torch = _torch()
+        rel = tgt - p
+        d = rel.norm(dim=-1)
+        dxy = rel[:, :2].norm(dim=-1).clamp(min=1e-6)
+        u = rel[:, :2] / dxy[:, None]
+        brg = torch.atan2(rel[:, 1], rel[:, 0])
+        return d, u, brg
+
+    def _yaw_to(self, brg):
+        torch = _torch()
+        yaw = self.rt.out.yaw
+        dy = torch.atan2(torch.sin(brg - yaw), torch.cos(brg - yaw))
+        cap = float(self.rt.yaw_rate_max)
+        return (FINAL_LAW["yaw_gain"] * dy).clamp(-cap, cap)
+
+    def _final_speed(self, d, d_stop):
+        torch = _torch()
+        L = FINAL_LAW
+        d_eff = d - self.v_prev * L["latency_s"]
+        vc = torch.sqrt((L["v_term"] ** 2 + 2 * L["a_f"] * (d_eff - d_stop).clamp(min=0.0)))
+        vc = torch.minimum(vc, torch.full_like(vc, L["vmax"]))
+        return vc, d_eff <= d_stop
+
+    def _to_actions(self, v_xy, yr):
+        torch = _torch()
+        v = torch.zeros(v_xy.shape[0], 3, device=v_xy.device)
+        v[:, :2] = v_xy
+        return self.vn.request_to_actions(v, yr, self.rt.out.yaw, self.rt.vmax, self.rt.yaw_rate_max)
+
+    def actions(self, k, alive):
+        torch = _torch()
+        req, vn, task = self.spec["req"], self.vn, self.task
+        N = self.rt.N
+        self.forced[:] = -1
+        if req in ("hover", "planner", "reckless", "strafe_blind", "strafe_aligned"):
+            a = vn.scripted_actions(task, req, start_yaw=self.start_yaw)
+        elif req == "reckless_gtstop":
+            a = vn.scripted_actions(task, "reckless", start_yaw=self.start_yaw)
+            p, _, _ = self._gt()
+            lo, hi = self.rt.boxes(task)
+            clr = vn.clearance(p, lo, hi, self.rt.floor_z)
+            newly = alive & (self.phase == PHASE_GO) & (clr <= GT_STOP_CLEAR_M)
+            self.stop_step = torch.where(newly, torch.full_like(self.stop_step, k), self.stop_step)
+            self.phase = torch.where(newly, torch.full_like(self.phase, PHASE_STOPPED), self.phase)
+            a = torch.where((self.phase == PHASE_STOPPED)[:, None], torch.zeros_like(a), a)
+        elif req.startswith("final_0"):
+            p, _, tgt = self._gt()
+            d, u, brg = self._toward(p, tgt)
+            vc, stop_now = self._final_speed(d, self.d_stop)
+            newly = alive & (self.phase == PHASE_GO) & stop_now
+            self.stop_step = torch.where(newly, torch.full_like(self.stop_step, k), self.stop_step)
+            self.phase = torch.where(newly, torch.full_like(self.phase, PHASE_STOPPED), self.phase)
+            vc = torch.where(self.phase == PHASE_STOPPED, torch.zeros_like(vc), vc)
+            self.v_prev = vc
+            a = self._to_actions(u * vc[:, None], self._yaw_to(brg))
+        elif req == "final_cycle":
+            p, _, tgt = self._gt()
+            d, u, brg = self._toward(p, tgt)
+            go, ret, hold = self.phase == PHASE_GO, self.phase == PHASE_RETREAT, self.phase == PHASE_HOLD
+            to_ret = alive & go & (d <= CYCLE_NEAR_M)
+            done_ret = alive & ret & (d >= CYCLE_FAR_M)
+            self.cycles = self.cycles + done_ret.long()
+            to_hold = done_ret & (self.cycles >= CYCLE_N)
+            to_go = done_ret & ~to_hold
+            ph = self.phase.clone()
+            ph = torch.where(to_ret, torch.full_like(ph, PHASE_RETREAT), ph)
+            ph = torch.where(to_go, torch.full_like(ph, PHASE_GO), ph)
+            ph = torch.where(to_hold, torch.full_like(ph, PHASE_HOLD), ph)
+            self.v_prev = torch.where(to_go | to_ret | to_hold, torch.zeros_like(self.v_prev), self.v_prev)
+            self.phase = ph
+            vc, _ = self._final_speed(d, 0.60)
+            vc = torch.where(self.phase == PHASE_GO, vc, torch.zeros_like(vc))
+            self.v_prev = vc
+            v_go = u * vc[:, None]
+            v_ret = -u * 0.5
+            v_hold = u * (0.8 * (d - CYCLE_HOLD_M)).clamp(-0.5, 0.5)[:, None]
+            v = torch.where((self.phase == PHASE_GO)[:, None], v_go,
+                            torch.where((self.phase == PHASE_RETREAT)[:, None], v_ret, v_hold))
+            a = self._to_actions(v, self._yaw_to(brg))
+            PA = vn._modules().PA
+            fm = torch.where(self.phase == PHASE_GO, torch.full_like(self.forced, PA.FINAL),
+                             torch.full_like(self.forced, PA.OBSERVE))
+            self.forced = torch.where(alive, fm, self.forced)
+        else:  # pragma: no cover
+            raise ValueError(req)
+        a = torch.where(alive[:, None], a, torch.zeros_like(a))
+        return a
+
+    def apply_forced_modes(self):
+        """Runner-level per-env forced mode (FINAL_CYCLE): D's mode and this step's PipelineStep.mode, so that the
+        D/F layer (command) and the reward (judge) of the coming step read it, as the committed FINAL switch does."""
+        torch = _torch()
+        on = self.forced >= 0
+        if not bool(on.any()):
+            return
+        modes = self.rt.pipe.modes
+        modes.mode = torch.where(on, self.forced.to(modes.mode.dtype), modes.mode)
+        self.rt.out.mode = modes.mode.clone()
+
+
+class Capture:
+    """Instance-level wrappers of the runtime's OutcomeTracker.step and RewardComputer.step: every input, as passed by
+    VNextRuntime.judge, plus the D mode, F reason, scan / latch / track bits and the true position of the step."""
+
+    def __init__(self, task, rt):
+        import inspect
+        self.task, self.rt = task, rt
+        self.rows = []
+        self.cur = None
+        self.mismatch = {"detected": 0, "target_dist": 0, "final": 0}
+        o_orig, r_orig = rt.outc.step, rt.rew.step
+        o_sig = inspect.signature(o_orig)
+
+        def outc_step(*args, **kw):
+            b = o_sig.bind(*args, **kw)
+            b.apply_defaults()
+            a = b.arguments
+            fi = rt.finfo
+            p = task.obs_dict["robot_position"].to(rt.dev).float()
+            self.cur = {"crash": a["crash"], "contact": a["contact"], "oob": a["out_of_bounds"],
+                        "final": a["final_mode"], "target_dist": a["target_dist"], "rel_speed": a["rel_speed"],
+                        "detected": a["detected"], "timeout": a["timeout"],
+                        "tvis": a["target_visible"] if a["target_visible"] is not None
+                        else _torch().zeros_like(a["crash"]),
+                        "mode": rt.out.mode, "reason": fi["reason"], "scan": fi["scan"],
+                        "latched": rt.pipe.modes.latched, "track_active": rt.pipe.track.active, "p": p}
+            self.cur = {k: v.detach().clone() for k, v in self.cur.items()}
+            oc = o_orig(*args, **kw)
+            self.cur["outcome_wrapper"] = oc.detach().clone()
+            return oc
+
+        def rew_step(**kw):
+            torch = _torch()
+            c = self.cur
+            self.mismatch["detected"] += int((kw["detected"].bool() != c["detected"].bool()).sum())
+            self.mismatch["target_dist"] += int((kw["target_dist"] != c["target_dist"]).sum())
+            self.mismatch["final"] += int((kw["final_mode"].bool() != c["final"].bool()).sum())
+            for k in ("mass_ruled_out", "track_gt_err_m", "obstacle_clear_m", "speed_xy", "move_angle_from_cam_rad",
+                      "unknown_frac", "target_dist_prev"):
+                c[k] = kw[k].detach().clone()
+            c["confirmed"] = kw["confirmed_track"].detach().clone()
+            c["observe"] = kw["observe_mode"].detach().clone()
+            c["u_policy"] = kw["u_policy"].detach().clone()
+            c["u_filt"] = kw["u_filtered"].detach().clone()
+            c["du"] = kw["du"].detach().clone()
+            r, terms = r_orig(**kw)
+            c["r_wrapper"] = r.detach().clone()
+            c["terms"] = {k: v.detach().clone() for k, v in terms.items()}
+            return r, terms
+
+        rt.outc.step = outc_step
+        rt.rew.step = rew_step
+
+    def take(self):
+        c, self.cur = self.cur, None
+        if c is None or "r_wrapper" not in c:
+            raise RuntimeError("vnext order: the step did not pass through judge (no capture)")
+        return c
+
+
+def bench_task_class(vn, num_bars, episode_len):
+    """A CPU task with the NavRLTask surface navrl_vnext reads (cf. tests/test_vnext_isaac_wrapper.py FakeTask), a
+    motar_vnext/bench.py layout and bench.dynamics_step. Env e has its 40 x 40 m arena at x offset 50 e."""
+    torch = _torch()
+    from motar_vnext import bench as Bn
+    from motar_vnext import geometry as G
+    from motar_vnext import scene as S
+    from motar_vnext import obs_builder as OB
+
+    class _TC:
+        max_velocity = 1.5
+        yaw_rate_max = 1.5708
+        episode_len_steps = int(episode_len)
+        flight_altitude = 1.5
+        action_space_dim = 4
+        success_radius = 0.40
+
+    class _SimEnv:
+        def __init__(self, n):
+            self.sim_steps = torch.zeros(n, dtype=torch.long)
+
+    dyn_cfg = Bn.BenchConfig(command_frame="H")
+
+    class BenchNavTask:
+        def __init__(self, num_envs, seed):
+            n = int(num_envs)
+            self.num_envs, self.device, self.step_dt = n, "cpu", 0.1
+            self.task_config = _TC
+            self.gen = torch.Generator().manual_seed(int(seed))
+            off = torch.zeros(n, 3)
+            off[:, 0] = 50.0 * torch.arange(n, dtype=torch.float32)
+            self.env_offset = off
+            self.centre = off[:, :2] + 20.0
+            start_O = torch.zeros(n, 1, 2)
+            sc = S.random_bar_scene(n, int(num_bars), 20.0, dyn_cfg.bar_r_range, clear_xy=start_O, clear_radius=1.2,
+                                    generator=self.gen)
+            act = sc.bar_r > 0
+            K = int(num_bars)
+            pos = torch.zeros(n, K, 3)
+            pos[..., :2] = self.centre[:, None, :] + sc.bar_xy
+            pos[..., 2] = 1.5
+            half = torch.stack([sc.bar_r, sc.bar_r, torch.full_like(sc.bar_r, 1.5)], -1)
+            park = torch.tensor([-1000.0, -1000.0, 1.5])
+            pos = torch.where(act[..., None], pos, park + torch.zeros_like(pos))
+            half = torch.where(act[..., None], half, torch.full_like(half, 0.01))
+            self.obs_dict = {"env_bounds_min": off.clone(), "env_bounds_max": off + torch.tensor([40.0, 40.0, 3.0]),
+                             "obstacle_position": pos, "asset_collision_half_extents": half,
+                             "robot_position": torch.zeros(n, 3), "robot_orientation": torch.zeros(n, 4),
+                             "robot_linvel": torch.zeros(n, 3), "robot_angvel": torch.zeros(n, 3),
+                             "crashes": torch.zeros(n)}
+            self.obs_dict["robot_orientation"][:, 3] = 1.0
+            self.yaw = torch.zeros(n)
+            self.yaw_rate = torch.zeros(n)
+            self.tau_v = torch.full((n,), 0.25)
+            self.terminations = self.obs_dict["crashes"]
+            self.truncations = torch.zeros(n)
+            self.rewards = torch.zeros(n)
+            self.captured_now = torch.zeros(n, dtype=torch.bool)
+            self.crashed_now = torch.zeros(n, dtype=torch.bool)
+            self.target_position = torch.zeros(n, 3)
+            self._bar_offset, self.n_bars_active = 0, K
+            self.task_obs = {"observations": torch.zeros(n, OB.ACTOR_FLAT_DIM),
+                             "states": torch.zeros(n, OB.CRITIC_DIM)}
+            self._visible_now = torch.zeros(n, dtype=torch.bool)
+            self.sim_env = _SimEnv(n)
+
+        # -- the methods navrl_vnext wraps / replaces --
+        def transform_action_to_command(self, actions):
+            return actions
+
+        def compute_state_reward_and_terminations(self):
+            rel = self.obs_dict["robot_position"] - self.target_position
+            self.captured_now = rel.norm(dim=-1) < self.task_config.success_radius
+            self.rewards[:] = 0.0
+            self.terminations[:] = 0.0
+
+        def reset_idx(self, env_ids):
+            ids = torch.as_tensor(env_ids).long().flatten()
+            n = int(ids.numel())
+            p = torch.zeros(n, 3)
+            p[:, :2] = self.centre[ids]
+            p[:, 2] = self.task_config.flight_altitude
+            yaw = (torch.rand(n, generator=self.gen) * 2 - 1) * math.pi
+            lo, hi = dyn_cfg.tau_v_range
+            self.tau_v[ids] = lo + torch.rand(n, generator=self.gen) * (hi - lo)
+            self.yaw[ids] = yaw
+            self.yaw_rate[ids] = 0.0
+            self.obs_dict["robot_position"][ids] = p
+            z = torch.zeros(n)
+            self.obs_dict["robot_orientation"][ids] = G.quat_from_euler(z, z, yaw)
+            self.obs_dict["robot_linvel"][ids] = 0.0
+            self.obs_dict["robot_angvel"][ids] = 0.0
+            self.sim_env.sim_steps[ids] = 0
+            ang = torch.rand(n, generator=self.gen) * 2 * math.pi
+            fb = p.clone()
+            fb[:, 0] += 8.0 * torch.cos(ang)
+            fb[:, 1] += 8.0 * torch.sin(ang)
+            self._fallback_goal = fb
+            goal = self._sample_general_target(ids, p, self.obs_dict["env_bounds_min"][ids],
+                                               self.obs_dict["env_bounds_max"][ids], None, None)
+            self.target_position[ids] = goal
+
+        def _sample_general_target(self, env_ids, start_pos, b_min, b_max, bars_xy, bar_half):
+            return self._fallback_goal.clone()     # the original sampler's role: the placement fallback
+
+        def process_obs_for_task(self):
+            raise AssertionError("replaced by the vNext wrapper")
+
+        def add_static_safety_reward(self):
+            raise AssertionError("replaced by the vNext wrapper")
+
+        # -- NavRLTask.step order --
+        def reset(self):
+            self.reset_idx(torch.arange(self.num_envs))
+            self.process_obs_for_task()
+            return self.task_obs, self.rewards, self.terminations, self.truncations, {}
+
+        def step(self, actions):
+            self.obs_dict["crashes"][:] = 0.0
+            cmd = self.transform_action_to_command(actions)
+            od, tc = self.obs_dict, self.task_config
+            applied = torch.zeros(self.num_envs, 4)
+            applied[:, 0] = cmd[:, 0] * tc.max_velocity
+            applied[:, 1] = cmd[:, 1] * tc.max_velocity
+            applied[:, 3] = cmd[:, 3] * tc.yaw_rate_max
+            alive = torch.ones(self.num_envs)
+            p, v, yaw, yr, acc = Bn.dynamics_step(od["robot_position"], od["robot_linvel"], self.yaw, self.yaw_rate,
+                                                 applied, self.tau_v, alive, dyn_cfg)
+            a_H = G.world_to_heading(acc, yaw)
+            pitch = torch.atan2(a_H[:, 0], torch.full_like(a_H[:, 0], 9.81))
+            roll = -torch.atan2(a_H[:, 1], torch.full_like(a_H[:, 1], 9.81))
+            od["robot_position"] = p
+            od["robot_linvel"] = v
+            od["robot_orientation"] = G.quat_from_euler(roll, pitch, yaw)
+            od["robot_angvel"] = torch.stack([torch.zeros_like(yr), torch.zeros_like(yr), yr], -1)
+            self.yaw, self.yaw_rate = yaw, yr
+            self.sim_env.sim_steps += 1
+            self.compute_state_reward_and_terminations()
+            self.truncations[:] = (self.sim_env.sim_steps >= tc.episode_len_steps).float()
+            done = (self.terminations > 0) | (self.truncations > 0)
+            if bool(done.any()):
+                self.reset_idx(done.nonzero().flatten())
+            self.process_obs_for_task()
+            return self.task_obs, self.rewards, self.terminations, self.truncations, {}
+
+    return BenchNavTask
+
+
+def _round_bytes(x, nd):
+    import numpy as np
+    return np.round(np.asarray(x, dtype=np.float64), nd).tobytes()
+
+
+def layout_record(task, rt):
+    """Per-env first-episode layout arrays and the V1 hash (positions rounded to 0.1 mm, angles / factors to 1e-6)."""
+    torch = _torch()
+    import numpy as np
+    from motar_vnext import geometry as G
+    lo, hi = rt.boxes(task)
+    p, q, _, _ = rt.true_state(task)
+    rec = {"start_pos": p.cpu().numpy(), "start_yaw": G.yaw_of(q).cpu().numpy(),
+           "target_pos": task.target_position.to(rt.dev, torch.float32).cpu().numpy(),
+           "target_q": rt.target_q.cpu().numpy(), "range_scale": rt.range_scale.cpu().numpy(),
+           "delay": rt.delay.cpu().numpy().astype(np.int16), "mount_pitch": rt.mount_pitch.cpu().numpy(),
+           "start_kind": rt.start_kind.cpu().numpy().astype(np.int8), "tdist0": rt.tdist_prev.cpu().numpy()}
+    lo_n, hi_n = lo.cpu().numpy(), hi.cpu().numpy()
+    hashes = []
+    for e in range(rt.N):
+        h = hashlib.sha256()
+        for arr, nd in ((lo_n[e], 4), (hi_n[e], 4), (rec["start_pos"][e], 4), (rec["start_yaw"][e], 6),
+                        (rec["target_pos"][e], 4), (rec["target_q"][e], 6), (rec["range_scale"][e], 6),
+                        (rec["delay"][e], 0), (rec["mount_pitch"][e], 6), (rec["start_kind"][e], 0)):
+            h.update(_round_bytes(arr, nd))
+        hashes.append(h.hexdigest()[:16])
+    # S_F diagnostics of the draft's stricter definition (descriptive): bearing offset and segment clearance
+    tgt = task.target_position.to(rt.dev, torch.float32)
+    rel = tgt - p
+    brg = torch.atan2(rel[:, 1], rel[:, 0]) - G.yaw_of(q)
+    rec["bearing_off_deg"] = torch.rad2deg(torch.atan2(torch.sin(brg), torch.cos(brg))).cpu().numpy()
+    seg = torch.linspace(0.0, 1.0, 26, device=rt.dev)
+    pts = p[:, None, :] + rel[:, None, :] * seg[None, :, None]
+    if lo.shape[1] > 0:
+        gap = ((lo[:, None, :, :2] - pts[:, :, None, :2]).clamp(min=0.0)
+               + (pts[:, :, None, :2] - hi[:, None, :, :2]).clamp(min=0.0)).norm(dim=-1)
+        rec["segment_clear_m"] = gap.amin(-1).amin(-1).cpu().numpy()
+    else:
+        rec["segment_clear_m"] = np.full(rt.N, np.inf, dtype=np.float32)
+    return rec, hashes
+
+
+def run_episodes(task, vn, behaviour, max_steps, log=print):
+    """Play the first episode of every env with the behaviour's requester; returns (arrays, per-env records, stats)."""
+    torch = _torch()
+    import numpy as np
+    rt = task._vnext_rt
+    N, dev = rt.N, rt.dev
+    OR = vn._modules().OR
+    lay, hashes = layout_record(task, rt)
+    cap = Capture(task, rt)
+    req = Requester(behaviour, task, vn, rt)
+    alive = torch.ones(N, dtype=torch.bool, device=dev)
+    end_step = torch.full((N,), -1, dtype=torch.long, device=dev)
+    ret_task = torch.zeros(N, dtype=torch.float64, device=dev)
+    term_sums = {}
+    path_len = torch.zeros(N, dtype=torch.float64, device=dev)
+    p_prev = rt.true_state(task)[0].clone()
+    du_err, anomalies = 0.0, 0
+    u_prev = torch.zeros(N, 4, device=dev)
+    u_z_max = 0.0
+    rows = []
+    step_ms = []
+    cuda = dev.type == "cuda"
+    t_all = time.perf_counter()
+    for k in range(int(max_steps)):
+        if not bool(alive.any()):
+            break
+        if cuda:
+            torch.cuda.synchronize(dev)
+        t0 = time.perf_counter()
+        a = req.actions(k, alive)
+        req.apply_forced_modes()
+        _, rew, term, trunc, _ = task.step(a)
+        if cuda:
+            torch.cuda.synchronize(dev)
+        step_ms.append(1e3 * (time.perf_counter() - t0))
+        c = cap.take()
+        r_task = rew.to(dev).float().clone()
+        oc = task._vnext_outcome.to(dev).long()
+        c["r_task"] = r_task
+        c["outcome"] = oc
+        c["phase"] = req.phase.clone()
+        du_err = max(du_err, float((c["du"] - (c["u_filt"] - u_prev))[alive].abs().max()) if bool(alive.any())
+                     else 0.0)
+        u_prev = c["u_filt"].clone()
+        u_z_max = max(u_z_max, float(c["u_policy"][:, 2].abs().max()), float(c["u_filt"][:, 2].abs().max()))
+        done_flag = (term.to(dev) > 0) | (trunc.to(dev) > 0)
+        anomalies += int((alive & (done_flag != (oc != OR.NONE))).sum())
+        ret_task += torch.where(alive, r_task.double(), torch.zeros_like(ret_task))
+        for name, val in c["terms"].items():
+            term_sums[name] = term_sums.get(name, torch.zeros(N, dtype=torch.float64, device=dev)) \
+                + torch.where(alive, val.double(), torch.zeros(N, dtype=torch.float64, device=dev))
+        path_len += torch.where(alive, (c["p"] - p_prev).norm(dim=-1).double(), torch.zeros_like(path_len))
+        p_prev = c["p"]
+        rows.append({k_: v for k_, v in c.items() if k_ != "terms"})
+        newly = alive & (oc != OR.NONE)
+        end_step = torch.where(newly, torch.full_like(end_step, k), end_step)
+        alive = alive & ~newly
+    wall = time.perf_counter() - t_all
+    T = len(rows)
+
+    def stack(key, idx=None):
+        x = torch.stack([r[key] for r in rows], 0) if T else torch.zeros(0, N, device=dev)
+        return x.cpu()
+
+    arrays = {}
+    for f in F32_FIELDS:
+        src = {"track_gt_err": "track_gt_err_m", "obstacle_clear": "obstacle_clear_m", "move_angle":
+               "move_angle_from_cam_rad"}.get(f, f)
+        if f == "z":
+            arrays[f] = stack("p")[..., 2].numpy().astype(np.float32) if T else np.zeros((0, N), np.float32)
+        else:
+            arrays[f] = stack(src).numpy().astype(np.float32)
+    for f in VEC_FIELDS:
+        arrays[f] = stack(f).numpy().astype(np.float32) if T else np.zeros((0, N, 4), np.float32)
+    bits = np.zeros((T, N), dtype=np.uint16)
+    for i, name in enumerate(BITS):
+        arrays_b = stack(name).numpy().astype(bool) if T else np.zeros((0, N), bool)
+        bits |= (arrays_b.astype(np.uint16) << np.uint16(i))
+    arrays["bits"] = bits
+    for f in I8_FIELDS:
+        arrays[f] = stack(f).numpy().astype(np.int8) if T else np.zeros((0, N), np.int8)
+    arrays["end_step"] = end_step.cpu().numpy().astype(np.int16)
+    for key, val in lay.items():
+        arrays["layout_" + key] = np.asarray(val)
+    end = end_step.cpu().numpy()
+    oc_end = [int(arrays["outcome"][int(e), i]) if e >= 0 else None for i, e in enumerate(end)]
+    episodes = []
+    names = OR.OUTCOME_NAMES
+    for i in range(N):
+        e = int(end[i])
+        rec = {"env": i, "complete": e >= 0, "end_step": e, "steps": e + 1 if e >= 0 else T,
+               "outcome": oc_end[i], "outcome_name": names[oc_end[i]] if oc_end[i] is not None else None,
+               "return_isaac": float(ret_task[i]), "terms_isaac": {k: float(v[i]) for k, v in term_sums.items()},
+               "layout_hash": hashes[i], "start_kind": int(lay["start_kind"][i]), "tdist0": float(lay["tdist0"][i]),
+               "bearing_off_deg": float(lay["bearing_off_deg"][i]), "segment_clear_m": float(lay["segment_clear_m"][i]),
+               "path_length_m": float(path_len[i]), "cycles": int(req.cycles[i]), "stop_step": int(req.stop_step[i])}
+        episodes.append(rec)
+    stats = {"steps_run": T, "wall_s": wall, "step_ms_mean": float(np.mean(step_ms)) if step_ms else None,
+             "step_ms_median": float(np.median(step_ms)) if step_ms else None,
+             "du_derivation_max_abs_err": du_err, "u_z_max_abs": u_z_max, "done_vs_outcome_anomalies": anomalies,
+             "capture_mismatch": cap.mismatch, "unfinished_envs": int((end < 0).sum()),
+             "placement_counts": rt.stats["place"].tolist(), "max_steps": int(max_steps)}
+    return arrays, episodes, stats
+
+
+# ==== worker ===========================================================================================================
+def build_task(backend, behaviour, seed, envs, s, args):
+    """(task, vn module, install info). Isaac Gym must be imported before torch on the isaac backend."""
+    if backend == "isaac":
+        from aerial_gym.rl_training.rl_games.navrl_import_origin import assert_runtime_origin
+        from aerial_gym.rl_training.rl_games.quiet_rl_io import devnull_stdio, quiet_startup_enabled
+        origin = assert_runtime_origin()
+        if quiet_startup_enabled():
+            with devnull_stdio():
+                import isaacgym  # noqa: F401
+        else:
+            import isaacgym  # noqa: F401
+        import aerial_gym
+        package = pathlib.Path(aerial_gym.__file__).resolve()
+        if ROOT not in package.parents:
+            raise SystemExit("vnext order: aerial_gym imported from %s, outside %s" % (package, ROOT))
+        torch = _torch()
+        count = torch.cuda.device_count()
+        problems = cuda_count_problems("isaac", count)
+        if problems:
+            raise SystemExit("vnext order: refused: " + "; ".join(problems))
+        torch.backends.cuda.matmul.allow_tf32 = True        # rl_games' global setting (EC-1 TF32 row)
+        torch.backends.cudnn.allow_tf32 = True
+        from aerial_gym.config.task_config.navrl_task_config import task_config
+        from aerial_gym.task.navrl_task import navrl_vnext as vn
+        if pathlib.Path(vn.__file__).resolve() != VNEXT_MODULE.resolve():
+            raise SystemExit("vnext order: navrl_vnext imported from %s" % vn.__file__)
+        info = vn.install(s, task_config)
+        info["import_origin"] = origin
+        info["cuda_devices"] = [torch.cuda.get_device_name(i) for i in range(count)]
+        from aerial_gym.registry.task_registry import task_registry
+        task = task_registry.make_task("navrl_task", seed=int(seed), num_envs=int(envs), headless=True, use_warp=True)
+        task.reset()
+        return task, vn, info
+    torch = _torch()
+    if torch.cuda.is_available():
+        raise SystemExit("vnext order: refused: " + "; ".join(cuda_count_problems("bench", torch.cuda.device_count())))
+    vn = _PRIV.get("vn_bench")
+    if vn is None:
+        vn = _PRIV["vn_bench"] = _load_private("vnext_order_navrl_vnext", VNEXT_MODULE)
+    cls = bench_task_class(vn, args.bench_bars, args.bench_episode_steps)
+    info = vn.install_task(cls, s)
+    task = cls(int(envs), int(seed))
+    task.reset()
+    return task, vn, info
+
+
+def worker(args):
+    import numpy as np
+    out = pathlib.Path(os.path.expanduser(args.out)).resolve()
+    if ROOT == out or ROOT in out.parents:
+        raise SystemExit("vnext order: the output folder must be outside the repository")
+    if not out.is_dir():
+        raise SystemExit("vnext order: output folder %s does not exist (launch creates it)" % out)
+    behaviour, seed = args.behaviour, int(args.seed)
+    if behaviour not in BEHAVIOURS:
+        raise SystemExit("vnext order: unknown behaviour %r" % behaviour)
+    npz_name, json_name = file_names(behaviour, seed)
+    for f in (npz_name, json_name):
+        if (out / f).exists():
+            raise SystemExit("vnext order: %s exists; refusing to overwrite" % (out / f))
+    problems = guard_problems(args.backend, args.prereg, args.dev_no_prereg)
+    problems += seed_problems([seed], args.dev_no_prereg)
+    if args.backend == "isaac" and (args.bench_episode_steps != EPISODE_STEPS):
+        problems.append("--bench-episode-steps applies to the bench backend only")
+    if args.backend == "bench" and STAGES[args.stage][3]:
+        problems.append("the bench backend never runs an interpreted stage (stage0 or bench_dev only)")
+    venv = {k: v for k, v in os.environ.items() if k.startswith(ENV_PREFIXES)}
+    s, sp = settings_problems(venv, behaviour)
+    problems += sp
+    receipt = None
+    if args.ec1_receipt:
+        base, receipt = ec1_from_receipt(args.ec1_receipt)
+    elif args.backend == "isaac":
+        problems.append("--ec1-receipt (B0's receipt.json) is required for the isaac backend")
+        base = None
+    else:
+        base = dict(DEV_EC1_ENV)
+    diff = (env_difference(base, {k: v for k, v in venv.items() if k not in DROPPED}, allowed_keys(behaviour))
+            if base is not None else None)
+    if diff is not None and diff["outside_allowed"]:
+        problems.append("environment differs from the EC-1 base outside the allowed keys: %s"
+                        % ", ".join(diff["outside_allowed"]))
+    pins = source_pins()
+    if args.backend == "isaac":
+        problems += pin_problems(pins, receipt)
+    if problems:
+        raise SystemExit("vnext order: refused:\n  - " + "\n  - ".join(problems))
+    cb = crash_count()
+    t0 = time.time()
+    if args.backend == "bench":                 # the worker process only (never inside a test process)
+        _torch().set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "4")))
+    task, vn, info = build_task(args.backend, behaviour, seed, args.envs, s, args)
+    t_build = time.time() - t0
+    torch = _torch()
+    vram0 = None
+    if args.backend == "isaac":
+        free, total = torch.cuda.mem_get_info()
+        vram0 = {"free_mib": free / 2 ** 20, "total_mib": total / 2 ** 20}
+    arrays, episodes, stats = run_episodes(task, vn, behaviour, args.max_steps)
+    vram = None
+    if args.backend == "isaac":
+        free, total = torch.cuda.mem_get_info()
+        vram = {"start": vram0, "end_free_mib": free / 2 ** 20,
+                "max_allocated_mib": torch.cuda.max_memory_allocated() / 2 ** 20,
+                "max_reserved_mib": torch.cuda.max_memory_reserved() / 2 ** 20}
+    ca = crash_count()
+    tmp_npz = out / (".%s.partial-%d.npz" % (npz_name[:-4], os.getpid()))
+    np.savez_compressed(str(tmp_npz), **arrays)
+    npz_bytes = tmp_npz.stat().st_size
+    raw_bytes = int(stats["steps_run"]) * int(args.envs) * BYTES_PER_ENV_STEP
+    meta = {"format": FORMAT, "behaviour": behaviour, "spec": BEHAVIOURS[behaviour], "seed": seed,
+            "backend": args.backend, "stage": args.stage, "dev": bool(args.dev_no_prereg) or args.backend == "bench",
+            "envs": int(args.envs), "max_steps": int(args.max_steps),
+            "bench": ({"bars": args.bench_bars, "episode_steps": args.bench_episode_steps}
+                      if args.backend == "bench" else None),
+            "settings": {k: (list(v) if isinstance(v, tuple) else v) for k, v in s.items()},
+            "env_vnext": venv, "env_difference": diff,
+            "ec1_receipt": ({"path": str(pathlib.Path(args.ec1_receipt).resolve()),
+                             "sha256": sha256_file(args.ec1_receipt), "git_head": receipt.get("git_head")}
+                            if receipt is not None else None),
+            "prereg": prereg_record(args.prereg), "git": git_state(), "sha256": pins,
+            "pin_exceptions": list(PIN_EXCEPTIONS), "pin_problems_vs_receipt": pin_problems(pins, receipt),
+            "install": {k: v for k, v in info.items() if k != "settings"} if isinstance(info, dict) else None,
+            "torch": torch.__version__, "tf32": {"matmul": bool(torch.backends.cuda.matmul.allow_tf32),
+                                                 "cudnn": bool(torch.backends.cudnn.allow_tf32)},
+            "build_s": t_build, "stats": stats, "vram": vram,
+            "host_crash_count": {"before": cb, "after": ca}, "pid": os.getpid(),
+            "log": {"file": npz_name, "sha256": sha256_file(tmp_npz), "bytes": npz_bytes,
+                    "raw_bytes": raw_bytes, "bytes_per_env_step_raw": BYTES_PER_ENV_STEP,
+                    "bytes_per_episode": npz_bytes / max(1, int(args.envs)),
+                    "raw_bytes_per_episode": raw_bytes / max(1, int(args.envs)),
+                    "fields": {"f32": list(F32_FIELDS), "vec4": list(VEC_FIELDS), "bits": list(BITS),
+                               "int8": list(I8_FIELDS)}},
+            "constants": {"gt_stop_clear_m": GT_STOP_CLEAR_M, "cycle": [CYCLE_NEAR_M, CYCLE_FAR_M, CYCLE_N,
+                                                                         CYCLE_HOLD_M], "final_law": FINAL_LAW},
+            "episodes": episodes, "complete": True}
+    tmp_json = out / (".%s.partial-%d.json" % (json_name[:-5], os.getpid()))
+    write_exclusive(tmp_json, json.dumps(meta, indent=1, default=_json_default) + "\n")
+    link_exclusive(tmp_npz, out / npz_name)
+    link_exclusive(tmp_json, out / json_name)
+    print("[vnext-order] " + json.dumps({"batch": batch_id(behaviour, seed), "steps": stats["steps_run"],
+                                         "wall_s": round(stats["wall_s"], 1), "unfinished": stats["unfinished_envs"],
+                                         "log_bytes": npz_bytes, "crash": [cb, ca]}), flush=True)
+    print(WORKER_DONE + batch_id(behaviour, seed), flush=True)
+    if args.backend == "isaac":                  # skip Isaac Gym's interpreter teardown (it can exit nonzero)
+        sys.stderr.flush()
+        os._exit(0)
+    return 0
+
+
+def _json_default(o):
+    try:
+        import numpy as np
+        if isinstance(o, np.generic):
+            return o.item()
+        if isinstance(o, np.ndarray):
+            return o.tolist()
+    except Exception:  # pragma: no cover
+        pass
+    return str(o)
+
+
+# ==== launch (orchestrator) ============================================================================================
+def _ppid_map():
+    m = {}
+    for d in pathlib.Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            fields = (d / "stat").read_text().rsplit(")", 1)[1].split()
+            m[int(d.name)] = int(fields[1])
+        except (OSError, IndexError, ValueError):
+            continue
+    return m
+
+
+def tree_pids(root_pid):
+    m = _ppid_map()
+    out, todo = [], [root_pid]
+    while todo:
+        p = todo.pop()
+        out.append(p)
+        todo += [c for c, pp in m.items() if pp == p]
+    return out
+
+
+def tree_rss_kb(root_pid):
+    total = 0
+    for p in tree_pids(root_pid):
+        try:
+            for line in pathlib.Path("/proc/%d/status" % p).read_text().splitlines():
+                if line.startswith("VmRSS:"):
+                    total += int(line.split()[1])
+        except (OSError, ValueError):
+            continue
+    return total
+
+
+def nvidia_query():
+    """(gpu used MiB, gpu total MiB, {pid: used MiB}, [compute app lines]) or None without nvidia-smi."""
+    if shutil.which("nvidia-smi") is None:
+        return None
+    try:
+        g = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=20).stdout.strip().splitlines()
+        a = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory",
+                            "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    used, total = (float(x) for x in g[0].split(",")[:2]) if g else (None, None)
+    apps = [l.strip() for l in a.splitlines() if l.strip()]
+    per = {}
+    for l in apps:
+        parts = [x.strip() for x in l.split(",")]
+        try:
+            per[int(parts[0])] = float(parts[-1])
+        except (ValueError, IndexError):
+            continue
+    return used, total, per, apps
+
+
+def gpu_guard_problems(tries=4, wait_s=3.0):
+    """GPU guard before each process; the display baseline is re-read a few times (the previous worker's memory is
+    released with a short delay after it exits)."""
+    q = nvidia_query()
+    for _ in range(tries - 1):
+        if q is None or q[0] is None or q[0] <= DISPLAY_MAX_MIB:
+            break
+        time.sleep(wait_s)
+        q = nvidia_query()
+    if q is None:
+        return ["nvidia-smi not available (GPU guard)"], None
+    used, total, _, apps = q
+    problems = []
+    others = [a for a in apps if "rustdesk" not in a.lower()]
+    if others:
+        problems.append("other CUDA compute processes: %s" % "; ".join(others))
+    try:
+        act = subprocess.run(["pgrep", "-f", "[r]unner.py .*--task navrl_task .*--train"], capture_output=True,
+                             text=True, timeout=10).stdout.split()
+    except OSError:
+        act = []
+    if act:
+        problems.append("another NavRL training is running: %s" % " ".join(act))
+    if used is not None and used > DISPLAY_MAX_MIB:
+        problems.append("display baseline %.0f MiB > %d MiB" % (used, DISPLAY_MAX_MIB))
+    load1 = os.getloadavg()[0]
+    if load1 > LOAD_MAX:
+        problems.append("1-min load average %.2f > %.1f (idle host required)" % (load1, LOAD_MAX))
+    return problems, {"gpu_used_mib": used, "gpu_total_mib": total, "load1": load1}
+
+
+def cuda_visible_count():
+    q = nvidia_query()
+    if q is None:
+        return 0
+    cvd = os.environ.get("CUDA_VISIBLE_DEVICES")
+    try:
+        n = len(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=20).stdout.splitlines())
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
+    if cvd is None:
+        return n
+    return len([x for x in cvd.split(",") if x.strip() != ""])
+
+
+def _ledger(out, rec):
+    with open(out / "batches.jsonl", "a") as fh:
+        fh.write(json.dumps(rec, default=_json_default) + "\n")
+
+
+def ledger_records(out):
+    p = out / "batches.jsonl"
+    if not p.is_file():
+        return []
+    return [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
+
+
+def run_config(args, batches, base_env, receipt, ec1_kind):
+    return {"format": FORMAT, "stage": args.stage, "backend": args.backend, "envs": int(args.envs),
+            "max_steps": int(args.max_steps), "drop_63003": bool(args.drop_63003),
+            "dev": bool(args.dev_no_prereg) or args.backend == "bench" or not STAGES[args.stage][3],
+            "batches": [batch_id(b, s) for b, s in batches], "plan": [[b, s] for b, s in batches],
+            "behaviours": BEHAVIOURS, "seed_set": SEED_SETS[STAGES[args.stage][0]],
+            "prereg": prereg_record(args.prereg), "ec1": ec1_kind,
+            "ec1_receipt": ({"path": str(pathlib.Path(args.ec1_receipt).resolve()),
+                             "sha256": sha256_file(args.ec1_receipt)} if args.ec1_receipt else None),
+            "ec1_env": base_env, "allowed_diff": list(ALLOWED_DIFF), "dropped": list(DROPPED),
+            "planner_recover": PLANNER_RECOVER, "pin_exceptions": list(PIN_EXCEPTIONS),
+            "bench": ({"bars": args.bench_bars, "episode_steps": args.bench_episode_steps}
+                      if args.backend == "bench" else None),
+            "caps_s": CAP_S if args.backend == "isaac" else {"scripted": args.bench_cap_s, "planner": args.bench_cap_s},
+            "cores": ISAAC_RUN_CORES if args.backend == "isaac" else BENCH_RUN_CORES,
+            "rss_cap_gb": args.rss_cap_gb, "bytes_per_env_step_raw": BYTES_PER_ENV_STEP}
+
+
+def launch(args):
+    out = pathlib.Path(os.path.expanduser(args.out)).resolve()
+    if ROOT == out or ROOT in out.parents:
+        raise SystemExit("vnext order: the output folder must be outside the repository")
+    stage_set, d_envs, d_steps, interpreted = STAGES[args.stage]
+    args.envs = args.envs or d_envs
+    args.max_steps = args.max_steps or d_steps
+    batches = plan(args.stage, drop_third=args.drop_63003,
+                   behaviours=args.behaviours.split(",") if args.behaviours else None)
+    problems = guard_problems(args.backend, args.prereg, args.dev_no_prereg)
+    problems += seed_problems([s for _, s in batches], args.dev_no_prereg)
+    if args.backend == "isaac":
+        if args.stage == "bench_dev":
+            problems.append("stage bench_dev is for the bench backend")
+        if args.max_steps > EPISODE_STEPS or (interpreted and args.max_steps != EPISODE_STEPS):
+            problems.append("an interpreted stage plays whole episodes: --max-steps %d" % EPISODE_STEPS)
+        if args.envs not in (128, 96) and interpreted:
+            problems.append("--envs must be 128 or B0's fallback 96 in an interpreted stage")
+        if args.bench_episode_steps != EPISODE_STEPS:
+            problems.append("--bench-episode-steps applies to the bench backend only")
+    elif interpreted:
+        problems.append("the bench backend never runs an interpreted stage (stage0 or bench_dev only)")
+    if args.ec1_receipt:
+        base_env, receipt = ec1_from_receipt(args.ec1_receipt)
+        ec1_kind = "receipt"
+        if args.backend == "isaac":
+            problems += pin_problems(source_pins(), receipt)
+            if base_env.get("VNEXT_WARP", "0") != REQUIRED_WARP:
+                problems.append("the EC-1 receipt has VNEXT_WARP=%r; B0 chose the Warp path (VNEXT_WARP=%s): use the "
+                                "receipt of b0-main-warp" % (base_env.get("VNEXT_WARP"), REQUIRED_WARP))
+    elif args.backend == "isaac":
+        problems.append("--ec1-receipt (B0's receipt.json) is required for the isaac backend")
+        base_env, receipt, ec1_kind = None, None, None
+    else:
+        base_env, receipt, ec1_kind = dict(DEV_EC1_ENV), None, "dev_default"
+    if base_env is not None:
+        for b, s in batches:
+            venv, diff = child_vnext_env(base_env, b, s)
+            if diff["outside_allowed"]:
+                problems.append("%s: differs from EC-1 outside the allowed keys: %s"
+                                % (batch_id(b, s), ", ".join(diff["outside_allowed"])))
+            _, sp = settings_problems(venv, b)
+            problems += ["%s: %s" % (batch_id(b, s), p) for p in sp]
+    if args.backend == "isaac":
+        n = cuda_visible_count()
+        if n != 1:
+            problems.append("exactly one CUDA device must be visible (nvidia-smi / CUDA_VISIBLE_DEVICES: %d)" % n)
+    cfg = run_config(args, batches, base_env, receipt, ec1_kind) if base_env is not None else None
+    if out.exists() and any(out.iterdir()):
+        if not args.resume:
+            problems.append("output folder %s exists and is not empty; refusing (use --resume to continue this run)"
+                            % out)
+        elif (out / "run_config.json").is_file() and cfg is not None:
+            old = json.loads((out / "run_config.json").read_text())
+            keep = ("prereg", "ec1_receipt", "stage", "backend", "envs", "max_steps", "plan", "bench", "ec1_env")
+            changed = [k for k in keep if json.dumps(old.get(k), sort_keys=True, default=_json_default)
+                       != json.dumps(cfg.get(k), sort_keys=True, default=_json_default)]
+            if changed:
+                problems.append("--resume with a different configuration (%s); refusing" % ", ".join(changed))
+        else:
+            problems.append("--resume needs this run's run_config.json in %s" % out)
+    if problems:
+        raise SystemExit("vnext order: refused:\n  - " + "\n  - ".join(problems))
+    # disk preflight: projected raw log size + 1.0 GB
+    need = len(batches) * args.envs * args.max_steps * BYTES_PER_ENV_STEP + (1 << 30)
+    out.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(str(out)).free
+    if free < need:
+        raise SystemExit("vnext order: free disk %.2f GB < projected %.2f GB + 1.0 GB" % (free / 1e9,
+                                                                                         (need - (1 << 30)) / 1e9))
+    if not (out / "run_config.json").is_file():
+        cfg["created"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        cfg["git"] = git_state()
+        cfg["sha256"] = source_pins()
+        write_exclusive(out / "run_config.json", json.dumps(cfg, indent=1, default=_json_default) + "\n")
+    last_end = {}
+    for r in ledger_records(out):
+        if r.get("event") == "end":
+            last_end[r["batch"]] = r.get("status")
+        if r.get("status") == "VOID_HOST_FAULT":
+            raise SystemExit("vnext order: this run has a VOID_HOST_FAULT attempt (%s); the stage is void, rerun on "
+                             "the replacement seeds in a new folder" % r["batch"])
+    done, failed = set(), set()
+    for b, s in batches:
+        bid = batch_id(b, s)
+        npz, js = file_names(b, s)
+        have = [(out / f).is_file() for f in (npz, js)]
+        if all(have):
+            done.add(bid)
+        elif any(have) or last_end.get(bid) == "COMPLETED":
+            raise SystemExit("vnext order: %s is recorded or partly present but its files are incomplete (%s, %s); "
+                             "evidence missing, refusing" % (bid, npz, js))
+        elif bid in last_end:
+            failed.add(bid)
+    host_before_all = crash_count()
+    if host_before_all is None and args.backend == "isaac":
+        raise SystemExit("vnext order: the kernel log is unreadable (host crash count); refusing")
+    status_all = "COMPLETED"
+    for b, s in batches:
+        bid = batch_id(b, s)
+        if bid in done:
+            print("[vnext-order] %s already complete; skipped" % bid, flush=True)
+            continue
+        if bid in failed and not args.retry_failed:
+            raise SystemExit("vnext order: %s has a failed attempt in the ledger; rerun needs --retry-failed (a new "
+                             "attempt of the same seed: the preregistration must allow it)" % bid)
+        rc, status = run_one(args, out, b, s, base_env, receipt)
+        if status != "COMPLETED":
+            status_all = status
+            break
+    if status_all == "COMPLETED" and all((out / f).is_file() for b, s in batches for f in file_names(b, s)):
+        name = "SHA256SUMS_%s" % args.stage
+        if not (out / name).exists():
+            lines = []
+            for b, s in batches:
+                for f in file_names(b, s):
+                    lines.append("%s  %s" % (sha256_file(out / f), f))
+            lines.append("%s  %s" % (sha256_file(out / "run_config.json"), "run_config.json"))
+            write_exclusive(out / name, "\n".join(lines) + "\n")
+    print("[vnext-order] stage %s: %s" % (args.stage, status_all), flush=True)
+    return 0 if status_all == "COMPLETED" else 1
+
+
+def run_one(args, out, behaviour, seed, base_env, receipt):
+    bid = batch_id(behaviour, seed)
+    venv, diff = child_vnext_env(base_env, behaviour, seed)
+    env = full_child_env(venv, args.backend)
+    kind = "planner" if BEHAVIOURS[behaviour]["req"] in PLANNER_REQ else "scripted"
+    cap = CAP_S[kind] if args.backend == "isaac" else int(args.bench_cap_s)
+    cmd = [PYTHON if os.path.exists(PYTHON) else sys.executable, "-B", str(THIS), "worker", "--backend",
+           args.backend, "--stage", args.stage, "--out", str(out), "--behaviour", behaviour, "--seed", str(seed),
+           "--envs", str(args.envs), "--max-steps", str(args.max_steps)]
+    if args.prereg:
+        cmd += ["--prereg", str(pathlib.Path(args.prereg).resolve())]
+    if args.dev_no_prereg:
+        cmd += ["--dev-no-prereg"]
+    if args.ec1_receipt:
+        cmd += ["--ec1-receipt", str(pathlib.Path(args.ec1_receipt).resolve())]
+    if args.backend == "bench":
+        cmd += ["--bench-bars", str(args.bench_bars), "--bench-episode-steps", str(args.bench_episode_steps)]
+        cores, prefix = BENCH_RUN_CORES, ["nice", "-n", "10"]
+    else:
+        cores, prefix = ISAAC_RUN_CORES, []
+    full = ["taskset", "-c", cores] + prefix + ["timeout", "-k", "30", "%ds" % cap] + cmd
+    guard = None
+    if args.backend == "isaac":
+        gp, guard = gpu_guard_problems()
+        if gp:
+            _ledger(out, {"event": "refused", "batch": bid, "problems": gp, "time": time.time()})
+            raise SystemExit("vnext order: GPU guard before %s:\n  - %s" % (bid, "\n  - ".join(gp)))
+    cb = crash_count()
+    log_path = out / ("worker_%s.log" % bid)
+    n = 1
+    while log_path.exists():
+        n += 1
+        log_path = out / ("worker_%s.attempt%d.log" % (bid, n))
+    _ledger(out, {"event": "start", "batch": bid, "cmd": full, "env_difference": diff, "crash_before": cb,
+                  "guard": guard, "time": time.time(), "cap_s": cap})
+    rss_cap_kb = int(args.rss_cap_gb * 1024 * 1024)
+    peak = {"gpu_used_mib": 0.0, "proc_mib": 0.0, "rss_kb": 0}
+    killed = None
+
+    def preexec():
+        if args.backend == "bench":
+            import resource
+            lim = int(BENCH_AS_CAP_GB * (1 << 30))
+            resource.setrlimit(resource.RLIMIT_AS, (lim, lim))
+    t0 = time.time()
+    with open(log_path, "x") as logf:
+        proc = subprocess.Popen(full, env=env, cwd=str(RL_DIR if args.backend == "isaac" else ROOT), stdout=logf,
+                                stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=preexec)
+        while proc.poll() is None:
+            rss = tree_rss_kb(proc.pid)
+            peak["rss_kb"] = max(peak["rss_kb"], rss)
+            if rss > rss_cap_kb and killed is None:
+                killed = "RSS_CAP"
+                os.killpg(proc.pid, signal.SIGTERM)
+                time.sleep(10)
+                if proc.poll() is None:
+                    os.killpg(proc.pid, signal.SIGKILL)
+            if args.backend == "isaac":
+                q = nvidia_query()
+                if q is not None:
+                    used, _, per, _ = q
+                    peak["gpu_used_mib"] = max(peak["gpu_used_mib"], used or 0.0)
+                    pids = set(tree_pids(proc.pid))
+                    peak["proc_mib"] = max(peak["proc_mib"], sum(v for p, v in per.items() if p in pids))
+            time.sleep(POLL_S)
+        rc = proc.returncode
+    ca = crash_count()
+    npz, js = file_names(behaviour, seed)
+    complete = (out / npz).is_file() and (out / js).is_file()
+    done_line = (WORKER_DONE + bid) in log_path.read_text(errors="replace")
+    if complete:
+        try:
+            meta = json.loads((out / js).read_text())
+            complete = bool(meta.get("complete")) and meta["log"]["sha256"] == sha256_file(out / npz)
+        except (ValueError, KeyError, OSError):
+            complete = False
+    if cb is None or ca is None:
+        status = "HOST_COUNT_UNREADABLE" if args.backend == "isaac" else ("COMPLETED" if rc == 0 and complete
+                                                                          else "EXITED_%d" % rc)
+    elif ca > cb:
+        status = "VOID_HOST_FAULT"
+    elif killed:
+        status = killed
+    elif complete and (rc == 0 or done_line):
+        status = "COMPLETED"           # a nonzero exit after the files and the done line (teardown) is recorded only
+    elif rc in (124, 137):
+        status = "TIMEOUT"
+    else:
+        status = "EXITED_%d" % rc
+    rec = {"event": "end", "batch": bid, "status": status, "rc": rc, "worker_done_line": done_line,
+           "nonzero_exit_after_write": bool(status == "COMPLETED" and rc != 0), "wall_s": time.time() - t0,
+           "crash_before": cb, "crash_after": ca, "peak": peak, "log": log_path.name, "time": time.time()}
+    if complete:
+        rec["files"] = {f: sha256_file(out / f) for f in (npz, js)}
+    if status == "VOID_HOST_FAULT":
+        hf = out / "host_faults.txt"
+        with open(hf, "a") as fh:
+            fh.write("%s %s crash count %s -> %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), bid, cb, ca))
+            fh.write("\n".join(kernel_fault_lines()) + "\n")
+    _ledger(out, rec)
+    print("[vnext-order] %s: %s (rc %s, %.0f s, crash %s -> %s)" % (bid, status, rc, rec["wall_s"], cb, ca),
+          flush=True)
+    return rc, status
+
+
+# ==== CLI ==============================================================================================================
+def parse(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawTextHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p_plan = sub.add_parser("plan")
+    p_plan.add_argument("--stage", default="stage1", choices=sorted(STAGES))
+    p_plan.add_argument("--drop-63003", action="store_true")
+    for name in ("launch", "worker"):
+        p = sub.add_parser(name)
+        p.add_argument("--backend", required=True, choices=("isaac", "bench"))
+        p.add_argument("--stage", required=True, choices=sorted(STAGES))
+        p.add_argument("--out", required=True)
+        p.add_argument("--prereg", default=None)
+        p.add_argument("--dev-no-prereg", action="store_true")
+        p.add_argument("--ec1-receipt", default=None)
+        p.add_argument("--envs", type=int, default=None)
+        p.add_argument("--max-steps", type=int, default=None)
+        p.add_argument("--bench-bars", type=int, default=205)
+        p.add_argument("--bench-episode-steps", type=int, default=EPISODE_STEPS)
+        if name == "launch":
+            p.add_argument("--drop-63003", action="store_true")
+            p.add_argument("--behaviours", default=None, help="comma list (development subsets only)")
+            p.add_argument("--resume", action="store_true")
+            p.add_argument("--retry-failed", action="store_true")
+            p.add_argument("--rss-cap-gb", type=float, default=float(os.environ.get("VNEXT_RSS_CAP_GB",
+                                                                                     RSS_CAP_GB_DEFAULT)))
+            p.add_argument("--bench-cap-s", type=int, default=1800)
+        else:
+            p.add_argument("--behaviour", required=True)
+            p.add_argument("--seed", required=True, type=int)
+    a = ap.parse_args(argv)
+    if a.cmd == "launch" and a.behaviours and STAGES[a.stage][3]:
+        ap.error("--behaviours (a subset) is for development stages only")
+    if a.cmd == "worker":
+        a.envs = a.envs or STAGES[a.stage][1]
+        a.max_steps = a.max_steps or STAGES[a.stage][2]
+    return a
+
+
+def main(argv=None):
+    a = parse(argv)
+    if a.cmd == "plan":
+        b = plan(a.stage, drop_third=a.drop_63003)
+        print(json.dumps({"stage": a.stage, "batches": [batch_id(x, s) for x, s in b], "n": len(b),
+                          "bytes_per_env_step_raw": BYTES_PER_ENV_STEP}, indent=1))
+        return 0
+    if a.cmd == "launch":
+        return launch(a)
+    return worker(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
