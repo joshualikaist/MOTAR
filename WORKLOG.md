@@ -28029,3 +28029,30 @@ the authorized remote push.
   2. Bench fixes for the X1 metric contract and the drift model, then the X1 preregistration.
   3. MAVROS offboard gateway in SITL.
   4. Camera, once gazebo_plugins is installed.
+
+## 2026-11-30 — vNext final-approach rule changed by the user (0.7 m stop, > 0.3 m); vehicle request rev 1 with extended-disparity test
+
+- **Decision** D-2026-11-30-2 (user): stop within 0.70 m centre distance and hold 2.0 s; minimum centre distance above
+  0.30 m throughout. Recorded in spec §20.11; §0 row marked as changed.
+- **Effect on N-P1a (INFERRED, arithmetic, not measured):**
+
+  | Quantity | Before (0.40, 0.50] | Now (0.30, 0.70] |
+  |---|---|---|
+  | Band ratio vs size spread 1.345 | 1.25 (narrower) | 2.33 (wider) |
+  | Lens-to-target-front at the outer edge | about 0.27 m (< MinZ 0.315) | about 0.475 m (> MinZ) |
+  | Standard depth invalid below centre distance | about 0.54 m | about 0.54 m |
+  | With extended disparity (MinZ about 0.16 m, unverified) | about 0.385 m | about 0.385 m |
+
+- **Caveat (INFERRED):** 0.30 m is close to head-on prop contact for two identical vehicles (prop-included width about
+  0.30 m); about 0.36 m diagonally. vNext simulation will also count collision-shape overlap as contact; R5 measures
+  the real reach.
+- **Vehicle team request rev 1** (outside the repository, `~/motar_tmp/vnext_20261130/`):
+  - `vehicle_team_request_R1-R6.md` sha256 `7b60bf5218e88f5e226b0ceb59a459ffc688a38cad77ab415e28ed0063301333`
+  - `send/MOTAR_기체측정요청_R1-R6_rev1.pdf` sha256 `3a6465d97566fe89ae90ce368cc529d904c30f68b2a520518723d1681faccc62`
+  - Changes: R5-3 prop-tip reach (front and diagonal), R5-5 target if a different model; R6 distances as lens-to-front
+    0.15–10 m, R6-2 extended disparity at 0.15–1 m with the subpixel/LR-check compatibility note, R6-3 fps/latency,
+    R6-4 IR projector (ground only). Priority now R1, R2, R6, R3.
+  - Not sent by agent: the connected Gmail account has no vehicle-team thread; the user forwards the PDF.
+- **Next:** bench fixes for the X1 metric contract and drift model; re-derive the N-P1b free-sphere radius and the H8
+  law target for the new band; MAVROS offboard gateway in SITL.
+

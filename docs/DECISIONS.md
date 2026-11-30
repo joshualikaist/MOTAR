@@ -619,3 +619,23 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     - Measurement-dependent values (dynamics, latency, intrinsics) are randomised around the current DECLARED values
       and revalidated once measured.
 - **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md`; evidence `docs/evidence/vnext_2026-11-30/`.
+
+## D-2026-11-30-2 — vNext final approach: stop within 0.7 m centre distance, keep more than 0.3 m
+
+- **Source (user, 2026-11-30).** After the review r2 finding N-P1a (box-size ranging cannot hold a stop inside
+  (0.40, 0.50] m) and three options (extended-disparity depth, a wider success band, an added sensor): "추가하고, 중심
+  거리 0.7m, 최소거리 0.3m초과로 진행해서 문서 작성해서 저쪽에다가 보내자."
+- **Decision.**
+  - vNext FINAL_APPROACH succeeds when the vehicle stops (relative speed at most 0.15 m/s) at a centre distance of at
+    most 0.70 m and holds for 2.0 s; the minimum centre distance over approach, stop and hold must stay above 0.30 m.
+    Other conditions of spec §20.1 are unchanged.
+  - The OAK-D extended-disparity test is added to the vehicle team request (R6-2), together with the propeller-tip
+    reach (R5-3).
+  - Applies to vNext only; the earlier lineage's 0.4 m contact rule and its results are unchanged.
+- **Caveat raised to the user (INFERRED).** With a prop-included width of about 0.30 m, two identical vehicles touch
+  head-on at about 0.30 m centre distance (about 0.36 m diagonally). vNext simulation therefore also counts any overlap
+  of the two collision shapes as contact; the shapes are replaced by the R5 measurement.
+- **Supersedes** the 0.5 m terminal radius in D-2026-11-30-1 for vNext.
+- **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md` §20.11. Request sent from
+  `~/motar_tmp/vnext_20261130/send/` (PDF sha256 `3a6465d97566fe89ae90ce368cc529d904c30f68b2a520518723d1681faccc62`).
+
