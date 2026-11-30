@@ -58,6 +58,7 @@ class PlannerA:
         self.prev_choice = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.v_close_prev = torch.zeros(num_envs, device=device)
         self.commit_until = torch.full((num_envs,), -1.0, device=device)   # SEARCH move commitment (spec 21.6)
+        self.futile = None        # [N, Cn] times a cell was predicted visible from here but not actually seen
         self.reach_inflate_m = 0.30          # = filter vehicle_r + margin (bench sets it from the filter config)
         self.reach_free_sphere_m = 0.35
         self.reach_inflate_z_m = 0.10        # vertical: vehicle half height + margin
@@ -68,6 +69,8 @@ class PlannerA:
         self.prev_choice[env_ids] = 0
         self.v_close_prev[env_ids] = 0.0
         self.commit_until[env_ids] = -1.0
+        if self.futile is not None:
+            self.futile[env_ids] = 0
 
     def _set_mode(self, mask, m, t):
         changed = mask & (self.mode != m)
@@ -160,7 +163,20 @@ class PlannerA:
         dd = brg[:, :, None, :] - heads[None, None, :, None]                                        # [N, Pc, H, Cn]
         dd = torch.atan2(torch.sin(dd), torch.cos(dd)).abs()
         vis = (dd <= hfov * 0.5) & (inr & ~blocked)[:, :, None, :]
-        gain = (vis.float() * prob[:, None, None, :]).sum(-1)                                       # [N, Pc, H]
+        # futility discount: the 2-D occluder model can predict a cell visible that the depth never shows (thin or
+        # unmapped occluders, invalid pixels). Each time the current view predicted a cell visible but the belief update
+        # did not see it, its weight halves, so the planner does not stare at it forever (bench 2026-11-30).
+        if self.futile is None or self.futile.shape != prob.shape:
+            self.futile = torch.zeros_like(prob, dtype=torch.uint8)
+        last_seen = getattr(belief, "last_seen", None)
+        if last_seen is not None:
+            dd0 = torch.atan2(torch.sin(brg[:, 0] - yaw[:, None]), torch.cos(brg[:, 0] - yaw[:, None])).abs()
+            vis_now = (dd0 <= hfov * 0.5) & inr[:, 0] & ~blocked[:, 0]
+            miss = vis_now & ~last_seen
+            self.futile = torch.where(miss, (self.futile + 1).clamp(max=20), self.futile)
+            self.futile = torch.where(last_seen, torch.zeros_like(self.futile), self.futile)
+        w = prob * torch.pow(0.5, self.futile.float())
+        gain = (vis.float() * w[:, None, None, :]).sum(-1)                                          # [N, Pc, H]
         # a forward position j (1..H) is only combined with its own heading j-1
         allowed = torch.zeros(Pc, Hn, dtype=torch.bool, device=dev)
         allowed[0, :] = True

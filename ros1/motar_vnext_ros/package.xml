@@ -2,7 +2,7 @@
 <package format="2">
   <name>motar_vnext_ros</name>
   <version>0.0.1</version>
-  <description>MOTAR vNext ROS 1 (Noetic) nodes: SITL VIO emulator, later the MAVROS command gateway. D-2026-11-30-1.</description>
+  <description>MOTAR vNext ROS 1 (Noetic) nodes: SITL VIO emulator, MAVROS command gateway G (spec 21.8), SITL depth format adapter. D-2026-11-30-1.</description>
   <maintainer email="none@example.com">MOTAR</maintainer>
   <license>proprietary</license>
   <buildtool_depend>catkin</buildtool_depend>
@@ -10,4 +10,10 @@
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>gazebo_msgs</exec_depend>
   <exec_depend>mavros</exec_depend>
+  <exec_depend>mavros_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>gazebo_plugins</exec_depend>
 </package>

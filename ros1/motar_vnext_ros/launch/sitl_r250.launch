@@ -1,18 +1,37 @@
 <?xml version="1.0"?>
-<!-- MOTAR vNext SITL: PX4 v1.18.0 (proxy; the vehicle runs v1.17.0, D-2026-11-30-5) + Gazebo Classic 11 + real-vehicle model motar_r250 + MAVROS + VIO emulator.
-     Run through motar_vnext/ros1 env script (clears LD_LIBRARY_PATH, sources ROS and PX4 Gazebo setup). -->
+<!-- MOTAR vNext SITL: PX4 v1.18.0 (proxy; the vehicle runs v1.17.0, D-2026-11-30-5) + Gazebo Classic 11 + real-vehicle model motar_r250
+     (with the OAK-D-like RGB-D camera) + MAVROS + VIO emulator + command gateway G (spec §21.8).
+     Run through motar_vnext/ros1 env script (clears LD_LIBRARY_PATH, sources ROS and PX4 Gazebo setup).
+     Arming: the boot mode AUTO.LOITER needs a global position in PX4 >= 1.14 and the EV-only EKF2 has none, so arm in
+     OFFBOARD: the gateway streams setpoints from start-up, set_mode OFFBOARD, then arm (see smoke4_gateway.sh). -->
 <launch>
   <arg name="gui" default="false"/>
   <arg name="world" default="$(find mavlink_sitl_gazebo)/worlds/empty.world"/>
   <arg name="drift_mps" default="0.0"/>
   <arg name="jump_rate_hz" default="0.0"/>
   <arg name="seed" default="0"/>
-  <include file="$(find px4)/launch/posix_sitl.launch">
-    <arg name="vehicle" value="motar_r250"/>
+  <arg name="gateway" default="true"/>
+  <arg name="camera" default="true"/>
+  <!-- Same nodes as $(find px4)/launch/posix_sitl.launch (vehicle motar_r250, non-interactive), inlined so that gzserver
+       gets lockstep: without it the depth camera published 56-78 unique frames per sim second in 4 ms bursts instead of
+       30 Hz (smoke4b, 2026-11-30). -->
+  <arg name="lockstep" default="true"/>
+  <arg name="gz_extra" value="--lockstep" if="$(arg lockstep)"/>
+  <arg name="gz_extra" value="" unless="$(arg lockstep)"/>
+  <env name="PX4_SIM_MODEL" value="gazebo-classic_motar_r250"/>
+  <node name="sitl" pkg="px4" type="px4" output="screen" required="true"
+        args="$(find px4)/build/px4_sitl_default/etc -s etc/init.d-posix/rcS -d"/>
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
     <arg name="gui" value="$(arg gui)"/>
-    <arg name="world" value="$(arg world)"/>
-    <arg name="interactive" value="false"/>
+    <arg name="world_name" value="$(arg world)"/>
+    <arg name="debug" value="false"/>
+    <arg name="verbose" value="false"/>
+    <arg name="paused" value="false"/>
+    <arg name="respawn_gazebo" value="false"/>
+    <arg name="extra_gazebo_args" value="$(arg gz_extra)"/>
   </include>
+  <node name="$(anon vehicle_spawn)" pkg="gazebo_ros" type="spawn_model" output="screen"
+        args="-sdf -file $(find mavlink_sitl_gazebo)/models/motar_r250/motar_r250.sdf -model motar_r250 -x 0 -y 0 -z 0 -R 0 -P 0 -Y 0"/>
   <include file="$(find mavros)/launch/px4.launch">
     <arg name="fcu_url" value="udp://:14540@localhost:14557"/>
   </include>
@@ -21,4 +40,17 @@
     <param name="jump_rate_hz" value="$(arg jump_rate_hz)"/>
     <param name="seed" value="$(arg seed)"/>
   </node>
+  <node if="$(arg gateway)" pkg="motar_vnext_ros" type="cmd_gateway.py" name="cmd_gateway" output="screen">
+    <param name="rate_hz" value="30.0"/>
+    <param name="stale_s" value="0.3"/>
+    <param name="vxy_max" value="1.5"/>
+    <param name="vz_max" value="0.5"/>
+    <param name="yaw_rate_max_deg" value="60.0"/>
+  </node>
+  <group if="$(arg camera)">
+    <node pkg="motar_vnext_ros" type="sim_depth_to_mm.py" name="sim_depth_to_mm" output="screen"/>
+    <!-- base_link (FLU) -> optical frame (x right, y down, z forward): mount 0.075 m forward, 0.025 m up, optical axis 1.7 deg up -->
+    <node pkg="tf2_ros" type="static_transform_publisher" name="oak_optical_tf"
+          args="0.075 0 0.025 -0.492528 0.492528 -0.507362 0.507362 base_link oak_rgb_camera_optical_frame"/>
+  </group>
 </launch>

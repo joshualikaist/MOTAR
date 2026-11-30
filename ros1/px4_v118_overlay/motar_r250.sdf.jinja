@@ -2,14 +2,25 @@
      Values: total mass ~1.1 kg (DECLARED, no weighing record); motor diagonal ~0.238 m (INFERRED, photo);
      inertia Ixx=Iyy=0.004, Izz=0.007 kg m^2 (INFERRED prior for a 250-class 1.1 kg quad, NOT measured);
      per-motor max thrust 9.44 N at maxRotVelocity 1100 -> T/W ~3.5 (INFERRED from 2024-12 hover throttle);
-     momentConstant 0.02 (INFERRED, 5-inch prop). Camera: added separately (OAK-D-like, needs gazebo_plugins). -->
+     momentConstant 0.02 (INFERRED, 5-inch prop).
+     Camera (added 2026-11-30, spec §22.1): OAK-D-like forward RGB-D, 624 x 468 at 30 Hz, HFOV 1.164643 rad (66.73 deg,
+     fx 473.81 px at 624 px; Gazebo uses square pixels and the image centre, so fy = fx and cx, cy = 312.5, 234.5 instead
+     of the EEPROM 473.62 / 309.48 / 246.73), depth aligned to RGB by construction (one gazebo depth sensor), depth valid
+     0.315-10 m (NaN outside; ros1/motar_vnext_ros/scripts/sim_depth_to_mm.py turns it into 16UC1 mm, 0 = invalid, as the
+     vehicle driver publishes), mount 0.075 m forward and 0.025 m up of the body centre, optical axis pitched up 1.7 deg
+     (ESTIMATED by the vehicle team, override with oak_pitch_up_rad). Needs /opt/ros/noetic/lib/libgazebo_ros_openni_kinect.so.
+     No lens distortion, noise or invalid-depth structure is modelled. The camera link carries 0.01 kg (inertia as PX4's
+     depth_camera model); base_link went 1.06 -> 1.05 kg so the model total stays 1.11 kg.
+     Visual meshes (iris body and props) are drawn at scale 0.5 (visual only): at full iris size the body filled the
+     lower ~45 % of the camera image and a prop showed at the right edge (smoke4b). Half scale puts the prop discs at
+     ~0.064 m radius (5-inch props). Collision shapes are unchanged. -->
 <sdf version='1.6'>
   <model name='motar_r250'>
     <link name='base_link'>
       <pose>0 0 0 0 0 0</pose>
       <inertial>
         <pose>0 0 0 0 0 0</pose>
-        <mass>1.06</mass>
+        <mass>1.05</mass>
         <inertia>
           <ixx>0.004</ixx>
           <ixy>0</ixy>
@@ -42,7 +53,7 @@
         <pose>0 0 0 0 0 0</pose>
         <geometry>
           <mesh>
-            <scale>1 1 1</scale>
+            <scale>0.5 0.5 0.5</scale>
             <uri>model://iris/meshes/iris.stl</uri>
           </mesh>
         </geometry>
@@ -124,7 +135,7 @@
         <pose>0 0 0 0 0 0</pose>
         <geometry>
           <mesh>
-            <scale>1 1 1</scale>
+            <scale>0.5 0.5 0.5</scale>
             <uri>model://iris/meshes/iris_prop_ccw.dae</uri>
           </mesh>
         </geometry>
@@ -189,7 +200,7 @@
         <pose>0 0 0 0 0 0</pose>
         <geometry>
           <mesh>
-            <scale>1 1 1</scale>
+            <scale>0.5 0.5 0.5</scale>
             <uri>model://iris/meshes/iris_prop_ccw.dae</uri>
           </mesh>
         </geometry>
@@ -254,7 +265,7 @@
         <pose>0 0 0 0 0 0</pose>
         <geometry>
           <mesh>
-            <scale>1 1 1</scale>
+            <scale>0.5 0.5 0.5</scale>
             <uri>model://iris/meshes/iris_prop_cw.dae</uri>
           </mesh>
         </geometry>
@@ -319,7 +330,7 @@
         <pose>0 0 0 0 0 0</pose>
         <geometry>
           <mesh>
-            <scale>1 1 1</scale>
+            <scale>0.5 0.5 0.5</scale>
             <uri>model://iris/meshes/iris_prop_cw.dae</uri>
           </mesh>
         </geometry>
@@ -567,6 +578,66 @@
         </channel>
       </control_channels>
     </plugin>
+    <link name='oak_camera_link'>
+      <pose>0.075 0 0.025 0 {{ -(oak_pitch_up_rad | default(0.029671)) }} 0</pose>
+      <inertial>
+        <pose>0 0 0 0 0 0</pose>
+        <mass>0.01</mass>
+        <inertia>
+          <ixx>4.15e-06</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>2.407e-06</iyy>
+          <iyz>0</iyz>
+          <izz>2.407e-06</izz>
+        </inertia>
+      </inertial>
+      <sensor name='oak_rgbd' type='depth'>
+        <always_on>1</always_on>
+        <update_rate>30</update_rate>
+        <visualize>0</visualize>
+        <camera name='oak_rgb'>
+          <horizontal_fov>1.164643</horizontal_fov>
+          <image>
+            <format>B8G8R8</format>
+            <width>624</width>
+            <height>468</height>
+          </image>
+          <clip>
+            <near>0.02</near>
+            <far>60</far>
+          </clip>
+        </camera>
+        <plugin name='oak_rgbd_controller' filename='libgazebo_ros_openni_kinect.so'>
+          <!-- no robotNamespace element: an empty one makes the plugin use the model name as namespace -->
+          <cameraName>oak</cameraName>
+          <alwaysOn>true</alwaysOn>
+          <updateRate>30</updateRate>
+          <imageTopicName>rgb/image_raw</imageTopicName>
+          <cameraInfoTopicName>rgb/camera_info</cameraInfoTopicName>
+          <depthImageTopicName>sim/depth_m</depthImageTopicName>
+          <depthImageCameraInfoTopicName>stereo/camera_info</depthImageCameraInfoTopicName>
+          <pointCloudTopicName>sim/points</pointCloudTopicName>
+          <frameName>oak_rgb_camera_optical_frame</frameName>
+          <pointCloudCutoff>0.315</pointCloudCutoff>
+          <pointCloudCutoffMax>10.0</pointCloudCutoffMax>
+          <distortionK1>0.0</distortionK1>
+          <distortionK2>0.0</distortionK2>
+          <distortionK3>0.0</distortionK3>
+          <distortionT1>0.0</distortionT1>
+          <distortionT2>0.0</distortionT2>
+          <CxPrime>0</CxPrime>
+          <Cx>0</Cx>
+          <Cy>0</Cy>
+          <focalLength>0</focalLength>
+          <hackBaseline>0</hackBaseline>
+        </plugin>
+      </sensor>
+    </link>
+    <joint name='oak_camera_joint' type='fixed'>
+      <child>oak_camera_link</child>
+      <parent>base_link</parent>
+    </joint>
     <static>0</static>
     <plugin name='rotors_gazebo_imu_plugin' filename='libgazebo_imu_plugin.so'>
       <robotNamespace/>

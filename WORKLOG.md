@@ -28186,3 +28186,45 @@ the authorized remote push.
 - **Next:** find why 5 of 8 envs never move; re-run the ordering check on the fixed planner; X1 preregistration
   (scripted trajectories, does not depend on search); disk decision (user).
 
+## 2026-11-30 — vNext SITL command gateway + OAK-D-like camera work (4 smokes COMPLETED); bench search moves and finds its first SUCCESS
+
+- **SITL (worker agent, Claude Opus 5.5; PX4 v1.18.0 proxy, Gazebo Classic, MAVROS; sim time, RTF 0.9997-0.9998):**
+  - `ros1/motar_vnext_ros/scripts/cmd_gateway.py` (spec §21.8): heading-frame command -> `/mavros/setpoint_raw/local`
+    at 30 Hz, type_mask 1479 (vx, vy, vz, yaw rate), re-rotation with the latest EKF2 yaw, ALT_HOLD PI, clamps 1.5 /
+    0.5 m/s and 60 deg/s, hover after 0.3 s of command silence; diagnostics and an applied-command topic. ROS-free core
+    tests 21/21 PASS.
+  - **Arming denial explained, no parameter change:** the boot mode Hold needs a global position, which vision-only
+    EKF2 never has (`check_modes_global_pos`, reported only as a MAVLink event, hence the reasonless "FAILED"), and
+    OFFBOARD needs a setpoint stream first. The gateway streams from start-up, then OFFBOARD, then arm: first try in 4/4.
+    The SYS_HAS_MAG / MAG_TYPE suspicion is refuted (not among the error flags).
+  - SITL-only parameter: MPC_THR_HOVER 0.25 -> 0.385 (model's PX4 hover-thrust estimate 0.3851); marked "not a vehicle
+    value" in the airframe.
+  - Camera: 624x468 RGB + aligned depth (NaN outside 0.315-10 m) and a 16UC1 mm adapter (`sim_depth_to_mm.py`, the
+    vehicle driver's format), mount 0.075/0/0.025 m, pitched up 1.7 deg, HFOV giving fx 473.81; 30 Hz unique stamps
+    with Gazebo lockstep (the launch now inlines PX4's posix_sitl with `--lockstep`); wall test centre error <= 1.8 mm.
+  - Tracking (r1-r4): steady 0.435-0.506 m/s for 0.5 m/s, leg displacement 1.82-2.18 m for 2.0 m, yaw 41.8-43.9 deg/s
+    for 45, clamp outputs exact, stale -> hover after 0.308-0.332 s, vehicle < 0.1 m/s after 1.16-1.40 s.
+  - Open: AUTO.LAND from OFFBOARD misbehaves (EKF2 height diverged at touchdown in r3; smoke now lands by OFFBOARD
+    descent); vertical-speed transients exceed the 0.5 m/s clamp (0.75-0.86 m/s; no rate limit on the command); a
+    0.25-0.87 deg pitch mismatch between depth frames and their stamps in flight (offset NOT_MEASURED); camera_info
+    principal point 312.5/234.5 vs EEPROM 309.48/246.73 (not renderable in Gazebo).
+  - Records `~/motar_tmp/vnext_20261130/sitl_smoke/` (5.2 MB): `smoke4_tracking_summary.json` sha256 `b496d606…2c2c9`,
+    `.csv` `a6033c46…d629`, `smoke4a_result.txt` `e85e0c3d…8103`, `test_gateway_core_result.txt` `f4d30e7b…1c04`,
+    `smoke4_gateway.sh` `0e2070d4…613c`. The four 32-33 MB ULogs were deleted by the worker after key series were
+    extracted (`smoke4_r2/r3_ulog_extract.txt`), to protect the 1.5 GB of free disk.
+- **Bench search (8 envs, seed 1, R4, development):** two more causes found and fixed.
+  1. Futility: the planner's 2-D occluder model predicted cells visible that the depth never showed, so it stared at
+     them forever -> each predicted-but-unseen look halves that cell's weight.
+  2. Background: rays with no hit within 20 m were invalid, so every gap between bars stayed UNKNOWN -> horizontal rays
+     see a 30 m background (FAR, free up to 5 m, spec §21.2), upward rays stay sky-invalid.
+
+  | Version | Detected | Outcomes | Return mean |
+  |---|---|---|---|
+  | commit 6a691da (commitment + fallback) | 1/8 | 8 timeout | 0.44 |
+  | + futility discount | 3/8 | 1 success, 7 timeout | 1.21 |
+  | + background / sky model, free up to 5 m | 3/8 | 1 success (min distance 0.50 m), 7 timeout | 2.77 |
+
+  All 8 envs now move (min clearance 0.29-0.68 m, no crash). Still weak: 5/8 never detect in 60 s.
+- **Next:** reward ordering re-run on this planner (planner / hover / reckless / blind_search, 16 envs); X1
+  preregistration; disk decision (user).
+

@@ -66,6 +66,9 @@ class BenchConfig:
     # one factor per episode (orientation), log-uniform
     range_scale_range: tuple = (1 / 1.160, 1 / 0.862)
     box_width_m: float = 0.30                 # prop-included width for the edge-clipping test (vehicle team, 11-30)
+    background_m: float = 30.0               # distant scenery for horizontal rays with no hit (FAR class)
+    sky_elev_sin: float = 0.17                # rays steeper than ~10 deg up with no hit = sky (invalid)
+    free_max_m: float = 5.0                   # VALID / FAR split: free space integrated up to 5 m (spec 21.2 A1)
     behaviour: str = "planner"
     outcome_cfg: OR.OutcomeConfig = OR.OutcomeConfig()
     reward_cfg: OR.RewardConfig = OR.RewardConfig()
@@ -189,6 +192,11 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         origin, R = G.camera_pose_O(cam, p, q_true, level_camera=cfg.level_camera)
         dirs = torch.einsum("nij,hwj->nhwi", R, dirs_C).reshape(N, -1, 3)
         rng, kind, _ = S.raycast(scene, origin, dirs, max_range=20.0)
+        # background: a ray with no hit within 20 m sees distant scenery (forest, walls) unless it points up into the
+        # sky (elevation > ~10 deg) -> FAR return at 30 m (free up to 5 m only, spec 21.2 A1); sky stays invalid.
+        # Without this, every gap between bars stayed UNKNOWN and blocked planning (bench 2026-11-30)
+        no_ret = ~torch.isfinite(rng)
+        rng = torch.where(no_ret & (dirs[..., 2] < cfg.sky_elev_sin), torch.full_like(rng, cfg.background_m), rng)
         z_depth = rng * dirs_C[..., 2].reshape(1, -1)
         valid = torch.isfinite(rng) & (z_depth >= cam.min_range_m)
         valid = valid.view(N, H, W)
@@ -242,7 +250,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         dyn = (trk.active & (detected | (float(t) - trk.t_last < 1.0)))[:, None] \
             & ((hit_est - trk.x[:, None, :3]).norm(dim=-1) <= r_t[:, None])
         lmap.recentre(p_est)
-        lmap.integrate(t, origin_est, dirs, torch.nan_to_num(rng, posinf=1e3), valid, dynamic=dyn)
+        lmap.integrate(t, origin_est, dirs, torch.nan_to_num(rng, posinf=1e3), valid, dynamic=dyn,
+                       max_range_m=cfg.free_max_m)
         lmap.mark_self_free(t, p_est, cfg.vehicle_r_m)
         depth_img = torch.nan_to_num(z_depth, posinf=1e3).view(N, H, W)
         occl.update(origin_est, dirs, torch.nan_to_num(rng, posinf=1e3), valid & ~dyn)

@@ -83,6 +83,7 @@ class PresenceBelief:
 
     def update(self, seen, detected, dt: float):
         """Negative information on seen cells without a detection; diffusion for a moving drone."""
+        self.last_seen = seen
         miss = math.log(max(1e-6, 1.0 - self.cfg.p_detect))
         upd = seen & ~detected[:, None]
         self.logp = self.logp + upd.float() * miss
