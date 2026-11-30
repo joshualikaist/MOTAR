@@ -22,7 +22,7 @@ Output `/mavros/setpoint_raw/local` (mavros_msgs/PositionTarget) at `~rate_hz` (
   - the H command is rotated into O with the latest EKF2 yaw (/mavros/local_position/pose) just before each send,
   - ALT_HOLD: vz = kp (z_hold - z) + ki * integral, integral term bounded by `~alt_i_max`, conditional integration,
   - our clamps: |v_xy| <= `~vxy_max` (1.5 m/s, scaled along the commanded direction), |vz| <= `~vz_max` (0.5 m/s),
-    |yaw_rate| <= `~yaw_rate_max_deg` (60 deg/s). PX4 itself only limits offboard yaw by MC_YAWRATE_MAX (200 deg/s),
+    |yaw_rate| <= `~yaw_rate_max_deg` (90 deg/s, user 2026-11-30, D-2026-11-30-6). PX4 itself only limits offboard yaw by MC_YAWRATE_MAX (200 deg/s),
   - if the latest valid command is older than `~stale_s` (0.3 s), or the pose is missing or older than `~pose_timeout_s`,
     it sends zero velocity and zero yaw rate (hover). Offboard loss beyond this node is PX4's COM_OF_LOSS_T failsafe.
 
@@ -52,7 +52,7 @@ def yaw_from_quat(w, x, y, z):
 class GatewayCore:
     """ROS-free core so the clamp, stale and rotation logic can be tested offline."""
 
-    def __init__(self, vxy_max=1.5, vz_max=0.5, yaw_rate_max=math.radians(60.0), stale_s=0.3, pose_timeout_s=0.5,
+    def __init__(self, vxy_max=1.5, vz_max=0.5, yaw_rate_max=math.radians(90.0), stale_s=0.3, pose_timeout_s=0.5,
                  alt_kp=1.5, alt_ki=0.2, alt_i_max=0.2):
         self.vxy_max, self.vz_max, self.yaw_rate_max = vxy_max, vz_max, yaw_rate_max
         self.stale_s, self.pose_timeout_s = stale_s, pose_timeout_s
@@ -164,7 +164,7 @@ class GatewayNode:
         gp = rospy.get_param
         self.core = GatewayCore(
             vxy_max=float(gp("~vxy_max", 1.5)), vz_max=float(gp("~vz_max", 0.5)),
-            yaw_rate_max=math.radians(float(gp("~yaw_rate_max_deg", 60.0))), stale_s=float(gp("~stale_s", 0.3)),
+            yaw_rate_max=math.radians(float(gp("~yaw_rate_max_deg", 90.0))), stale_s=float(gp("~stale_s", 0.3)),
             pose_timeout_s=float(gp("~pose_timeout_s", 0.5)), alt_kp=float(gp("~alt_kp", 1.5)),
             alt_ki=float(gp("~alt_ki", 0.2)), alt_i_max=float(gp("~alt_i_max", 0.2)))
         self.rate_hz = float(gp("~rate_hz", 30.0))

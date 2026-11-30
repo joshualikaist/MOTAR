@@ -45,7 +45,7 @@
     <param name="stale_s" value="0.3"/>
     <param name="vxy_max" value="1.5"/>
     <param name="vz_max" value="0.5"/>
-    <param name="yaw_rate_max_deg" value="60.0"/>
+    <param name="yaw_rate_max_deg" value="90.0"/>
   </node>
   <group if="$(arg camera)">
     <node pkg="motar_vnext_ros" type="sim_depth_to_mm.py" name="sim_depth_to_mm" output="screen"/>

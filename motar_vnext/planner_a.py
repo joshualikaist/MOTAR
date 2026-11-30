@@ -29,7 +29,8 @@ class PlannerConfig:
     n_dirs: int = 8
     n_headings: int = 12
     yaw_gain: float = 2.0
-    yaw_rate_max: float = 1.0472         # 60 deg/s, our cap (spec 21.8; PX4 limits offboard only by MC_YAWRATE_MAX)
+    yaw_rate_max: float = 1.5708         # 90 deg/s, our cap (user 2026-11-30, D-2026-11-30-6; PX4 limits offboard only by
+                                         # MC_YAWRATE_MAX 200 deg/s). 60 deg/s was the CAM-S2b contract, not vNext
     det_range_m: float = 10.0
     confirm_hits: int = 3
     observe_d_m: float = 2.5             # OBSERVE band [2.0, 3.5] m (spec 21.5)

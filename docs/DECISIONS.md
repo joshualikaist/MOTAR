@@ -676,3 +676,13 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Consequence.** The existing SITL (PX4 v1.18.0) is a development proxy. Vehicle-representative SITL results need a
   v1.17.0 build, which needs disk the workstation does not have (1.5 GB free); the user decides what to free.
 
+## D-2026-11-30-6 — vNext yaw-rate cap 90 deg/s (correction of 60)
+
+- **Source (user, 2026-11-30).** On the report "yaw 상한 60°/s 정확히 적용": "이거 90도잖아".
+- **Decision.** vNext commands are clamped at |yaw rate| <= 90 deg/s (planner A, command gateway, spec §21.6/§21.8).
+  60 deg/s was the CAM-S2b contract value (vehicle team advice of 11-25) and was carried into vNext by mistake on 11-30.
+- **Open risk.** The 11-25 advice made 60 deg/s conditional on VIO surviving 90 deg/s (1.5x margin). The same margin for
+  a 90 deg/s cap means about 135 deg/s; not measured (to check with the R2 yaw-step flight bag).
+- **Records made with 60 deg/s stay as history:** SITL smoke r1-r4 (clamp test -90 -> -60) and the bench runs of
+  2026-11-30 up to and including the v2 reward-ordering runs.
+

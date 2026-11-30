@@ -28228,3 +28228,15 @@ the authorized remote push.
 - **Next:** reward ordering re-run on this planner (planner / hover / reckless / blind_search, 16 envs); X1
   preregistration; disk decision (user).
 
+## 2026-11-30 — vNext yaw-rate cap corrected to 90 deg/s (D-2026-11-30-6)
+
+- **User:** "이거 90도잖아" on the reported 60 deg/s clamp. 60 deg/s was the CAM-S2b contract (vehicle team advice of
+  11-25) carried into vNext by mistake in spec §21.8 on 11-30; planner A had 90 deg/s before that edit.
+- **Changed:** planner A `yaw_rate_max` 1.5708; gateway default and launch `yaw_rate_max_deg` 90; spec §21.6 yaw-rate
+  candidates +-45/+-90; §21.8 and §21.10 text with the correction and the open VIO risk (the 11-25 advice tied 60 deg/s to
+  VIO surviving 90 deg/s, so a 90 deg/s cap needs ~135 deg/s evidence; to check with the R2 yaw-step bag).
+- **Gateway checks** moved into the repository (`ros1/motar_vnext_ros/test/test_gateway_core.py`, run by
+  `tests/test_vnext_gateway_core.py` in a subprocess) with the clamp cases at 120 -> 90 deg/s; all pass.
+- **Made with 60 deg/s and kept as history:** SITL smoke r1-r4, the bench runs of 11-30 including the v2 reward-ordering
+  runs. The X1 worker was told to use 90 deg/s.
+
