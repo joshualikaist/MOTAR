@@ -703,7 +703,11 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Spec:** §21.1 and §21.6. Code: `motar_vnext/outcome_reward.py` (`target_visible`), the latch in the Isaac-port stage-1
   work (ModeMachine / pipeline).
 
-## D-2026-12-01-1 — vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan
+## D-2026-12-01-1 — WITHDRAWN (not a user decision): vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan
+
+- **Withdrawn the same day.** The user's quote was a request for an explanation, not an approval (next message:
+  "이게무슨말이야?"). The entry below is kept as a record of the misreading; nothing was implemented under it. The radius
+  stays open until the user decides.
 
 - **Source (user, 2026-12-01).** The user quoted the recommendation "0.20 m는 X1에서 오판이 없었지만, 지도가 비어 있는
   출발 직후에는 앞으로 나가지 못합니다 … 제 추천은 0.20 m + 출발 시 제자리 회전으로 먼저 지도를 채우는 규칙입니다" in reply
