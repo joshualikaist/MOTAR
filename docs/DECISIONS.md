@@ -675,6 +675,9 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   history; spec §22.1 holds the corrected fact.
 - **Consequence.** The existing SITL (PX4 v1.18.0) is a development proxy. Vehicle-representative SITL results need a
   v1.17.0 build, which needs disk the workstation does not have (1.5 GB free); the user decides what to free.
+- **Update (same day, 16:38; user "1.17.0이 맞아", "1.18.0 버전으로 되어있는거는 삭제").** After the disk cleanup the
+  checkout was converted in place to v1.17.0 (`d6f12ad1c4`) and rebuilt; SITL smoke 5 on v1.17.0 COMPLETED. The v1.18.0
+  objects, build and build logs were deleted.
 
 ## D-2026-11-30-6 — vNext yaw-rate cap 90 deg/s (correction of 60)
 

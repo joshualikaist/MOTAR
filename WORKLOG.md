@@ -28286,3 +28286,23 @@ the authorized remote push.
 - The arming behaviour (Hold needs a global position; OFFBOARD needs the stream first) is the same on v1.17.0: the
   stream-first sequence armed on the first try.
 
+## 2026-11-30 — Record fixes from the read-only cleanup survey (no deletions yet)
+
+- **Survey** (read-only worker, Claude Opus 5.5): `~/motar_tmp/cleanup_20261130/INVENTORY.md` and `PLAN_DRAFT.md`.
+  Deletable without touching cited evidence: about 350 MB (tier 1) plus about 181 MB of user-choice copies (tier 2);
+  hard-link dedup inside cited evidence (tier 3, <= 0.8 GB) needs its own plan. Most of `~/motar_tmp` (10 GB) is cited
+  evidence. Literal Markdown duplication in the repository is negligible (10 identical sets, 95 KB); the vNext spec has
+  39 superseded or stale passages (~15 % of 1,334 lines) -> consolidation proposal "v4" keeping section numbers.
+- **Fixed now:**
+  - Two vehicle-reply files listed in the committed `SHA256SUMS` were not in git because `.gitignore` has `*.log`:
+    `field_data/jetson_reply_2026-11-30/R2_px4/param_changes.log` and `.../R3_latency/live_20261126_224010/tegrastats.log`
+    (byte-identical to the Downloads copies) -> added with `git add -f`; a fresh clone now passes 40/40.
+  - `docs/evidence/vnext_2026-11-30/SHA256SUMS` now also covers 06 and 07.
+  - EXPERIMENTS `vnext` Question (0.70 / 0.40 m rule) and Status (SITL on v1.17.0); spec §22.2 and D-2026-11-30-5 carry
+    the 16:38 conversion update.
+- **Recorded, not fixable:** committed records cite paths that no longer exist: `~/motar_tmp/vnext_20261130/px4_v118/`
+  (deleted on the user's instruction) and `~/workspaces/px4_ws/PX4-Autopilot-v1.18.0` (renamed to `-v1.17.0`); the rev 1
+  request Markdown (sha256 `7b60bf52…`) was overwritten by rev 2 and survives only as the rev 1 PDF/HTML in
+  `~/motar_tmp/vnext_20261130/send/`.
+- **Next:** independent review of the cleanup plan, then tier 1; spec v4 consolidation after the running workers commit.
+
