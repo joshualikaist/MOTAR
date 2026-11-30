@@ -8,7 +8,8 @@
 #
 # Geometry: motar_r250 Gazebo model (motor diagonal ~0.238 m, INFERRED). The parameters below are the vehicle's own
 # PX4 values from field_data/oakd_2026-11-26/outdoor_20261126/px4/px4_params_20261126_070248.params (that dump was taken
-# on v1.17.0; the vehicle now runs v1.18.0, user 2026-11-30). EKF2 fuses external vision only (no GNSS, no rangefinder),
+# on v1.17.0, which the vehicle still runs: FC read 2026-11-30 14:55, field_data/jetson_reply_2026-11-30/R2_px4/;
+# this SITL is v1.18.0 as a proxy). EKF2 fuses external vision only (no GNSS, no rangefinder),
 # as on the vehicle; in SITL the vision input comes from the MOTAR VIO emulator node.
 
 . ${R}etc/init.d/rc.mc_defaults

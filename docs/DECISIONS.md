@@ -666,3 +666,13 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     margins or overrides the safety filter.
 - **Spec:** §20.13 (calculation), §21 (detailed design: outcome priority, perception, control, reward).
 
+## D-2026-11-30-5 — Correction: the vehicle runs PX4 v1.17.0, not v1.18.0
+
+- **Source.** The vehicle team read AUTOPILOT_VERSION from the flight controller on 2026-11-30 14:55: v1.17.0 official
+  release, git `d6f12ad1c4`, FMUv6C (`field_data/jetson_reply_2026-11-30/R2_px4/px4_version_20261130_145552.txt`). The
+  firmware has not changed since 11-26. This corrects the user statement recorded on 2026-11-30 ("1.18.0이야") and
+  every record that followed it (spec §20.0, WORKLOG, the SITL overlay and the request R2 wording). Those records stay as
+  history; spec §22.1 holds the corrected fact.
+- **Consequence.** The existing SITL (PX4 v1.18.0) is a development proxy. Vehicle-representative SITL results need a
+  v1.17.0 build, which needs disk the workstation does not have (1.5 GB free); the user decides what to free.
+

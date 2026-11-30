@@ -1,0 +1,146 @@
+%YAML:1.0 # need to specify the file type at the top!
+# =====================================================================================
+# MOTAR PHASE 4 - OpenVINS (ov_msckf, commit 17b73cf in vins:latest) estimator config
+# Sensor : Luxonis OAK-D-PRO-FF, stereo OV9282 mono 640x400 @ 30 Hz, IMU BNO086 400 Hz
+# Images : RAW (unrectified) pair, driver raw mode = what tools/vio_rec.sh records.
+#          pinhole + radtan4 FITTED to the 14-coef factory lens model (fx fy cx cy free):
+#          0.41 / 0.42 px RMS (left / right) over the whole image, <= 0.74 px for 97 % of it,
+#          up to 6.7 px only in the last ~0.5 % (extreme corners). See distortion_fit.json.
+# Written 2026-11-23. Parameter loading validated offline and run on the static phase-3 bag
+# (see ../README.md). Not yet run on a motion bag.
+#
+# This file is IDENTICAL to ../openvins_oakd_rect400/estimator_config.yaml except for the
+# keys marked "RAW:" (pixel noise, masks). Keep the two in sync when tuning.
+# Each key: "[d455 x | lab y]" = value in ov_ref/rs_d455 and in the lab's old
+# lab_fast_flight config, followed by why we chose ours. No tag = same in both refs.
+# EDITING RULE: never put a colon in a comment that follows an UNQUOTED value (true/false,
+# names). OpenCV 4.2's YAML parser keeps such comments as part of the value, so a colon there
+# either aborts the node ("Incorrect indentation", seen on 2026-11-23) or turns the value into
+# a map that OpenVINS rejects. Colons in full-line comments and after numbers/quotes are fine.
+# =====================================================================================
+
+verbosity: "INFO" # [d455 INFO | lab DEBUG] DEBUG prints every update; costs CPU on the Jetson. Override with the ROS private param (rosrun ... _verbosity:=DEBUG) for checks.
+
+use_fej: true # first-estimate Jacobians (consistency)
+integration: "rk4" # rk4 + analytical covariance propagation
+use_stereo: true # [d455 true but max_cameras 1 = mono | lab true] we have a calibrated stereo pair
+max_cameras: 2 # [d455 1 | lab 2] cam0 = LEFT (CAM_B), cam1 = RIGHT (CAM_C)
+
+# --- online calibration -------------------------------------------------------------
+# The camera-IMU pose is a Luxonis URDF DESIGN value (the EEPROM has no IMU calibration,
+# rotation error plausibly 1-2 deg, translation a few mm) -> refine it online.
+# NOTE (code fact, State.cpp): the initial prior std of the online extrinsic is hard-coded
+# to 0.005 rad (0.29 deg) / 0.015 m and of the time offset to 0.01 s. A 1-2 deg real error is
+# 3-7 sigma under that prior, so online calibration converges slowly and needs rotation about
+# all axes. A Kalibr camera-IMU calibration on raw 640x400 images is the real fix.
+calib_cam_extrinsics: false # OFF since 2026-11-23 - online refinement inflated the stereo baseline 0.075 to 0.101 m and gave -25 percent scale (see reports)
+calib_cam_intrinsics: false # [d455 true | lab true] OFF - the fitted K+D reproduce the factory model to 0.4 px RMS; the residual is a model-structure error that online refinement cannot remove, while 8 free params/cam on top of extrinsics + time offset weaken observability on a drone. A/B candidate - true.
+calib_cam_timeoffset: true # [d455 true | lab true] camera and IMU stamps share the device clock, but BNO086 internal delay is unknown
+calib_imu_intrinsics: false # [d455 false | lab true] OFF - 36-97 s of static data cannot support it; IMU noise analysis recommends off
+calib_imu_g_sensitivity: false # gyro g-sensitivity - not observable without strong excitation
+
+# --- state size (Jetson Orin NX budget) -------------------------------------------
+max_clones: 11 # sliding window clones (both refs)
+max_slam: 50 # SLAM features in the state (both refs)
+max_slam_in_update: 25 # batch size for SLAM updates (both refs)
+max_msckf_in_update: 40 # [d455 40 | lab 50] 40 = OpenVINS default/euroc; less compute on the Jetson
+dt_slam_delay: 1 # seconds after init before SLAM features are added (both refs)
+
+# BNO086 raw accel |g| is 9.48-9.55 m/s^2 static (2.7-3.2 % below g, scale vs bias not separable
+# from our data). Keep the true local g: the static initializer (ba = a_avg - R*g) and ZUPT absorb
+# the ~0.3 m/s^2 deficit as accelerometer bias. Do NOT also set Ta = 0.97*I (double correction).
+gravity_mag: 9.81
+
+feat_rep_msckf: "GLOBAL_3D" # [d455 GLOBAL_3D | lab ANCHORED_MSCKF_INVERSE_DEPTH] OpenVINS default; MSCKF feats are nullspace-projected, representation barely matters
+feat_rep_slam: "ANCHORED_MSCKF_INVERSE_DEPTH" # (both refs) better-conditioned for far points
+feat_rep_aruco: "ANCHORED_MSCKF_INVERSE_DEPTH"
+
+# --- zero velocity update -------------------------------------------------------------
+# try_zupt: true also changes the initializer (VioManagerHelper.cpp): with ZUPT enabled the
+# static initializer does NOT wait for a "pick-up jerk"; it initialises as soon as 2 s of still
+# data exist and ZUPT then holds the state still. That is what we want for a camera that starts
+# still on a desk / on the ground (props off, motors disarmed).
+try_zupt: true # [d455 false | lab true]
+zupt_chi2_multipler: 0 # [d455 0 | lab 0.5] 0 = disparity-only detection. Our IMU noise is inflated x5, so the IMU chi2 test would also accept slow real motion.
+zupt_max_velocity: 0.1 # m/s, never ZUPT above this estimated speed (both refs)
+zupt_noise_multiplier: 1 # [d455 10 | lab 1] d455 = x2 noise * sqrt(10) ~ 6x measured; ours = x5 noise * 1 ~ 5x measured -> similar effective weight
+zupt_max_disparity: 0.0 # 2026-11-23 - ZUPT never fires. try_zupt stays true so static init skips the jerk wait. With ZUPT firing, OpenVINS published nothing until the first motion
+zupt_only_at_beginning: true # [d455 false | lab true] flight - a hovering drone has sub-pixel disparity, and ZUPT on a vibrating hover would corrupt the biases. Set false only for hand-held A/B tests.
+
+# --- static initialisation (camera starts still) -----------------------------------
+init_window_time: 2.0 # s of data; two 1 s halves must both look still (both refs)
+init_imu_thresh: 0.5 # [d455 1.5 | lab 0.5] std of |accel| in each half window. Static desk bag - 0.019-0.023 m/s^2 per 1 s window (>20x margin). 1.5 would also accept gentle hand motion.
+init_max_disparity: 1.5 # [d455 10.0 | lab 1.5] px mean feature motion over each 1 s half window. 10 px would accept slow motion as "still" and the static initializer then assumes v = 0. Static desk bag - 0.12 / 0.17 px at init.
+init_max_features: 60 # [d455 50 | lab 50] TOTAL over both cameras during init (code - init_max_features / num_cameras = 30 per camera). The disparity check needs >= 15 tracks per camera that survive 1 s.
+
+init_dyn_use: false # dynamic (moving) init OFF - we always start still; a mid-air re-init is not wanted
+# The init_dyn_* keys below are unused while init_dyn_use is false but are REQUIRED by the parser.
+init_dyn_mle_opt_calib: false
+init_dyn_mle_max_iter: 50
+init_dyn_mle_max_time: 0.05
+init_dyn_mle_max_threads: 6
+init_dyn_num_pose: 6
+init_dyn_min_deg: 10.0 # [d455 10 | lab 5] unused (init_dyn_use false); OpenVINS example value kept
+init_dyn_inflation_ori: 10
+init_dyn_inflation_vel: 100
+init_dyn_inflation_bg: 10
+init_dyn_inflation_ba: 100
+init_dyn_min_rec_cond: 1e-12 # [d455 1e-12 | lab 1e-20] unused; OpenVINS example value kept
+init_dyn_bias_g: [ 0.0, 0.0, 0.0 ]
+init_dyn_bias_a: [ 0.0, 0.0, 0.0 ]
+
+# --- outputs (all off: no disk I/O on the Jetson during flight) ------------------------
+record_timing_information: false
+record_timing_filepath: "/tmp/traj_timing.txt"
+# save_total_state / filepath_* are read by ROS1Visualizer as ROS params, not from this file.
+save_total_state: false
+filepath_est: "/tmp/ov_estimate.txt"
+filepath_std: "/tmp/ov_estimate_std.txt"
+filepath_gt: "/tmp/ov_groundtruth.txt"
+
+# --- front-end (640x400 @ 30 Hz, Jetson Orin NX) -------------------------------------
+use_klt: true # KLT tracker (both refs)
+num_pts: 200 # TOTAL over both cameras in this OpenVINS version (VioManagerHelper.cpp - num_pts / num_cameras) -> 100 per 640x400 image, the same density as euroc_mav (200 for 2x752x480)
+fast_threshold: 20 # [d455 30 | lab 30] 20 = euroc_mav value for a global-shutter mono camera like ours; finds corners in low-texture indoor scenes, cheap at 400p
+grid_x: 5 # 5x5 grid -> 128x80 px cells at 640x400 (both refs)
+grid_y: 5
+min_px_dist: 15 # [d455 15 | lab 20 at 1280x720] 100 feats/image are ~50 px apart anyway; 15 px only stops clustering
+knn_ratio: 0.70 # descriptor matcher only (unused with KLT)
+track_frequency: 31.0 # just above 30 Hz -> every frame is used. If the Jetson cannot keep up, use 16 (every 2nd frame = 15 Hz).
+downsample_cameras: false # 640x400 is already binned from 1280x800
+num_opencv_threads: 4 # [d455 4 | lab -1 (auto)] leave cores for MAVROS / policy / driver
+histogram_method: "HISTOGRAM" # global histogram equalisation (both refs)
+
+# feature triangulation (optional keys; these are the OpenVINS defaults, written out for clarity)
+# lab used 0.25 / 150 / 200 / 20000 for fast outdoor flight; with a 7.5 cm baseline points beyond
+# ~60 m carry no depth information, so we keep the defaults.
+fi_min_dist: 0.10
+fi_max_dist: 60.0
+fi_max_baseline: 40
+fi_max_cond_number: 10000
+fi_triangulate_1d: false
+
+# aruco tags: not used
+use_aruco: false
+num_aruco: 1024
+downsize_aruco: true
+
+# --- measurement noise -------------------------------------------------------------------
+# RAW: 1 px (KLT noise + residual extrinsic error, as in the rect config) combined with the
+# 0.42 px RMS radtan4 approximation error: sqrt(1^2 + 0.42^2) = 1.09 -> 1.1 px. The extreme-corner
+# error (up to 6.7 px, 0.5 % of the image) is left to the chi2 test.
+up_msckf_sigma_px: 1.1 # [d455 1 | lab 1.5] RAW 1.1 (rect 1)
+up_msckf_chi2_multipler: 1
+up_slam_sigma_px: 1.1 # [d455 1 | lab 1.5] RAW 1.1 (rect 1)
+up_slam_chi2_multipler: 1
+up_aruco_sigma_px: 1
+up_aruco_chi2_multipler: 1
+
+# --- masks ---------------------------------------------------------------------------------
+# RAW: raw images have no invalid pixels, so no mask is needed. Optional A/B: mask the extreme
+# corners (normalised radius > 0.9, ~0.5 % of the image) where the radtan4 fit error exceeds ~2 px.
+use_mask: false
+
+# imu and camera spatial-temporal calibration files (relative to this folder)
+relative_config_imu: "kalibr_imu_chain.yaml"
+relative_config_imucam: "kalibr_imucam_chain.yaml"

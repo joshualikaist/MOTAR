@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- MOTAR vNext SITL: PX4 v1.18.0 + Gazebo Classic 11 + real-vehicle model motar_r250 + MAVROS + VIO emulator.
+<!-- MOTAR vNext SITL: PX4 v1.18.0 (proxy; the vehicle runs v1.17.0, D-2026-11-30-5) + Gazebo Classic 11 + real-vehicle model motar_r250 + MAVROS + VIO emulator.
      Run through motar_vnext/ros1 env script (clears LD_LIBRARY_PATH, sources ROS and PX4 Gazebo setup). -->
 <launch>
   <arg name="gui" default="false"/>

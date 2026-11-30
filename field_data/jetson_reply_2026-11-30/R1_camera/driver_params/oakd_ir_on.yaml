@@ -1,0 +1,4 @@
+# Overlay: IR dot projector ON, for the short depth fill-rate comparison clip only.
+# Never use this for VIO recordings. 800 mA is the depthai_ros_driver default value.
+/oak:
+  camera_i_laser_dot_brightness: 800

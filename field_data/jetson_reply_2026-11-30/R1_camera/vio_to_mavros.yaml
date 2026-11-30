@@ -1,0 +1,111 @@
+# MOTAR VIO -> MAVROS bridge  (motar_vio_bridge/scripts/vio_to_mavros.py)
+# Loaded as private params of the node by motar_bringup/launch/vio_bridge.launch.
+# STATUS 2026-11-23: PHASE 5 prep. Unit-tested offline only; NOT yet run against live VIO or the FC.
+#
+# Precedence (low -> high): built-in defaults, built-in preset for `source`,
+# the `sources.<source>` block below, the top-level keys in this file / launch params.
+# => keep source-specific values ONLY inside `sources.<name>`.
+
+source: openvins                 # openvins | vins_fusion | custom
+
+output_topic: /mavros/odometry/out
+status_topic: /motar/vio_bridge/status   # diagnostic_msgs/DiagnosticArray
+
+# MAVROS 1.20 odom plugin (verified from the vins:latest binary): it looks up TF
+# "<odometry/fcu/odom_parent_id_des>_ned" <- header.frame_id and
+# "<odometry/fcu/odom_child_id_des>_frd" <- child_frame_id. px4_config.yaml defaults are
+# odom / base_link and MAVROS itself publishes odom->odom_ned and base_link->base_link_frd.
+# Any other names need extra TFs; a failed lookup still sends the message (broken transform).
+output_frame_id: odom
+output_child_frame_id: base_link
+
+rate_hz: 30.0                    # output rate limit on VIO stamps (OpenVINS odomimu arrives at ~400 Hz). 0 = off
+input_queue_size: 10
+
+# Body frame B = vehicle FLU (x forward, y left, z up). Origin = PX4 body origin = FC IMU
+# (EKF2_IMU_POS_X/Y/Z = 0 on this FC). VIO body I = the IMU frame VIO runs on.
+extrinsics:
+  # B <- 'oak' (OAK colour-camera frame, x forward / y left / z up).
+  # ASSUMED, NOT MEASURED: camera faces forward, level, at the body origin.
+  # Replace with the ruler/inclinometer measurement (FC centre -> OAK colour lens centre).
+  body_T_cam:
+    measured: false
+    translation: [0.0, 0.0, 0.0]          # m, in B
+    rpy_deg: [0.0, 0.0, 0.0]              # roll, pitch, yaw (fixed axis); camera tilted DOWN = positive pitch
+  # 'oak' <- oak_imu_frame (BNO086). depthai_descriptions base_macro.urdf.xacro, model OAK-D-PRO:
+  # xyz -0.008 -0.037945 -0.00079, rpy pi pi/2 0  (== TF seen in PHASE 3: q_xyzw 0.7071 0 -0.7071 0).
+  # Design value, NOT calibrated (the EEPROM has no IMU calibration). Replace by Kalibr in PHASE 4.
+  cam_T_imu:
+    measured: false
+    translation: [-0.008, -0.037945, -0.00079]
+    rpy_deg: [180.0, 90.0, 0.0]
+  # Optional direct B <- IMU transform (overrides the two above), e.g.
+  #   body_T_imu: {measured: true, translation: [x, y, z], quaternion_xyzw: [x, y, z, w]}
+  # If VIO is fed the PX4 IMU (/mavros/imu/data_raw, already base_link FLU) use identity:
+  #   body_T_imu: {measured: true, translation: [0, 0, 0], quaternion_xyzw: [0, 0, 0, 1]}
+
+# VIO world yaw is arbitrary (lab OpenVINS gram_schmidt_mod picks the projected IMU x or y axis).
+# At the first published sample 'odom' is rotated about z so the body faces target_yaw_deg
+# (0 = forward is +x, left is +y in /mavros/odometry/out and /mavros/local_position/pose).
+yaw_align:
+  enabled: true
+  target_yaw_deg: 0.0
+
+gates:                           # a rejected sample is NOT published (PX4 sees a gap)
+  # max_age_ms (now - stamp) is set per source in `sources` below. Do not put it here:
+  # a top-level value would override the per-source one for every source.
+  max_future_ms: 10.0            # stamp ahead of now (clock problem)
+  max_pos_cov_trace: 1.0         # m^2 on the output position covariance, <= 0 off. PROVISIONAL
+  max_ori_cov_trace: 0.1         # rad^2, <= 0 off. PROVISIONAL
+  require_covariance: false      # VINS-Fusion sends none
+  quat_norm_tol: 0.05
+  jump_pos_base_m: 0.10          # allowed step = base + max_speed_mps * dt (0.37 m at 30 Hz)
+  max_speed_mps: 8.0             # also rejects |v| above it. Set from the flight envelope (PHASE 7)
+  jump_rot_base_deg: 10.0        # allowed rotation = base + max_rot_rate_dps * dt
+  max_rot_rate_dps: 360.0
+
+startup:
+  min_consecutive_good: 10       # consecutive good samples (at the output rate) before the first publish
+
+reset:
+  consecutive_jumps: 5           # this many jump rejects in a row = VIO reset/divergence
+  max_gap_s: 0.5                 # input stamp gap that is treated as a possible VIO restart
+  stamp_backwards_tol_s: 0.001
+  action: hold                   # hold: stop until ~resume (std_srvs/Trigger) | reanchor: continue
+                                 # from the last published pose after reanchor_min_good good samples
+  reanchor_min_good: 15
+  resume_reanchor: true          # on ~resume after a reset, keep the output continuous
+
+covariance:
+  output_mode: passthrough       # passthrough: VIO covariance rotated to odom/base_link | fixed
+  # used for 'fixed' and whenever the input covariance is unknown (all zero / NaN / -1)
+  fixed_pos_std_m: 0.1           # = EKF2_EVP_NOISE now
+  fixed_ori_std_rad: 0.1         # = EKF2_EVA_NOISE now
+  fixed_vel_std_mps: 0.1         # = EKF2_EVV_NOISE now
+  fixed_angvel_std_radps: 0.1
+
+status:
+  rate_hz: 2.0
+  input_timeout_s: 0.3
+  duplicate_check_period_s: 5.0  # warn if another node also publishes output_topic (legacy remap)
+  log_throttle_s: 1.0
+
+sources:
+  openvins:                      # OpenVINS 2.7 ROS1Visualizer (verified in vins:latest /ws/src/open_vins)
+    input_topic: /ov_msckf/odomimu
+    expected_frame_id: global
+    expected_child_frame_id: imu
+    twist_linear_frame: child    # "local frame v_iini" = IMU velocity in IMU axes
+    orientation_cov_frame: child # JPL local error state
+    angular_velocity_valid: true # bias-corrected gyro
+    gates:
+      max_age_ms: 60.0           # odomimu stamp = IMU time; OAK IMU latency p99 26.5 ms, max 32.5 ms (PHASE 3)
+  vins_fusion:                   # VINS-Fusion pubOdometry (verified in vins:latest /ws/src/VINS-Fusion). Needs imu: 1
+    input_topic: /vins_estimator/odometry
+    expected_frame_id: world
+    expected_child_frame_id: world
+    twist_linear_frame: parent   # Vs[] = velocity in world axes
+    orientation_cov_frame: parent
+    angular_velocity_valid: false
+    gates:
+      max_age_ms: 150.0          # stamp = image time, published after optimisation. UNMEASURED

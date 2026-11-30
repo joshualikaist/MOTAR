@@ -1,0 +1,73 @@
+# OAK-D-PRO-FF (MxId 1844301001BB850E00) driver parameters, PHASE 3 profile "400p".
+# Loaded by motar_bringup/launch/oakd_driver.launch, which runs INSIDE the vins:latest
+# container (depthai_ros_driver 2.10.3, depthai-core 2.28.0). See docker/oakd_driver.sh.
+#
+# Facts from tools/oakd_info (data/phase3/device/oakd_info.txt), not from the model name:
+#   mono OV9282 1280x800 max, colour IMX378, IMU BNO086 fw 3.9.9, IR driver LM3644,
+#   EEPROM has NO IMU extrinsics.
+/oak:
+  camera_i_pipeline_type: RGBD
+  camera_i_nn_type: none            # no neural network on the device
+  camera_i_mx_id: '1844301001BB850E00'
+  # USB 3 Gen 1 (5 Gbps), the depthai default the lab also ran with. SUPER_PLUS (10 Gbps)
+  # was tried on 2026-11-23: through this Jetson's USB hub the Gen 2 link failed U1/U2
+  # power-state changes, reset and the device crashed (kernel log + driver log).
+  camera_i_usb_speed: SUPER
+  camera_i_enable_imu: true
+  camera_i_enable_ir: true          # true so the brightness values below are actually written
+  camera_i_laser_dot_brightness: 0  # dot projector OFF (dots would pollute VIO features)
+  camera_i_floodlight_brightness: 0 # flood IR OFF
+  camera_i_restart_on_diagnostics_error: false
+  # TF from EEPROM calibration; the IMU pose comes from the URDF design values because
+  # the EEPROM has no IMU calibration (otherwise an all-zero rotation is published).
+  camera_i_publish_tf_from_calibration: true
+  camera_i_tf_imu_from_descr: 'true'
+
+  pipeline_gen_i_enable_sync: false
+  pipeline_gen_i_enable_diagnostics: true
+
+  # Colour: 1080P sensor mode, ISP scaled 2/3 -> 1280x720.
+  rgb_i_resolution: '1080P'
+  rgb_i_set_isp_scale: true
+  rgb_i_isp_num: 2
+  rgb_i_isp_den: 3
+  rgb_i_fps: 30.0
+  rgb_i_publish_topic: true
+
+  # Raw (unrectified) mono images, hardware-synchronised pair.
+  left_i_publish_topic: true
+  left_i_resolution: '400P'
+  left_i_fps: 30.0
+  right_i_publish_topic: true
+  right_i_resolution: '400P'
+  right_i_fps: 30.0
+
+  # Depth in the stereo (rectified right) frame, NOT aligned to the colour camera, so that
+  # invalid (0) pixels come from stereo matching only.
+  stereo_i_publish_topic: true
+  stereo_i_align_depth: false
+  # With align_depth false, depthai_ros_driver 2.10.3 still builds the depth camera_info
+  # from i_board_socket_id, whose default is CAM_A (colour). That gave K fx=570.3 for a
+  # 640x400 depth image that is really in the rectified RIGHT frame (raw right fx=398.1).
+  # 2 = CAM_C (right) makes camera_info describe the image that is actually published.
+  stereo_i_board_socket_id: 2
+  stereo_i_width: 640
+  stereo_i_height: 400
+  stereo_i_depth_preset: HIGH_ACCURACY   # driver default; it strongly affects the Depth=0 rate
+  stereo_i_lr_check: true
+  stereo_i_subpixel: true
+  stereo_i_stereo_conf_threshold: 240
+  stereo_i_depth_filter_size: 5
+  # Device-rectified mono pair: must stay OFF. In depthai_ros_driver 2.10.3 the rectified
+  # images are published on the SAME topic as the raw ones (/oak/left/image_raw), so
+  # enabling both mixes raw and rectified frames in one stream (checked 2026-11-23,
+  # stereo.cpp setupRectQueue: topicName = sensor name, suffix /image_raw).
+  stereo_i_left_rect_publish_topic: false
+  stereo_i_right_rect_publish_topic: false
+
+  # IMU: raw accel + raw gyro, accel interpolated to gyro timestamps.
+  imu_i_message_type: IMU
+  imu_i_sync_method: LINEAR_INTERPOLATE_ACCEL
+  imu_i_acc_freq: 400
+  imu_i_gyro_freq: 400
+  imu_i_enable_rotation: false

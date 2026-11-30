@@ -1,0 +1,124 @@
+depthai-core library version: 2.28.0
+available devices: 1
+  DeviceInfo(name=1.2.4, mxid=1844301001BB850E00, X_LINK_UNBOOTED, X_LINK_USB_VSC, X_LINK_MYRIAD_X, X_LINK_SUCCESS)
+
+== identity ==
+  mxid: 1844301001BB850E00
+  device_name: OAK-D-PRO
+  product_name: OAK-D-PRO-FF
+  device_info: DeviceInfo(name=1.2.4, mxid=1844301001BB850E00, X_LINK_BOOTED, X_LINK_USB_VSC, X_LINK_MYRIAD_X, X_LINK_SUCCESS)
+  usb_speed: SUPER_PLUS (USB3, 10G)
+  bootloader_version: none reported
+  has_crash_dump: no
+  chip_temp_c: avg 37.530834 (css 39.579193, mss 36.533936, upa 37.005104, dss 37.005104)
+
+== IMU ==
+  connected_imu: BNO086
+  imu_firmware: 3.9.9
+  embedded_imu_firmware: 3.9.9
+
+== IR drivers ==
+  LM3644 bus 2 addr 0x63
+
+== camera sensors ==
+  socket CAM_A: sensor IMX378, name 'color', max 4056x3040, autofocus no, types [COLOR]
+      mode 1920x1080 fps 2.030000-60.000000 type COLOR
+      mode 3840x2160 fps 1.420000-42.000000 type COLOR
+      mode 4056x3040 fps 1.420000-30.000000 type COLOR
+      mode 1352x1012 fps 1.250000-52.000000 type COLOR
+      mode 2024x1520 fps 2.030000-85.000000 type COLOR
+  socket CAM_B: sensor OV9282, name 'left', max 1280x800, autofocus no, types [MONO]
+      mode 1280x720 fps 1.687000-143.100006 type MONO
+      mode 1280x800 fps 1.687000-129.600006 type MONO
+      mode 640x400 fps 1.687000-255.699997 type MONO
+  socket CAM_C: sensor OV9282, name 'right', max 1280x800, autofocus no, types [MONO]
+      mode 1280x720 fps 1.687000-143.100006 type MONO
+      mode 1280x800 fps 1.687000-129.600006 type MONO
+      mode 640x400 fps 1.687000-255.699997 type MONO
+
+== calibration (EEPROM) ==
+  eeprom_version: 7
+  productName: OAK-D-PRO-FF
+  boardName: DM9098  boardRev: R6M2E6  boardConf: IR-C00M01-00  hardwareConf: F1-FV00-BC001  boardCustom: 
+  deviceName: 
+  batchName:   batchTime: 1717590268  boardOptions: 1048580
+  stereoUseSpecTranslation: 0  stereoEnableDistortionCorrection: 1
+  camera CAM_C: calib_res 1280x800, model Perspective, specHfovDeg 71.860001, lensPosition 0
+    K (calib res):
+      [796.207885742, 0.000000000, 637.390197754]
+      [0.000000000, 796.293212891, 421.314300537]
+      [0.000000000, 0.000000000, 1.000000000]
+    distortion: [21.565725327, -30.862403870, -0.000059245, -0.001985956, 10.440299034, 21.000597000, -29.244489670, 9.249184608, 0.000000000, 0.000000000, 0.000000000, 0.000000000, -0.000105833, 0.001893664]
+    hfov_from_intrinsics_deg: 77.585342407
+    extrinsics -> CAM_A
+      R:
+      [0.999638438, 0.026228625, 0.005916718]
+      [-0.026216188, 0.999653935, -0.002169641]
+      [-0.005971577, 0.002013742, 0.999980152]
+      t_cm: [3.742063761, -0.037662469, -0.173813030]
+      spec_t_cm: [3.750000000, 0.000000000, 0.000000000]
+  camera CAM_A: calib_res 3840x2160, model Perspective, specHfovDeg 68.793800354, lensPosition 0
+    K (calib res):
+      [3079.791748047, 0.000000000, 1903.633056641]
+      [0.000000000, 3078.523681641, 1163.725097656]
+      [0.000000000, 0.000000000, 1.000000000]
+    distortion: [-1.449514031, -21.510662079, 0.000113072, -0.000338076, 62.826183319, -1.583517432, -20.675312042, 61.337059021, 0.000000000, 0.000000000, 0.000000000, 0.000000000, 0.005079556, -0.001057619]
+    hfov_from_intrinsics_deg: 63.880371094
+    extrinsics -> AUTO
+      R:
+      [0.000000000, 0.000000000, 0.000000000]
+      [0.000000000, 0.000000000, 0.000000000]
+      [0.000000000, 0.000000000, 0.000000000]
+      t_cm: [0.000000000, 0.000000000, 0.000000000]
+      spec_t_cm: [-0.000000000, -0.000000000, -0.000000000]
+  camera CAM_B: calib_res 1280x800, model Perspective, specHfovDeg 71.860000610, lensPosition 0
+    K (calib res):
+      [799.927124023, 0.000000000, 645.664367676]
+      [0.000000000, 799.908630371, 390.025909424]
+      [0.000000000, 0.000000000, 1.000000000]
+    distortion: [23.382843018, -30.673110962, -0.000880731, 0.000245013, 7.350148678, 22.760734558, -28.860607147, 6.010982990, 0.000000000, 0.000000000, 0.000000000, 0.000000000, -0.001719883, 0.002453921]
+    hfov_from_intrinsics_deg: 77.324707031
+    extrinsics -> CAM_C
+      R:
+      [0.999578476, -0.017685231, -0.023023849]
+      [0.017814707, 0.999826550, 0.005430662]
+      [0.022923812, -0.005838536, 0.999720156]
+      t_cm: [-7.505850792, -0.090901233, -0.052395537]
+      spec_t_cm: [-7.500000000, 0.000000000, 0.000000000]
+  imu extrinsics:
+    imu -> AUTO
+      R:
+      [0.000000000, 0.000000000, 0.000000000]
+      [0.000000000, 0.000000000, 0.000000000]
+      [0.000000000, 0.000000000, 0.000000000]
+      t_cm: [0.000000000, 0.000000000, 0.000000000]
+      spec_t_cm: [0.000000000, 0.000000000, 0.000000000]
+
+== derived ==
+  baseline_CAM_C_CAM_B_cm(calib): 7.506584167  (spec): 7.500000000
+  K CAM_C @1280x800: fx 796.207885742 fy 796.293212891 cx 637.390197754 cy 421.314300537
+  K CAM_C @1280x720: fx 796.207885742 fy 796.293212891 cx 637.390197754 cy 381.314300537
+  K CAM_C @640x400: fx 398.103942871 fy 398.146606445 cx 318.695098877 cy 210.657150269
+  K CAM_A @1920x1080: fx 1539.895874023 fy 1539.261840820 cx 951.816528320 cy 581.862548828
+  K CAM_A @1280x720: fx 1026.597290039 fy 1026.174560547 cx 634.544372559 cy 387.908386230
+  K CAM_B @1280x800: fx 799.927124023 fy 799.908630371 cx 645.664367676 cy 390.025909424
+  K CAM_B @1280x720: fx 799.927124023 fy 799.908630371 cx 645.664367676 cy 350.025909424
+  K CAM_B @640x400: fx 399.963562012 fy 399.954315186 cx 322.832183838 cy 195.012954712
+  cam_to_imu: ERROR IMU calibration data is not available on device yet.
+  cam_to_imu: ERROR IMU calibration data is not available on device yet.
+  cam_to_imu: ERROR IMU calibration data is not available on device yet.
+    T_CAM_B_to_CAM_C (cm):
+      [0.999578476, -0.017685231, -0.023023849, -7.505850792]
+      [0.017814707, 0.999826550, 0.005430662, -0.090901233]
+      [0.022923812, -0.005838536, 0.999720156, -0.052395537]
+      [0.000000000, 0.000000000, 0.000000000, 1.000000000]
+    T_CAM_C_to_CAM_A (cm):
+      [0.999638438, 0.026228625, 0.005916718, 3.742063761]
+      [-0.026216188, 0.999653935, -0.002169641, -0.037662469]
+      [-0.005971577, 0.002013742, 0.999980152, -0.173813030]
+      [0.000000000, 0.000000000, 0.000000000, 1.000000000]
+
+saved /home/highspeed/motar_ws/data/phase3/device/1844301001BB850E00_calib_active.json
+saved /home/highspeed/motar_ws/data/phase3/device/1844301001BB850E00_calib_factory.json
+active calibration identical to factory: yes
+EXIT=0

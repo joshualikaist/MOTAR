@@ -28126,3 +28126,25 @@ the authorized remote push.
 - **Next:** bench on the §21.1 outcome set and planner A with §21.5-21.6 numbers; search tuning; X1 and X2-F
   preregistrations (user approval); MAVROS gateway in SITL.
 
+## 2026-11-30 — Vehicle team reply 1 committed; PX4 on the vehicle is v1.17.0 (correction); intrinsics and latency now measured
+
+- **Data:** `field_data/jetson_reply_2026-11-30/` (41 files, 11 MB, unchanged copy of the user's Downloads package;
+  `SHA256SUMS` 40/40 OK; no credentials or addresses found by a pattern scan). Summary and our checks:
+  `docs/evidence/vnext_2026-11-30/06_vehicle_reply_R1.md`; design consequences: spec §22.
+- **Correction (D-2026-11-30-5):** the flight controller reports PX4 v1.17.0 (`d6f12ad1c4`), so the user's "1.18.0" was
+  wrong. SITL stays on v1.18.0 as a development proxy; ros1 overlay comments corrected (no behaviour change).
+- **Re-derived by us:**
+
+  | Quantity | Value |
+  |---|---|
+  | fx, fy, cx, cy at 624x468 (EEPROM K, crop (108, 440), scale 2/13) | 473.814, 473.619, 309.482, 246.727 |
+  | capture -> result latency, 11,992 steps | p50 153.7, p95 185.2, p99 192.5, max 366.4 ms |
+  | capture -> publish | p50 154.3, p95 185.9 ms |
+  | input age at tick | p50 76.5, p95 107.3 ms |
+
+- **Their review** of the 0.7 / 0.4 m rule (depth minimum, target overfilling the field below about 0.45 m, prop
+  clearance at 0.4 m) is answered in spec §22.3: clipped box -> immediate retreat; MinZ changes only together in training
+  and runtime after R6-2; 0.4 m to be re-confirmed after R5-3.
+- **Pending from them:** R1-2 photo, R2-1 hover, R4-1 VIO bag, R5, R6.
+- **Open decision:** disk for a PX4 v1.17.0 SITL build.
+

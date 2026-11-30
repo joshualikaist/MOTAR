@@ -1,0 +1,510 @@
+{
+  "description": "Camera->IMU extrinsics, METHOD A (EEPROM camera-camera extrinsics + tf_static oak->oak_imu_frame URDF design value + camera_info rectification R). OpenVINS/Kalibr convention T_imu_cam: p_I = R_CtoI p_C + p_CinI, metres, camera frames are OPTICAL (x right, y down, z forward). cam0 = LEFT (CAM_B, socket 1), cam1 = RIGHT (CAM_C, socket 2).",
+  "generated": "2026-11-23T21:00:29",
+  "T_imu_cam0_raw": [
+    [
+      -0.008446332823949012,
+      0.9999568660760827,
+      0.0038633468814648626,
+      -0.00010643759008337975
+    ],
+    [
+      0.9998199805612005,
+      0.008510694146091744,
+      -0.01695802334451818,
+      -0.07558267593486591
+    ],
+    [
+      -0.016990171642117833,
+      0.0037194182947235905,
+      -0.9998487385575477,
+      -0.006184311913251223
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_imu_cam1_raw": [
+    [
+      -0.026216189473676772,
+      0.9996539421563284,
+      -0.0021696407058675524,
+      -0.0011666246885061265
+    ],
+    [
+      0.9996384604800427,
+      0.026228625059626056,
+      0.005916718395542107,
+      -0.000524362392425537
+    ],
+    [
+      0.0059715775613208375,
+      -0.0020137424844882896,
+      -0.9999801423541543,
+      -0.006261869698762894
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_imu_cam0_rect": [
+    [
+      -0.01412342979167132,
+      0.9998999173305524,
+      0.0008270751320744855,
+      -0.00010643759008337975
+    ],
+    [
+      0.9998997255904015,
+      0.01412427212194881,
+      -0.0010216169857422835,
+      -0.07558267593486591
+    ],
+    [
+      -0.0010331965738179015,
+      0.00081256346183182,
+      -0.9999991361223567,
+      -0.006184311913251223
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_imu_cam1_rect": [
+    [
+      -0.014123428881036503,
+      0.9998999173433553,
+      0.0008270752050461544,
+      -0.0011666246885061265
+    ],
+    [
+      0.9998997256029108,
+      0.014124271211667018,
+      -0.0010216173271672029,
+      -0.000524362392425537
+    ],
+    [
+      -0.0010331969154995556,
+      0.0008125635309142898,
+      -0.999999136121948,
+      -0.006261869698762894
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_cam0rect_cam1rect": [
+    [
+      1.0000000000000004,
+      -9.104427248877969e-10,
+      -3.424217292427914e-10,
+      0.07506584072485331
+    ],
+    [
+      9.104427119618367e-10,
+      1.0000000000000004,
+      6.814231234541956e-11,
+      3.279747350440343e-11
+    ],
+    [
+      3.4242172917570195e-10,
+      -6.814186879448246e-11,
+      0.9999999999999998,
+      1.6090654850198227e-11
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_cam0rect_cam1rect_meaning": "p_cam0rect = R p_cam1rect + t; t = position of the RIGHT (cam1) rectified optical centre in the LEFT (cam0) rectified frame = (+0.0751,0,0): right camera is +x (to the right) of the left camera. Kalibr camchain T_cn_cnm1 for cam1 (= T_cam1_cam0) is the inverse, translation (-0.0751,0,0).",
+  "T_cam0raw_cam1raw": [
+    [
+      0.9995784786593139,
+      0.017814707323491795,
+      0.02292381303603366,
+      0.07505507400013618
+    ],
+    [
+      -0.017685230677909013,
+      0.9998265570143611,
+      -0.005838536175969746,
+      -0.0004216314885582698
+    ],
+    [
+      -0.023023848874630996,
+      0.005430662186813312,
+      0.9997201659920688,
+      -0.0011993904497641693
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "inverses_T_cam_imu": {
+    "cam0_raw": [
+      [
+        -0.008446332823949012,
+        0.9998199805612005,
+        -0.016990171642117833,
+        0.0754630980557558
+      ],
+      [
+        0.9999568660760827,
+        0.008510694146091744,
+        0.0037194182947235905,
+        0.0007726960795077034
+      ],
+      [
+        0.0038633468814648626,
+        -0.01695802334451818,
+        -0.9998487385575477,
+        -0.007464698042923539
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "cam1_raw": [
+      [
+        -0.026216189473676772,
+        0.9996384604800427,
+        0.0059715775613208375,
+        0.0005309816014043973
+      ],
+      [
+        0.9996539421563284,
+        0.026228625059626056,
+        -0.0020137424844882896,
+        0.0011673644804236173
+      ],
+      [
+        -0.0021696407058675524,
+        0.005916718395542107,
+        -0.9999801423541543,
+        -0.006261174004571542
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "cam0_rect": [
+      [
+        -0.01412342979167132,
+        0.9998997255904015,
+        -0.0010331965738179015,
+        0.07556720405294973
+      ],
+      [
+        0.9998999173305524,
+        0.01412427212194881,
+        0.00081256346183182,
+        0.0011790023660316316
+      ],
+      [
+        0.0008270751320744855,
+        -0.0010216169857422835,
+        -0.9999991361223567,
+        -0.00626143508444146
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "cam1_rect": [
+      [
+        -0.014123428881036503,
+        0.9998997256029108,
+        -0.0010331969154995556,
+        0.0005013633270257806
+      ],
+      [
+        0.9998999173433553,
+        0.014124271211667018,
+        0.0008125635309142898,
+        0.0011790023332043623
+      ],
+      [
+        0.0008270752050461544,
+        -0.0010216173271672029,
+        -0.999999136121948,
+        -0.006261435100623455
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "gravity_in_cam0_rect": [
+    -0.2672622365521474,
+    -9.492050502212285,
+    -0.44511914351731985
+  ],
+  "gravity_in_cam0_raw": [
+    -0.328076910436858,
+    -9.489068339328547,
+    -0.46747244191691073
+  ],
+  "gravity_in_cam1_rect": [
+    -0.2672622453465342,
+    -9.492050501938635,
+    -0.445119144072614
+  ],
+  "gravity_in_oak_frame_xfwd_yleft_zup": [
+    -0.437682,
+    0.400849,
+    9.487694
+  ],
+  "gravity_note": "Static accel mean (specific force, +up) from static_400p_analysis.yaml rotated with R_imu_cam^T. In cam0_rect it points along -y (up in optical frame) as expected for an upright camera. Residual tilt of the measured up-vector vs optical -y: total 3.13 deg; forward(z) component angle -2.68 deg (positive = optical axis above horizon / nose up; the value is negative => nose-down), x component angle -1.61 deg (positive = right side high; negative => right side low). This is desk tilt + IMU/camera misalignment + uncalibrated accel bias combined and cannot be separated from a single static pose.",
+  "gravity_tilt_deg": {
+    "total": 3.130818496728466,
+    "about_x_from_z_component": -2.6848549305616003,
+    "about_z_from_x_component": -1.612818374946815
+  },
+  "rectified_intrinsics_640x400": {
+    "fx": 398.10394287109375,
+    "fy": 398.1466064453125,
+    "cx": 318.6950988769531,
+    "cy": 210.6571502685547,
+    "distortion": "none (zero)",
+    "note": "same K for both rectified images (depthai uses right K)"
+  },
+  "inputs_used": {
+    "eeprom_json": "/home/highspeed/motar_ws/data/phase4/inputs/1844301001BB850E00_calib_factory.json",
+    "eeprom_left_socket1_to_socket2": {
+      "R": [
+        [
+          0.9995784759521484,
+          -0.01768523082137108,
+          -0.023023849353194237
+        ],
+        [
+          0.01781470701098442,
+          0.9998265504837036,
+          0.005430662073194981
+        ],
+        [
+          0.02292381227016449,
+          -0.005838536191731691,
+          0.9997201561927795
+        ]
+      ],
+      "t_cm": [
+        -7.505850791931152,
+        -0.09090123325586319,
+        -0.052395537495613105
+      ],
+      "t_m": [
+        -0.07505850791931153,
+        -0.000909012332558632,
+        -0.000523955374956131
+      ]
+    },
+    "eeprom_right_socket2_to_socket0": {
+      "R": [
+        [
+          0.9996384382247925,
+          0.02622862532734871,
+          0.005916718393564224
+        ],
+        [
+          -0.026216188445687294,
+          0.9996539354324341,
+          -0.0021696407347917557
+        ],
+        [
+          -0.005971577484160662,
+          0.002013742458075285,
+          0.9999801516532898
+        ]
+      ],
+      "t_cm": [
+        3.7420637607574463,
+        -0.03766246885061264,
+        -0.17381303012371063
+      ],
+      "t_m": [
+        0.03742063760757446,
+        -0.0003766246885061264,
+        -0.0017381303012371063
+      ]
+    },
+    "rect_R_left_camera_info": [
+      [
+        0.9998565912246704,
+        -0.005616822745651007,
+        -0.015977846458554268
+      ],
+      [
+        0.005662436597049236,
+        0.9999800324440002,
+        0.002810999983921647
+      ],
+      [
+        0.01596173830330372,
+        -0.002901070285588503,
+        0.9998683929443359
+      ]
+    ],
+    "rect_R_right_camera_info": [
+      [
+        0.9999023079872131,
+        0.01210953388363123,
+        0.006979944184422493
+      ],
+      [
+        -0.012089548632502556,
+        0.9999226927757263,
+        -0.0028984015807509422
+      ],
+      [
+        -0.007014503236860037,
+        0.0028137341141700745,
+        0.9999714493751526
+      ]
+    ],
+    "tf_static_oak_to_oak_imu_frame": {
+      "q_xyzw": [
+        0.7071067811865476,
+        4.3297802811774664e-17,
+        -0.7071067811865475,
+        4.329780281177467e-17
+      ],
+      "t_m": [
+        -0.008,
+        -0.037945,
+        -0.00079
+      ],
+      "R": [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        [
+          -1.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    "tf_static_oak_to_oak_rgb_camera_frame": "identity",
+    "R_rgbcamframe_rgboptical": [
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    ],
+    "static_accel_mean_imu_frame": [
+      -9.487694,
+      -0.400849,
+      0.437682
+    ],
+    "tf_and_camera_info": "/home/highspeed/motar_ws/data/phase4/inputs/tf_and_camera_info_400p_raw.yaml",
+    "static_analysis": "/home/highspeed/motar_ws/data/phase4/inputs/static_400p_analysis.yaml"
+  },
+  "convention_checks": {
+    "camera_info_R_equals_eeprom_rect": {
+      "left_maxabs": 0.0,
+      "right_maxabs": 0.0
+    },
+    "H1_p_right=R*p_left+t: angle(R2*R*R1^T) deg": 5.5868583317751286e-08,
+    "H2_inverse: angle(R2*R^T*R1^T) deg": 3.3893969873909278,
+    "H1: R2*t_LR (rectified right-frame position of left cam), m": [
+      -0.07506584072485327,
+      3.554567261289101e-11,
+      9.613519014591951e-12
+    ],
+    "cv2.stereoRectify(R,T as p_right=R p_left+T) reproduces EEPROM R1/R2 (max abs diff)": [
+      2.164006540628094e-08,
+      2.5284441318440543e-08
+    ],
+    "cv2.stereoRectify(inverse hypothesis) max abs diff": [
+      0.022976240718435306,
+      0.022976241751372473
+    ],
+    "geometry: left cam origin in right optical frame = t_LR (x<0 => left is to the left, correct)": [
+      -0.07505850791931153,
+      -0.000909012332558632,
+      -0.000523955374956131
+    ],
+    "geometry: right cam origin in RGB optical frame = t_RA (x>0 => right cam right of RGB, correct; spec +3.75cm)": [
+      0.03742063760757446,
+      -0.0003766246885061264,
+      -0.0017381303012371063
+    ],
+    "optical rotation from tf quaternion equals REP-103 definition (max abs diff)": 0.0
+  },
+  "derivation": [
+    "1. depthai extrinsics of camera X with toCameraSocket Y = T_Y_X: p_Y = R p_X + t (t in cm -> /100). Proof: (a) cv2.stereoRectify(K_L,D_L,K_R,D_R,R,t) with this R,t reproduces EEPROM stereoRectificationData R1/R2 to ~2e-8, the inverse hypothesis is off by 0.023; (b) R2*R*R1^T == I to float precision (inverse: 3.39 deg); (c) t_left->right = (-7.506,-0.091,-0.052) cm = left origin in right frame (left cam is at -x = to the left), t_right->rgb = (+3.742,...) cm = right cam is right of RGB (spec +3.75). The EEPROM rotations are float32, re-orthonormalised by SVD (change ~1e-8).",
+    "2. tf_static oak->oak_imu_frame: p_oak = R(q) p_imu + t; q_xyzw=(0.7071,0,-0.7071,0) -> R_oak_imu=[[0,0,-1],[0,-1,0],[-1,0,0]] (URDF rpy 0,pi/2,pi): IMU x = down, IMU y = right, IMU z = backward in the oak (x fwd, y left, z up) frame. t=(-0.008,-0.037945,-0.00079) m is a design value. Static accel x = -9.49 confirms IMU x points down (specific force +up).",
+    "3. oak == oak_rgb_camera_frame (identity). R_rgbframe_rgboptical = [[0,0,1],[-1,0,0],[0,-1,0]] (REP-103; equals the tf quaternion (-0.5,0.5,-0.5,0.5)). The EEPROM extrinsics are in OpenCV optical frames, so the camera chain is attached to the RGB OPTICAL frame.",
+    "4. T_imu_cam1raw = inv(T_oak_imu) * T_oak_rgbopt * T_rgbopt_right ; T_imu_cam0raw = T_imu_cam1raw * T_right_left.",
+    "5. Rectified: X_rect = R_ci * X_raw, so T_imu_camrect = T_imu_camraw * [[R_ci^T,0],[0,1]] (R_ci from raw camera_info, == EEPROM stereoRectificationData).",
+    "6. T_cam0rect_cam1rect = inv(T_imu_cam0rect) * T_imu_cam1rect; rotation is identity to float precision because R1,R2 were produced by stereoRectify from the same EEPROM R,t.",
+    "7. gravity_in_cam0_rect = R_imu_cam0rect^T * accel_mean_imu."
+  ],
+  "openvins_note": "OpenVINS 17b73cf (VioManagerOptions.h:264) reads key T_imu_cam from kalibr_imucam_chain.yaml; if absent it reads T_cam_imu and inverts it. Use T_imu_cam0_rect/T_imu_cam1_rect with the rectified 640x400 intrinsics and zero radtan distortion in rect mode; use the *_raw matrices only with raw images and a rational-polynomial-capable model (OpenVINS only supports radtan/equidistant, so raw 8-coefficient rational model is NOT directly usable).",
+  "assumptions": [
+    "The IMU pose relative to the camera block is the Luxonis URDF DESIGN value (EEPROM has no IMU calibration). It is referenced to the \"oak\" frame, which depthai-ros makes identical to the calibrated RGB camera frame; Method A therefore inherits the RGB camera mounting error (RGB is rotated ~1.5 deg about its optical axis relative to the right camera per EEPROM) as IMU-to-stereo rotation error. True IMU-camera rotation error is probably 1-2 deg, translation error a few mm.",
+    "The published /oak/imu/data axes are exactly the oak_imu_frame axes described by the URDF (only the x axis = down is verified by gravity; the y/z signs (a 180 deg flip about x) cannot be checked from static data).",
+    "depthai device rectification uses exactly the camera_info / EEPROM rectification rotations (verified experimentally for the right camera only, per project context)."
+  ],
+  "concerns": [
+    "Only one static pose: gravity confirms the IMU x axis, not y/z signs, and cannot separate desk tilt from IMU/camera misalignment. A motion bag (rotations about all 3 axes) is needed: check that gyro rate signs match visual rotation, or run Kalibr / OpenVINS with calib_cam_extrinsics=true.",
+    "Translation p_CinI is a CAD value (IMU ~8 mm behind and ~0.5 mm from the right camera optical centre). Few-mm errors matter little for VIO but should be refined online.",
+    "Accel norm is 9.507 (~3 percent below 9.81): uncalibrated BNO086 raw accel scale/bias; not an extrinsic issue but affects gravity alignment / init.",
+    "depthai-ros P matrix of the LEFT camera has Tx=-fx*B (=-29.88) which is the sign ROS expects on the second (right) camera; do not derive baseline direction from P. Our sign of the baseline comes from the EEPROM translation and stereoRectify check."
+  ],
+  "sensitivity": {
+    "angle_deg_rgb_vs_right_raw": 1.5453927357585757,
+    "angle_deg_rgb_vs_left_raw": 1.1086792377760109,
+    "angle_deg_rect_frame_vs_rgb_optical": 0.8127610419880484,
+    "note": "If the IMU were instead assumed parallel to the right or left camera or to the rectified frame (rather than to the RGB camera), R_CtoI would change by these angles. This bounds the rotation uncertainty from attaching a design-value IMU to one calibrated camera."
+  }
+}

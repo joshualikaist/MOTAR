@@ -1,0 +1,12 @@
+# Experiment: 624x468 4:3 colour + depth ALIGNED to the colour camera (CAM_A), depth output 624x468.
+/oak:
+  rgb_i_resolution: '12MP'
+  rgb_i_set_isp_scale: true
+  rgb_i_isp_num: 2
+  rgb_i_isp_den: 13
+  stereo_i_align_depth: true
+  stereo_i_board_socket_id: 0
+  stereo_i_width: 624
+  stereo_i_height: 468
+  rgb_i_width: 624
+  rgb_i_height: 468
