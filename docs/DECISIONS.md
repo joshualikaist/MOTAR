@@ -703,3 +703,16 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Spec:** §21.1 and §21.6. Code: `motar_vnext/outcome_reward.py` (`target_visible`), the latch in the Isaac-port stage-1
   work (ModeMachine / pipeline).
 
+## D-2026-12-01-1 — vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan
+
+- **Source (user, 2026-12-01).** The user quoted the recommendation "0.20 m는 X1에서 오판이 없었지만, 지도가 비어 있는
+  출발 직후에는 앞으로 나가지 못합니다 … 제 추천은 0.20 m + 출발 시 제자리 회전으로 먼저 지도를 채우는 규칙입니다" in reply
+  to the question about R6's free-sphere radius; read as approval of that recommendation.
+- **Decision.** R6's free sphere (unknown/stale-free space treated as free around the vehicle) is 0.20 m, the vehicle's
+  own radius. Because a cold map then blocks every forward start, the mode layer runs a start-up scan: rotate in place
+  (yaw rate within the 90 deg/s cap) until a full turn has been observed, before any translation; the same scan is used
+  after a map reset (VIO jump handling, RECOVER timeout).
+- **Basis:** X1 sealed run (08 + addendum 09): with 0.60 m, obstacle points within 1.0 m were presented as traversable in
+  5 of 28 episodes; with 0.20 m, 0 of 14,844 points in 0 of 28 episodes (scope in 09; not a collision bound).
+- **Open:** map size M-b vs M-c (recommendation M-c), GPU approval for B0 and the Isaac reward-ordering check.
+
