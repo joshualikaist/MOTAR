@@ -25,7 +25,10 @@ from motar_vnext import outcome_reward as OR
 
 # outcome codes and priority: spec 21.1 (outcome_reward.py); NONE while an episode is still running
 OUTCOME_NAMES = OR.OUTCOME_NAMES
-BEHAVIOURS = ("planner", "hover", "reckless", "blind_search")   # the last three are scripted controls (spec 21.9)
+BEHAVIOURS = ("planner", "hover", "reckless", "blind_search", "strafe_blind", "strafe_aligned")
+# all but "planner" are scripted controls for the reward ordering check (spec 21.9). strafe_*: the same open-loop path
+# (sideways to the start heading at search speed); _blind keeps the camera on the start heading, _aligned turns it to
+# the motion direction. Run them with the filter OFF so the paths stay identical.
 
 
 @dataclass(frozen=True)
@@ -265,11 +268,19 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                                             box_clipped=box_clipped, search_yaw_hold=cfg.behaviour == "blind_search")
         elif cfg.behaviour == "hover":
             v_des, yaw_rate_des = torch.zeros(N, 3, device=dev), torch.zeros(N, device=dev)
-        else:                                   # reckless: straight along the start heading at search speed
+        elif cfg.behaviour == "reckless":       # straight along the start heading at search speed
             v_des = torch.zeros(N, 3, device=dev)
             v_des[:, 0] = cfg.planner_cfg.v_search_mps * torch.cos(yaw0)
             v_des[:, 1] = cfg.planner_cfg.v_search_mps * torch.sin(yaw0)
             yaw_rate_des = torch.zeros(N, device=dev)
+        else:                                   # strafe_blind / strafe_aligned
+            mdir = yaw0 + 0.5 * math.pi
+            v_des = torch.zeros(N, 3, device=dev)
+            v_des[:, 0] = cfg.planner_cfg.v_search_mps * torch.cos(mdir)
+            v_des[:, 1] = cfg.planner_cfg.v_search_mps * torch.sin(mdir)
+            tgt_yaw = yaw0 if cfg.behaviour == "strafe_blind" else mdir
+            dy = torch.atan2(torch.sin(tgt_yaw - yaw), torch.cos(tgt_yaw - yaw))
+            yaw_rate_des = (2.0 * dy).clamp(-cfg.planner_cfg.yaw_rate_max, cfg.planner_cfg.yaw_rate_max)
         # ---- filter ----------------------------------------------------------------------------------------------
         fin = plan.mode == PA.FINAL
         fx = SF.FilterInputs(t=t, p=p_est, v=v, yaw=yaw, v_des=v_des, half_fov=cam.hfov_rad * 0.5,

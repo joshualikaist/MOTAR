@@ -28240,3 +28240,25 @@ the authorized remote push.
 - **Made with 60 deg/s and kept as history:** SITL smoke r1-r4, the bench runs of 11-30 including the v2 reward-ordering
   runs. The X1 worker was told to use 90 deg/s.
 
+## 2026-11-30 — vNext reward ordering check on the bench (development, not a gate): all four orderings hold
+
+- **Runs:** `tools/vnext_reward_order_check.py`, 16 envs, layout seed 7, 60 s, CPU; outputs
+  `~/motar_tmp/vnext_20261130/bench_s21/order_v2_*.json` (planner commit f715341, yaw cap 60 deg/s at that time) and
+  `order_v3_strafe_*.json` (paired strafe controls, yaw cap 90 deg/s, filter OFF).
+
+  | Behaviour (filter) | Crash | OOB | Success | Timeout | Detected | Return mean |
+  |---|---|---|---|---|---|---|
+  | reckless (OFF) | 13 | 3 | 0 | 0 | 2/16 | -16.71 |
+  | hover (R4) | 0 | 0 | 0 | 16 | 0/16 | 0.16 |
+  | planner A (R4) | 0 | 0 | 1 | 15 | 8/16 | 2.21 |
+  | strafe_blind (OFF) | 13 | 3 | 0 | 0 | 2/16 | -17.25 |
+  | strafe_aligned (OFF, same path) | 13 | 3 | 0 | 0 | 2/16 | -16.45 |
+
+- **Spec §21.9 orderings:** (1) reckless < hover < planner A: holds. (2) contact < safe miss < success: holds in the unit
+  test (-16.2 < +7.3 < +13.4). (3) every obstacle-crash return is negative: analytic bound 12.0 < 20 and unit test.
+  (4) blind < aligned on the same path: holds (-17.25 < -16.45; same crash counts, the difference is the blind-motion
+  term and information).
+- `blind_search` (camera held on the start heading inside the planner) equals hover (0.1636 both): the planner moves only
+  inside the field of view, so it never moved; replaced as the item-4 control by the paired strafe behaviours.
+- **Not yet:** the Isaac version of this check (port plan stage 4).
+
