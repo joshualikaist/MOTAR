@@ -109,7 +109,8 @@ class Fig:
                           f'stroke-width="{n(sw)}"{d}{m}/>')
 
     def arrow(self, x1, y1, x2, y2, stroke=MUTED, sw=2.4, dash=None):
-        self.line(x1, y1, x2, y2, stroke, sw, dash, arrow='accent' if stroke == ACCENT else 'arr')
+        self.line(x1, y1, x2, y2, stroke, sw, dash,
+                  arrow={ACCENT: 'accent', TEAL: 'teal'}.get(stroke, 'arr'))
 
     def path(self, d, stroke=MUTED, sw=2, fill='none', dash=None):
         da = f' stroke-dasharray="{dash}"' if dash else ''
@@ -178,6 +179,8 @@ class Fig:
                 f'markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{MUTED}"/></marker>'
                 f'<marker id="{p}-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" '
                 f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{ACCENT}"/></marker>'
+                f'<marker id="{p}-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" '
+                f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{TEAL}"/></marker>'
                 f'<pattern id="{p}-hatch" width="9" height="9" patternUnits="userSpaceOnUse" '
                 f'patternTransform="rotate(45)"><rect width="9" height="9" fill="#e7ecef"/>'
                 f'<line x1="0" y1="0" x2="0" y2="9" stroke="#b4c1c9" stroke-width="3"/></pattern></defs>')
@@ -377,14 +380,16 @@ def fig_perception(D):
 
 
 def fig_world_model(D):
-    f = Fig('w', 1230, 'Figure 2. MOTAR vNext world model and memory (schematic)',
+    f = Fig('w', 1355, 'Figure 2. MOTAR vNext world model and memory (schematic)',
             f'Explicit local 3D map: {D("map_voxel_m")} m voxels, {D("map_dims")} = {D("map_extent_m")} m ring '
             f'buffer, classes free, occupied, unknown, stale (after {D("map_stale_s")} s), dynamic; frame buffer '
             f'{D("frame_buffer_s")} s for re-pose after VIO jumps. Presence belief lowered only by detector misses '
             f'with a clear line of sight ({D("belief_cell_m")} m cells; occluder map {D("occluder_cell_m")} m). '
-            f'Predictions never used for safety. Alternative S compared in X3/X4. X1 preregistered, NOT_RUN; '
-            f'development smoke: free sphere {D("filter_free_sphere_m")} m gave {D("dev_ffr_fs60_e0_pct")}-'
-            f'{D("dev_ffr_fs60_e1_pct")} % false-free, {D("x1_free_sphere_m")} m gave {D("dev_ffr_fs20_pct")} %.')
+            f'Predictions never used for safety. Alternative S compared in X3/X4. X1 sealed run '
+            f'{D("x1_status")}: inside {D("x1_primary_r_m")} m, all {D("x1_stage_a_cells")} map configurations '
+            f'{D("x1_stage_a_ff_points")} of {D("x1_stage_a_points")} points, {D("x1_stage_a_event_episodes")} of '
+            f'{D("x1_stage_a_episodes")} episodes; known-bad controls unknown = free {D("x1_ctrl_unknown_pct")} %, '
+            f'{D("filter_free_sphere_m")} m free sphere {D("x1_ctrl_fs60_pct")} %; Stage B {D("x1_stage_b_label")}.')
     f.text(24, 46, '2 · World model and memory', TITLE, bold=True, maxw=912)
     f.text(24, 80, 'What the vehicle remembers, kept apart from what it predicts (schematic)', SUB, fill=MUTED,
            maxw=912)
@@ -523,35 +528,63 @@ def fig_world_model(D):
     f.lines(44, yS + 36, ['<b>Alternative S:</b> one learned policy with a latent memory (depth CNN + GRU);',
                           'its maps are decoded only in training. <b>X3 and X4</b> compare R with S.'],
             BODY, lh=30, maxw=872)
-    # ---- X1
+    # ---- X1 sealed result (reading_amendment2.json, summary.json; wording of addendum 09 P1-1)
     yX = yS + 116
-    f.rect(24, yX, 912, 226, fill=PAPER, stroke=EDGE, sw=2)
-    f.text(44, yX + 38, 'X1 memory check', 22, bold=True)
-    tx = 44 + text_width('X1 memory check', 22, True) + 16
-    tx += f.tag(tx, yX + 18, 'preregistered') + 10
-    f.tag(tx, yX + 18, 'NOT_RUN', stroke=INK)
-    f.lines(44, yX + 72, [f'false-free rate: obstacle points within {D("x1_reach_r_m")} m that the map calls free,',
-                          f'under VIO drift and {D("x1_jump_m")} m jumps; pass if the upper 95 % CI '
-                          f'≤ {D("x1_ffr_threshold_pct")} %;',
-                          'known-bad control: unknown = free (must fail)'],
-            SMALL, lh=27, maxw=872)
-    f.tag(44, yX + 150, 'dev smoke, not a result')
-    f.text(44 + text_width('DEV SMOKE, NOT A RESULT', TAG, True, 0.9) + 30, yX + 170,
-           f'{D("dev_episodes")} episodes, development seeds', SMALL, fill=MUTED, maxw=500)
-    f.lines(44, yX + 206, [f'false-free rate with a {D("filter_free_sphere_m")} m free sphere: '
-                           f'{D("dev_ffr_fs60_e0_pct")}–{D("dev_ffr_fs60_e1_pct")} %; with '
-                           f'{D("x1_free_sphere_m")} m: {D("dev_ffr_fs20_pct")} %'], SMALL, maxw=872)
-    if yX + 226 > f.h:
+    hX = 348
+    f.rect(24, yX, 912, hX, fill=PAPER, stroke=EDGE, sw=2)
+    f.text(44, yX + 38, 'X1 memory check: sealed run', 22, bold=True)
+    tx = 44 + text_width('X1 memory check: sealed run', 22, True) + 16
+    tx += f.tag(tx, yX + 18, D('x1_status'), stroke=INK) + 12
+    f.text(tx, yX + 38, 'after results review', 18, fill=MUTED, maxw=936 - tx - 12)
+    recs = [x1_pair_label(D, p_) for p_ in D.v('x1_recommended')]
+    cav = [x1_pair_label(D, p_) for p_ in D.v('x1_recommended_caveat')]
+    rows = [f'primary: false-free rate inside the {D("x1_primary_r_m")} m stopping envelope',
+            f'<b>Stage A</b>, all {D("x1_stage_a_cells")} map settings: {D("x1_stage_a_ff_points")} of '
+            f'{D("x1_stage_a_points")} obstacle points,',
+            f'in {D("x1_stage_a_event_episodes")} of {D("x1_stage_a_episodes")} episodes (episode share up to '
+            f'{D("x1_stage_a_share_upper_pct")} %)',
+            f'<b>Known-bad controls fail</b>: unknown = free {D("x1_ctrl_unknown_pct")} % '
+            f'({D("x1_ctrl_unknown_events")}/{D("x1_ctrl_episodes")} episodes);',
+            f'{D("filter_free_sphere_m")} m free sphere {D("x1_ctrl_fs60_pct")} % '
+            f'({D("x1_ctrl_fs60_events")}/{D("x1_ctrl_episodes")} episodes)',
+            f'<b>Recommended</b> (conservatism and cost only): {recs[0][0]}, then {recs[1][0]}, at {recs[0][1]};',
+            f'{cav[0][0]} at {cav[0][1]} with a configuration-space caveat',
+            f'<b>Stage B:</b> {D("x1_stage_b_label")}']
+    f.lines(44, yX + 74, rows, SMALL, lh=28, maxw=872)
+    f.lines(44, yX + 74 + len(rows) * 28 + 6,
+            [f'Scope: DECLARED drift; paths at least {D("x1_clear_m")} m from bars; not a collision bound;',
+             'filter v2 not tested'], 18, lh=24, fill=MUTED, maxw=872)
+    if yX + hX > f.h:
         raise LayoutError('world-model figure too short')
     return f
 
 
+def x1_text_pairs(D, key):
+    labels = [x1_pair_label(D, p_) for p_ in D.v(key)]
+    if len(labels) == 1:
+        return f'{labels[0][0]} at {labels[0][1]}'
+    return ', then '.join(m for m, _ in labels) + f', at {labels[0][1]}'
+
+
+def x1_pair_label(D, pair):
+    """'Mb_d8' -> ('M-b', '78 x 58'). Only the d8 resolution is recommended; any other pair is refused."""
+    m, res = pair.split('_')
+    if res != 'd' + D('x1_downsample_d8') or not re.fullmatch(r'M[abc]', m):
+        raise LayoutError(f'unexpected X1 pair {pair!r}')
+    return 'M-' + m[1], D('x1_res_d8_px')
+
+
 def fig_safety(D):
-    f = Fig('s', 1550, 'Figure 3. MOTAR vNext safety filter and command path (schematic)',
+    f = Fig('s', 2140, 'Figure 3. MOTAR vNext safety filter and command path (schematic)',
             f'S0 riskcap never caps below {D("riskcap_floor_mps")} m/s and keeps the direction. Ladder S0, S0b, R1, '
             f'R2 ({D("filter_latency_s")} s latency rollout), R3, R4 (unknown and stale block, inflation '
             f'{D("filter_inflation_m")} m), R5 (target keep-out {D("target_d_min_m")} m, {D("keepout_final_m")} m in '
-            f'FINAL), ORACLE. STOP-HOLD latch at {D("stop_target_d_star_m")} m. Gateway: {D("gw_vxy_max_mps")} m/s, '
+            f'FINAL), R6 filter v2 (HARD {D("r6_hard_m")} m, SOFT {D("r6_soft_m")} m, escape at most '
+            f'{D("r6_escape_vmax_mps")} m/s, occupied hold {D("r6_occ_hold_s")} s; proposed default, X2-F NOT_RUN), '
+            f'ORACLE. Development bench, not a gate: deadlock episodes {D("bench_deadlock_r4")} to '
+            f'{D("bench_deadlock_r6")}, successes {D("bench_success_r4")} to {D("bench_success_r6")} of '
+            f'{D("bench_episodes")} (oracle {D("bench_success_oracle")}), no crash. '
+            f'STOP-HOLD latch at {D("stop_target_d_star_m")} m. Gateway: {D("gw_vxy_max_mps")} m/s, '
             f'{D("gw_vz_max_mps")} m/s, {D("gw_yaw_rate_max_dps")} deg/s, hover after {D("gw_stale_s")} s. PX4 '
             f'{D("px4_version")} SITL smoke 5 COMPLETED.')
     f.text(24, 46, '3 · Safety filter: a backstop, not the pilot', TITLE, bold=True, maxw=912)
@@ -603,20 +636,68 @@ def fig_safety(D):
               ('R3', '+ invalid depth counts as a near obstacle'),
               ('R4', f'+ memory: unknown and stale block; inflation {D("filter_inflation_m")} m'),
               ('R5', f'+ target keep-out {D("target_d_min_m")} m, {D("keepout_final_m")} m in FINAL'),
+              ('R6', f'filter v2: HARD / SOFT envelopes + escape (below)'),
               ('ORACLE', 'true geometry and true delay (reference only)')]
     for i, (lvl, desc) in enumerate(ladder):
         x = 24 + i * 12
         y = yL + 18 + i * 54
-        default = lvl in ('R4', 'R5')
+        default = lvl == 'R6'
         f.rect(x, y, 936 - x, 46, fill=BLUE_WASH if default else PAPER, stroke=BLUE if default else EDGE,
                sw=2.5 if default else 1.5)
         f.text(x + 16, y + 31, lvl, 21, bold=True, maxw=100)
         f.text(x + 118, y + 31, desc, 21, maxw=936 - x - 130)
-    yN = yL + 18 + 8 * 54 + 18
+    yN = yL + 18 + len(ladder) * 54 + 18
     f.rect(24, yN - 16, 22, 22, fill=BLUE_WASH, stroke=BLUE, sw=2.5)
-    f.text(56, yN + 2, 'planned default: R4 + R5 (spec §21.7)', SMALL, fill=MUTED, maxw=860)
+    f.text(56, yN + 2, f'proposed default: R6, pending X2-F (NOT_RUN); code default still '
+                       f'{D("filter_code_default_level")}', SMALL, fill=MUTED, maxw=860)
+    # ---- filter v2 (R6): envelopes around a bar, schematic
+    yV = yN + 36
+    hV = 318
+    f.rect(24, yV, 912, hV, stroke=BLUE, sw=2)
+    hard, soft = D.v('r6_hard_m'), D.v('r6_soft_m')
+    sc, br = 300.0, 30.0                                     # schematic: px per metre, bar radius in px
+    cxb, cyb = 190, yV + 160
+    f.circle(cxb, cyb, br + soft * sc, fill=BLUE_WASH, stroke=BLUE, sw=2)
+    f.circle(cxb, cyb, br + hard * sc, fill=PAPER, stroke=INK, sw=2.5)
+    f.circle(cxb, cyb, br, fill=INK)
+    f.text(cxb, cyb + 6, 'bar', 17, bold=True, fill=PAPER, anchor='middle')
+    f.text(cxb, yV + 26, f'SOFT {D("r6_soft_m")} m', 18, bold=True, anchor='middle')
+    f.text(cxb, cyb + br + 26, f'HARD {D("r6_hard_m")} m', 17, bold=True, anchor='middle')
+    vx_, vy_ = cxb + 0.72 * (br + soft * sc), cyb + 0.55 * (br + soft * sc)
+    quad(f, vx_, vy_, 0.6)
+    f.arrow(vx_ + 12, vy_ + 9, vx_ + 62, vy_ + 47, stroke=TEAL, sw=3.5)
+    f.text(vx_ + 66, vy_ + 66, 'escape', 17, bold=True, anchor='start')
+    f.text(372, yV + 40, 'Filter v2 (R6)', HEAD, bold=True, maxw=544)
+    f.lines(372, yV + 80, [f'HARD {D("r6_hard_m")} m: no candidate enters it',
+                           f'SOFT {D("r6_soft_m")} m: inside it, only escapes',
+                           f'escape: never reduces clearance, \u2264 {D("r6_escape_vmax_mps")} m/s',
+                           f'occupied voxels kept for {D("r6_occ_hold_s")} s',
+                           f'mode layer: RECOVER \u2192 HOLD (switch, {D("recover_enable")} by default)'],
+            SMALL, lh=31, maxw=544)
+    yB = yV + hV + 22
+    hB = 176
+    f.rect(24, yB, 912, hB, fill=WASH, stroke=EDGE, sw=1.5)
+    tw_ = f.tag(44, yB + 18, 'dev, not a gate', stroke=INK)
+    f.text(44 + tw_ + 14, yB + 38, f'Bench, {D("bench_episodes")} paired episodes per arm', 20, bold=True,
+           maxw=420)
+    f.lines(44, yB + 80, [f'deadlock episodes: {D("bench_deadlock_r4")} \u2192 {D("bench_deadlock_r6")}',
+                          f'successes: {D("bench_success_r4")} \u2192 {D("bench_success_r6")} of '
+                          f'{D("bench_episodes")} (oracle {D("bench_success_oracle")})',
+                          'no crash in any arm' if D.v('bench_crash_total') == 0 else 'crash recorded'],
+            SMALL, lh=30, maxw=420)
+    bars = [('R4', 'bench_success_r4', '#b9c6ce'), ('R6', 'bench_success_r6', BLUE),
+            ('R6 oracle', 'bench_success_oracle', PAPER)]
+    bx0, bwid = 600, 250.0
+    f.text(bx0 - 6, yB + 38, f'successes of {D("bench_episodes")}', 17, fill=MUTED, maxw=330)
+    for i, (lab, key, fill) in enumerate(bars):
+        yy = yB + 62 + i * 36
+        f.text(bx0 - 12, yy + 19, lab, 17, anchor='end', maxw=120)
+        f.rect(bx0, yy, bwid, 24, fill='none', stroke=RULE, sw=1)
+        f.rect(bx0, yy, bwid * D.v(key) / D.v('bench_episodes'), 24, fill=fill,
+               stroke=BLUE if fill != '#b9c6ce' else MUTED, sw=1.5)
+        f.text(bx0 + bwid + 10, yy + 19, D(key), 18, bold=True, maxw=60)
     # ---- latch and gateway
-    yK = yN + 40
+    yK = yB + hB + 30
     f.rect(24, yK, 444, 240, stroke=TEAL, sw=2.5)
     f.text(42, yK + 36, 'STOP-HOLD latch', HEAD, bold=True, maxw=408)
     f.text(42, yK + 66, 'stops only if, in the same frame:', SMALL, fill=MUTED, maxw=408)
@@ -732,7 +813,7 @@ def build():
         'the window never resamples it (<code>motar_vnext/local_map.py</code>).',
         f'A voxel not observed for {D("map_stale_s")} s becomes stale, and planning blocks stale space like unknown. '
         f'The last {D("frame_buffer_s")} s of depth frames and poses are kept to re-pose the map after a VIO jump; '
-        'X1 tests whether that is needed.',
+        'X1 could not yet show whether that is needed (Stage B below).',
         f'Presence belief: a 2-D grid over all flyable space. Depth never lowers it; only a detector miss on a cell '
         f'that was in view with a clear line of sight does. A 2-D occluder map ({D("occluder_cell_m")} m) decides '
         f'line of sight. The code uses {D("belief_cell_m")} m belief cells, while the spec §21.4 text says '
@@ -741,14 +822,25 @@ def build():
         'collision check.',
         'Alternative S, a single learned policy with a latent memory, is the strongest rival. X3 and X4 compare R '
         'and S with the same information and budget on held-out layouts (spec §3.2).',
-        f'X1 (preregistered, NOT_RUN) measures the false-free rate inside the {D("x1_reach_r_m")} m reachable disc '
-        f'under VIO drift and {D("x1_jump_m")} m jumps; a cell passes if the upper 95 % CI is at most '
-        f'{D("x1_ffr_threshold_pct")} %, and the known-bad control (unknown = free) must fail. Development smokes '
-        f'({D("dev_episodes")} episodes on development seeds; not results): with the {D("filter_free_sphere_m")} m '
-        f'free sphere that the filter and planner A use, never-seen bars beside lateral paths read as free '
-        f'({D("dev_ffr_fs60_e0_pct")} % and {D("dev_ffr_fs60_e1_pct")} %); with {D("x1_free_sphere_m")} m, '
-        f'{D("dev_ffr_fs20_pct")} %; the control gave {D("dev_control_ffr_pct")} %. X1 therefore gates with '
-        f'{D("x1_free_sphere_m")} m and keeps {D("filter_free_sphere_m")} m as an ungated diagnostic.'])
+        f'X1, the sealed preregistered run (VALID; {D("x1_status")} after the independent results review). '
+        f'Primary metric: the false-free rate inside the {D("x1_primary_r_m")} m stopping envelope, i.e. the share of '
+        f'real obstacle points that the map presents as traversable. With a {D("x1_free_sphere_m")} m free sphere, all '
+        f'{D("x1_stage_a_cells")} Stage A map configurations showed {D("x1_stage_a_ff_points")} of '
+        f'{D("x1_stage_a_points")} such points, in {D("x1_stage_a_event_episodes")} of {D("x1_stage_a_episodes")} '
+        f'episodes (episode share up to {D("x1_stage_a_share_upper_pct")} %), under the DECLARED VIO drift and on '
+        f'trajectories at least {D("x1_clear_m")} m from every bar.',
+        f'Both known-bad controls failed, as they must: unknown = free gave {D("x1_ctrl_unknown_pct")} % '
+        f'({D("x1_ctrl_unknown_events")} of {D("x1_ctrl_episodes")} episodes), and the {D("filter_free_sphere_m")} m '
+        f'free sphere of the R4/R5 filter and planner A gave {D("x1_ctrl_fs60_pct")} % ({D("x1_ctrl_fs60_events")} '
+        f'of {D("x1_ctrl_episodes")} episodes).',
+        f'Recommended for conservatism and cost only, not for risk: {x1_text_pairs(D, "x1_recommended")}. '
+        f'{x1_text_pairs(D, "x1_recommended_caveat")} carries a configuration-space caveat '
+        f'({D("x1_mb_d8_cs_points")} points in {D("x1_mb_d8_cs_episodes")} episodes). Stage B, the VIO-jump handling, '
+        f'is {D("x1_stage_b_label")} ({D("x1_stage_b_n")} jump episodes).',
+        f'X1 does not bound a collision probability, did not test flight closer than {D("x1_clear_m")} m to a bar, '
+        'and did not test filter v2; the free-sphere radius of filter v2 is a design decision, not an X1 result '
+        '(<a href="../evidence/vnext_2026-11-30/09_x1_result_addendum_r1.md">results addendum</a>, '
+        '<a href="../evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json">machine-readable reading</a>).'])
     safety = ul([
         f'The current filter (S0, riskcap) only scales the speed. It never caps below {D("riskcap_floor_mps")} m/s '
         'and has no time-to-collision term, so it cannot steer around a bar '
@@ -768,15 +860,31 @@ def build():
         f'yaw request left the gateway at {D("sitl_yaw_sent_dps")}°/s, hover followed '
         f'{D("sitl_hover_after_s")} s after the last command, and the EKF stayed within {D("sitl_ekf_err_cm")} cm '
         'of simulator truth. SITL, not a flight (WORKLOG, 2026-11-30).',
-        'X2-F will compare the ladder on the same planner, map and layouts (spec §4A, §20.3); NOT_RUN, '
-        'preregistration not yet written.'])
+        f'Filter v2 (R6) replaces R4\u2019s single inflated grid with two envelopes. HARD: occupied space within '
+        f'{D("r6_hard_m")} m, which no candidate enters. SOFT: occupied space within {D("r6_soft_m")} m, or unknown '
+        f'space within {D("r6_soft_m")} m outside the free sphere. Inside SOFT only an escape is allowed, a command '
+        f'that never reduces clearance, at most {D("r6_escape_vmax_mps")} m/s; because a voxel can sit in front of '
+        f'the surface, the escape rule also applies inside HARD (switch {D("r6_escape_in_hard")} by default). A '
+        f'voxel seen occupied stays an obstacle for {D("r6_occ_hold_s")} s.',
+        f'The mode layer gains RECOVER, entered after {D("recover_after_s")} s without a feasible command and '
+        f'ending in HOLD after {D("recover_max_s")} s; it is a switch, {D("recover_enable")} by default.',
+        f'Development bench, not a gate ({D("bench_episodes")} paired episodes per arm, planner A; '
+        '<a href="../evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json">record</a>): the share of '
+        f'episodes with a deadlock (at least {D("bench_deadlock_steps")} steps without a feasible command) fell from '
+        f'{D("bench_deadlock_r4")} with R4 to {D("bench_deadlock_r6")} with R6; successes rose from '
+        f'{D("bench_success_r4")} to {D("bench_success_r6")} of {D("bench_episodes")} (R6 with true geometry: '
+        f'{D("bench_success_oracle")}). No arm had a crash or a contact; these layouts do not stress the filters.',
+        f'Proposed default: R6, pending X2-F, which will compare the ladder on the same planner, map and layouts; '
+        f'its preregistration is drafted but not committed, so X2-F is NOT_RUN. The code default is still '
+        f'{D("filter_code_default_level")}.'])
     status = ul([
-        '<b>X1 memory benchmark</b>: preregistered (v1); NOT_RUN; independent review before the sealed run '
-        '(<a href="../plans/prereg_vnext_x1_v1_2026-11-30.md">preregistration</a>).',
-        '<b>X2-F safety-filter ladder</b>: designed (spec §4A, §20.3); preregistration not yet written; '
-        'NOT_RUN.',
-        '<b>Isaac Gym port, stage 1</b>: CPU pipeline, detector emulator, mode machine and STOP-HOLD latch in '
-        'development; no GPU run (<a href="../evidence/vnext_2026-11-30/07_isaac_port_plan.md">port plan</a>).',
+        f'<b>X1 memory benchmark</b>: sealed run done, {D("x1_status")} after the independent results review; '
+        f'Stage B {D("x1_stage_b_label")} '
+        '(<a href="../evidence/vnext_2026-11-30/09_x1_result_addendum_r1.md">results addendum</a>).',
+        '<b>Filter v2 (R6)</b>: implemented; development bench comparison only, not a gate.',
+        '<b>X2-F safety-filter ladder</b>: preregistration drafted, not committed; NOT_RUN.',
+        '<b>Isaac Gym port, stage 1</b>: CPU pipeline, detector emulator, mode machine and STOP-HOLD latch done on '
+        'CPU; no GPU run (<a href="../evidence/vnext_2026-11-30/07_isaac_port_plan.md">port plan</a>).',
         '<b>First training pilot</b>: needs a committed preregistration, an independent review and the user’s '
         'approval; NOT_RUN.'])
     sources = ul([
@@ -786,8 +894,11 @@ def build():
         '<a href="../evidence/vnext_2026-11-30/06_vehicle_reply_R1.md">Vehicle team reply</a> and its files in '
         '<code>field_data/jetson_reply_2026-11-30/</code>',
         '<a href="../evidence/vnext_2026-11-30/07_isaac_port_plan.md">Isaac port plan</a> · '
-        '<a href="../plans/prereg_vnext_x1_v1_2026-11-30.md">X1 preregistration</a> · the 2026-11-30 entries '
-        'of <code>WORKLOG.md</code>',
+        '<a href="../plans/prereg_vnext_x1_v1_2026-11-30.md">X1 preregistration</a> and its amendments · '
+        '<a href="../evidence/vnext_2026-11-30/x1_sealed_61001/summary.json">X1 sealed summary</a> · '
+        '<a href="../evidence/vnext_2026-11-30/09_x1_result_addendum_r1.md">X1 results addendum</a>',
+        '<a href="../evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json">Filter v2 bench '
+        'comparison</a> (development) · the 2026-11-30 entries of <code>WORKLOG.md</code>',
         f'Every number on this page: <a href="{data_rel}"><code>{data_rel}</code></a>, each with its source; '
         'page built by <code>tools/build_vnext_design_page.py</code> and checked by '
         '<code>tests/test_vnext_design_page.py</code>'])
@@ -797,7 +908,7 @@ def build():
 <p>The vNext lineage searches with the vehicle’s single forward OAK-D camera and VIO for a drone hidden behind
 obstacles, watches it without contact and ends with a rule-based stop near it. This page shows the design in three
 figures. It is design and simulation development only.</p>
-<p class="vn-tags"><span class="vn-tag">Design and simulation development only</span><span class="vn-tag">Gated experiments NOT_RUN</span><span class="vn-tag">No real-flight claim</span><span class="vn-tag">No state-of-the-art claim</span></p></header>
+<p class="vn-tags"><span class="vn-tag">Design and simulation development only</span><span class="vn-tag">X1: {D("x1_status")}</span><span class="vn-tag">X2-F, X3, X4: NOT_RUN</span><span class="vn-tag">No real-flight claim</span><span class="vn-tag">No state-of-the-art claim</span></p></header>
 <section class="chapter" id="mission"><div class="chapter-head"><p class="eyebrow">00 / Mission</p><div><h2>Find it, watch it, stop near it.</h2>
 <p>Five modes and one outcome order. Obstacles are never traded for the target.</p></div></div>
 {figure_block('fig-mission', figs['mission'], '<strong>Mission and outcome rules.</strong> Modes and the per-step outcome order of the vNext simulation contract. Schematic; distances are centre distances; the thresholds are user decisions as implemented in code.')}
@@ -808,17 +919,17 @@ figures. It is design and simulation development only.</p>
 {perception}</section>
 <section class="chapter" id="world-model"><div class="chapter-head"><p class="eyebrow">02 / World model</p><div><h2>Remember what was seen; never assume the rest is free.</h2>
 <p>An explicit local 3D map, a presence belief for the hidden drone and a separate predictive layer.</p></div></div>
-{figure_block('fig-world-model', figs['world'], '<strong>Figure 2. World model and memory.</strong> Classes, belief and prediction layers of structure R. Schematic drawing, not recorded data; X1 is preregistered and NOT_RUN, and the development-smoke values are not results.')}
+{figure_block('fig-world-model', figs['world'], '<strong>Figure 2. World model and memory.</strong> Classes, belief and prediction layers of structure R. Schematic drawing, not recorded data; the X1 box is the sealed preregistered run, read after the independent results review, with the limits listed below.')}
 {world}</section>
 <section class="chapter" id="safety-filter"><div class="chapter-head"><p class="eyebrow">03 / Safety filter</p><div><h2>A backstop that can steer, not only slow down.</h2>
 <p>The filter ladder, the rule-based stop and the command gateway between the policy and PX4.</p></div></div>
-{figure_block('fig-safety-filter', figs['safety'], '<strong>Figure 3. Safety filter and command path.</strong> Ladder levels and clamps as implemented in code. Schematic; X2-F is NOT_RUN; the SITL numbers are a software-in-the-loop smoke, not a flight.')}
+{figure_block('fig-safety-filter', figs['safety'], '<strong>Figure 3. Safety filter and command path.</strong> Ladder levels and clamps as implemented in code. Schematic; R6 is the proposed default and X2-F is NOT_RUN; the bench numbers are a development comparison, not a gate; the SITL numbers are a software-in-the-loop smoke, not a flight.')}
 {safety}</section>
 <section class="chapter" id="status"><div class="chapter-head"><p class="eyebrow">04 / Status</p><div><h2>Status and next steps.</h2>
 <p>Each step below needs its own approval where AGENTS.md reserves it.</p></div></div>
 {status}
-<div class="limitation"><p>Design and simulation development only. The gated experiments (X1, X2-F, X3, X4) are NOT_RUN. There is no
-real-flight claim and no state-of-the-art claim.</p></div></section>
+<div class="limitation"><p>Design and simulation development only. X1 is a CPU module benchmark ({D("x1_status")}); X2-F, X3 and X4
+are NOT_RUN. There is no real-flight claim and no state-of-the-art claim.</p></div></section>
 <section class="chapter" id="sources"><div class="chapter-head"><p class="eyebrow">05 / Sources</p><div><h2>Where each part comes from.</h2>
 <p>Labels used on this page and in the data record.</p></div></div>
 {sources}

@@ -1,0 +1,697 @@
+{
+ "unit": "vnext filter v2 bench comparison (development, not a gate)",
+ "files": {
+  "R4_base": [
+   "R4_base_s1.json",
+   "R4_base_s2.json",
+   "R4_base_s3.json"
+  ],
+  "R4_D2": [
+   "R4_D2_s1.json",
+   "R4_D2_s2.json",
+   "R4_D2_s3.json"
+  ],
+  "R6fs060_D2": [
+   "R6fs060_D2_s1.json",
+   "R6fs060_D2_s2.json",
+   "R6fs060_D2_s3.json"
+  ],
+  "R6fs020_D2": [
+   "R6fs020_D2_s1.json",
+   "R6fs020_D2_s2.json",
+   "R6fs020_D2_s3.json"
+  ],
+  "R6fs060_noD": [
+   "R6fs060_noD_s1.json",
+   "R6fs060_noD_s2.json",
+   "R6fs060_noD_s3.json"
+  ],
+  "R6fs060_REC": [
+   "R6fs060_REC_s1.json",
+   "R6fs060_REC_s2.json",
+   "R6fs060_REC_s3.json"
+  ],
+  "R6fs060_CL": [
+   "R6fs060_CL_s1.json",
+   "R6fs060_CL_s2.json",
+   "R6fs060_CL_s3.json"
+  ],
+  "R6fs060_nohold_D2": [
+   "R6fs060_nohold_D2_s1.json",
+   "R6fs060_nohold_D2_s2.json",
+   "R6fs060_nohold_D2_s3.json"
+  ],
+  "R6orc_D2": [
+   "R6orc_D2_s1.json",
+   "R6orc_D2_s2.json",
+   "R6orc_D2_s3.json"
+  ],
+  "R6orc_noD": [
+   "R6orc_noD_s1.json",
+   "R6orc_noD_s2.json",
+   "R6orc_noD_s3.json"
+  ]
+ },
+ "arms": {
+  "R4_base": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 1,
+    "safe_miss": 0,
+    "timeout": 23,
+    "running": 0
+   },
+   "detected_share": 0.5416666666666666,
+   "t_first_det_median_s": 8.7,
+   "final_entered_share": 0.16666666666666666,
+   "no_feasible_steps_mean": 188.5,
+   "no_feasible_episode_share": 0.5,
+   "no_feasible_ge50_episode_share": 0.4166666666666667,
+   "recover_time_s_mean": 0.0,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 0,
+   "recover_exits": 0,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.31763888888888886,
+   "intervention_share_pre_final_mean": 0.2671221566054243,
+   "intervention_mps_mean": 0.25047916666666664,
+   "reason_steps": {
+    "NONE": 9608,
+    "SCALED": 0,
+    "REDIRECTED": 48,
+    "BRAKE": 2,
+    "NO_FEASIBLE": 4524,
+    "ESCAPE": 0,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 0,
+   "inside_hard_steps": 0,
+   "min_clear_m": {
+    "min": 0.2607,
+    "q10": 0.30532000000000004,
+    "q50": 0.40249999999999997,
+    "q90": 0.6308999999999999
+   },
+   "min_clear_lt_0p30_episodes": 3,
+   "min_tdist_median_m": 6.6075,
+   "return_mean": 1.3130833333333334,
+   "ms_per_step_by_seed": [
+    363.1,
+    357.0,
+    343.6
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R4_D2": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 1,
+    "safe_miss": 0,
+    "timeout": 23,
+    "running": 0
+   },
+   "detected_share": 0.5416666666666666,
+   "t_first_det_median_s": 8.7,
+   "final_entered_share": 0.125,
+   "no_feasible_steps_mean": 145.75,
+   "no_feasible_episode_share": 0.4583333333333333,
+   "no_feasible_ge50_episode_share": 0.375,
+   "recover_time_s_mean": 1.875,
+   "hold_time_s_mean": 12.466666666666667,
+   "recover_entries": 10,
+   "recover_exits": 0,
+   "recover_timeouts": 10,
+   "intervention_share_mean": 0.24368055555555557,
+   "intervention_share_pre_final_mean": 0.22097222222222224,
+   "intervention_mps_mean": 0.008025,
+   "reason_steps": {
+    "NONE": 10673,
+    "SCALED": 0,
+    "REDIRECTED": 11,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 3498,
+    "ESCAPE": 0,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 0,
+   "inside_hard_steps": 0,
+   "min_clear_m": {
+    "min": 0.2484,
+    "q10": 0.33862,
+    "q50": 0.41500000000000004,
+    "q90": 0.6308999999999999
+   },
+   "min_clear_lt_0p30_episodes": 1,
+   "min_tdist_median_m": 6.707,
+   "return_mean": 3.4631666666666665,
+   "ms_per_step_by_seed": [
+    157.3,
+    214.2,
+    205.8
+   ],
+   "omp_threads_by_seed": [
+    "4",
+    "2",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6fs060_D2": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 2,
+    "safe_miss": 0,
+    "timeout": 22,
+    "running": 0
+   },
+   "detected_share": 0.4583333333333333,
+   "t_first_det_median_s": 7.0,
+   "final_entered_share": 0.125,
+   "no_feasible_steps_mean": 14.083333333333334,
+   "no_feasible_episode_share": 0.75,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 2.5458333333333334,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 39,
+   "recover_exits": 37,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.08097222222222222,
+   "intervention_share_pre_final_mean": 0.07895833333333334,
+   "intervention_mps_mean": 0.027962499999999998,
+   "reason_steps": {
+    "NONE": 13281,
+    "SCALED": 0,
+    "REDIRECTED": 143,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 338,
+    "ESCAPE": 311,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 390,
+   "inside_hard_steps": 103,
+   "min_clear_m": {
+    "min": 0.2563,
+    "q10": 0.33146,
+    "q50": 0.42069999999999996,
+    "q90": 0.51408
+   },
+   "min_clear_lt_0p30_episodes": 1,
+   "min_tdist_median_m": 6.665,
+   "return_mean": 3.4442916666666665,
+   "ms_per_step_by_seed": [
+    469.2,
+    488.4,
+    486.7
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6fs020_D2": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 2,
+    "safe_miss": 0,
+    "timeout": 22,
+    "running": 0
+   },
+   "detected_share": 0.4583333333333333,
+   "t_first_det_median_s": 7.0,
+   "final_entered_share": 0.16666666666666666,
+   "no_feasible_steps_mean": 13.916666666666666,
+   "no_feasible_episode_share": 0.75,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 2.5833333333333335,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 39,
+   "recover_exits": 37,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.08263888888888889,
+   "intervention_share_pre_final_mean": 0.07933548850574712,
+   "intervention_mps_mean": 0.028591666666666668,
+   "reason_steps": {
+    "NONE": 13257,
+    "SCALED": 0,
+    "REDIRECTED": 155,
+    "BRAKE": 1,
+    "NO_FEASIBLE": 334,
+    "ESCAPE": 326,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 407,
+   "inside_hard_steps": 100,
+   "min_clear_m": {
+    "min": 0.2688,
+    "q10": 0.33146,
+    "q50": 0.42069999999999996,
+    "q90": 0.51408
+   },
+   "min_clear_lt_0p30_episodes": 1,
+   "min_tdist_median_m": 6.4245,
+   "return_mean": 3.6314583333333332,
+   "ms_per_step_by_seed": [
+    476.0,
+    456.6,
+    283.2
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6fs060_noD": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 9,
+    "safe_miss": 0,
+    "timeout": 15,
+    "running": 0
+   },
+   "detected_share": 0.4583333333333333,
+   "t_first_det_median_s": 7.0,
+   "final_entered_share": 0.4166666666666667,
+   "no_feasible_steps_mean": 12.333333333333334,
+   "no_feasible_episode_share": 0.875,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 0.0,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 0,
+   "recover_exits": 0,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.11145708806405556,
+   "intervention_share_pre_final_mean": 0.11656497842926401,
+   "intervention_mps_mean": 0.08438333333333332,
+   "reason_steps": {
+    "NONE": 10373,
+    "SCALED": 0,
+    "REDIRECTED": 218,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 296,
+    "ESCAPE": 599,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 729,
+   "inside_hard_steps": 194,
+   "min_clear_m": {
+    "min": 0.2467,
+    "q10": 0.29313,
+    "q50": 0.41075,
+    "q90": 0.5809599999999999
+   },
+   "min_clear_lt_0p30_episodes": 3,
+   "min_tdist_median_m": 5.245,
+   "return_mean": 4.946208333333334,
+   "ms_per_step_by_seed": [
+    258.8,
+    205.6,
+    262.2
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "4",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6fs060_REC": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 8,
+    "safe_miss": 0,
+    "timeout": 16,
+    "running": 0
+   },
+   "detected_share": 0.4583333333333333,
+   "t_first_det_median_s": 7.0,
+   "final_entered_share": 0.4166666666666667,
+   "no_feasible_steps_mean": 16.041666666666668,
+   "no_feasible_episode_share": 0.875,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 2.5333333333333337,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 34,
+   "recover_exits": 32,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.11993984178505697,
+   "intervention_share_pre_final_mean": 0.12592805243381577,
+   "intervention_mps_mean": 0.05578333333333333,
+   "reason_steps": {
+    "NONE": 11251,
+    "SCALED": 0,
+    "REDIRECTED": 220,
+    "BRAKE": 1,
+    "NO_FEASIBLE": 385,
+    "ESCAPE": 555,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 678,
+   "inside_hard_steps": 147,
+   "min_clear_m": {
+    "min": 0.2261,
+    "q10": 0.27856000000000003,
+    "q50": 0.42069999999999996,
+    "q90": 0.51408
+   },
+   "min_clear_lt_0p30_episodes": 4,
+   "min_tdist_median_m": 6.114000000000001,
+   "return_mean": 5.4779583333333335,
+   "ms_per_step_by_seed": [
+    266.8,
+    270.1,
+    230.8
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "4"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6fs060_CL": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 4,
+    "safe_miss": 0,
+    "timeout": 20,
+    "running": 0
+   },
+   "detected_share": 0.4583333333333333,
+   "t_first_det_median_s": 7.0,
+   "final_entered_share": 0.16666666666666666,
+   "no_feasible_steps_mean": 9.208333333333334,
+   "no_feasible_episode_share": 0.75,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 0.0,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 0,
+   "recover_exits": 0,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.05655636716415923,
+   "intervention_share_pre_final_mean": 0.053562352245862886,
+   "intervention_mps_mean": 0.0448125,
+   "reason_steps": {
+    "NONE": 13108,
+    "SCALED": 0,
+    "REDIRECTED": 163,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 221,
+    "ESCAPE": 417,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 513,
+   "inside_hard_steps": 152,
+   "min_clear_m": {
+    "min": 0.2563,
+    "q10": 0.31866,
+    "q50": 0.41075,
+    "q90": 0.5809599999999999
+   },
+   "min_clear_lt_0p30_episodes": 1,
+   "min_tdist_median_m": 6.417,
+   "return_mean": 2.9100416666666664,
+   "ms_per_step_by_seed": [
+    261.3,
+    318.4,
+    263.1
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "4"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6fs060_nohold_D2": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 2,
+    "safe_miss": 0,
+    "timeout": 22,
+    "running": 0
+   },
+   "detected_share": 0.5416666666666666,
+   "t_first_det_median_s": 8.7,
+   "final_entered_share": 0.16666666666666666,
+   "no_feasible_steps_mean": 4.333333333333333,
+   "no_feasible_episode_share": 0.16666666666666666,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 0.7916666666666666,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 15,
+   "recover_exits": 15,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.021041666666666667,
+   "intervention_share_pre_final_mean": 0.01861111111111111,
+   "intervention_mps_mean": 0.0004708333333333333,
+   "reason_steps": {
+    "NONE": 13920,
+    "SCALED": 0,
+    "REDIRECTED": 3,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 104,
+    "ESCAPE": 46,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 54,
+   "inside_hard_steps": 2,
+   "min_clear_m": {
+    "min": 0.2708,
+    "q10": 0.33047,
+    "q50": 0.4,
+    "q90": 0.6308999999999999
+   },
+   "min_clear_lt_0p30_episodes": 1,
+   "min_tdist_median_m": 6.659,
+   "return_mean": 3.69875,
+   "ms_per_step_by_seed": [
+    258.9,
+    262.5,
+    285.7
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6orc_D2": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 4,
+    "safe_miss": 0,
+    "timeout": 20,
+    "running": 0
+   },
+   "detected_share": 0.5416666666666666,
+   "t_first_det_median_s": 8.7,
+   "final_entered_share": 0.20833333333333334,
+   "no_feasible_steps_mean": 0.375,
+   "no_feasible_episode_share": 0.08333333333333333,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 0.0,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 0,
+   "recover_exits": 0,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.00608293237102379,
+   "intervention_share_pre_final_mean": 0.0010445682451253482,
+   "intervention_mps_mean": 0.0019458333333333333,
+   "reason_steps": {
+    "NONE": 13596,
+    "SCALED": 0,
+    "REDIRECTED": 2,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 9,
+    "ESCAPE": 44,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 48,
+   "inside_hard_steps": 0,
+   "min_clear_m": {
+    "min": 0.2445,
+    "q10": 0.33047,
+    "q50": 0.4,
+    "q90": 0.6308999999999999
+   },
+   "min_clear_lt_0p30_episodes": 2,
+   "min_tdist_median_m": 6.4415,
+   "return_mean": 3.3050833333333336,
+   "ms_per_step_by_seed": [
+    253.3,
+    228.1,
+    226.8
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "2",
+    "2"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  },
+  "R6orc_noD": {
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "episodes": 24,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 10,
+    "safe_miss": 0,
+    "timeout": 14,
+    "running": 0
+   },
+   "detected_share": 0.5416666666666666,
+   "t_first_det_median_s": 8.7,
+   "final_entered_share": 0.5,
+   "no_feasible_steps_mean": 2.1666666666666665,
+   "no_feasible_episode_share": 0.375,
+   "no_feasible_ge50_episode_share": 0.0,
+   "recover_time_s_mean": 0.0,
+   "hold_time_s_mean": 0.0,
+   "recover_entries": 0,
+   "recover_exits": 0,
+   "recover_timeouts": 0,
+   "intervention_share_mean": 0.03569666713851886,
+   "intervention_share_pre_final_mean": 0.03362130324434281,
+   "intervention_mps_mean": 0.02105,
+   "reason_steps": {
+    "NONE": 11055,
+    "SCALED": 0,
+    "REDIRECTED": 43,
+    "BRAKE": 0,
+    "NO_FEASIBLE": 52,
+    "ESCAPE": 114,
+    "RECOVER": 0
+   },
+   "inside_soft_steps": 135,
+   "inside_hard_steps": 10,
+   "min_clear_m": {
+    "min": 0.2012,
+    "q10": 0.23047,
+    "q50": 0.40015,
+    "q90": 0.6308999999999999
+   },
+   "min_clear_lt_0p30_episodes": 7,
+   "min_tdist_median_m": 3.829,
+   "return_mean": 4.5516250000000005,
+   "ms_per_step_by_seed": [
+    221.7,
+    197.3,
+    222.1
+   ],
+   "omp_threads_by_seed": [
+    "2",
+    "4",
+    "4"
+   ],
+   "sha256_safety_filter": [
+    "8f93ed305d606a6cc22b444f92621dc5c1cf675cb9966e7db43fe6ec5c92cc35"
+   ]
+  }
+ }
+}

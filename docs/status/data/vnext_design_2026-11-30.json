@@ -14,7 +14,8 @@
   "IMPLEMENTED": "a default in committed code",
   "PROPOSED": "a design value of the spec or code, not yet validated",
   "PREREGISTERED": "fixed in a committed preregistration before measurement",
-  "DEV_SMOKE": "development smoke on development seeds; not a result",
+  "SEALED_RESULT": "result of the sealed, preregistered X1 run as read after the independent results review (PASS_WITH_LIMITS)",
+  "DEV_BENCH": "development bench comparison on development seeds; not a gate and not a result",
   "SITL": "PX4 software-in-the-loop simulation (Gazebo); not a flight"
  },
  "source_kinds": {
@@ -25,7 +26,11 @@
   "regex": "first capture of a regex in a committed text file",
   "text": "number quoted from a committed prose record; line_at_base is the line at base_commit",
   "derived": "arithmetic on other values of this record",
-  "external_json": "record outside the repository, bound by sha256; checked only where present"
+  "external_json": "record outside the repository, bound by sha256; checked only where present",
+  "json_common": "the one value that every entry of a JSON dict (name prefix) shares",
+  "json_count": "number of JSON dict entries with a name prefix, all equal to a required value",
+  "json_sum": "sum of one field over every entry of a JSON dict",
+  "py_constant": "element of a module-level constant, read with ast"
  },
  "values": {
   "outcome_contact_r_m": {
@@ -577,50 +582,62 @@
     "arg": "cell_m"
    }
   },
-  "x1_reach_r_m": {
-   "value": 1.5,
-   "display": "1.5",
+  "filter_free_sphere_m": {
+   "value": 0.6,
+   "display": "0.60",
    "unit": "m",
-   "label": "PREREGISTERED",
-   "decimals": 1,
-   "note": "reachable disc of the X1 false-free metric",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "note": "free sphere of the R4/R5 filter and planner A; the X1 known-bad control uses the same radius",
    "source": {
     "kind": "py_default",
-    "path": "motar_vnext/x1_memory.py",
-    "class": "X1Config",
-    "field": "r_env_m"
-   }
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "free_sphere_r_m"
+   },
+   "also": [
+    {
+     "kind": "json",
+     "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+     "key": "run_config.config.sphere_zone_r_m"
+    }
+   ]
   },
-  "x1_jump_m": {
-   "value": [
-    0.7,
-    1.2
-   ],
-   "display": "0.7–1.2",
-   "unit": "m",
-   "label": "PREREGISTERED",
-   "decimals": 1,
-   "join": "–",
+  "x1_status": {
+   "value": "PASS_WITH_LIMITS",
+   "display": "PASS_WITH_LIMITS",
+   "label": "SEALED_RESULT",
+   "note": "X1 verdict after the independent results review r1 (addendum 09)",
    "source": {
-    "kind": "py_default",
-    "path": "motar_vnext/x1_memory.py",
-    "class": "X1Config",
-    "field": "jump_m_range"
+    "kind": "regex",
+    "path": "docs/evidence/vnext_2026-11-30/09_x1_result_addendum_r1.md",
+    "regex": "\\*\\*Verdict: ([A-Z_]+)\\.\\*\\*",
+    "sha256": "f11aba2c8532bf8e3f440b18be3bfd723d167512974144b30c93da12d9efae1c"
    }
   },
-  "x1_ffr_threshold_pct": {
+  "x1_validity": {
+   "value": "VALID",
+   "display": "VALID",
+   "label": "SEALED_RESULT",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "validity",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_primary_r_m": {
    "value": 1.0,
    "display": "1.0",
-   "unit": "%",
+   "unit": "m",
    "label": "PREREGISTERED",
    "decimals": 1,
+   "note": "primary metric: false-free rate inside the 1.0 m stopping envelope (amendment 1)",
    "source": {
-    "kind": "text",
-    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
-    "line_at_base": 193,
-    "base_commit": "c946b2d",
-    "quote": "**FFR upper 95 % CI ≤ 1.0 %.**",
-    "regex": "≤ ([\\d.]+) %"
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "run_config.config.r_primary_m",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc"
    }
   },
   "x1_free_sphere_m": {
@@ -629,102 +646,334 @@
    "unit": "m",
    "label": "PREREGISTERED",
    "decimals": 2,
+   "note": "free sphere of the gated Stage A cells",
    "source": {
-    "kind": "py_default",
-    "path": "motar_vnext/x1_memory.py",
-    "class": "X1Config",
-    "field": "free_sphere_r_m"
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "run_config.config.free_sphere_r_m",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc"
    }
   },
-  "filter_free_sphere_m": {
-   "value": 0.6,
-   "display": "0.60",
+  "x1_clear_m": {
+   "value": 0.35,
+   "display": "0.35",
    "unit": "m",
-   "label": "IMPLEMENTED",
+   "label": "PREREGISTERED",
    "decimals": 2,
+   "note": "bars closer than this to the trajectories were removed: X1 did not test flight closer to a bar",
    "source": {
-    "kind": "py_default",
-    "path": "motar_vnext/safety_filter.py",
-    "class": "FilterConfig",
-    "field": "free_sphere_r_m"
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "run_config.config.clear_m",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc"
    }
   },
-  "dev_ffr_fs60_e0_pct": {
-   "value": 1.8,
-   "display": "1.80",
-   "unit": "%",
-   "label": "DEV_SMOKE",
-   "decimals": 2,
-   "note": "dev smoke2, 6 episodes, dev seeds, 0.60 m free sphere; not a result",
+  "x1_stage_a_cells": {
+   "value": 18,
+   "display": "18",
+   "unit": "cells",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "note": "Stage A map configurations, every one PASS_NO_EVENT",
    "source": {
-    "kind": "text",
-    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
-    "line_at_base": 298,
-    "base_commit": "c946b2d",
-    "quote": "| E0_reference | 1.80 % | 0.19–4.40 % | 9,102 | 0.437 |",
-    "regex": "\\| E0_reference \\| ([\\d.]+) %"
+    "kind": "json_count",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "verdicts.raw_cell_verdicts",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "A_",
+    "require": "PASS_NO_EVENT"
    }
   },
-  "dev_ffr_fs60_e1_pct": {
-   "value": 1.91,
-   "display": "1.91",
-   "unit": "%",
-   "label": "DEV_SMOKE",
-   "decimals": 2,
-   "note": "dev smoke5 diagnostic cell (= smoke2 E1 cell), 6 episodes; not a result",
+  "x1_stage_a_points": {
+   "value": 14844,
+   "display": "14,844",
+   "unit": "points",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "thousands": true,
+   "note": "GT-occupied points inside 1.0 m, the same in every Stage A cell",
    "source": {
-    "kind": "text",
-    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
-    "line_at_base": 281,
-    "base_commit": "c946b2d",
-    "quote": "| DIAG_E1_Ma_tau10_d8_fs60 (ungated) | 0.60 m | 1.91 % (220 / 9,102) |",
-    "regex": "0\\.60 m \\| ([\\d.]+) %"
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "A_",
+    "sub": "den_1m",
+    "n": 18
    }
   },
-  "dev_ffr_fs20_pct": {
-   "value": 0.0,
-   "display": "0.00",
-   "unit": "%",
-   "label": "DEV_SMOKE",
-   "decimals": 2,
-   "note": "dev smoke5, 6 episodes; not a result",
-   "source": {
-    "kind": "text",
-    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
-    "line_at_base": 279,
-    "base_commit": "c946b2d",
-    "quote": "| A_Ma_tau10_d8 (E1) | 0.20 m | 0.00 % (0 / 9,102) |",
-    "regex": "0\\.20 m \\| ([\\d.]+) %"
-   }
-  },
-  "dev_control_ffr_pct": {
-   "value": 44.9,
-   "display": "44.9",
-   "unit": "%",
-   "label": "DEV_SMOKE",
-   "decimals": 1,
-   "note": "known-bad control (unknown = free) in dev smoke5; not a result",
-   "source": {
-    "kind": "text",
-    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
-    "line_at_base": 280,
-    "base_commit": "c946b2d",
-    "quote": "| CONTROL_unknown_free | — | 44.9 % |",
-    "regex": "\\| — \\| ([\\d.]+) %"
-   }
-  },
-  "dev_episodes": {
-   "value": 6,
-   "display": "6",
-   "label": "DEV_SMOKE",
+  "x1_stage_a_ff_points": {
+   "value": 0,
+   "display": "0",
+   "unit": "points",
+   "label": "SEALED_RESULT",
    "decimals": 0,
    "source": {
-    "kind": "text",
-    "path": "docs/plans/prereg_vnext_x1_v1_2026-11-30.md",
-    "line_at_base": 274,
-    "base_commit": "c946b2d",
-    "quote": "smoke5 (final design; 6 episodes, 9,102 GT-occupied points per cell",
-    "regex": "design; (\\d+) episodes"
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "A_",
+    "sub": "num_1m",
+    "n": 18
+   }
+  },
+  "x1_stage_a_episodes": {
+   "value": 28,
+   "display": "28",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "A_",
+    "sub": "primary_1m.n_episodes",
+    "n": 18
+   }
+  },
+  "x1_stage_a_event_episodes": {
+   "value": 0,
+   "display": "0",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "A_",
+    "sub": "primary_1m.event_episodes",
+    "n": 18
+   }
+  },
+  "x1_stage_a_share_upper_pct": {
+   "value": 0.10146573557272476,
+   "display": "10.1",
+   "unit": "%",
+   "label": "SEALED_RESULT",
+   "decimals": 1,
+   "scale": 100.0,
+   "note": "upper 95 % bound on the share of episodes with an event (no event observed)",
+   "source": {
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "A_",
+    "sub": "primary_1m.episode_share_upper95",
+    "n": 18
+   }
+  },
+  "x1_ctrl_unknown_pct": {
+   "value": 0.29460375901027724,
+   "display": "29.5",
+   "unit": "%",
+   "label": "SEALED_RESULT",
+   "decimals": 1,
+   "scale": 100.0,
+   "note": "known-bad control unknown = free; must FAIL",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "controls.CONTROL_unknown_free.mean",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_ctrl_unknown_events": {
+   "value": 16,
+   "display": "16",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "controls.CONTROL_unknown_free.event_episodes",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_ctrl_unknown_verdict": {
+   "value": "FAIL",
+   "display": "FAIL",
+   "label": "SEALED_RESULT",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "controls.CONTROL_unknown_free.verdict",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_ctrl_fs60_pct": {
+   "value": 0.009563470654598167,
+   "display": "0.96",
+   "unit": "%",
+   "label": "SEALED_RESULT",
+   "decimals": 2,
+   "scale": 100.0,
+   "note": "known-bad control: the 0.60 m free sphere; must FAIL",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "controls.CONTROL_free_sphere_060.mean",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_ctrl_fs60_events": {
+   "value": 5,
+   "display": "5",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "controls.CONTROL_free_sphere_060.event_episodes",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_ctrl_fs60_verdict": {
+   "value": "FAIL",
+   "display": "FAIL",
+   "label": "SEALED_RESULT",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "controls.CONTROL_free_sphere_060.verdict",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_ctrl_episodes": {
+   "value": 28,
+   "display": "28",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc",
+    "prefix": "CONTROL_",
+    "sub": "primary_1m.n_episodes",
+    "n": 2
+   }
+  },
+  "x1_recommended": {
+   "value": [
+    "Mb_d8",
+    "Mc_d8"
+   ],
+   "display": "Mb_d8, Mc_d8",
+   "label": "SEALED_RESULT",
+   "join": ", ",
+   "note": "conservatism and cost only, not risk; first = recommended",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "stage_a.recommended",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_recommended_caveat": {
+   "value": [
+    "Mb_d8"
+   ],
+   "display": "Mb_d8",
+   "label": "SEALED_RESULT",
+   "join": ", ",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "stage_a.recommended_with_cspace_caveat",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_mb_d8_cs_points": {
+   "value": 14,
+   "display": "14",
+   "unit": "points",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "note": "configuration-space false-free points inside 1.0 m (addendum 09 P1-2)",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells.A_Mb_tau10_d8.num_cs_1m",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc"
+   }
+  },
+  "x1_mb_d8_cs_episodes": {
+   "value": 2,
+   "display": "2",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/summary.json",
+    "key": "cells.A_Mb_tau10_d8.cspace_1m.event_episodes",
+    "sha256": "bcfb6b933cc6a3ee01e1bfbd18048baf1ac09b2ed58062f42f2d27f8ae774bdc"
+   }
+  },
+  "x1_downsample_d8": {
+   "value": 8,
+   "display": "8",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "note": "\"d8\" cells: depth at 1/8 resolution",
+   "source": {
+    "kind": "py_constant",
+    "path": "motar_vnext/x1_memory.py",
+    "name": "DOWNSAMPLES",
+    "index": 0
+   }
+  },
+  "x1_res_d8_px": {
+   "value": [
+    78,
+    58
+   ],
+   "display": "78 × 58",
+   "unit": "px",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "join": " × ",
+   "source": {
+    "kind": "derived",
+    "op": "floordiv_pair",
+    "of": [
+     "rgb_width_px",
+     "rgb_height_px",
+     "x1_downsample_d8"
+    ]
+   }
+  },
+  "x1_stage_b_label": {
+   "value": "NOT_INFORMATIVE (LOW_POWER)",
+   "display": "NOT_INFORMATIVE (LOW_POWER)",
+   "label": "SEALED_RESULT",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "stage_b.label",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
+   }
+  },
+  "x1_stage_b_n": {
+   "value": 17,
+   "display": "17",
+   "unit": "episodes",
+   "label": "SEALED_RESULT",
+   "decimals": 0,
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/x1_sealed_61001/reading_amendment2.json",
+    "key": "stage_b.n_B",
+    "sha256": "54010091a81373b6432485143853cb3a2847b5d0a9a0b411879b8fe2236bf7a7"
    }
   },
   "riskcap_floor_mps": {
@@ -921,6 +1170,245 @@
     "class": "GatewayCore",
     "function": "__init__",
     "arg": "stale_s"
+   }
+  },
+  "r6_hard_m": {
+   "value": 0.22,
+   "display": "0.22",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "hard_r_m"
+   }
+  },
+  "r6_soft_m": {
+   "value": 0.3,
+   "display": "0.30",
+   "unit": "m",
+   "label": "IMPLEMENTED",
+   "decimals": 2,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "soft_r_m"
+   }
+  },
+  "r6_escape_vmax_mps": {
+   "value": 0.3,
+   "display": "0.3",
+   "unit": "m/s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "escape_vmax_mps"
+   }
+  },
+  "r6_occ_hold_s": {
+   "value": 10.0,
+   "display": "10",
+   "unit": "s",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "occ_hold_s"
+   }
+  },
+  "filter_code_default_level": {
+   "value": "R4",
+   "display": "R4",
+   "label": "IMPLEMENTED",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "level"
+   }
+  },
+  "recover_after_s": {
+   "value": 0.5,
+   "display": "0.5",
+   "unit": "s",
+   "label": "IMPLEMENTED",
+   "decimals": 1,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/planner_a.py",
+    "class": "PlannerConfig",
+    "field": "recover_after_s"
+   }
+  },
+  "recover_max_s": {
+   "value": 5.0,
+   "display": "5",
+   "unit": "s",
+   "label": "IMPLEMENTED",
+   "decimals": 0,
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/planner_a.py",
+    "class": "PlannerConfig",
+    "field": "recover_max_s"
+   }
+  },
+  "r6_escape_in_hard": {
+   "value": true,
+   "display": "on",
+   "label": "IMPLEMENTED",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/safety_filter.py",
+    "class": "FilterConfig",
+    "field": "escape_in_hard"
+   }
+  },
+  "recover_enable": {
+   "value": false,
+   "display": "off",
+   "label": "IMPLEMENTED",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/planner_a.py",
+    "class": "PlannerConfig",
+    "field": "recover_enable"
+   }
+  },
+  "bench_episodes": {
+   "value": 24,
+   "display": "24",
+   "unit": "episodes",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "note": "paired episodes per arm (3 seeds x 8 envs)",
+   "source": {
+    "kind": "json_common",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941",
+    "prefix": "",
+    "sub": "episodes",
+    "n": 10
+   }
+  },
+  "bench_deadlock_r4": {
+   "value": 0.4166666666666667,
+   "display": "0.42",
+   "label": "DEV_BENCH",
+   "decimals": 2,
+   "note": "share of episodes with a deadlock, R4 (stage 1)",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms.R4_base.no_feasible_ge50_episode_share",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941"
+   }
+  },
+  "bench_deadlock_r6": {
+   "value": 0.0,
+   "display": "0.00",
+   "label": "DEV_BENCH",
+   "decimals": 2,
+   "note": "R6, free sphere 0.60 m, mode layer unchanged",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms.R6fs060_noD.no_feasible_ge50_episode_share",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941"
+   }
+  },
+  "bench_deadlock_steps": {
+   "value": 50,
+   "display": "50",
+   "unit": "steps",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "note": "deadlock = at least this many NO_FEASIBLE steps in an episode",
+   "source": {
+    "kind": "regex",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "regex": "no_feasible_ge(\\d+)_episode_share",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941"
+   }
+  },
+  "bench_success_r4": {
+   "value": 1,
+   "display": "1",
+   "unit": "episodes",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms.R4_base.outcomes.success",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941"
+   }
+  },
+  "bench_success_r6": {
+   "value": 9,
+   "display": "9",
+   "unit": "episodes",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms.R6fs060_noD.outcomes.success",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941"
+   }
+  },
+  "bench_success_oracle": {
+   "value": 10,
+   "display": "10",
+   "unit": "episodes",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "note": "R6_ORACLE (true geometry), mode layer unchanged",
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms.R6orc_noD.outcomes.success",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941"
+   }
+  },
+  "bench_crash_total": {
+   "value": 0,
+   "display": "0",
+   "unit": "episodes",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "note": "crashes summed over every arm",
+   "source": {
+    "kind": "json_sum",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941",
+    "sub": "outcomes.crash",
+    "n": 10
+   }
+  },
+  "bench_contact_total": {
+   "value": 0,
+   "display": "0",
+   "unit": "episodes",
+   "label": "DEV_BENCH",
+   "decimals": 0,
+   "source": {
+    "kind": "json_sum",
+    "path": "docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json",
+    "key": "arms",
+    "sha256": "065a1c91a7ea51bf8b07757d52e4c8d238ab9060bdead2b9b9520298a4d9e941",
+    "sub": "outcomes.contact",
+    "n": 10
    }
   },
   "sitl_yaw_cmd_dps": {

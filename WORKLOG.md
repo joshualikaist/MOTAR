@@ -28536,3 +28536,17 @@ the authorized remote push.
   (3 tests with positive controls). Evidence SHA256SUMS extended to 08, 09 and the review; `x1_sealed_61001/SHA256SUMS_folder.txt`.
 - **Next:** site page update (X1 result from the reading JSON, filter v2), X2-F prerequisites.
 
+## 2026-11-30 — vNext design page updated: X1 sealed result (PASS_WITH_LIMITS) and filter v2 (dev bench)
+
+- **Page** (worker agent; parent checked the figures): figure 2's X1 box now shows the sealed result from
+  `x1_sealed_61001/reading_amendment2.json` and `summary.json` with the addendum-09 wording (scope line: DECLARED drift,
+  paths >= 0.35 m from bars, not a collision bound, filter v2 not tested); figure 3 adds R6 to the ladder ("proposed
+  default R6, pending X2-F; code default still R4"), an R6 envelope panel and a "DEV, NOT A GATE" bench box (deadlock
+  0.42 -> 0.00, successes 1 -> 9 of 24, oracle 10, no crash) read from the committed copy
+  `docs/evidence/vnext_2026-11-30/filter_v2_dev/compare_summary_final.json` (sha256 `065a1c91a7ea…`, added to the
+  evidence SHA256SUMS). JSON record 96 values; `tests/test_vnext_design_page.py` 12 tests (no `HANDLING_NOT_NEEDED` on
+  the page, sealed values, bench copy hash, R6 constants, tamper cases). Checks: page tests OK, status-site JS OK,
+  check_public_docs PASS.
+- PNGs for the user: `~/motar_tmp/vnext_20261130/site_figures/` (fig 2 `b5cd4ed4dd44…`, fig 3 `01223eb62a36…`).
+- **Next:** merge into camonly/s2b (fast-forward) and publish with the daily-publish checks.
+
