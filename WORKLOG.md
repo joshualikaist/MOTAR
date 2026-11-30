@@ -28369,3 +28369,23 @@ the authorized remote push.
 - **Next:** RECOVER / deadlock exit in F and D (filter design, X2-F), OBSERVE approach speed near obstacles, search cadence;
   then stage 2 (Warp render, Isaac wrapper).
 
+## 2026-11-30 — Public page "vNext design" (world model, perception, safety filter) generated from a sourced record
+
+- **User:** the world-model, perception and filter designs are the most important; update the site, give images that are
+  easy to view, push to GitHub.
+- **Files** (worker agent, Claude Opus 5.5; parent checked every figure): `docs/status/vnext-design.html` (mission strip +
+  three inline SVG figures + short text), `docs/status/data/vnext_design_2026-11-30.json` (61 values, each with its
+  source), `tools/build_vnext_design_page.py` (reads only the JSON; `--check`), `tests/test_vnext_design_page.py`
+  (10 tests: byte-identical rebuild, every value re-derived from its source incl. latency percentiles from the CSV and
+  intrinsics from the EEPROM JSON, every page number in the record, no flight/SOTA claim, nav identical on five pages,
+  each check fails on a tampered copy). Nav link added to index/figures/evidence and the field-page generator (page
+  regenerated).
+- **Checks:** test_vnext_design_page 10 OK; `node tests/test_status_site.js` OK; `check_public_docs.py` PASS;
+  `build_vnext_design_page.py --check` PASS.
+- **Images for the user** (`~/motar_tmp/vnext_20261130/site_figures/`): `vnext_mission.png` `7b6d548f531a…`,
+  `vnext_fig1_perception.png` `0d936014e9bd…`, `vnext_fig2_world_model.png` `cec6587146a0…`,
+  `vnext_fig3_safety_filter.png` `0e2bb2bd942c…`, `vnext_page_full.png` `ded963cd1d95…`.
+- **Known gaps on the page:** X1 is shown as preregistration v1 (an amendment is in progress); the filter ladder shows the
+  current levels (filter v2 with a deadlock exit is in progress); the belief cell is 1 m in code vs 0.25 m in spec §21.4
+  (to reconcile in the spec consolidation).
+

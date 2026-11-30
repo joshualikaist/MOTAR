@@ -122,6 +122,7 @@ is reported as not reproducible.</p>
 logs and colour photographs. They stay with the research team.</p></div></section>
 </main>'''
     nav = ('<a href="index.html#camera-only">Camera-only</a><a href="field-2026-11-26.html">Field data</a>'
+           '<a href="vnext-design.html">vNext design</a>'
            '<a href="index.html#system">System</a><a href="index.html#representation">Representation</a>'
            '<a href="index.html#target-motion">Results</a><a href="index.html#boia">BOIA</a>'
            '<a href="figures.html">Figures</a><a href="evidence.html">Evidence</a>')
