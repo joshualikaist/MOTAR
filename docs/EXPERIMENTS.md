@@ -1148,9 +1148,10 @@ family that is in the test's scope.
     memory literature)
   - → `docs/plans/vnext_design_spec_2026-11-30.md`
   - → `docs/plans/prereg_vnext_x1_v1_2026-11-30.md` (X1 memory benchmark, NOT_RUN at commit; review pending)
+  - → `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md` (answers pre-run review r1 GO_WITH_FIXES; re-review pending)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
-  `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`
+  `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`
 
 ## Not yet in the repository
 

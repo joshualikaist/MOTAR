@@ -1,16 +1,20 @@
-"""X1 memory benchmark runner (preregistration docs/plans/prereg_vnext_x1_v1_2026-11-30.md). CPU only.
+"""X1 memory benchmark runner (preregistration docs/plans/prereg_vnext_x1_v1_2026-11-30.md, amendment 1
+docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md). CPU only.
 
 Writes one JSON per cell to OUT/cells/<cell_id>.json (never overwritten; an existing cell is skipped, so a crashed run
 resumes by running the same command again) and, at the end, a summary with the preregistered verdicts:
-OUT/summary.json when all 25 preregistered cells (24 gated + 1 ungated diagnostic) are present, otherwise
-OUT/summary_partial_NNN.json.
+OUT/summary.json when all 26 cells of amendment 1 are present, otherwise OUT/summary_partial_NNN.json.
 
-    CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=4 PYTHONNOUSERSITE=1 timeout -k 60 6h taskset -c 8-11 nice -n 10 \
+    CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=4 PYTHONNOUSERSITE=1 timeout -k 60 3h taskset -c 8-11 nice -n 10 \
         /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_x1_run.py --stage all --out <dir>
 
 Cells sharing the ego arm and depth resolution run in one pass over the same frames (same results as separate runs;
-tests/test_vnext_x1.py). The preregistered seed range 61001-61032 is accepted only with the preregistered settings
-(32 envs, 30 s) and committed, unmodified source and preregistration files.
+tests/test_vnext_x1.py). The sealed seed range 61001-61032 is accepted only (amendment 1, review r1 P2-5, P3-3):
+- with the preregistered settings (32 envs, 30 s), `--stage all`, no `--cell`, no `--allow-cuda`;
+- from committed, unmodified source, preregistration and amendment, whose SHA-256 equal the table pinned in the
+  amendment;
+- once: the first sealed launch creates SEALED_MARKER exclusively and records its --out; any later sealed launch must
+  name the same --out (resume) or is refused.
 """
 from __future__ import annotations
 
@@ -35,9 +39,13 @@ if str(ROOT) not in sys.path:
 SOURCE_FILES = ("motar_vnext/x1_memory.py", "motar_vnext/local_map.py", "motar_vnext/scene.py",
                 "motar_vnext/geometry.py", "tools/vnext_x1_run.py")
 PREREG = "docs/plans/prereg_vnext_x1_v1_2026-11-30.md"
-STAGE_SETS = {"A": ("A",), "B": ("B",), "control": ("control",), "e0": ("e0",), "diag": ("diag",),
-              "all": ("A", "control", "e0", "B", "diag")}
+AMENDMENT = "docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md"
+RECORDS = (PREREG, AMENDMENT)
+SEALED_MARKER = pathlib.Path.home() / "motar_tmp" / "vnext_20261130" / "x1" / "SEALED_61001-61032.opened"
+STAGE_SETS = {"A": ("A",), "B": ("B",), "control": ("control",), "e0": ("e0",), "info": ("info",),
+              "all": ("A", "control", "e0", "B", "info")}
 FAULT_RE = re.compile(r"Machine check|segfault|general protection")
+PIN_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]{64})`\s*\|")
 
 
 def sha256(path: pathlib.Path) -> str | None:
@@ -57,13 +65,55 @@ def _git(*args) -> str | None:
 
 def git_state() -> dict:
     head = _git("rev-parse", "HEAD")
-    st = _git("status", "--porcelain", "--", *SOURCE_FILES, PREREG)
+    st = _git("status", "--porcelain", "--", *SOURCE_FILES, *RECORDS)
     tracked = {}
-    for f in (*SOURCE_FILES, PREREG):
+    for f in (*SOURCE_FILES, *RECORDS):
         tracked[f] = _git("ls-files", "--error-unmatch", f) is not None
     return {"head": head.strip() if head else None,
             "dirty_or_untracked": [ln[3:] for ln in (st or "").splitlines() if ln.strip()],
             "tracked": tracked}
+
+
+def pinned_hashes(amendment: pathlib.Path) -> dict:
+    """The `| `path` | `sha256` |` rows of the amendment's pinned-hash table."""
+    try:
+        text = amendment.read_text()
+    except OSError:
+        return {}
+    pins = {}
+    for ln in text.splitlines():
+        mt = PIN_RE.match(ln.strip())
+        if mt:
+            pins[mt.group(1)] = mt.group(2)
+    return pins
+
+
+def pin_mismatches(pins: dict, root: pathlib.Path, required=SOURCE_FILES + (PREREG,)) -> list:
+    """Files whose SHA-256 differs from the pin, or required files without a pin (empty list = all match)."""
+    bad = [f for f in required if f not in pins]
+    bad += [f for f, h in sorted(pins.items()) if sha256(root / f) != h]
+    return bad
+
+
+def sealed_open(marker: pathlib.Path, out: pathlib.Path, info: dict) -> tuple:
+    """Open the sealed seeds once. The first call creates `marker` exclusively and records `out`; a later call with
+    the same `out` is a resume (allowed); any other `out` is refused. Returns (ok, message)."""
+    out_s = str(pathlib.Path(out).resolve())
+    marker = pathlib.Path(marker)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(str(marker), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
+    except FileExistsError:
+        try:
+            rec = json.loads(marker.read_text())
+        except (OSError, ValueError):
+            return False, "sealed marker %s unreadable: refusing" % marker
+        if rec.get("out") == out_s:
+            return True, "resume of the sealed run in %s" % out_s
+        return False, "sealed seeds already opened into %s (marker %s)" % (rec.get("out"), marker)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps({**info, "out": out_s, "opened": dt.datetime.now().isoformat(timespec="seconds")}))
+    return True, "sealed seeds opened into %s" % out_s
 
 
 def kernel_fault_count() -> int | None:
@@ -100,16 +150,20 @@ def _cuda_hidden() -> bool:
     return os.environ.get("CUDA_VISIBLE_DEVICES", None) in ("", "-1")
 
 
-def load_cells(cell_dir: pathlib.Path) -> dict:
-    out = {}
+def load_cells(cell_dir: pathlib.Path, known: set) -> tuple:
+    """Cell documents by id; files whose name is not a preregistered cell are listed, not read (review r1 P3-8)."""
+    out, stray = {}, []
     for p in sorted(cell_dir.glob("*.json")):
+        if p.stem not in known:
+            stray.append(p.name)
+            continue
         out[p.stem] = json.loads(p.read_text())
-    return out
+    return out, stray
 
 
 def build_summary(X, cell_dir: pathlib.Path, run_config: dict) -> tuple:
-    cells = load_cells(cell_dir)
     specs = {c.cell_id: c for c in X.preregistered_cells()}
+    cells, stray = load_cells(cell_dir, set(specs))
     summaries, checks = {}, {}
     faulted, unrecorded = [], []
     for cid, d in cells.items():
@@ -125,12 +179,16 @@ def build_summary(X, cell_dir: pathlib.Path, run_config: dict) -> tuple:
     ver = X.verdicts(summaries, specs, checks, cfg)
     ver["kernel_fault_cells"] = faulted
     ver["kernel_log_unrecorded_cells"] = unrecorded
+    ver["stray_files_ignored"] = stray
     if faulted:                                  # AGENTS.md: host faults void a run
         ver["x1_validity"] = "VOID_HOST_FAULT"
     elif unrecorded and ver["x1_validity"] == "VALID":
         ver["x1_validity"] = "LIMITED_VALIDITY_KERNEL_LOG_UNRECORDED"
+    if ver["x1_validity"] != "VALID":            # review r1 P2-10: no positive label next to a non-VALID run
+        ver["stage_a_label"] = ver["stage_b_label"] = "NOT_INTERPRETED"
+        ver["stage_a_recommended"] = []
     complete = not ver["missing_cells"]
-    return {"schema": "x1_summary_v1", "created": dt.datetime.now().isoformat(timespec="seconds"),
+    return {"schema": "x1_summary_v2", "created": dt.datetime.now().isoformat(timespec="seconds"),
             "run_config": run_config, "dev_run": run_config["dev_run"], "complete": complete,
             "status": ("DEV_RUN: development seeds or settings; not a preregistered result. " if run_config["dev_run"]
                        else "") + ("CONDITIONAL: verdicts are computed by the preregistered rules; an independent "
@@ -138,17 +196,21 @@ def build_summary(X, cell_dir: pathlib.Path, run_config: dict) -> tuple:
             "cells": summaries, "verdicts": ver}, complete
 
 
+def _fmt(x, spec="%.4f"):
+    return "None" if x is None else spec % x
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", choices=tuple(STAGE_SETS), default="all")
-    ap.add_argument("--cell", action="append", default=None, help="cell id or glob (repeatable)")
+    ap.add_argument("--cell", action="append", default=None, help="cell id or glob (repeatable; development only)")
     ap.add_argument("--envs", type=int, default=32)
     ap.add_argument("--seed-base", type=int, default=61001)
     ap.add_argument("--episode-s", type=float, default=30.0, help="development only (preregistered: 30)")
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--threads", type=int, default=int(os.environ.get("OMP_NUM_THREADS", "4") or 4))
     ap.add_argument("--out", required=True)
-    ap.add_argument("--allow-cuda", action="store_true")
+    ap.add_argument("--allow-cuda", action="store_true", help="development only")
     ap.add_argument("--list", action="store_true", help="print the selected cells and exit")
     a = ap.parse_args(argv)
 
@@ -157,6 +219,10 @@ def main(argv=None) -> int:
         return 2
     import torch
     from motar_vnext import x1_memory as X
+    mod_path = pathlib.Path(X.__file__).resolve()
+    if ROOT not in mod_path.parents:              # review r1 P3-4: fail closed outside this worktree
+        print("REFUSED: motar_vnext resolves to %s, outside %s" % (mod_path, ROOT), file=sys.stderr)
+        return 2
     if not a.allow_cuda and torch.cuda.is_available():
         print("REFUSED: CUDA is visible", file=sys.stderr)
         return 2
@@ -172,19 +238,31 @@ def main(argv=None) -> int:
     seeds = list(range(a.seed_base, a.seed_base + a.envs))
     pre = set(range(X.PREREG_SEED_BASE, X.PREREG_SEED_BASE + X.PREREG_ENVS))
     gs = git_state()
-    dev_run = True
-    if pre & set(seeds):
-        if a.seed_base != X.PREREG_SEED_BASE or a.envs != X.PREREG_ENVS or a.episode_s != X.PREREG_EPISODE_S:
-            print("REFUSED: seeds %d-%d are the preregistered (sealed) range; development runs use other seeds"
-                  % (min(pre), max(pre)), file=sys.stderr)
-            return 2
-        if gs["head"] is None or gs["dirty_or_untracked"] or not all(gs["tracked"].values()):
-            print("REFUSED: preregistered run needs committed, unmodified source and preregistration: %s"
-                  % json.dumps(gs), file=sys.stderr)
-            return 2
-        dev_run = False
-
+    sealed = bool(pre & set(seeds))
     out = pathlib.Path(os.path.expanduser(a.out))
+    if sealed:
+        problems = []
+        if a.seed_base != X.PREREG_SEED_BASE or a.envs != X.PREREG_ENVS or a.episode_s != X.PREREG_EPISODE_S:
+            problems.append("sealed seeds %d-%d need --envs 32 --seed-base 61001 --episode-s 30" % (min(pre), max(pre)))
+        if a.stage != "all" or a.cell:
+            problems.append("sealed seeds need --stage all without --cell")
+        if a.allow_cuda:
+            problems.append("--allow-cuda is not allowed with sealed seeds")
+        if gs["head"] is None or gs["dirty_or_untracked"] or not all(gs["tracked"].values()):
+            problems.append("source, preregistration and amendment must be committed and unmodified: %s"
+                            % json.dumps(gs))
+        bad = pin_mismatches(pinned_hashes(ROOT / AMENDMENT), ROOT)
+        if bad:
+            problems.append("SHA-256 differs from the amendment's pinned table: %s" % ", ".join(bad))
+        if problems:
+            for msg in problems:
+                print("REFUSED: %s" % msg, file=sys.stderr)
+            return 2
+        ok, msg = sealed_open(SEALED_MARKER, out, {"head": gs["head"], "seeds": [min(pre), max(pre)]})
+        print(("" if ok else "REFUSED: ") + msg, file=sys.stdout if ok else sys.stderr)
+        if not ok:
+            return 2
+
     cell_dir = out / "cells"
     cell_dir.mkdir(parents=True, exist_ok=True)
     if (out / "summary.json").exists():
@@ -192,15 +270,16 @@ def main(argv=None) -> int:
         return 2
     torch.set_num_threads(max(1, a.threads))
     cfg = replace(X.X1Config(), episode_s=float(a.episode_s))
-    hashes = {f: sha256(ROOT / f) for f in (*SOURCE_FILES, PREREG)}
-    run_config = {"envs": a.envs, "seed_base": a.seed_base, "episode_s": a.episode_s, "dev_run": dev_run,
+    hashes = {f: sha256(ROOT / f) for f in (*SOURCE_FILES, *RECORDS)}
+    run_config = {"envs": a.envs, "seed_base": a.seed_base, "episode_s": a.episode_s, "dev_run": not sealed,
+                  "threads": a.threads, "batch": a.batch, "module": str(mod_path),
                   "config": asdict(cfg), "sha256": hashes}
     rc_path = out / "run_config.json"
     if rc_path.exists():
         old = json.loads(rc_path.read_text())
         if json.loads(json.dumps(run_config)) != old:
-            print("REFUSED: %s differs from this invocation (seeds, settings or source hashes); use a new --out"
-                  % rc_path, file=sys.stderr)
+            print("REFUSED: %s differs from this invocation (seeds, settings, threads, batch or source hashes); "
+                  "use a new --out" % rc_path, file=sys.stderr)
             return 2
     else:
         write_json_exclusive(rc_path, run_config)
@@ -225,25 +304,30 @@ def main(argv=None) -> int:
         res = X.run_group(seeds, indices, ego, ds, gcells, cfg, batch=a.batch, log=lambda s: print(s, flush=True))
         wall = time.time() - w0
         ka = kernel_fault_count()
-        run = {"envs": a.envs, "seed_base": a.seed_base, "seeds": seeds, "episode_s": a.episode_s, "dev_run": dev_run,
-               "started": started, "finished": dt.datetime.now().isoformat(timespec="seconds"), "group_wall_s": wall,
-               "group_cells": [c.cell_id for c in gcells], "threads": a.threads, "batch": a.batch,
-               "affinity": affinity, "git": gs, "sha256": hashes, "torch": torch.__version__,
-               "python": platform.python_version(), "kernel_faults_before": kb, "kernel_faults_after": ka,
-               "host_fault": (kb is not None and ka is not None and ka > kb),
+        run = {"envs": a.envs, "seed_base": a.seed_base, "seeds": seeds, "episode_s": a.episode_s,
+               "dev_run": not sealed, "started": started, "finished": dt.datetime.now().isoformat(timespec="seconds"),
+               "group_wall_s": wall, "group_cells": [c.cell_id for c in gcells], "threads": a.threads,
+               "batch": a.batch, "affinity": affinity, "git": gs, "sha256": hashes, "module": str(mod_path),
+               "torch": torch.__version__, "python": platform.python_version(), "kernel_faults_before": kb,
+               "kernel_faults_after": ka, "host_fault": (kb is not None and ka is not None and ka > kb),
                "kernel_log_unrecorded": (kb is None or ka is None)}
         for c in gcells:
             arm_ms = [b["arms"]["%s/%s" % (c.map_key, c.handling)]["update_ms_per_step"]
                       for b in res["timing"]["batches"]]
-            doc = {"schema": "x1_cell_v1", "cell": asdict(c), "config": asdict(cfg), "run": run,
+            doc = {"schema": "x1_cell_v2", "cell": asdict(c), "config": asdict(cfg), "run": run,
                    "episodes": res["episodes"], "metrics": res["cells"][c.cell_id], "timing": res["timing"],
                    "map_update_ms_per_step": sum(arm_ms) / len(arm_ms)}
             write_json_exclusive(cell_dir / ("%s.json" % c.cell_id), doc)
             sm = X.summarise_cell(doc)
-            print("  %s: FFR %s CI %s den %d cons %s" % (
-                c.cell_id, None if sm["ffr_mean"] is None else "%.4f" % sm["ffr_mean"],
-                ["%.4f" % x for x in sm["ffr_ci95"]] if sm["ffr_ci95"][0] is not None else None, sm["den_total"],
-                None if sm["conservatism_mean"] is None else "%.3f" % sm["conservatism_mean"]), flush=True)
+            p1 = sm["primary_1m"]
+            line = "  %s: 1.0 m FFR mean %s, event episodes %d/%d, bound %s, points %d/%d; cons %s" % (
+                c.cell_id, _fmt(p1["mean"]), p1["event_episodes"], p1["n_episodes"], _fmt(p1["upper_bound"]),
+                sm["num_1m"], sm["den_1m"], _fmt(sm["conservatism_1m_mean"], "%.3f"))
+            pj = sm.get("post_jump_1m")
+            if pj:
+                line += "; post-jump FFR mean %s, event episodes %d/%d" % (_fmt(pj["mean"]), pj["event_episodes"],
+                                                                       pj["n_episodes"])
+            print(line, flush=True)                # numbers only: verdict labels come after the validity check
         if run["host_fault"]:                    # AGENTS.md: a kernel fault during a run voids it
             print("HOST FAULT (kernel count before %s, after %s): stopping" % (kb, ka), file=sys.stderr)
             return 3
@@ -262,8 +346,7 @@ def main(argv=None) -> int:
     v = summary["verdicts"]
     print(json.dumps({"summary": str(path), "x1_validity": v["x1_validity"], "invalid_reasons": v["invalid_reasons"],
                       "stage_a_label": v["stage_a_label"], "stage_a_recommended": v["stage_a_recommended"],
-                      "stage_b_label": v["stage_b_label"], "control_ffr_mean": v["control_ffr_mean"],
-                      "e0_ffr_ci95_hi": v["e0_ffr_ci95_hi"]}, indent=1))
+                      "stage_b_label": v["stage_b_label"]}, indent=1))
     return 0
 
 

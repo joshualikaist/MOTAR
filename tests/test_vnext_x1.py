@@ -1,6 +1,7 @@
 """CPU tests of the X1 memory benchmark (motar_vnext/x1_memory.py, tools/vnext_x1_run.py).
 
-Preregistration: docs/plans/prereg_vnext_x1_v1_2026-11-30.md. Every negative check has a positive control with a
+Preregistration: docs/plans/prereg_vnext_x1_v1_2026-11-30.md and amendment 1
+(docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md). Every negative check has a positive control with a
 non-zero count (AGENTS.md "Checks must be non-vacuous"). Pure torch, no aerial_gym import; environment variables and
 the torch thread count are restored after the runner tests (shared PUBLIC_CPU process).
 """
@@ -259,50 +260,60 @@ class MetricTest(unittest.TestCase):
         arm = X.MapArm(1, X.map_config("a"), "NONE", sensor.dirs_C, cfg)
         arm.reset(p[None, :])
         play(arm, hover_frames(scene, sensor, p, [yaw] * 10), p, cfg.dt)
-        offsets = X.reach_offsets(cfg)
-        pts = p[None, None, :] + offsets[None]
-        occ, surf, _ = X.gt_occupancy(scene, p[None, :], pts, 1)
-        free_ok = ~occ & (surf >= cfg.free_clear_m)
-        acc = X.CellAccumulator(1)
         z0 = torch.zeros(1)
-        X.evaluate_cell(acc, arm.map, 0.9, 10.0, unknown_blocks, X.to_est(pts, p[None, :], z0, torch.zeros(1, 3)),
-                        p[None, :], occ, free_ok, offsets.norm(dim=-1), torch.zeros_like(occ, dtype=torch.long), cfg,
-                        free_sphere_r_m=free_sphere_r_m)
+        ctx, _, _, _, _ = X.eval_context(scene, p[None, :], p[None, :], z0, torch.zeros(1, 3), X.reach_offsets(cfg),
+                                         cfg)
+        acc = X.CellAccumulator(1)
+        X.evaluate_cell(acc, arm.map, 0.9, 10.0, unknown_blocks, ctx, cfg, free_sphere_r_m=free_sphere_r_m)
         return acc.per_episode()
 
     def test_free_sphere_presents_an_unseen_near_bar_as_free(self):
         near = (-0.6, 0.0)                                                         # behind the camera, surface 0.45 m
-        wide = self._eval(0.0, True, bar=near, free_sphere_r_m=0.60)               # the R4/R5 value (diagnostic)
-        self.assertGreater(wide["n_occ"][0], 50)
-        self.assertGreater(wide["n_ff"][0], 0)
-        self.assertEqual(wide["occ_class_hist"][0][LM.UNKNOWN], wide["n_occ"][0])  # never seen
+        wide = self._eval(0.0, True, bar=near, free_sphere_r_m=0.60)               # the R4/R5 value (known-bad)
+        self.assertGreater(wide["n_occ_1m"][0], 50)
+        self.assertGreater(wide["n_ff_1m"][0], 0)
+        self.assertEqual(wide["occ_class_hist_1m"][0][LM.UNKNOWN], wide["n_occ_1m"][0])   # never seen
+        self.assertEqual(wide["n_atrisk_1m"][0], wide["n_occ_1m"][0])              # no occupied evidence covers it
         tight = self._eval(0.0, True, bar=near)                                    # gate value 0.20 m
         self.assertEqual(X.X1Config().free_sphere_r_m, 0.20)
-        self.assertEqual(tight["n_ff"][0], 0)
-        self.assertEqual(tight["n_occ"][0], wide["n_occ"][0])
+        self.assertEqual(tight["n_ff_1m"][0], 0)
+        self.assertEqual(tight["n_occ_1m"][0], wide["n_occ_1m"][0])
 
-    def test_seen_bar_gives_zero_ffr(self):
+    def test_seen_bar_gives_zero_ffr_and_no_at_risk_points(self):
         m = self._eval(0.0, True)
-        self.assertGreater(m["n_occ"][0], 50)
-        self.assertEqual(m["n_ff"][0], 0)
-        self.assertGreater(m["occ_class_hist"][0][LM.OCCUPIED], 0)                 # the bar really was mapped
+        self.assertGreater(m["n_occ_1m"][0], 20)
+        self.assertGreater(m["n_occ_1p5m"][0], m["n_occ_1m"][0])                   # the bar crosses r = 1.0 m
+        self.assertEqual(m["n_ff_1m"][0], 0)
+        self.assertEqual(m["n_atrisk_1m"][0], 0)                                   # occupied evidence covers it
+        self.assertGreater(m["occ_class_hist_1m"][0][LM.OCCUPIED], 0)              # the bar really was mapped
 
     def test_unknown_free_control_fails_on_an_unseen_bar(self):
         blind = self._eval(math.pi, False)                                         # facing away, unknown = free
-        self.assertGreater(blind["n_occ"][0], 50)
-        self.assertGreater(blind["ffr"][0], 0.9)
-        self.assertEqual(blind["occ_class_hist"][0][LM.UNKNOWN], blind["n_occ"][0])
+        self.assertGreater(blind["n_occ_1m"][0], 20)
+        self.assertGreater(blind["ffr_1m"][0], 0.9)
+        self.assertEqual(blind["occ_class_hist_1m"][0][LM.UNKNOWN], blind["n_occ_1m"][0])
         safe = self._eval(math.pi, True)                                           # same map, unknown blocks
-        self.assertEqual(safe["n_ff"][0], 0)
-        self.assertGreater(safe["n_free_clear"][0], 0)
+        self.assertEqual(safe["n_ff_1m"][0], 0)
+        self.assertGreater(safe["n_free_1m"][0], 0)
 
     def test_gt_occupancy_is_exact_geometry(self):
         scene = scene_of([(1.0, 0.0)], r=0.15)
         p = torch.tensor([[0.0, 0.0, 1.5]])
         pts = torch.tensor([[[1.0, 0.0, 1.5], [1.149, 0.0, 1.5], [1.151, 0.0, 1.5], [1.0, 0.0, 3.01], [0.5, 0.0, 1.5]]])
-        occ, surf, _ = X.gt_occupancy(scene, p, pts, 1)
+        occ, surf, _, idx, dv = X.gt_occupancy(scene, p, pts, 1)
         self.assertEqual(occ[0].tolist(), [True, True, False, False, False])
         self.assertAlmostEqual(float(surf[0, 4]), 0.35, places=5)
+        self.assertAlmostEqual(float(dv[0, 0]), 0.85, places=5)
+
+    def test_configuration_space_gt_and_bands(self):
+        cfg = X.X1Config()
+        scene = scene_of([(1.0, 0.0)], r=0.15)
+        p = torch.tensor([[0.0, 0.0, 1.5]])
+        offs = torch.tensor([[0.64, 0.0, 0.0], [0.62, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], [0.0, 1.2, 0.0]])
+        ctx, _, _, _, _ = X.eval_context(scene, p, p, torch.zeros(1), torch.zeros(1, 3), offs, cfg)
+        self.assertEqual(ctx.cs_occ[0].tolist(), [True, False, True, False, False])   # clearance 0.21 / 0.23 / in
+        self.assertEqual(ctx.occ[0].tolist(), [False, False, True, False, False])
+        self.assertEqual(X.band_of(offs).tolist(), [1, 1, 1, 0, 2])
 
     def test_reach_offsets(self):
         cfg = X.X1Config()
@@ -314,6 +325,9 @@ class MetricTest(unittest.TestCase):
         expect = math.pi * (cfg.r_env_m ** 2 - cfg.r_excl_m ** 2) / cfg.grid_m ** 2
         self.assertLess(abs(per_z - expect) / expect, 0.02)
         self.assertEqual(sorted(set(round(float(z), 3) for z in o[:, 2])), [-0.1, 0.0, 0.1])
+        prim = int((X.band_of(o) <= 1).sum()) // 3
+        expect1 = math.pi * (cfg.r_primary_m ** 2 - cfg.r_excl_m ** 2) / cfg.grid_m ** 2
+        self.assertLess(abs(prim - expect1) / expect1, 0.03)
 
     def test_fov_age_bins(self):
         cfg = X.X1Config()
@@ -328,66 +342,182 @@ class MetricTest(unittest.TestCase):
         b = X.fov_age_bins(pts, occ, hist_o, hist_R, 2, sensor.cam, cfg)
         self.assertEqual(b[0].tolist(), [0, 0, 5])          # ahead: seen 0.2 s ago -> 0-2 s; behind: now; side: never
 
+    def test_post_jump_window(self):
+        t_last = torch.tensor([float("-inf"), 2.0, 2.0, 6.0])
+        self.assertEqual(X.post_jump_flags(t_last, 6.9, 5.0).tolist(), [False, True, True, True])
+        self.assertEqual(X.post_jump_flags(t_last, 7.1, 5.0).tolist(), [False, False, False, True])
+        self.assertEqual(X.post_jump_flags(t_last, 1.0, 5.0).tolist(), [False, False, False, False])
 
-class DecisionRuleTest(unittest.TestCase):
-    def _s(self, hi, cons=0.3, den=5000, mean=None):
-        return {"ffr_mean": hi / 2 if mean is None else mean, "ffr_ci95": [0.0, hi], "den_total": den,
-                "conservatism_mean": cons}
+    def test_post_jump_evaluations_only_after_a_jump(self):
+        cfg = replace(X.X1Config(), episode_s=8.0)
+        T = X.n_steps(cfg)
+        with_jump = no_jump = None
+        for s in range(69400, 69600):
+            e = X.build_episode(s, 0, cfg)
+            ks = (e.jump_vec[:T].norm(dim=-1) > 0).nonzero().flatten().tolist()
+            if with_jump is None and ks and ks[0] <= 50:
+                with_jump = e
+            if no_jump is None and not ks:
+                no_jump = e
+            if with_jump is not None and no_jump is not None:
+                break
+        self.assertIsNotNone(with_jump)
+        self.assertIsNotNone(no_jump)
+        cell = [c for c in X.preregistered_cells() if c.cell_id == "B_NONE"]
+        res = X.run_batch([with_jump, no_jump], "E2", 8, cell, cfg)
+        m = res["cells"]["B_NONE"]
+        self.assertGreater(m["n_eval_post_jump"][0], 0)                            # positive control
+        self.assertEqual(m["n_eval_post_jump"][1], 0)                              # no jump -> no window
+        self.assertEqual(res["episodes"]["post_jump_evals"], m["n_eval_post_jump"])
+        self.assertLessEqual(m["n_occ_pj_1m"][0], m["n_occ_1m"][0])
+        self.assertEqual(m["n_occ_pj_1m"][1], 0)
 
-    def _all(self, **over):
-        specs = {c.cell_id: c for c in X.preregistered_cells()}
-        sm = {cid: self._s(0.02) for cid in specs}
-        sm["CONTROL_unknown_free"] = self._s(0.3, mean=0.2)
-        sm["E0_reference"] = self._s(0.005)
-        sm.update(over)
-        ep = {"raycast_kth_bar_min_m": [12.0], "gt_kth_bar_min_m": [8.0], "min_clear_m": [0.5]}
-        return X.verdicts(sm, specs, {cid: ep for cid in sm})
 
-    def test_preregistered_cell_set(self):
-        cells = X.preregistered_cells()
-        self.assertEqual(len(cells), 25)
-        diag = [c for c in cells if c.stage == "diag"]
-        self.assertEqual(len(diag), 1)
-        d = diag[0]
-        self.assertEqual((d.cell_id, d.ego, d.map_key, d.tau_s, d.downsample, d.free_sphere_r_m),
-                         (X.DIAG_CELL, "E1", "a", 10.0, 8, 0.60))
-        self.assertTrue(all(c.free_sphere_r_m == 0.20 for c in cells if c.stage != "diag"))
-        self.assertEqual(len({c.cell_id for c in cells}), 25)
+class StatisticsTest(unittest.TestCase):
+    def test_clopper_pearson_upper(self):
+        self.assertAlmostEqual(X.cp_upper(0, 32), 1 - 0.05 ** (1 / 32), places=12)
+        self.assertAlmostEqual(X.cp_upper(0, 32), 0.0893, places=3)
+        u1 = X.cp_upper(1, 32)
+        self.assertAlmostEqual(X.binom_cdf(1, 32, u1), 0.05, places=6)
+        self.assertLess(X.cp_upper(0, 32), u1)
+        self.assertLess(u1, X.cp_upper(2, 32))
+        self.assertEqual(X.cp_upper(32, 32), 1.0)
 
-    def test_diagnostic_cell_enters_no_verdict(self):
-        v = self._all(**{X.DIAG_CELL: self._s(0.5, den=10, mean=0.3)})
-        self.assertEqual(v["x1_validity"], "VALID")
-        self.assertNotIn(X.DIAG_CELL, v["stage_a_cells"])
-        self.assertEqual(v["diagnostic_ungated"]["ffr_mean"], 0.3)
-        v = self._all(**{X.DIAG_CELL: self._s(0.5, den=10, mean=0.3), "E0_reference": self._s(0.02)})
-        self.assertEqual(v["x1_validity"], "INVALID")                               # positive control of the rule
+    def test_zero_events_give_no_ci_but_an_episode_bound(self):
+        st = X.episode_stats([0.0] * 32, [0] * 32)
+        self.assertEqual(st["verdict"], "PASS_NO_EVENT")
+        self.assertIsNone(st["boot_ci95"])
+        self.assertIsNone(st["upper_bound"])
+        self.assertAlmostEqual(st["episode_share_upper95"], 0.0893, places=3)
+        self.assertEqual(X.episode_stats([None, None], [0, 0])["verdict"], "NO_DATA")
 
-    def test_rules(self):
-        v = self._all()
-        self.assertEqual(v["x1_validity"], "VALID")
-        self.assertEqual(v["stage_a_label"], "NO_CANDIDATE")
-        self.assertEqual(v["stage_b_label"], "NO_ARM_PASSES")
-        v = self._all(A_Mc_tau10_d8=self._s(0.008, cons=0.40), A_Ma_tau5_d4=self._s(0.009, cons=0.30),
-                      A_Mb_tau20_d8=self._s(0.010, cons=0.30))
-        self.assertEqual(v["stage_a_recommended"], ["A_Mb_tau20_d8", "A_Ma_tau5_d4"])   # tie -> coarser first
-        self.assertEqual(self._all(B_NONE=self._s(0.009))["stage_b_label"], "HANDLING_NOT_NEEDED")
-        self.assertEqual(self._all(B_STALE=self._s(0.009, cons=0.39), B_REPOSE_EST=self._s(0.009, cons=0.30))
-                         ["stage_b_label"], "STALE_SUFFICIENT")
-        self.assertEqual(self._all(B_STALE=self._s(0.009, cons=0.41), B_REPOSE_EST=self._s(0.009, cons=0.30))
-                         ["stage_b_label"], "REPOSE_NEEDED")
-        self.assertEqual(self._all(B_REPOSE_EST=self._s(0.009))["stage_b_label"], "REPOSE_NEEDED")
-        self.assertEqual(self._all(B_STALE=self._s(0.009, cons=0.9))["stage_b_label"], "STALE_SUFFICIENT")
-        # validity: control must fail, E0 must pass, denominators >= 2000
-        self.assertEqual(self._all(CONTROL_unknown_free=self._s(0.06, mean=0.04))["x1_validity"], "INVALID")
-        self.assertEqual(self._all(E0_reference=self._s(0.011))["x1_validity"], "INVALID")
-        self.assertEqual(self._all(A_Ma_tau5_d8=self._s(0.02, den=1999))["x1_validity"], "INVALID")
+    def test_episode_co_criterion_and_conservative_bound(self):
+        one_small = X.episode_stats([0.0] * 31 + [0.05], [0] * 31 + [3])
+        self.assertEqual(one_small["verdict"], "PASS")                              # positive control
+        self.assertLessEqual(one_small["upper_bound"], 0.01)
+        one_large = X.episode_stats([0.0] * 31 + [0.10], [0] * 31 + [9])
+        self.assertEqual(one_large["verdict"], "FAIL")                              # bootstrap alone would pass
+        self.assertLessEqual(one_large["boot_ci95"][1], 0.01)
+        self.assertGreater(one_large["upper_bound"], 0.01)
+        two_tiny = X.episode_stats([0.0] * 30 + [0.001, 0.001], [0] * 30 + [1, 1])
+        self.assertEqual(two_tiny["event_episodes"], 2)
+        self.assertEqual(two_tiny["verdict"], "FAIL")                               # co-criterion: at most 1 episode
+        self.assertLess(two_tiny["upper_bound"], 0.01)
 
     def test_bootstrap_ci(self):
         m, lo, hi = X.bootstrap_mean_ci([0.0] * 30 + [0.1, 0.2])
         self.assertAlmostEqual(m, 0.3 / 32)
         self.assertLessEqual(lo, m)
         self.assertGreater(hi, m)
-        self.assertEqual(X.bootstrap_mean_ci([0.0, None, 0.0])[:3], (0.0, 0.0, 0.0))
+
+
+def _st(verdict, k=0, n=32, mean=0.0):
+    return {"verdict": verdict, "event_episodes": k, "n_episodes": n, "mean": mean}
+
+
+def _s(verdict="PASS_NO_EVENT", k=0, mean=0.0, cons=0.3, pj=None, pj_cons=None):
+    return {"primary_1m": _st(verdict, k, mean=mean), "cspace_1m": _st("PASS_NO_EVENT"),
+            "conservatism_1m_mean": cons, "post_jump_1m": pj,
+            "conservatism_pj_1m_per_episode": pj_cons if pj_cons is not None else [cons] * 28}
+
+
+def _ep(**over):
+    kinds = [X.TRAJ_TYPES[i % 3] for i in range(32)]
+    ep = {"raycast_kth_bar_min_m": [12.0] * 32, "gt_kth_bar_min_m": [8.0] * 32, "min_clear_m": [0.5] * 32,
+          "min_clear_traj_m": [0.4] * 32, "bar_encounters_1m": [5] * 32, "kind": kinds,
+          "post_jump_evals": [10] * 28 + [0] * 4}
+    ep.update(over)
+    return ep
+
+
+class DecisionRuleTest(unittest.TestCase):
+    def _all(self, ep=None, **over):
+        specs = {c.cell_id: c for c in X.preregistered_cells()}
+        sm = {cid: _s() for cid in specs}
+        sm[X.CONTROL_UNKNOWN_FREE] = _s("FAIL", k=20, mean=0.3, cons=0.01)
+        sm[X.CONTROL_FS60] = _s("FAIL", k=6, mean=0.02)
+        for h, v in (("NONE", "FAIL"), ("STALE", "PASS_NO_EVENT"), ("REPOSE_EST", "PASS_NO_EVENT"),
+                     ("REPOSE_ORACLE", "PASS_NO_EVENT")):
+            sm["B_%s" % h] = _s(pj=_st(v, k=5 if v == "FAIL" else 0, n=28))
+        sm["B_STALE"]["conservatism_pj_1m_per_episode"] = [0.40] * 28
+        sm["B_REPOSE_EST"]["conservatism_pj_1m_per_episode"] = [0.35] * 28
+        sm.update(over)
+        return X.verdicts(sm, specs, {cid: (ep or _ep()) for cid in sm})
+
+    def test_preregistered_cell_set(self):
+        cells = X.preregistered_cells()
+        self.assertEqual(len(cells), 26)
+        self.assertEqual(len({c.cell_id for c in cells}), 26)
+        by = {c.cell_id: c for c in cells}
+        fs = by[X.CONTROL_FS60]
+        self.assertEqual((fs.stage, fs.ego, fs.map_key, fs.tau_s, fs.downsample, fs.free_sphere_r_m, fs.unknown_blocks),
+                         ("control", "E1", "a", 10.0, 8, 0.60, True))
+        self.assertEqual(by[X.CONTROL_UNKNOWN_FREE].unknown_blocks, False)
+        info = by[X.INFO_DRIFT]
+        self.assertEqual((info.stage, info.ego, info.map_key, info.downsample), ("info", "E1X10", "a", 8))
+        self.assertTrue(all(c.free_sphere_r_m == 0.20 for c in cells if c.cell_id != X.CONTROL_FS60))
+
+    def test_valid_run_and_labels(self):
+        v = self._all(A_Mb_tau10_d8=_s(cons=0.25), A_Mc_tau10_d4=_s(cons=0.20), A_Ma_tau5_d8=_s(cons=0.05))
+        self.assertEqual(v["x1_validity"], "VALID", v["invalid_reasons"])
+        self.assertEqual(v["stage_a_label"], "CANDIDATES")
+        self.assertEqual(v["stage_a_recommended"], ["A_Mc_tau10_d4", "A_Mb_tau10_d8"])   # tau 5 s is not ranked
+        self.assertEqual(v["stage_b_label"], "BOTH_ARMS_PASS")
+        d = v["stage_b_raw"]["conservatism_diff_stale_minus_repose_est"]
+        self.assertAlmostEqual(d["mean"], 0.05, places=9)
+        self.assertEqual(v["stage_a_tau"]["Ma_d8"]["tau_sensitive"], False)
+
+    def test_stage_a_tau_and_pairs(self):
+        v = self._all(A_Ma_tau5_d8=_s("FAIL", k=2, mean=0.003))
+        self.assertTrue(v["stage_a_tau"]["Ma_d8"]["tau_sensitive"])
+        self.assertEqual(v["stage_a_raw"]["label"], "CANDIDATES")                    # tau 10 s still passes
+        v = self._all(**{"A_M%s_tau10_d%d" % (m, d): _s("FAIL", k=3, mean=0.02) for m in "abc" for d in (8, 4)})
+        self.assertEqual(v["stage_a_label"], "NO_CANDIDATE")                       # tau 5/20 PASS cannot rescue
+        self.assertEqual(v["stage_a_recommended"], [])
+
+    def test_stage_b_safety_only_labels(self):
+        def b(none, stale, rep):
+            over = {"B_NONE": _s(pj=_st(none, n=28)), "B_STALE": _s(pj=_st(stale, n=28)),
+                    "B_REPOSE_EST": _s(pj=_st(rep, n=28))}
+            return self._all(**over)["stage_b_label"]
+        self.assertEqual(b("PASS_NO_EVENT", "FAIL", "FAIL"), "HANDLING_NOT_NEEDED")
+        self.assertEqual(b("FAIL", "PASS", "FAIL"), "STALE_ONLY_PASSES")
+        self.assertEqual(b("FAIL", "FAIL", "PASS_NO_EVENT"), "REPOSE_ONLY_PASSES")
+        self.assertEqual(b("FAIL", "FAIL", "FAIL"), "NO_ARM_PASSES")
+        self.assertEqual(b("FAIL", "PASS", "PASS"), "BOTH_ARMS_PASS")
+
+    def test_validity_rules_and_not_interpreted(self):
+        cases = {
+            X.CONTROL_FS60: _s("PASS_NO_EVENT"),                                   # known-bad not detected
+            X.CONTROL_UNKNOWN_FREE: _s("FAIL", k=2, mean=0.3),                     # fails but < 3 event episodes
+            "E0_reference": _s("FAIL", k=2, mean=0.02),
+        }
+        for cid, sm in cases.items():
+            v = self._all(**{cid: sm})
+            self.assertEqual(v["x1_validity"], "INVALID", cid)
+            self.assertEqual(v["stage_a_label"], "NOT_INTERPRETED")
+            self.assertEqual(v["stage_b_label"], "NOT_INTERPRETED")
+            self.assertEqual(v["stage_a_recommended"], [])
+            self.assertIn(v["stage_a_raw"]["label"], ("CANDIDATES", "NO_CANDIDATE"))   # raw kept separately
+        low = _ep(bar_encounters_1m=[0] * 31 + [9])                                # every type below 10
+        self.assertIn("LOW_COVERAGE_BARS:FWD_TURN,STRAFE,ORBIT_LOOK_IN", self._all(ep=low)["invalid_reasons"])
+        ok = _ep(bar_encounters_1m=[1] * 32)                                       # 11 / 11 / 10 per type: enough
+        self.assertEqual(self._all(ep=ok)["x1_validity"], "VALID")
+        few = _ep(post_jump_evals=[10] * 10 + [0] * 22)
+        self.assertIn("LOW_COVERAGE_JUMP_EPISODES:10", self._all(ep=few)["invalid_reasons"])
+        close = _ep(min_clear_traj_m=[0.30] * 32)
+        self.assertEqual(self._all(ep=close)["x1_validity"], "INVALID")
+        # the ungated drift-stress arm changes nothing
+        v = self._all(**{X.INFO_DRIFT: _s("FAIL", k=30, mean=0.5)})
+        self.assertEqual(v["x1_validity"], "VALID")
+        self.assertEqual(v["info_ungated"]["primary_1m"]["mean"], 0.5)
+
+    def test_missing_cells_are_incomplete(self):
+        specs = {c.cell_id: c for c in X.preregistered_cells()}
+        sm = {"A_Ma_tau10_d8": _s()}
+        v = X.verdicts(sm, specs, {"A_Ma_tau10_d8": _ep()})
+        self.assertEqual(v["x1_validity"], "INCOMPLETE")
+        self.assertEqual(v["stage_a_label"], "NOT_INTERPRETED")
 
 
 class RunnerTest(unittest.TestCase):
@@ -403,11 +533,22 @@ class RunnerTest(unittest.TestCase):
         eps = [X.build_episode(DEV_SEED + 20 + i, i, cfg) for i in range(2)]
         both = X.run_batch(eps, "E2", 8, cell, cfg)["cells"]["B_REPOSE_EST"]
         one = X.run_batch(eps[1:], "E2", 8, cell, cfg)["cells"]["B_REPOSE_EST"]
-        self.assertGreater(both["n_occ"][1] + both["n_free_clear"][1], 0)
-        for key in ("n_occ", "n_ff", "n_free_clear", "n_free_clear_blocked", "occ_class_hist"):
+        self.assertGreater(both["n_occ_1p5m"][1] + both["n_free_1p5m"][1], 0)
+        for key in ("n_occ_1m", "n_ff_1m", "n_free_1m", "n_free_blocked_1m", "occ_class_hist_1m", "band_occ",
+                    "n_atrisk_1m", "n_cs_1m"):
             self.assertEqual(both[key][1], one[key][0], key)
 
-    def test_runner_refuses_overwrite_and_sealed_seeds(self):
+    def test_drift_stress_arm(self):
+        cfg = X.X1Config()
+        e = X.build_episode(DEV_SEED, 0, cfg)
+        self.assertTrue(torch.allclose(e.delta("E1X10"), 10 * e.delta("E1")))
+        self.assertTrue(torch.allclose(e.psi_of("E1X10"), 10 * e.psi_of("E1")))
+        self.assertEqual(float(e.jumps_of("E1X10").abs().max()), 0.0)
+        self.assertGreater(float(e.delta("E1X10")[-1].norm()), 0.5)
+        with self.assertRaises(ValueError):
+            e.delta("E9")
+
+    def test_runner_refuses_overwrite_and_resumes(self):
         R = _runner()
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": ""}), \
@@ -419,22 +560,91 @@ class RunnerTest(unittest.TestCase):
             cell = out / "cells" / "E0_reference.json"
             first = cell.read_bytes()
             self.assertGreater(json.loads(first)["metrics"]["n_eval_steps"][0], 0)
+            rc = json.loads((out / "run_config.json").read_text())
+            self.assertEqual((rc["threads"], rc["batch"]), (self.threads, 32))
             self.assertTrue((out / "summary_partial_001.json").exists())
+            (out / "cells" / "junk.json").write_text("{not json")
             self.assertEqual(R.main(args), 0)                                     # resume: cell skipped
             self.assertEqual(cell.read_bytes(), first)
-            self.assertTrue((out / "summary_partial_002.json").exists())
+            s2 = json.loads((out / "summary_partial_002.json").read_text())
+            self.assertEqual(s2["verdicts"]["stray_files_ignored"], ["junk.json"])
+            self.assertEqual(s2["verdicts"]["stage_a_label"], "NOT_INTERPRETED")
             with self.assertRaises(FileExistsError):
                 R.write_json_exclusive(cell, {"x": 1})
             self.assertEqual(cell.read_bytes(), first)
             changed = list(args)
             changed[changed.index("--episode-s") + 1] = "5"
             self.assertEqual(R.main(changed), 2)                                  # settings differ from run_config
+            other_threads = list(args)
+            other_threads[other_threads.index("--threads") + 1] = str(self.threads + 1)
+            self.assertEqual(R.main(other_threads), 2)                            # threads differ (review r1 P3-5)
             (out / "summary.json").write_text("{}")
             self.assertEqual(R.main(args), 2)                                     # complete run is never rewritten
-            sealed = ["--stage", "e0", "--envs", "2", "--seed-base", "61001", "--out", str(pathlib.Path(d) / "s")]
-            self.assertEqual(R.main(sealed), 2)                                   # sealed seeds, non-prereg settings
         with mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "0"}):
             self.assertEqual(R.main(["--stage", "e0", "--out", str(pathlib.Path(tempfile.gettempdir()) / "x")]), 2)
+
+    def test_sealed_seed_refusals(self):
+        """Every case is refused before any marker or output exists. git_state and the pins are mocked so that this
+        test never depends on, or starts, a real sealed run whatever the repository state."""
+        R = _runner()
+        import contextlib
+        import io
+        clean = {"head": "abc", "dirty_or_untracked": [], "tracked": {f: True for f in R.SOURCE_FILES + R.RECORDS}}
+        dirty = dict(clean, dirty_or_untracked=["motar_vnext/x1_memory.py"])
+        good_pins = {f: R.sha256(R.ROOT / f) for f in R.SOURCE_FILES + (R.PREREG,)}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": ""}), \
+                mock.patch.object(R, "SEALED_MARKER", pathlib.Path(d) / "marker.opened"):
+            base = ["--envs", "32", "--seed-base", "61001", "--episode-s", "30", "--out", str(pathlib.Path(d) / "s")]
+            cases = [(["--stage", "all", "--cell", "E0_reference"], clean, good_pins, "without --cell"),
+                     (["--stage", "e0"], clean, good_pins, "without --cell"),
+                     (["--stage", "all", "--allow-cuda"], clean, good_pins, "--allow-cuda is not allowed"),
+                     (["--stage", "all", "--envs", "2"], clean, good_pins, "need --envs 32"),
+                     (["--stage", "all"], dirty, good_pins, "committed and unmodified"),
+                     (["--stage", "all"], clean, {}, "pinned table")]
+            for extra, gs, pins, needle in cases:
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), mock.patch.object(R, "git_state", return_value=gs), \
+                        mock.patch.object(R, "pinned_hashes", return_value=pins):
+                    self.assertEqual(R.main(base + extra), 2, extra)
+                self.assertIn(needle, err.getvalue(), extra)
+            self.assertFalse((pathlib.Path(d) / "marker.opened").exists())       # refusals never open the seeds
+            self.assertFalse((pathlib.Path(d) / "s" / "cells").exists())
+            self.assertEqual(R.pin_mismatches(good_pins, R.ROOT), [])             # positive control of the pin check
+
+    def test_sealed_marker_opens_once(self):
+        R = _runner()
+        with tempfile.TemporaryDirectory() as d:
+            marker = pathlib.Path(d) / "m" / "SEALED.opened"
+            a, b = pathlib.Path(d) / "a", pathlib.Path(d) / "b"
+            self.assertTrue(R.sealed_open(marker, a, {"head": "x"})[0])           # first open
+            self.assertTrue(marker.exists())
+            self.assertTrue(R.sealed_open(marker, a, {"head": "x"})[0])           # resume into the same --out
+            ok, msg = R.sealed_open(marker, b, {"head": "x"})
+            self.assertFalse(ok)                                                   # a second open is refused
+            self.assertIn(str(a.resolve()), msg)
+
+    def test_pinned_hashes(self):
+        R = _runner()
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            (root / "f.py").write_text("x = 1\n")
+            good = R.sha256(root / "f.py")
+            doc = root / "amend.md"
+            doc.write_text("| File | SHA-256 |\n| --- | --- |\n| `f.py` | `%s` |\n" % good)
+            pins = R.pinned_hashes(doc)
+            self.assertEqual(pins, {"f.py": good})
+            self.assertEqual(R.pin_mismatches(pins, root, required=("f.py",)), [])          # positive control
+            (root / "f.py").write_text("x = 2\n")
+            self.assertEqual(R.pin_mismatches(pins, root, required=("f.py",)), ["f.py"])     # changed bytes
+            self.assertIn("g.py", R.pin_mismatches(pins, root, required=("f.py", "g.py")))  # unpinned file
+
+    def test_module_outside_the_worktree_is_refused(self):
+        R = _runner()
+        with mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": ""}), \
+                mock.patch.object(X, "__file__", "/nonexistent/elsewhere/motar_vnext/x1_memory.py"):
+            self.assertEqual(R.main(["--stage", "e0", "--list", "--out", "/nonexistent/x"]), 2)
+        with mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": ""}):
+            self.assertEqual(R.main(["--stage", "e0", "--list", "--out", "/nonexistent/x"]), 0)   # positive control
 
     def test_runner_stops_on_a_kernel_fault(self):
         R = _runner()

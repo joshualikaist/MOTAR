@@ -28389,3 +28389,32 @@ the authorized remote push.
   current levels (filter v2 with a deadlock exit is in progress); the belief cell is 1 m in code vs 0.25 m in spec §21.4
   (to reconcile in the spec consolidation).
 
+## 2026-11-30 — X1 amendment 1 (answers pre-run review r1); dev smoke at claim scale; re-review next
+
+- **Review r1** (Claude Opus 5.5, `~/motar_tmp/vnext_20261130/x1/review_prerun_r1/REVIEW.md`): GO_WITH_FIXES; P1:
+  zero-event cells passed on no information; Stage A cannot fail under the DECLARED drift; the Stage B label depended
+  on the assumed jump rate; no known-bad at claim scale (the 1.5 m disc dilutes close hazards).
+- **Amendment** `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md` + code (`x1_memory.py`, `vnext_x1_run.py`,
+  `test_vnext_x1.py`, 35 tests; 48 with test_vnext_modules OK): primary metric = FFR inside the 1.0 m stopping envelope;
+  zero events -> PASS_NO_EVENT with the exact episode bound, PASS needs <= 1 event episode and a conservative mean bound
+  <= 1 %; both known-bad controls (unknown = free, 0.60 m free sphere) must FAIL with >= 3 event episodes; Stage A
+  states FFR 0 by construction and recommends distinct (map, resolution) pairs, tau not discriminated; Stage B on
+  post-jump windows (+5 s) with safety-only labels; configuration-space FFR, distance bands, coverage per trajectory
+  type; sealed-open marker with O_EXCL; deviations D1-D7 listed; file pins in §12. Bar-coverage floor 10 per type
+  (PROPOSED by the worker; accepted by the parent: ~22 expected at n = 32).
+- **Dev smoke** (12 envs x 30 s, seeds 69301-69312, 26 cells, 948 s): primary 1.0 m metric, 4,173 GT-occupied points
+  per cell.
+
+  | Cell | Verdict | Mean FFR | Event episodes |
+  |---|---|---|---|
+  | Stage A (18 cells), E0 | PASS_NO_EVENT | 0 | 0/12 |
+  | CONTROL unknown = free | FAIL | 40.4 % | 7/12 |
+  | CONTROL free sphere 0.60 m | FAIL | 2.77 % | 4/12 |
+  | INFO drift x10 (ungated) | FAIL | 0.34 % | 1/12 |
+  | B_NONE (post-jump) | FAIL | 26.7 % | 2/6 |
+  | B_STALE / B_REPOSE_EST / B_REPOSE_ORACLE (post-jump) | PASS_NO_EVENT | 0 | 0/6 |
+
+  STALE - REPOSE_EST post-jump conservatism +20.3 pp (CI 12.2-28.7); over whole episodes only +4.9 pp. Validity INVALID
+  only through the 32-episode coverage floors (expected at n = 12). Projected sealed run ~42 min.
+- **Next:** independent re-review of the amendment and diff; then the sealed run (61001-61032).
+

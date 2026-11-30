@@ -1,6 +1,8 @@
 """X1 memory benchmark (spec 7.7 and section 17 row X1; review r2 N-P2-10, N-P2-11). CPU, pure torch.
 
-Preregistration: docs/plans/prereg_vnext_x1_v1_2026-11-30.md. Runner: tools/vnext_x1_run.py.
+Preregistration: docs/plans/prereg_vnext_x1_v1_2026-11-30.md and its amendment 1
+(docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md: primary metric in the 1.0 m stopping envelope, zero-event and
+episode-level rules, post-jump Stage B, gated known-bad controls at claim scale). Runner: tools/vnext_x1_run.py.
 
 What it measures: for open-loop scripted trajectories (no planner) through the analytic bar scene, how often the
 planner/filter grid of the local map (local_map.LocalMap.blocked_window) presents ground-truth-occupied space in the
@@ -29,7 +31,8 @@ from motar_vnext import local_map as LM
 from motar_vnext import scene as S
 
 TRAJ_TYPES = ("FWD_TURN", "STRAFE", "ORBIT_LOOK_IN")
-EGO_ARMS = ("E0", "E1", "E2")
+EGO_ARMS = ("E0", "E1", "E2", "E1X10")      # E1X10: drift and yaw walk x 10 (ungated stress arm, amendment 1)
+DRIFT_STRESS = 10.0
 HANDLING = ("NONE", "STALE", "REPOSE_EST", "REPOSE_ORACLE")
 MAP_CANDIDATES = {                       # spec 7.7 (z0 = 0, vertical band 0-2.4 m)
     "a": dict(voxel_m=0.10, dims=(64, 64, 24)),
@@ -48,7 +51,14 @@ SEED_STREAMS = {"ego": 1_000_003, "jump": 2_000_003, "imu": 3_000_003, "blob": 4
 BOOT_SEED = 61000
 BOOT_N = 2000
 FFR_THRESHOLD = 0.01
-DIAG_CELL = "DIAG_E1_Ma_tau10_d8_fs60"
+MAX_EVENT_EPISODES = 1                     # amendment 1: at most 1 episode with any false-free point (design choice)
+CONTROL_MIN_EVENT_EPISODES = 3             # amendment 1: a known-bad control must show >= 3 event episodes
+COVERAGE_MIN_BARS_PER_TYPE = 10            # amendment 1: distinct bars entering the 1.0 m disc, per trajectory type
+                                           # (dev smoke: 2.0 per episode, about 22 per type expected at 32 episodes)
+COVERAGE_MIN_JUMP_EPISODES = 20            # amendment 1: Stage B episodes with >= 1 post-jump evaluation
+CONTROL_UNKNOWN_FREE = "CONTROL_unknown_free"
+CONTROL_FS60 = "CONTROL_free_sphere_060"   # gated known-bad (amendment 1); was the ungated DIAG_E1_Ma_tau10_d8_fs60
+INFO_DRIFT = "INFO_E1x10_Ma_tau10_d8"      # ungated drift-stress arm (amendment 1)
 
 
 @dataclass(frozen=True)
@@ -112,6 +122,9 @@ class X1Config:
     free_sphere_r_m: float = 0.20       # gate cells: the vehicle's own radius (parent decision 2026-11-30, option 3)
     sphere_zone_r_m: float = 0.60       # diagnostic split radius: the free sphere the R4/R5 filter and planner A use
     free_clear_m: float = 0.30
+    r_primary_m: float = 1.0            # amendment 1: primary disc = the stopping envelope derived in prereg section 4
+    cs_clear_m: float = 0.22            # amendment 1: configuration-space GT, clearance < vehicle 0.20 + 0.02 (ORACLE)
+    post_jump_s: float = 5.0            # amendment 1: Stage B window after each true jump
     gt_k_near: int = 32
     fov_bin_edges_s: tuple = (2.0, 5.0, 10.0, 20.0)
 
@@ -131,15 +144,15 @@ def map_config(key: str, tau_s: float = 10.0) -> LM.MapConfig:
 @dataclass(frozen=True)
 class CellSpec:
     cell_id: str
-    stage: str               # "A" | "control" | "e0" | "B" | "diag" (ungated)
-    ego: str                 # E0 | E1 | E2
+    stage: str               # "A" | "control" | "e0" | "B" | "info" (ungated)
+    ego: str                 # E0 | E1 | E2 | E1X10
     map_key: str
     tau_s: float
     downsample: int
     handling: str
     unknown_blocks: bool
-    role: str                # candidate | control | reference | handling | oracle | diagnostic
-    free_sphere_r_m: float = 0.20   # blocked_window free sphere: 0.20 m in every gate cell, 0.60 m in the diagnostic
+    role: str                # candidate | control | reference | handling | oracle | info
+    free_sphere_r_m: float = 0.20   # blocked_window free sphere: 0.20 m, except the 0.60 m known-bad control
 
 
 def preregistered_cells() -> list:
@@ -149,13 +162,15 @@ def preregistered_cells() -> list:
             for ds in DOWNSAMPLES:
                 cells.append(CellSpec("A_M%s_tau%d_d%d" % (mk, int(tau), ds), "A", "E1", mk, tau, ds, "NONE", True,
                                       "candidate"))
-    cells.append(CellSpec("CONTROL_unknown_free", "control", "E1", "a", 10.0, 8, "NONE", False, "control"))
+    cells.append(CellSpec(CONTROL_UNKNOWN_FREE, "control", "E1", "a", 10.0, 8, "NONE", False, "control"))
+    # gated known-bad at claim scale (amendment 1): the 0.60 m free sphere of the current R4/R5 filter and planner A
+    cells.append(CellSpec(CONTROL_FS60, "control", "E1", "a", 10.0, 8, "NONE", True, "control", free_sphere_r_m=0.60))
     cells.append(CellSpec("E0_reference", "e0", "E0", "a", 10.0, 8, "NONE", True, "reference"))
     for h in HANDLING:
         cells.append(CellSpec("B_%s" % h, "B", "E2", "a", 10.0, 8, h, True,
                               "oracle" if h == "REPOSE_ORACLE" else "handling"))
-    # ungated: the 0.60 m free sphere that the R4/R5 filter and planner A (as configured by bench.py) use today
-    cells.append(CellSpec(DIAG_CELL, "diag", "E1", "a", 10.0, 8, "NONE", True, "diagnostic", free_sphere_r_m=0.60))
+    # ungated drift stress (amendment 1): rho and the yaw walk x 10, reported for information only
+    cells.append(CellSpec(INFO_DRIFT, "info", "E1X10", "a", 10.0, 8, "NONE", True, "info"))
     return cells
 
 
@@ -260,15 +275,21 @@ class Episode:
 
     def delta(self, ego: str) -> torch.Tensor:
         """Translation error [T+1, 3] of the ego arm."""
+        if ego not in EGO_ARMS:
+            raise ValueError("unknown ego arm %r" % ego)
         if ego == "E0":
             return torch.zeros_like(self.p)
         d = self.rho * self.path_m[:, None] * self.drift_dir[None, :]
+        if ego == "E1X10":
+            d = d * DRIFT_STRESS
         if ego == "E2":
             d = d + torch.cumsum(self.jump_vec, 0)
         return d
 
     def psi_of(self, ego: str) -> torch.Tensor:
-        return torch.zeros_like(self.psi) if ego == "E0" else self.psi
+        if ego == "E0":
+            return torch.zeros_like(self.psi)
+        return self.psi * DRIFT_STRESS if ego == "E1X10" else self.psi
 
     def jumps_of(self, ego: str) -> torch.Tensor:
         return self.jump_vec if ego == "E2" else torch.zeros_like(self.jump_vec)
@@ -526,7 +547,8 @@ def reach_offsets(cfg: X1Config) -> torch.Tensor:
 def gt_occupancy(scene: S.BarScene, p_true: torch.Tensor, pts: torch.Tensor, k_near: int):
     """Exact GT for points [N, M, 3]: occupied = inside a bar cylinder (horizontal distance to the axis <= r and
     0 <= z <= h); surf = horizontal clearance to the nearest bar surface (negative inside); kth = surface distance of
-    the k-th nearest bar from the vehicle (exactness check: bars beyond it are not tested)."""
+    the k-th nearest bar from the vehicle (exactness check: bars beyond it are not tested); idx [N, k] and dv [N, k] =
+    the nearest bars and their surface distances from the vehicle (inf for inactive bars)."""
     idx = S._nearest_bars(scene, p_true, k_near)
     bxy = torch.gather(scene.bar_xy, 1, idx[..., None].expand(-1, -1, 2))
     br = torch.gather(scene.bar_r, 1, idx)
@@ -539,7 +561,7 @@ def gt_occupancy(scene: S.BarScene, p_true: torch.Tensor, pts: torch.Tensor, k_n
     dv = (bxy - p_true[:, None, :2]).norm(dim=-1) - br
     dv = torch.where(br > 0, dv, torch.full_like(dv, float("inf")))
     kth = dv.max(-1).values if dv.shape[1] >= k_near else torch.full((p_true.shape[0],), float("inf"))
-    return occ, surf, kth
+    return occ, surf, kth, idx, dv
 
 
 def fov_age_bins(pts: torch.Tensor, occ: torch.Tensor, hist_origin: torch.Tensor, hist_R: torch.Tensor, k: int,
@@ -573,78 +595,158 @@ def fov_age_bins(pts: torch.Tensor, occ: torch.Tensor, hist_origin: torch.Tensor
     return out
 
 
+BAND_EDGES_M = (0.25, 0.60, 1.00, 1.50)      # horizontal distance bands (amendment 1, review r1 P1-4)
+BAND_NAMES = ("0.25-0.60", "0.60-1.00", "1.00-1.50")
+PRIMARY_BANDS = (0, 1)                       # primary = r <= 1.0 m, the stopping envelope of prereg section 4
+
+
+def band_of(offsets: torch.Tensor) -> torch.Tensor:
+    """Band index [M] (0, 1, 2) of each reachable lattice point by its horizontal distance from the vehicle."""
+    r = offsets[:, :2].norm(dim=-1)
+    return torch.bucketize(r, torch.tensor([BAND_EDGES_M[1] + 1e-6, BAND_EDGES_M[2] + 1e-6]))
+
+
+@dataclass
+class EvalContext:
+    """Everything one evaluation step shares across cells (GT is cell-independent)."""
+    x_est: torch.Tensor          # [N, M, 3] reachable points at their estimated coordinates
+    p_est: torch.Tensor          # [N, 3]
+    occ: torch.Tensor            # [N, M] inside a bar (workspace GT)
+    free_ok: torch.Tensor        # [N, M] GT-free with clearance >= free_clear_m
+    cs_occ: torch.Tensor         # [N, M] configuration-space GT: clearance < cs_clear_m (inside a bar included)
+    band_1h: torch.Tensor        # [M, 3] float64 one-hot band membership
+    offset_norm: torch.Tensor    # [M] 3-D distance from the vehicle
+    fov_bin: torch.Tensor        # [N, M] long (-1 for non-occupied points)
+    post_jump: torch.Tensor      # [N] bool: this evaluation lies in a post-jump window
+
+
+def eval_context(scene: S.BarScene, p_true: torch.Tensor, p0: torch.Tensor, psi: torch.Tensor, delta: torch.Tensor,
+                 offsets: torch.Tensor, cfg: X1Config, fov_bin: torch.Tensor | None = None,
+                 post_jump: torch.Tensor | None = None):
+    """GT and estimated coordinates of the reachable lattice around the true positions p_true [N, 3]. Returns the
+    context, the k-th-bar exactness distance [N], the nearest-bar indices [N, k] and their surface distances [N, k]."""
+    pts = p_true[:, None, :] + offsets[None, :, :]
+    occ, surf, kth, idx, dv = gt_occupancy(scene, p_true, pts, cfg.gt_k_near)
+    N, M = occ.shape
+    band = band_of(offsets)
+    ctx = EvalContext(
+        x_est=to_est(pts, p0, psi, delta), p_est=to_est(p_true, p0, psi, delta), occ=occ,
+        free_ok=~occ & (surf >= cfg.free_clear_m), cs_occ=surf < cfg.cs_clear_m,
+        band_1h=torch.nn.functional.one_hot(band, 3).double(), offset_norm=offsets.norm(dim=-1),
+        fov_bin=torch.zeros(N, M, dtype=torch.long) if fov_bin is None else fov_bin,
+        post_jump=torch.zeros(N, dtype=torch.bool) if post_jump is None else post_jump)
+    return ctx, pts, kth, idx, dv
+
+
+BAND_FIELDS = ("occ", "ff", "free", "free_blocked", "cs", "cs_ff", "atrisk")
+PJ_FIELDS = ("occ", "ff", "free", "free_blocked")
+
+
 class CellAccumulator:
+    """Per-episode counts of one cell, per distance band; post-jump counts separately (amendment 1)."""
+
     def __init__(self, N: int):
         z = lambda: torch.zeros(N, dtype=torch.long)                               # noqa: E731
-        self.n_occ, self.n_ff, self.n_ff_sphere = z(), z(), z()
-        self.n_occ_out, self.n_ff_out = z(), z()                                   # outside the free-sphere zone
-        self.n_free, self.n_free_blocked = z(), z()
-        self.occ_hist = torch.zeros(N, 5, dtype=torch.long)
+        self.b = {f: torch.zeros(N, 3, dtype=torch.long) for f in BAND_FIELDS}
+        self.pj = {f: torch.zeros(N, 3, dtype=torch.long) for f in PJ_FIELDS}
+        self.n_eval, self.n_eval_pj = z(), z()
+        self.n_ff_own_zone, self.n_occ_out060, self.n_ff_out060 = z(), z(), z()
+        self.occ_hist = torch.zeros(N, 5, dtype=torch.long)                        # primary disc (1.0 m)
         self.ff_hist = torch.zeros(N, 5, dtype=torch.long)
-        self.fov_n = torch.zeros(N, len(FOV_BIN_NAMES), dtype=torch.long)
+        self.fov_n = torch.zeros(N, len(FOV_BIN_NAMES), dtype=torch.long)          # whole 1.5 m disc
         self.fov_rec = torch.zeros(N, len(FOV_BIN_NAMES), dtype=torch.long)
-        self.n_eval = z()
 
     def per_episode(self) -> dict:
         def ratio(a, b):
             return [None if int(d) == 0 else float(n) / float(d) for n, d in zip(a.tolist(), b.tolist())]
-        return {
-            "n_occ": self.n_occ.tolist(), "n_ff": self.n_ff.tolist(), "ffr": ratio(self.n_ff, self.n_occ),
-            "n_ff_in_free_sphere": self.n_ff_sphere.tolist(),
-            "n_occ_outside_sphere_zone": self.n_occ_out.tolist(), "n_ff_outside_sphere_zone": self.n_ff_out.tolist(),
-            "ffr_outside_sphere_zone": ratio(self.n_ff_out, self.n_occ_out),
-            "n_free_clear": self.n_free.tolist(), "n_free_clear_blocked": self.n_free_blocked.tolist(),
-            "conservatism": ratio(self.n_free_blocked, self.n_free),
-            "occ_class_hist": self.occ_hist.tolist(), "ff_class_hist": self.ff_hist.tolist(),
-            "fov_bin_n": self.fov_n.tolist(), "fov_bin_recalled": self.fov_rec.tolist(),
-            "n_eval_steps": self.n_eval.tolist(),
-        }
+
+        def disc(t, primary):
+            return t[:, list(PRIMARY_BANDS)].sum(1) if primary else t.sum(1)
+        b, pj = self.b, self.pj
+        out = {"n_eval_steps": self.n_eval.tolist(), "n_eval_post_jump": self.n_eval_pj.tolist()}
+        for tag, primary in (("1m", True), ("1p5m", False)):
+            occ, ff = disc(b["occ"], primary), disc(b["ff"], primary)
+            fr, fb = disc(b["free"], primary), disc(b["free_blocked"], primary)
+            cs, csff = disc(b["cs"], primary), disc(b["cs_ff"], primary)
+            out.update({
+                "n_occ_%s" % tag: occ.tolist(), "n_ff_%s" % tag: ff.tolist(), "ffr_%s" % tag: ratio(ff, occ),
+                "n_free_%s" % tag: fr.tolist(), "n_free_blocked_%s" % tag: fb.tolist(),
+                "conservatism_%s" % tag: ratio(fb, fr),
+                "n_cs_%s" % tag: cs.tolist(), "n_cs_ff_%s" % tag: csff.tolist(), "ffr_cs_%s" % tag: ratio(csff, cs),
+                "n_atrisk_%s" % tag: disc(b["atrisk"], primary).tolist()})
+        occ, ff = disc(pj["occ"], True), disc(pj["ff"], True)
+        fr, fb = disc(pj["free"], True), disc(pj["free_blocked"], True)
+        out.update({"n_occ_pj_1m": occ.tolist(), "n_ff_pj_1m": ff.tolist(), "ffr_pj_1m": ratio(ff, occ),
+                    "n_free_pj_1m": fr.tolist(), "n_free_blocked_pj_1m": fb.tolist(),
+                    "conservatism_pj_1m": ratio(fb, fr)})
+        out.update({"band_%s" % f: b[f].tolist() for f in ("occ", "ff", "free", "free_blocked", "cs", "cs_ff")})
+        out.update({"n_ff_in_own_sphere_zone": self.n_ff_own_zone.tolist(),
+                    "n_occ_outside_060_zone_1p5m": self.n_occ_out060.tolist(),
+                    "n_ff_outside_060_zone_1p5m": self.n_ff_out060.tolist(),
+                    "ffr_outside_060_zone_1p5m": ratio(self.n_ff_out060, self.n_occ_out060),
+                    "occ_class_hist_1m": self.occ_hist.tolist(), "ff_class_hist_1m": self.ff_hist.tolist(),
+                    "fov_bin_n": self.fov_n.tolist(), "fov_bin_recalled": self.fov_rec.tolist()})
+        return out
 
 
 def evaluate_cell(acc: CellAccumulator, m: LM.LocalMap, t: float, tau_s: float, unknown_blocks: bool,
-                  x_est: torch.Tensor, p_est: torch.Tensor, occ: torch.Tensor, free_ok: torch.Tensor,
-                  offset_norm: torch.Tensor, fov_bin: torch.Tensor, cfg: X1Config,
-                  free_sphere_r_m: float | None = None):
-    """One evaluation of one cell. blocked = planner/filter grid blocked_window(...) looked up at the point's
-    ESTIMATED coordinate; the raw class = query_points at the same coordinate. tau_trust only changes the class query,
-    so cells that differ only in tau share one integrated map. offset_norm [M] = distance of each reachable point from
-    the vehicle. Diagnostic split (secondary metric): the sphere zone = offset_norm <= cfg.sphere_zone_r_m (0.60 m) +
-    half the voxel diagonal, i.e. where a 0.60 m free sphere, tested on voxel centres, could unblock UNKNOWN space."""
+                  ctx: EvalContext, cfg: X1Config, free_sphere_r_m: float | None = None):
+    """One evaluation of one cell. blocked = blocked_window(...) looked up at the point's ESTIMATED coordinate; the raw
+    class = query_points at the same coordinate; at-risk = GT-occupied points that no OCCUPIED / STALE_OCCUPIED voxel's
+    inflation covers (protected only by the unknown rule, or false-free; review r1 P2-3). tau_trust only changes the
+    class query, so cells that differ only in tau share one integrated map."""
     r_fs = cfg.free_sphere_r_m if free_sphere_r_m is None else float(free_sphere_r_m)
     base = m.cfg
     try:
         m.cfg = replace(base, tau_trust_s=float(tau_s))
         grid = m.blocked_window(t, cfg.inflate_m, unknown_blocks,
-                                free_sphere_centre_O=p_est if unknown_blocks else None,
-                                free_sphere_r_m=r_fs if unknown_blocks else 0.0,
-                                inflate_z_m=cfg.inflate_z_m)
-        blocked = m.window_lookup(grid, x_est)
-        cls = m.query_points(t, x_est).long()
+                                free_sphere_centre_O=ctx.p_est if unknown_blocks else None,
+                                free_sphere_r_m=r_fs if unknown_blocks else 0.0, inflate_z_m=cfg.inflate_z_m)
+        blocked = m.window_lookup(grid, ctx.x_est)
+        cls = m.query_points(t, ctx.x_est).long()
+        occ_grid = m.blocked_window(t, cfg.inflate_m, False, inflate_z_m=cfg.inflate_z_m)
+        covered = m.window_lookup(occ_grid, ctx.x_est)          # every reachable point lies inside the window
     finally:
         m.cfg = base
+    occ, free_ok = ctx.occ, ctx.free_ok
     ff = occ & ~blocked
-    acc.n_occ += occ.sum(1)
-    acc.n_ff += ff.sum(1)
-    acc.n_ff_sphere += (ff & (offset_norm <= r_fs)[None, :]).sum(1)
-    out = (offset_norm > cfg.sphere_zone_r_m + 0.5 * math.sqrt(3.0) * base.voxel_m)[None, :]
-    acc.n_occ_out += (occ & out).sum(1)
-    acc.n_ff_out += (ff & out).sum(1)
-    acc.n_free += free_ok.sum(1)
-    acc.n_free_blocked += (free_ok & blocked).sum(1)
+
+    def per_band(mask):
+        return torch.round(mask.double() @ ctx.band_1h).long()                    # [N, 3] exact counts
+    counts = {"occ": per_band(occ), "ff": per_band(ff), "free": per_band(free_ok),
+              "free_blocked": per_band(free_ok & blocked), "cs": per_band(ctx.cs_occ),
+              "cs_ff": per_band(ctx.cs_occ & ~blocked), "atrisk": per_band(occ & ~covered)}
+    for f in BAND_FIELDS:
+        acc.b[f] += counts[f]
+    pj = ctx.post_jump.long()[:, None]
+    for f in PJ_FIELDS:
+        acc.pj[f] += counts[f] * pj
+    acc.n_eval += 1
+    acc.n_eval_pj += ctx.post_jump.long()
+    half_diag = 0.5 * math.sqrt(3.0) * base.voxel_m
+    acc.n_ff_own_zone += (ff & (ctx.offset_norm <= r_fs + half_diag)[None, :]).sum(1)          # review r1 P3-2
+    out = (ctx.offset_norm > cfg.sphere_zone_r_m + half_diag)[None, :]
+    acc.n_occ_out060 += (occ & out).sum(1)
+    acc.n_ff_out060 += (ff & out).sum(1)
+    prim = (ctx.band_1h[:, list(PRIMARY_BANDS)].sum(1) > 0.5)[None, :]
     for c in range(5):
-        acc.occ_hist[:, c] += (occ & (cls == c)).sum(1)
-        acc.ff_hist[:, c] += (ff & (cls == c)).sum(1)
+        acc.occ_hist[:, c] += (occ & prim & (cls == c)).sum(1)
+        acc.ff_hist[:, c] += (ff & prim & (cls == c)).sum(1)
     rec = (cls == LM.OCCUPIED) | (cls == LM.STALE_OCCUPIED)
     for b in range(len(FOV_BIN_NAMES)):
-        inb = occ & (fov_bin == b)
+        inb = occ & (ctx.fov_bin == b)
         acc.fov_n[:, b] += inb.sum(1)
         acc.fov_rec[:, b] += (inb & rec).sum(1)
-    acc.n_eval += 1
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 # one group of cells sharing the rendering (same ego arm and depth resolution)
 # ---------------------------------------------------------------------------------------------------------------------
+def post_jump_flags(t_last_jump: torch.Tensor, t: float, window_s: float) -> torch.Tensor:
+    """[N] bool: t lies within [t_jump, t_jump + window_s] of the most recent true jump (union of windows)."""
+    return torch.isfinite(t_last_jump) & (t - t_last_jump >= -1e-9) & (t - t_last_jump <= window_s + 1e-9)
+
+
 def run_batch(eps: list, ego: str, downsample: int, cells: list, cfg: X1Config, log=None) -> dict:
     """Play the episodes `eps` once; every cell in `cells` (all with this ego arm and downsample) is evaluated on the
     same frames. Cells with the same (map_key, handling) share one MapArm."""
@@ -674,7 +776,6 @@ def run_batch(eps: list, ego: str, downsample: int, cells: list, cfg: X1Config, 
         a.reset(p_est0)
     accs = {c.cell_id: CellAccumulator(N) for c in cells}
     offsets = reach_offsets(cfg)
-    offset_norm = offsets.norm(dim=-1)
     hist_o = torch.zeros(T, N, 3)
     hist_R = torch.zeros(T, N, 3, 3)
     k_eval0 = int(round(cfg.eval_start_s / cfg.dt))
@@ -685,6 +786,12 @@ def run_batch(eps: list, ego: str, downsample: int, cells: list, cfg: X1Config, 
     jhat_min_jump = torch.full((N,), float("inf"))
     ray_kth = torch.full((N,), float("inf"))
     gt_kth = torch.full((N,), float("inf"))
+    clear_min = torch.full((N,), float("inf"))
+    K = scene.bar_xy.shape[1]
+    bars_met = torch.zeros(N, K, dtype=torch.bool)
+    t_last_jump = torch.full((N,), float("-inf"))
+    pj_evals = torch.zeros(N, dtype=torch.long)
+    eval_steps = []
     t_render = t_eval = 0.0
     p_est_prev = p_est0
     for k in range(T):
@@ -693,6 +800,10 @@ def run_batch(eps: list, ego: str, downsample: int, cells: list, cfg: X1Config, 
         origin, R, rng, valid, kth = sensor.render(scene, P[k], Q[k], blob_g, stereo_g)
         t_render += time.perf_counter() - w0
         ray_kth = torch.minimum(ray_kth, kth)
+        # measured clearance of the true vehicle centre to every active bar (review r1 P3-1)
+        dcl = (scene.bar_xy - P[k][:, None, :2]).norm(dim=-1) - scene.bar_r
+        clear_min = torch.minimum(clear_min, torch.where(scene.bar_r > 0, dcl, torch.full_like(dcl, float("inf")))
+                                  .min(-1).values)
         hist_o[k], hist_R[k] = origin, R
         psi, dl = PSI[k], DEL[k]
         p_est = to_est(P[k], p0, psi, dl)
@@ -710,33 +821,51 @@ def run_batch(eps: list, ego: str, downsample: int, cells: list, cfg: X1Config, 
         if k > 0:
             jhat_max_nojump = torch.where(JF[k], jhat_max_nojump, torch.maximum(jhat_max_nojump, jn))
             jhat_min_jump = torch.where(JF[k], torch.minimum(jhat_min_jump, jn), jhat_min_jump)
+        t_last_jump = torch.where(JF[k], torch.full_like(t_last_jump, t), t_last_jump)
         for (mk, hd), arm in arms.items():
             trig, corr = arm_trigger(hd, detected, j_hat, JF[k], JV[k])
             arm.step(t, o_est, R_est, rng, valid, p_est, trig, corr)
         if k >= k_eval0 and k % cfg.eval_every == 0:
             w1 = time.perf_counter()
-            pts = P[k][:, None, :] + offsets[None, :, :]
-            occ, surf, gk = gt_occupancy(scene, P[k], pts, cfg.gt_k_near)
+            eval_steps.append(k)
+            pjf = post_jump_flags(t_last_jump, t, cfg.post_jump_s)
+            pj_evals += pjf.long()
+            ctx, pts, gk, idx, dv = eval_context(scene, P[k], p0, psi, dl, offsets, cfg, post_jump=pjf)
             gt_kth = torch.minimum(gt_kth, gk)
-            free_ok = ~occ & (surf >= cfg.free_clear_m)
-            fbin = fov_age_bins(pts, occ, hist_o, hist_R, k, sensor.cam, cfg)
-            x_est = to_est(pts, p0, psi, dl)
+            near = dv <= cfg.r_primary_m                                       # bars entering the 1.0 m disc
+            rows = torch.arange(N)[:, None].expand_as(idx)
+            bars_met[rows[near], idx[near]] = True
+            ctx.fov_bin = fov_age_bins(pts, ctx.occ, hist_o, hist_R, k, sensor.cam, cfg)
             for c in cells:
-                evaluate_cell(accs[c.cell_id], arms[(c.map_key, c.handling)].map, t, c.tau_s, c.unknown_blocks,
-                              x_est, p_est, occ, free_ok, offset_norm, fbin, cfg, free_sphere_r_m=c.free_sphere_r_m)
+                evaluate_cell(accs[c.cell_id], arms[(c.map_key, c.handling)].map, t, c.tau_s, c.unknown_blocks, ctx,
+                              cfg, free_sphere_r_m=c.free_sphere_r_m)
             t_eval += time.perf_counter() - w1
         p_est_prev = p_est
         if log is not None and (k % 50 == 0 or k == T - 1):
             log("  step %d/%d render %.1fs eval %.1fs" % (k + 1, T, t_render, t_eval))
+    # perturbation coverage (review r1 P2-3): change of the ego error at the vehicle between evidence age a and now
+    shift = {}
+    for a_s in (5.0, 10.0):
+        a = int(round(a_s / cfg.dt))
+        best = torch.zeros(N)
+        for k in eval_steps:
+            if k - a < 0:
+                continue
+            now = to_est(P[k], p0, PSI[k], DEL[k])
+            then = to_est(P[k], p0, PSI[k - a], DEL[k - a])
+            best = torch.maximum(best, (now - then).norm(dim=-1))
+        shift["shift_%ds_max_m" % int(a_s)] = best.tolist()
     episodes = {
         "seed": [e.seed for e in eps], "index": [e.index for e in eps], "kind": [e.kind for e in eps],
         "bars_removed": [e.bars_removed for e in eps], "min_clear_m": [e.min_clear_m for e in eps],
+        "min_clear_traj_m": clear_min.tolist(), "bar_encounters_1m": bars_met.sum(1).tolist(),
         "path_m": [float(e.path_m[-1]) for e in eps], "rho": [e.rho for e in eps],
         "final_delta_m": DEL[T - 1].norm(dim=-1).tolist(), "final_psi_deg": torch.rad2deg(PSI[T - 1]).tolist(),
-        "n_jumps": JF[:T].sum(0).tolist(), "det_true_pos": det_tp.tolist(), "det_false_pos": det_fp.tolist(),
+        "n_jumps": JF[:T].sum(0).tolist(), "post_jump_evals": pj_evals.tolist(),
+        "det_true_pos": det_tp.tolist(), "det_false_pos": det_fp.tolist(),
         "det_missed": det_miss.tolist(), "jhat_max_no_jump_m": jhat_max_nojump.tolist(),
         "jhat_min_at_jump_m": [None if math.isinf(x) else x for x in jhat_min_jump.tolist()],
-        "raycast_kth_bar_min_m": ray_kth.tolist(), "gt_kth_bar_min_m": gt_kth.tolist(),
+        "raycast_kth_bar_min_m": ray_kth.tolist(), "gt_kth_bar_min_m": gt_kth.tolist(), **shift,
     }
     timing = {"render_s": t_render, "eval_s": t_eval, "steps": T, "num_envs": N,
               "arms": {"%s/%s" % k: {"update_ms_per_step": 1e3 * a.update_s / max(1, a.n_steps),
@@ -766,7 +895,7 @@ def run_group(seeds: list, indices: list, ego: str, downsample: int, cells: list
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# summary and preregistered decision rules
+# statistics, summary and the decision rules (prereg v1 section 6 as amended by amendment 1)
 # ---------------------------------------------------------------------------------------------------------------------
 def bootstrap_mean_ci(values: list, n_boot: int = BOOT_N, seed: int = BOOT_SEED, alpha: float = 0.05):
     """Mean over episodes and its percentile cluster-bootstrap CI (episode = cluster; fixed torch generator)."""
@@ -780,114 +909,257 @@ def bootstrap_mean_ci(values: list, n_boot: int = BOOT_N, seed: int = BOOT_SEED,
     return float(v.mean()), float(lo), float(hi)
 
 
+def binom_cdf(k: int, n: int, p: float) -> float:
+    return sum(math.comb(n, i) * p ** i * (1.0 - p) ** (n - i) for i in range(0, k + 1))
+
+
+def cp_upper(k: int, n: int, alpha: float = 0.05) -> float:
+    """Exact one-sided (1 - alpha) Clopper-Pearson upper bound on a binomial proportion with k events in n trials.
+    k = 0 gives 1 - alpha^(1/n) (8.9 % at n = 32)."""
+    if n <= 0:
+        return 1.0
+    if k >= n:
+        return 1.0
+    if k == 0:
+        return 1.0 - alpha ** (1.0 / n)
+    lo, hi = k / n, 1.0
+    for _ in range(100):                                   # binom_cdf(k; n, p) decreases in p
+        mid = 0.5 * (lo + hi)
+        if binom_cdf(k, n, mid) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def episode_stats(ffr: list, n_ff: list) -> dict:
+    """Verdict statistics of one per-episode FFR vector (amendment 1, review r1 P1-1 and P2-7).
+
+    n = episodes with a non-zero denominator; k = event episodes (any false-free point).
+    - k = 0: no bootstrap CI is reported (it would be 0-0); verdict PASS_NO_EVENT with the exact one-sided 95 % upper
+      bound on the share of event episodes, 1 - 0.05^(1/n).
+    - k >= 1: upper bound on the mean FFR = max(percentile bootstrap 97.5 %, CP_upper(k, n) x max episode FFR); the
+      second term keeps the bound from being anti-conservative when the events sit in one or two episodes.
+    - PASS requires k <= MAX_EVENT_EPISODES and the bound <= FFR_THRESHOLD; otherwise FAIL. n = 0: NO_DATA."""
+    pairs = [(f, int(c)) for f, c in zip(ffr, n_ff) if f is not None]
+    n = len(pairs)
+    if n == 0:
+        return {"verdict": "NO_DATA", "n_episodes": 0, "event_episodes": 0, "mean": None, "max_episode_ffr": None,
+                "boot_ci95": None, "upper_bound": None, "episode_share_upper95": None,
+                "episode_share_cp95": None}
+    k = sum(1 for _, c in pairs if c > 0)
+    vals = [f for f, _ in pairs]
+    mean, mx = sum(vals) / n, max(vals)
+    share_hi = cp_upper(k, n)
+    if k == 0:
+        return {"verdict": "PASS_NO_EVENT", "n_episodes": n, "event_episodes": 0, "mean": 0.0,
+                "max_episode_ffr": 0.0, "boot_ci95": None, "upper_bound": None,
+                "episode_share_upper95": share_hi, "episode_share_cp95": [0.0, share_hi]}
+    _, blo, bhi = bootstrap_mean_ci(vals)
+    bound = max(bhi, share_hi * mx)
+    ok = k <= MAX_EVENT_EPISODES and bound <= FFR_THRESHOLD
+    return {"verdict": "PASS" if ok else "FAIL", "n_episodes": n, "event_episodes": k, "mean": mean,
+            "max_episode_ffr": mx, "boot_ci95": [blo, bhi], "upper_bound": bound,
+            "episode_share_upper95": share_hi, "episode_share_cp95": [0.0, share_hi]}
+
+
+def is_pass(stats: dict | None) -> bool:
+    return bool(stats) and stats["verdict"] in ("PASS", "PASS_NO_EVENT")
+
+
 def summarise_cell(cell: dict) -> dict:
-    """cell = the per-episode dict written by the runner ("metrics" = CellAccumulator.per_episode())."""
+    """cell = the per-cell document written by the runner ("metrics" = CellAccumulator.per_episode())."""
     m = cell["metrics"]
-    mean, lo, hi = bootstrap_mean_ci(m["ffr"])
-    cmean, clo, chi = bootstrap_mean_ci(m["conservatism"])
-    omean, olo, ohi = bootstrap_mean_ci(m.get("ffr_outside_sphere_zone", []))
-    occ_hist = [sum(col) for col in zip(*m["occ_class_hist"])]
-    ff_hist = [sum(col) for col in zip(*m["ff_class_hist"])]
-    den, num = sum(m["n_occ"]), sum(m["n_ff"])
+    kinds = cell.get("episodes", {}).get("kind") or [None] * len(m["n_occ_1m"])
+    out = {
+        "primary_1m": episode_stats(m["ffr_1m"], m["n_ff_1m"]),
+        "secondary_1p5m": episode_stats(m["ffr_1p5m"], m["n_ff_1p5m"]),
+        "cspace_1m": episode_stats(m["ffr_cs_1m"], m["n_cs_ff_1m"]),
+        "cspace_1p5m": episode_stats(m["ffr_cs_1p5m"], m["n_cs_ff_1p5m"]),
+        "den_1m": sum(m["n_occ_1m"]), "num_1m": sum(m["n_ff_1m"]),
+        "den_1p5m": sum(m["n_occ_1p5m"]), "num_1p5m": sum(m["n_ff_1p5m"]),
+        "den_cs_1m": sum(m["n_cs_1m"]), "num_cs_1m": sum(m["n_cs_ff_1m"]),
+        "atrisk_1m": sum(m["n_atrisk_1m"]),
+    }
+    for tag in ("1m", "1p5m", "pj_1m"):
+        cm, clo, chi = bootstrap_mean_ci(m["conservatism_%s" % tag])
+        out["conservatism_%s_mean" % tag], out["conservatism_%s_ci95" % tag] = cm, [clo, chi]
+    out["conservatism_pj_1m_per_episode"] = m["conservatism_pj_1m"]
+    if any(x > 0 for x in m["n_eval_post_jump"]):
+        out["post_jump_1m"] = episode_stats(m["ffr_pj_1m"], m["n_ff_pj_1m"])
+        out["post_jump_1m"]["den"] = sum(m["n_occ_pj_1m"])
+        out["post_jump_1m"]["num"] = sum(m["n_ff_pj_1m"])
+    else:
+        out["post_jump_1m"] = None
+    band_occ = [sum(col) for col in zip(*m["band_occ"])]
+    band_ff = [sum(col) for col in zip(*m["band_ff"])]
+    out["bands_pooled"] = {nm: {"den": d, "num": f, "ffr": (f / d) if d else None}
+                           for nm, d, f in zip(BAND_NAMES, band_occ, band_ff)}
+    per_type = {}
+    for ty in TRAJ_TYPES:
+        ids = [i for i, kd in enumerate(kinds) if kd == ty]
+        if not ids:
+            continue
+        st = episode_stats([m["ffr_1m"][i] for i in ids], [m["n_ff_1m"][i] for i in ids])
+        per_type[ty] = {"episodes": len(ids), "event_episodes": st["event_episodes"], "mean_ffr_1m": st["mean"],
+                        "den_1m": sum(m["n_occ_1m"][i] for i in ids), "num_1m": sum(m["n_ff_1m"][i] for i in ids),
+                        "atrisk_1m": sum(m["n_atrisk_1m"][i] for i in ids)}
+    out["per_type"] = per_type
+    occ_hist = [sum(col) for col in zip(*m["occ_class_hist_1m"])]
+    ff_hist = [sum(col) for col in zip(*m["ff_class_hist_1m"])]
+    den1 = out["den_1m"]
+    out["raw_class_occ_hist_1m"] = dict(zip(CLASS_NAMES, occ_hist))
+    out["ff_class_hist_1m"] = dict(zip(CLASS_NAMES, ff_hist))
+    out["raw_free_rate_1m"] = (occ_hist[LM.FREE] / den1) if den1 else None
+    om, olo, ohi = bootstrap_mean_ci(m["ffr_outside_060_zone_1p5m"])
+    out["ffr_outside_060_zone_1p5m_mean"], out["ffr_outside_060_zone_1p5m_ci95"] = om, [olo, ohi]
+    out["ff_in_own_sphere_zone"] = sum(m["n_ff_in_own_sphere_zone"])
     fov_n = [sum(col) for col in zip(*m["fov_bin_n"])]
     fov_r = [sum(col) for col in zip(*m["fov_bin_recalled"])]
-    return {
-        "ffr_mean": mean, "ffr_ci95": [lo, hi], "den_total": den, "num_total": num,
-        "ffr_pooled": (num / den) if den else None,
-        "episodes_used": sum(1 for x in m["ffr"] if x is not None),
-        "episodes_zero_den": sum(1 for x in m["ffr"] if x is None),
-        "conservatism_mean": cmean, "conservatism_ci95": [clo, chi],
-        "ffr_outside_sphere_zone_mean": omean, "ffr_outside_sphere_zone_ci95": [olo, ohi],
-        "raw_class_occ_hist": dict(zip(CLASS_NAMES, occ_hist)),
-        "raw_free_rate": (occ_hist[LM.FREE] / den) if den else None,
-        "raw_free_or_stale_free_rate": ((occ_hist[LM.FREE] + occ_hist[LM.STALE_FREE]) / den) if den else None,
-        "ff_class_hist": dict(zip(CLASS_NAMES, ff_hist)),
-        "ff_share_in_free_sphere": (sum(m["n_ff_in_free_sphere"]) / num) if num else None,
-        "fov_recall": {b: {"n": n, "recall": (r / n) if n else None} for b, n, r in zip(FOV_BIN_NAMES, fov_n, fov_r)},
-    }
+    out["fov_recall_1p5m"] = {b: {"n": n, "recall": (r / n) if n else None}
+                              for b, n, r in zip(FOV_BIN_NAMES, fov_n, fov_r)}
+    return out
 
 
-def _passes(s: dict) -> bool:
-    hi = s["ffr_ci95"][1]
-    return hi is not None and hi <= FFR_THRESHOLD
+def _coverage(episode_checks: dict, specs: dict) -> dict:
+    """Bar encounters per trajectory type (any gated E1/E0 cell: identical episodes) and Stage B jump episodes."""
+    out = {"bar_encounters_1m_per_type": None, "jump_episodes": None}
+    for cid in sorted(episode_checks):
+        sp = specs.get(cid)
+        if sp is not None and sp.stage != "info" and sp.ego in ("E0", "E1"):
+            ep = episode_checks[cid]
+            out["bar_encounters_1m_per_type"] = {
+                ty: sum(b for b, kd in zip(ep["bar_encounters_1m"], ep["kind"]) if kd == ty) for ty in TRAJ_TYPES}
+            break
+    for cid in sorted(episode_checks):
+        sp = specs.get(cid)
+        if sp is not None and sp.stage == "B":
+            out["jump_episodes"] = sum(1 for x in episode_checks[cid]["post_jump_evals"] if x > 0)
+            break
+    return out
 
 
 def verdicts(summaries: dict, specs: dict, episode_checks: dict, cfg: X1Config = X1Config()) -> dict:
-    """Preregistered decision rules (prereg section 6). summaries: cell_id -> summarise_cell(); specs: cell_id ->
-    CellSpec; episode_checks: cell_id -> episode dict (exactness and clearance checks). Missing cells -> INCOMPLETE."""
+    """Decision rules of prereg v1 section 6-7 as amended by amendment 1. summaries: cell_id -> summarise_cell();
+    specs: cell_id -> CellSpec; episode_checks: cell_id -> episode dict. Labels are NOT_INTERPRETED unless VALID."""
     pre = {c.cell_id: c for c in preregistered_cells()}
     missing = sorted(set(pre) - set(summaries))
+    gated = sorted(cid for cid in summaries if cid in specs and specs[cid].stage != "info")
     out = {"missing_cells": missing}
     reasons = []
-    ctrl, e0 = summaries.get("CONTROL_unknown_free"), summaries.get("E0_reference")
-    out["control_ffr_mean"] = ctrl["ffr_mean"] if ctrl else None
-    out["control_ok"] = bool(ctrl and ctrl["ffr_mean"] is not None and ctrl["ffr_mean"] >= 0.05) if ctrl else None
-    out["e0_ffr_ci95_hi"] = e0["ffr_ci95"][1] if e0 else None
-    out["e0_ok"] = bool(e0 and _passes(e0)) if e0 else None
-    gated = {cid for cid in summaries if specs[cid].stage != "diag"}       # the diagnostic cell enters no verdict
-    den_bad = sorted(cid for cid in gated if summaries[cid]["den_total"] < 2000)
-    out["denominator_ok"] = not den_bad
+    prim = {cid: summaries[cid]["primary_1m"] for cid in gated}
+    raw = {cid: prim[cid]["verdict"] for cid in gated if specs[cid].stage != "B"}
+    for cid in gated:
+        if specs[cid].stage == "B":
+            pj = summaries[cid].get("post_jump_1m")
+            raw[cid] = pj["verdict"] if pj else "NO_DATA"
+    out["raw_cell_verdicts"] = raw
+    # known-bad controls at claim scale: must FAIL, with >= 3 event episodes (review r1 P1-4, checklist item 4)
+    for cid, extra in ((CONTROL_UNKNOWN_FREE, True), (CONTROL_FS60, False)):
+        st = prim.get(cid)
+        if st is None:
+            continue
+        ok = st["verdict"] == "FAIL" and st["event_episodes"] >= CONTROL_MIN_EVENT_EPISODES
+        if extra:
+            ok = ok and st["mean"] is not None and st["mean"] >= 0.05
+        out["%s_fails_as_required" % cid] = ok
+        if not ok:
+            reasons.append("KNOWN_BAD_NOT_DETECTED:%s" % cid)
+    e0 = prim.get("E0_reference")
+    if e0 is not None:
+        out["e0_passes"] = is_pass(e0)
+        if not is_pass(e0):
+            reasons.append("E0_REFERENCE_FAILS")
+    cov = _coverage(episode_checks, specs)
+    out["coverage"] = cov
+    if cov["bar_encounters_1m_per_type"] is not None:
+        low = [ty for ty, v in cov["bar_encounters_1m_per_type"].items() if v < COVERAGE_MIN_BARS_PER_TYPE]
+        if low:
+            reasons.append("LOW_COVERAGE_BARS:" + ",".join(low))
+    if cov["jump_episodes"] is not None and cov["jump_episodes"] < COVERAGE_MIN_JUMP_EPISODES:
+        reasons.append("LOW_COVERAGE_JUMP_EPISODES:%d" % cov["jump_episodes"])
     exact_bad = []
     for cid, ep in episode_checks.items():
         if cid not in gated:
             continue
+        clr = ep.get("min_clear_traj_m", ep["min_clear_m"])
         if min(ep["raycast_kth_bar_min_m"]) < cfg.raycast_exact_m or \
-                min(ep["gt_kth_bar_min_m"]) < cfg.r_env_m + cfg.free_clear_m or \
-                min(ep["min_clear_m"]) < cfg.clear_m - 1e-6:
+                min(ep["gt_kth_bar_min_m"]) < cfg.r_env_m + cfg.free_clear_m or min(clr) < cfg.clear_m - 1e-4:
             exact_bad.append(cid)
-    out["exactness_ok"] = not exact_bad
-    if out["control_ok"] is False:
-        reasons.append("CONTROL_NOT_FAILING")
-    if out["e0_ok"] is False:
-        reasons.append("E0_REFERENCE_FAILS")
-    if den_bad:
-        reasons.append("LOW_DENOMINATOR:" + ",".join(den_bad))
     if exact_bad:
-        reasons.append("GT_OR_RAYCAST_EXACTNESS:" + ",".join(exact_bad))
+        reasons.append("GT_OR_RAYCAST_EXACTNESS:" + ",".join(sorted(exact_bad)))
     if missing:
         out["x1_validity"] = "INCOMPLETE" if not reasons else "INVALID"
     else:
         out["x1_validity"] = "VALID" if not reasons else "INVALID"
     out["invalid_reasons"] = reasons
-    # stage A
-    a_cells = [cid for cid in summaries if specs[cid].stage == "A"]
-    stage_a = {cid: ("PASS" if _passes(summaries[cid]) else "FAIL") for cid in sorted(a_cells)}
-    out["stage_a_cells"] = stage_a
-    passing = [cid for cid, v in stage_a.items() if v == "PASS"]
+    # stage A (review r1 P1-2): distinct (map, resolution) pairs at tau 10 s; tau reported, not ranked
+    pairs = {}
+    for cid in gated:
+        sp = specs[cid]
+        if sp.stage == "A":
+            pairs.setdefault((sp.map_key, sp.downsample), {})[sp.tau_s] = cid
+    tau_report, eligible = {}, []
+    for (mk, ds), by_tau in sorted(pairs.items()):
+        name = "M%s_d%d" % (mk, ds)
+        vt = {"tau%d" % int(t): raw.get(c) for t, c in sorted(by_tau.items())}
+        tau_report[name] = {"verdicts": vt, "tau_sensitive": any(v == "FAIL" for v in vt.values()) and
+                            any(v in ("PASS", "PASS_NO_EVENT") for v in vt.values())}
+        c10 = by_tau.get(10.0)
+        if c10 is not None and raw.get(c10) in ("PASS", "PASS_NO_EVENT"):
+            eligible.append((name, mk, ds, c10))
 
-    def rank_key(cid):
-        sp, sm = specs[cid], summaries[cid]
-        px = (624 // sp.downsample) * (468 // sp.downsample)
-        return (round(sm["conservatism_mean"], 3), -MAP_CANDIDATES[sp.map_key]["voxel_m"], px, sp.tau_s)
-    ranked = sorted(passing, key=rank_key)
+    def rank_key(item):
+        name, mk, ds, cid = item
+        cons = summaries[cid].get("conservatism_1m_mean")
+        return (round(cons, 3) if cons is not None else 9.0, -MAP_CANDIDATES[mk]["voxel_m"],
+                (624 // ds) * (468 // ds))
+    ranked = sorted(eligible, key=rank_key)
     a_complete = all(cid in summaries for cid, c in pre.items() if c.stage == "A")
-    if not a_complete:
-        out["stage_a_label"] = "INCOMPLETE"
+    raw_a_label = "INCOMPLETE" if not a_complete else ("CANDIDATES" if ranked else "NO_CANDIDATE")
+    out["stage_a_tau"] = tau_report
+    out["stage_a_raw"] = {"label": raw_a_label, "recommended_pairs": [r[0] for r in ranked[:2]],
+                          "recommended_cells": [r[3] for r in ranked[:2]],
+                          "note": "Stage A FFR is expected to be 0 under the DECLARED drift; the ranking is on "
+                                  "conservatism and cost, not risk; tau_trust is NOT_DISCRIMINATED for risk"}
+    # stage B (review r1 P1-3): safety-only labels on the post-jump windows; conservatism difference reported
+    bs = {h: summaries.get("B_%s" % h) for h in HANDLING}
+    if any(bs[h] is None or bs[h].get("post_jump_1m") is None for h in ("NONE", "STALE", "REPOSE_EST")):
+        raw_b_label = "INCOMPLETE"
     else:
-        out["stage_a_label"] = "CANDIDATES" if ranked else "NO_CANDIDATE"
-    out["stage_a_recommended"] = ranked[:2]
-    # stage B
-    b = {h: summaries.get("B_%s" % h) for h in HANDLING}
-    if any(b[h] is None for h in ("NONE", "STALE", "REPOSE_EST")):
-        out["stage_b_label"] = "INCOMPLETE"
-    else:
-        none_p, stale_p, rep_p = _passes(b["NONE"]), _passes(b["STALE"]), _passes(b["REPOSE_EST"])
-        cs, cr = b["STALE"]["conservatism_mean"], b["REPOSE_EST"]["conservatism_mean"]
+        none_p, stale_p, rep_p = (is_pass(bs[h]["post_jump_1m"]) for h in ("NONE", "STALE", "REPOSE_EST"))
         if none_p:
-            lab = "HANDLING_NOT_NEEDED"
-        elif stale_p and (not rep_p or cs <= cr + 0.10):
-            lab = "STALE_SUFFICIENT"
+            raw_b_label = "HANDLING_NOT_NEEDED"
+        elif stale_p and rep_p:
+            raw_b_label = "BOTH_ARMS_PASS"
+        elif stale_p:
+            raw_b_label = "STALE_ONLY_PASSES"
         elif rep_p:
-            lab = "REPOSE_NEEDED"
+            raw_b_label = "REPOSE_ONLY_PASSES"
         else:
-            lab = "NO_ARM_PASSES"
-        out["stage_b_label"] = lab
-        out["stage_b_arms"] = {h: ("PASS" if _passes(b[h]) else "FAIL") if b[h] else None for h in HANDLING}
-    d = summaries.get(DIAG_CELL)
-    out["diagnostic_ungated"] = None if d is None else {
-        "cell": DIAG_CELL, "free_sphere_r_m": 0.60, "ffr_mean": d["ffr_mean"], "ffr_ci95": d["ffr_ci95"],
-        "den_total": d["den_total"], "conservatism_mean": d["conservatism_mean"],
-        "note": "reported only; enters no verdict"}
-    if out["x1_validity"] == "INVALID":
-        out["interpretation"] = "NOT_INTERPRETED (X1 INVALID: %s)" % "; ".join(reasons)
+            raw_b_label = "NO_ARM_PASSES"
+    diff = None
+    if bs["STALE"] is not None and bs["REPOSE_EST"] is not None:
+        a_ = bs["STALE"]["conservatism_pj_1m_per_episode"]
+        b_ = bs["REPOSE_EST"]["conservatism_pj_1m_per_episode"]
+        d = [x - y for x, y in zip(a_, b_) if x is not None and y is not None]
+        dm, dlo, dhi = bootstrap_mean_ci(d)
+        diff = {"mean": dm, "ci95": [dlo, dhi], "episodes": len(d),
+                "note": "post-jump conservatism STALE - REPOSE_EST, 1.0 m disc; no margin-based label"}
+    out["stage_b_raw"] = {"label": raw_b_label, "conservatism_diff_stale_minus_repose_est": diff,
+                          "note": "REPOSE_EST equals REPOSE_ORACLE by construction (idealised detector)"}
+    # ungated information
+    info = summaries.get(INFO_DRIFT)
+    out["info_ungated"] = None if info is None else {"cell": INFO_DRIFT, "primary_1m": info["primary_1m"],
+                                                    "cspace_1m": info["cspace_1m"],
+                                                    "note": "drift x 10; reported only, enters no verdict"}
+    # never print a positive label next to a non-VALID run (review r1 P2-10)
+    if out["x1_validity"] == "VALID":
+        out["stage_a_label"], out["stage_a_recommended"] = raw_a_label, out["stage_a_raw"]["recommended_cells"]
+        out["stage_b_label"] = raw_b_label
+    else:
+        out["stage_a_label"] = out["stage_b_label"] = "NOT_INTERPRETED"
+        out["stage_a_recommended"] = []
+        out["interpretation"] = "NOT_INTERPRETED (X1 %s: %s)" % (out["x1_validity"], "; ".join(reasons) or
+                                                                "missing cells")
     return out
