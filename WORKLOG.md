@@ -28324,3 +28324,21 @@ the authorized remote push.
   first); REPOSE_EST equals ORACLE by construction (idealised detector); the DECLARED drift is small over 30 s.
 - **Next:** independent Opus review of the preregistration and code, then the sealed run.
 
+## 2026-11-30 — Cleanup tier 1 executed (~350 MB); STOP-HOLD latch and the visibility rule (D-2026-11-30-7)
+
+- **Cleanup tier 1** (user approved; plan `~/motar_tmp/cleanup_20261130/PLAN_DRAFT.md`; independent review r1, Claude Opus
+  5.5: GO_WITH_FIXES, `review_r1/REVIEW.md` sha256 `5f821718399e…`; the corrected script `review_r1/PLAN_TIER1_FIXED.sh`
+  `9b8b1cd42b49…` was dry-run, then run for T1-1..T1-6): deleted the nested 170 MB outdoor zip (identical member of the
+  cited outer zip, members extracted in the cited folder), the 168 MB staging code zip (reproducible byte for byte by
+  `git archive` of 564fd91 with git 2.25.1), the Downloads copy of the vehicle reply (41 files committed, 40/40 hashes
+  verified at b927bd5), the v2 spec draft in `~/motar_tmp` (= f2473a5 except two path lines), the logs of the deleted
+  first v1.17 clone, and two staging duplicates in `zip_stage2/`. Free disk 4.2 -> 4.5 GB. Log
+  `~/motar_tmp/cleanup_20261130/run/actions.log` (`15a98878fc9f…`). Not done: T1-7 (moving the delivery zip out of
+  Downloads; the user wanted it there); tier 2 waits for the user; tier 3 (hard-link dedup inside cited evidence) needs
+  its own plan. The review found that the draft's open-file guard never fired on this host (`fuser -s --` is a usage
+  error in psmisc 23.3); the corrected script uses `fuser -s PATH` with a start-up canary.
+- **D-2026-11-30-7** (user): STOP-HOLD latch adopted; within 0.60 m the rule stops, success is judged and the episode
+  ends, but only with the target visible in the camera view (no stop through a wall). `OutcomeTracker.step` takes
+  `target_visible` (GT; the hold counts only visible steps and restarts after a hidden one); tests 13 OK incl. a
+  positive control. Spec §21.1 and §21.6 updated. The latch itself is being built in the Isaac-port stage-1 work.
+

@@ -84,6 +84,30 @@ class TestOutcomePriority(unittest.TestCase):
         dets_ok = [k % 10 != 0 for k in range(20)]                                           # 90 %
         self.assertEqual(run_hold([0.6] * 20, [0.0] * 20, dets_ok)[1], OR.SUCCESS)
 
+    def test_stop_behind_an_obstacle_is_not_success(self):
+        """User rule (D-2026-11-30-7): 0.6 m through a wall or bar does not count; the target must be visible."""
+        cfg = OR.OutcomeConfig()
+        for vis, expect in ((False, OR.NONE), (True, OR.SUCCESS)):            # True = positive control
+            tr = OR.OutcomeTracker(1, cfg)
+            got = OR.NONE
+            for k in range(25):
+                o = tr.step(B(False), B(False), B(False), B(True), F(0.6), F(0.0), B(True), B(False),
+                            target_visible=B(vis))
+                if int(o[0]) != OR.NONE:
+                    got = int(o[0])
+                    break
+            self.assertEqual(got, expect)
+        # visibility lost for one step in the middle restarts the 2 s hold
+        tr = OR.OutcomeTracker(1, cfg)
+        first = None
+        for k in range(45):
+            o = tr.step(B(False), B(False), B(False), B(True), F(0.6), F(0.0), B(True), B(False),
+                        target_visible=B(k != 10))
+            if int(o[0]) != OR.NONE:
+                first = k
+                break
+        self.assertEqual(first, 30)          # steps 11..30 = 20 visible steps after the break
+
     def test_obstacle_crash_during_hold_is_crash_never_success(self):
         n = 20
         k, out = run_hold([0.60] * n, [0.0] * n, [True] * n, crash_at=15)

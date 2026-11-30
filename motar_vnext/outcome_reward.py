@@ -44,13 +44,21 @@ class OutcomeTracker:
         self.hold_det[env_ids] = 0
         self.zone_hist[env_ids] = False
 
-    def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout):
-        """All inputs [N]; booleans except target_dist / rel_speed (float). Returns outcome codes [N] (NONE = continue)."""
+    def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
+             target_visible=None):
+        """All inputs [N]; booleans except target_dist / rel_speed (float). Returns outcome codes [N] (NONE = continue).
+
+        target_visible (GT, judgement only): target centre inside the camera field of view AND the line of sight from
+        the camera to the target not blocked by any obstacle. User rule 2026-11-30 (D-2026-11-30-7): a stop 0.6 m away
+        through a wall or bar is not a success; the hold counts only steps where the target is visible. None = not
+        supplied (unit tests of the older contract); every caller that judges episodes must supply it."""
         c = self.cfg
         out = torch.full((self.N,), NONE, dtype=torch.long, device=target_dist.device)
         # stop-and-hold bookkeeping (only counts while nothing worse happened this step)
         in_band = (target_dist > c.contact_r_m) & (target_dist <= c.safe_miss_r_m)
         holding = final_mode & in_band & (rel_speed <= c.stop_speed_mps)
+        if target_visible is not None:
+            holding = holding & target_visible
         self.hold = torch.where(holding, self.hold + 1, torch.zeros_like(self.hold))
         self.hold_det = torch.where(holding, self.hold_det + detected.long(), torch.zeros_like(self.hold_det))
         succ_zone = target_dist <= c.success_r_m

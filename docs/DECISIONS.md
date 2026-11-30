@@ -689,3 +689,17 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Records made with 60 deg/s stay as history:** SITL smoke r1-r4 (clamp test -90 -> -60) and the bench runs of
   2026-11-30 up to and including the v2 reward-ordering runs.
 
+## D-2026-11-30-7 — vNext STOP-HOLD latch; the target must be visible (no "0.6 m through a wall")
+
+- **Source (user, 2026-11-30).** On the proposal of a rule-based stop once the estimated distance is <= 0.60 m: "이게 맞아.
+  0.6m안에 들어가면 규칙 정지 후 성공 판정하고 종료. 다만 벽을 끼고 0.6m가 아니라 카메라 시야 안에 있어야돼."
+- **Decision.**
+  - In FINAL_APPROACH a non-learned latch stops and holds the vehicle when, in the same frame, the detector sees the
+    target, its box is not clipped at the image edge, and r_hat - v * t_lat <= 0.60 m. Success is then judged (§21.1) and
+    the episode ends. For learned policies it is a switch `stop_hold_latch`, default ON.
+  - Success and SAFE_MISS require the target to be visible during the whole stop-and-hold: centre inside the camera field
+    of view and a line of sight not blocked by any obstacle (simulator ground truth, judgement only). A stop 0.6 m away
+    through a wall or bar is neither.
+- **Spec:** §21.1 and §21.6. Code: `motar_vnext/outcome_reward.py` (`target_visible`), the latch in the Isaac-port stage-1
+  work (ModeMachine / pipeline).
+
