@@ -28439,3 +28439,16 @@ the authorized remote push.
   clone before opening, no failure beyond ab79944's list; launch from a clean clone into a new empty folder with caps.
 - **Next:** clean clone -> suite comparison -> sealed run (61001-61032) if the suite condition holds.
 
+## 2026-11-30 — X1 sealed launch attempt 1 stopped by the suite condition (seeds not opened); vnext/dev merged with camonly/s2b
+
+- **Attempt 1** (`~/motar_tmp/vnext_20261130/x1/sealed_run/run_sealed.sh`, clean clone of 33cb675): the full PUBLIC_CPU
+  suite had 4 failures not on ab79944's list, all in `test_field_data` (`test_committed_package_passes`,
+  `test_integrity_rejects_a_changed_file`, `test_masks_reject_a_changed_statistic`,
+  `test_scan_rejects_a_changed_summary_value`). Amendment 2 §5 then keeps the seeds closed: no output folder, no
+  sealed marker. Cause: vnext/dev branched from b2b2c64, before camonly/s2b's f3eb502 tracked the field-data `.npz`/`.log`
+  files that `.gitignore` drops, so a clean clone of vnext lacked them. Not an X1 code issue.
+- **Fix:** merged camonly/s2b (ab79944, which contains f3eb502 and 9ae9526) into vnext/dev (6b3030b); the X1 pinned files
+  are unchanged.
+- **Next:** attempt 2 of the same script on the commit holding this entry: suite in a new clean clone, compared with
+  ab79944's list, then the sealed run if the condition holds.
+
