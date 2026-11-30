@@ -731,3 +731,16 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Basis:** X1 sealed run (08 + addendum 09; scope there, not a collision bound).
 - **Open:** map size M-b vs M-c; GPU approval for B0 and the Isaac reward-ordering check.
 
+## D-2026-12-01-3 — vNext GPU runs approved: B0 smoke and the Isaac reward-ordering check; map size M-c
+
+- **Source (user, 2026-12-01).** On the two open items (map size M-b vs M-c with the recommendation M-c; GPU approval for
+  the B0 smoke and the Isaac reward-ordering check): "모두 승인. 다만 지도 크기는 무슨 말이야? 조금 더 설명해줄 수
+  잇을까?" The term was then explained (blocks of the moving local map; 64x64 blocks, so block size sets the range;
+  X1: all three sizes had no false-free point, M-c widest and cheapest, blocks 44 % vs M-b 38 % of free space).
+- **Decision.**
+  - GPU: the B0 smoke (VRAM, step time, T-GT3; minutes) and the Isaac scripted reward-ordering check with the planner-A
+    baseline (about 1-2 h). Each still needs a committed preregistration before launch (AGENTS.md). The C1 training
+    run is NOT covered; it gets its own approval after its preregistration.
+  - Map size for the Isaac port: M-c (0.20 m voxels, 64x64x12, +-6.4 m), 78x58 depth. Revisit if the user prefers M-b
+    after the explanation.
+
