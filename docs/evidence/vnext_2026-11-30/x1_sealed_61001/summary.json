@@ -1,0 +1,5785 @@
+{
+ "schema": "x1_summary_v2",
+ "created": "2026-11-30T21:03:02",
+ "run_config": {
+  "envs": 32,
+  "seed_base": 61001,
+  "episode_s": 30.0,
+  "dev_run": false,
+  "threads": 4,
+  "batch": 32,
+  "module": "/home/fair/motar_tmp/vnext_20261130/x1/sealed_run/clone_cdf970f/motar_vnext/x1_memory.py",
+  "config": {
+   "episode_s": 30.0,
+   "dt": 0.1,
+   "substeps": 5,
+   "alt_m": 1.5,
+   "tau_v_s": 0.25,
+   "a_max_mps2": 6.0,
+   "fwd_speed_mps": 1.0,
+   "fwd_s": 5.0,
+   "turn_deg": 90.0,
+   "turn_rate_dps": 90.0,
+   "strafe_speed_mps": 0.8,
+   "strafe_left_s": 4.0,
+   "strafe_fwd_s": 3.0,
+   "orbit_r_m": 2.5,
+   "orbit_speed_mps": 0.8,
+   "orbit_k_radial": 1.0,
+   "num_bars": 205,
+   "arena_half_m": 20.0,
+   "bar_r_range": [
+    0.1,
+    0.15
+   ],
+   "bar_h_m": 3.0,
+   "clear_m": 0.35,
+   "mount_pitch_deg": -1.7,
+   "top_invalid_frac": 0.0405982905982906,
+   "blob_invalid_p": 0.1,
+   "blob_full_px": 64,
+   "background_m": 30.0,
+   "sky_elev_sin": 0.17,
+   "stereo_fb_pxm": 29.88,
+   "stereo_sigma_d_px": 0.1,
+   "raycast_max_m": 20.0,
+   "raycast_k_near": 64,
+   "raycast_exact_m": 8.8,
+   "free_max_m": 5.0,
+   "min_range_m": 0.315,
+   "rho_range": [
+    0.002,
+    0.007
+   ],
+   "yaw_rw_deg_sqrt_min": 1.0,
+   "jump_rate_hz": 0.06666666666666667,
+   "jump_m_range": [
+    0.7,
+    1.2
+   ],
+   "imu_sigma_mps": 0.05,
+   "jump_detect_m": 0.3,
+   "buffer_frames": 30,
+   "self_free_r_m": 0.2,
+   "eval_every": 5,
+   "eval_start_s": 3.0,
+   "r_env_m": 1.5,
+   "r_excl_m": 0.25,
+   "grid_m": 0.05,
+   "z_offsets": [
+    -0.1,
+    0.0,
+    0.1
+   ],
+   "inflate_m": 0.3,
+   "inflate_z_m": 0.1,
+   "free_sphere_r_m": 0.2,
+   "sphere_zone_r_m": 0.6,
+   "free_clear_m": 0.3,
+   "r_primary_m": 1.0,
+   "cs_clear_m": 0.22,
+   "post_jump_s": 5.0,
+   "gt_k_near": 32,
+   "fov_bin_edges_s": [
+    2.0,
+    5.0,
+    10.0,
+    20.0
+   ]
+  },
+  "sha256": {
+   "motar_vnext/x1_memory.py": "6d804ac9ec62829de3b0231bc7f42ed1e5e73f4c46b82568d3718109d7a05995",
+   "motar_vnext/local_map.py": "69114c761ad78bf1e218c4bf05eb1c0e26b0d4a9f1535e90aeaf015289276439",
+   "motar_vnext/scene.py": "f3a13ae455bf28472fa36f710be479cf5dd309dc0ab17b61af644e8decb6089c",
+   "motar_vnext/geometry.py": "bfdcbf0a99799903df41e5efb3ff85aace569811a019ce660d6536f178065563",
+   "tools/vnext_x1_run.py": "3147a9a6a91ba43c7469c7447707db81f0934cfdb354dbf132f1436b8aafc7c9",
+   "docs/plans/prereg_vnext_x1_v1_2026-11-30.md": "784968bc1b1c0c4aed5d96e1fa1589886378a390467ddcc3c5c99ae10a747ece",
+   "docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md": "08b6d84faf8b2c158739a62062834063c759655f2ab8f40f092ff5fd54d5b9e8"
+  }
+ },
+ "dev_run": false,
+ "complete": true,
+ "status": "CONDITIONAL: verdicts are computed by the preregistered rules; an independent results review has not been done",
+ "cells": {
+  "A_Ma_tau10_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4503,
+   "conservatism_1m_mean": 0.5053541227150143,
+   "conservatism_1m_ci95": [
+    0.3719990172956407,
+    0.633679395245521
+   ],
+   "conservatism_1p5m_mean": 0.5000459106012355,
+   "conservatism_1p5m_ci95": [
+    0.38005750355762563,
+    0.6117877899906745
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3582
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7289,
+    "FREE": 1252,
+    "OCCUPIED": 6303,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.08434384263001886,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.6254711900915455
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.5689481991677429
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.015626683909904085
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 1198.5030790732708
+  },
+  "A_Ma_tau10_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4539,
+   "conservatism_1m_mean": 0.5067485742118175,
+   "conservatism_1m_ci95": [
+    0.3734072574966571,
+    0.6350200957320807
+   ],
+   "conservatism_1p5m_mean": 0.5018673907362775,
+   "conservatism_1p5m_ci95": [
+    0.3821369276907722,
+    0.6137236347352533
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3618
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7754,
+    "FREE": 1545,
+    "OCCUPIED": 5545,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10408245755860954,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5592604227437957
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.490961262553802
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010777023386140748
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 419.68935352245654
+  },
+  "A_Ma_tau20_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4503,
+   "conservatism_1m_mean": 0.5053541227150143,
+   "conservatism_1m_ci95": [
+    0.3719990172956407,
+    0.633679395245521
+   ],
+   "conservatism_1p5m_mean": 0.5000459106012355,
+   "conservatism_1p5m_ci95": [
+    0.38005750355762563,
+    0.6117877899906745
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3582
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7289,
+    "FREE": 1252,
+    "OCCUPIED": 6303,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.08434384263001886,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.6254711900915455
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.5689481991677429
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.015626683909904085
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 1198.5030790732708
+  },
+  "A_Ma_tau20_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4539,
+   "conservatism_1m_mean": 0.5067485742118175,
+   "conservatism_1m_ci95": [
+    0.3734072574966571,
+    0.6350200957320807
+   ],
+   "conservatism_1p5m_mean": 0.5018673907362775,
+   "conservatism_1p5m_ci95": [
+    0.3821369276907722,
+    0.6137236347352533
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3618
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7754,
+    "FREE": 1545,
+    "OCCUPIED": 5545,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10408245755860954,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5592604227437957
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.490961262553802
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010777023386140748
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 419.68935352245654
+  },
+  "A_Ma_tau5_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4503,
+   "conservatism_1m_mean": 0.5167683019999435,
+   "conservatism_1m_ci95": [
+    0.3851913063214418,
+    0.644340280853695
+   ],
+   "conservatism_1p5m_mean": 0.5160624668056586,
+   "conservatism_1p5m_ci95": [
+    0.40129833063697945,
+    0.6239698907837625
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3582
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7289,
+    "FREE": 1214,
+    "OCCUPIED": 6003,
+    "STALE_OCCUPIED": 300,
+    "STALE_FREE": 38
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.08178388574508219,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.6254711900915455
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.5689481991677429
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.015626683909904085
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 1198.5030790732708
+  },
+  "A_Ma_tau5_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4539,
+   "conservatism_1m_mean": 0.5182602329484942,
+   "conservatism_1m_ci95": [
+    0.38655007372277544,
+    0.6457389568273831
+   ],
+   "conservatism_1p5m_mean": 0.517873627975518,
+   "conservatism_1p5m_ci95": [
+    0.4030928410628601,
+    0.6258266628343437
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3618
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7754,
+    "FREE": 1490,
+    "OCCUPIED": 5324,
+    "STALE_OCCUPIED": 221,
+    "STALE_FREE": 55
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10037725680409593,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5592604227437957
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.490961262553802
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010777023386140748
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 419.68935352245654
+  },
+  "A_Mb_tau10_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2601,
+   "conservatism_1m_mean": 0.38305446217524397,
+   "conservatism_1m_ci95": [
+    0.2906014458481958,
+    0.47330123184230544
+   ],
+   "conservatism_1p5m_mean": 0.39662624591366863,
+   "conservatism_1p5m_ci95": [
+    0.3065136672380078,
+    0.4865736403376974
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1680
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 4445,
+    "FREE": 1483,
+    "OCCUPIED": 8916,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.09990568579897602,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.7841949380721593
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.8243650452001722
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.1597154865826059
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.012768817204301076
+    }
+   },
+   "map_update_ms_per_step": 962.982926130062
+  },
+  "A_Mb_tau10_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 2,
+    "mean": 0.0001299300868589215,
+    "max_episode_ffr": 0.0034129692832764505,
+    "boot_ci95": [
+     0.0,
+     0.00038175193383485905
+    ],
+    "upper_bound": 0.0007105962907147166,
+    "episode_share_upper95": 0.20820471317941197,
+    "episode_share_cp95": [
+     0.0,
+     0.20820471317941197
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 5,
+    "mean": 0.00016404989488832118,
+    "max_episode_ffr": 0.002630040911747516,
+    "boot_ci95": [
+     2.5205619516168112e-05,
+     0.00037799550853914336
+    ],
+    "upper_bound": 0.0008389072581898993,
+    "episode_share_upper95": 0.31897118194731505,
+    "episode_share_cp95": [
+     0.0,
+     0.31897118194731505
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 14,
+   "atrisk_1m": 2738,
+   "conservatism_1m_mean": 0.38538469551206456,
+   "conservatism_1m_ci95": [
+    0.29248034249557653,
+    0.47634035645368056
+   ],
+   "conservatism_1p5m_mean": 0.39807407257908567,
+   "conservatism_1p5m_ci95": [
+    0.30742218289488515,
+    0.4882042421786751
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1817
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 4623,
+    "FREE": 1718,
+    "OCCUPIED": 8503,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.11573699811371597,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.7549701566216398
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.7790530846484935
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.13568272443151203
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.011827956989247311
+    }
+   },
+   "map_update_ms_per_step": 339.20838749812293
+  },
+  "A_Mb_tau20_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2601,
+   "conservatism_1m_mean": 0.38290152033714225,
+   "conservatism_1m_ci95": [
+    0.2904504171159929,
+    0.47296017499529847
+   ],
+   "conservatism_1p5m_mean": 0.3965191217413536,
+   "conservatism_1p5m_ci95": [
+    0.3065022547884163,
+    0.4864190652315999
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1680
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 4445,
+    "FREE": 1483,
+    "OCCUPIED": 8916,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.09990568579897602,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.7841949380721593
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.8243650452001722
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.1597154865826059
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.012768817204301076
+    }
+   },
+   "map_update_ms_per_step": 962.982926130062
+  },
+  "A_Mb_tau20_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 2,
+    "mean": 0.0001299300868589215,
+    "max_episode_ffr": 0.0034129692832764505,
+    "boot_ci95": [
+     0.0,
+     0.00038175193383485905
+    ],
+    "upper_bound": 0.0007105962907147166,
+    "episode_share_upper95": 0.20820471317941197,
+    "episode_share_cp95": [
+     0.0,
+     0.20820471317941197
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 5,
+    "mean": 0.00016404989488832118,
+    "max_episode_ffr": 0.002630040911747516,
+    "boot_ci95": [
+     2.5205619516168112e-05,
+     0.00037799550853914336
+    ],
+    "upper_bound": 0.0008389072581898993,
+    "episode_share_upper95": 0.31897118194731505,
+    "episode_share_cp95": [
+     0.0,
+     0.31897118194731505
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 14,
+   "atrisk_1m": 2738,
+   "conservatism_1m_mean": 0.38504194847664697,
+   "conservatism_1m_ci95": [
+    0.2922774583799585,
+    0.47592411680948166
+   ],
+   "conservatism_1p5m_mean": 0.3978217775941316,
+   "conservatism_1p5m_ci95": [
+    0.30729087681736794,
+    0.4876356560536322
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1817
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 4623,
+    "FREE": 1718,
+    "OCCUPIED": 8503,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.11573699811371597,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.7549701566216398
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.7790530846484935
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.13568272443151203
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.011827956989247311
+    }
+   },
+   "map_update_ms_per_step": 339.20838749812293
+  },
+  "A_Mb_tau5_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 1.5689966266572528e-05,
+    "max_episode_ffr": 0.0004706989879971758,
+    "boot_ci95": [
+     0.0,
+     4.706989879971758e-05
+    ],
+    "upper_bound": 6.994401913820343e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2601,
+   "conservatism_1m_mean": 0.513925806448484,
+   "conservatism_1m_ci95": [
+    0.38250944367663103,
+    0.6415641493341906
+   ],
+   "conservatism_1p5m_mean": 0.49434581809603395,
+   "conservatism_1p5m_ci95": [
+    0.3816586231004542,
+    0.601104056818102
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1680
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 4445,
+    "FREE": 1443,
+    "OCCUPIED": 7814,
+    "STALE_OCCUPIED": 1102,
+    "STALE_FREE": 40
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.09721099434114794,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.7841949380721593
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.8243650452001722
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.1597154865826059
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.012768817204301076
+    }
+   },
+   "map_update_ms_per_step": 962.982926130062
+  },
+  "A_Mb_tau5_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 3,
+    "mean": 6.686621124714173e-05,
+    "max_episode_ffr": 0.0008756567425569177,
+    "boot_ci95": [
+     0.0,
+     0.00015355131370573563
+    ],
+    "upper_bound": 0.00020892982249846843,
+    "episode_share_upper95": 0.23859785729325095,
+    "episode_share_cp95": [
+     0.0,
+     0.23859785729325095
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2738,
+   "conservatism_1m_mean": 0.5152782330901187,
+   "conservatism_1m_ci95": [
+    0.3834356211654355,
+    0.643279690232615
+   ],
+   "conservatism_1p5m_mean": 0.4957034933187868,
+   "conservatism_1p5m_ci95": [
+    0.3827503237924517,
+    0.6025383913463099
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1817
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 4623,
+    "FREE": 1591,
+    "OCCUPIED": 7497,
+    "STALE_OCCUPIED": 1006,
+    "STALE_FREE": 127
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10718135273511183,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.7549701566216398
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.7790530846484935
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.13568272443151203
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.011827956989247311
+    }
+   },
+   "map_update_ms_per_step": 339.20838749812293
+  },
+  "A_Mc_tau10_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2222,
+   "conservatism_1m_mean": 0.44145116340430857,
+   "conservatism_1m_ci95": [
+    0.3397122766082414,
+    0.5406955310620015
+   ],
+   "conservatism_1p5m_mean": 0.4526849589391161,
+   "conservatism_1p5m_ci95": [
+    0.355807095513882,
+    0.5473358746288979
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 873
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1349
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 3689,
+    "FREE": 1207,
+    "OCCUPIED": 9852,
+    "STALE_OCCUPIED": 96,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.08131231473996227,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.8253455394004667
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.8636820203759507
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.2724431512016381
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.032795698924731186
+    }
+   },
+   "map_update_ms_per_step": 712.1526704716962
+  },
+  "A_Mc_tau10_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2397,
+   "conservatism_1m_mean": 0.4437515534663504,
+   "conservatism_1m_ci95": [
+    0.3410947750171067,
+    0.5437292754002627
+   ],
+   "conservatism_1p5m_mean": 0.45446961419849846,
+   "conservatism_1p5m_ci95": [
+    0.35691062247215416,
+    0.5498274985938882
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 873
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1524
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 3932,
+    "FREE": 1636,
+    "OCCUPIED": 9212,
+    "STALE_OCCUPIED": 64,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.11021288062516842,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.8020015258268636
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.7912482065997131
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.20659553831231814
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.02432795698924731
+    }
+   },
+   "map_update_ms_per_step": 247.6146491902182
+  },
+  "A_Mc_tau20_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2222,
+   "conservatism_1m_mean": 0.4392593006860902,
+   "conservatism_1m_ci95": [
+    0.33803085238261815,
+    0.5381563210507443
+   ],
+   "conservatism_1p5m_mean": 0.45108373440471533,
+   "conservatism_1p5m_ci95": [
+    0.354740642830633,
+    0.546214875687206
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 873
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1349
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 3689,
+    "FREE": 1207,
+    "OCCUPIED": 9948,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.08131231473996227,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.8253455394004667
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.8636820203759507
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.2724431512016381
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.032795698924731186
+    }
+   },
+   "map_update_ms_per_step": 712.1526704716962
+  },
+  "A_Mc_tau20_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2397,
+   "conservatism_1m_mean": 0.4411143773632785,
+   "conservatism_1m_ci95": [
+    0.33925068521509266,
+    0.5405303944896819
+   ],
+   "conservatism_1p5m_mean": 0.45255852537224517,
+   "conservatism_1p5m_ci95": [
+    0.355488422557946,
+    0.5480062868244507
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 873
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1524
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 3932,
+    "FREE": 1636,
+    "OCCUPIED": 9276,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.11021288062516842,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.8020015258268636
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.7912482065997131
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.20659553831231814
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.02432795698924731
+    }
+   },
+   "map_update_ms_per_step": 247.6146491902182
+  },
+  "A_Mc_tau5_d4": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2222,
+   "conservatism_1m_mean": 0.5609104172958941,
+   "conservatism_1m_ci95": [
+    0.43055771717927754,
+    0.6838323213455498
+   ],
+   "conservatism_1p5m_mean": 0.5513908556185569,
+   "conservatism_1p5m_ci95": [
+    0.4395378899802753,
+    0.6579240303663046
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 873
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1349
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 3689,
+    "FREE": 1177,
+    "OCCUPIED": 8552,
+    "STALE_OCCUPIED": 1396,
+    "STALE_FREE": 30
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.07929129614659121,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22284,
+     "recall": 0.8253455394004667
+    },
+    "2-5": {
+     "n": 6969,
+     "recall": 0.8636820203759507
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.2724431512016381
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.032795698924731186
+    }
+   },
+   "map_update_ms_per_step": 712.1526704716962
+  },
+  "A_Mc_tau5_d8": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 2397,
+   "conservatism_1m_mean": 0.5626101487790798,
+   "conservatism_1m_ci95": [
+    0.4320900943800597,
+    0.6854902519933153
+   ],
+   "conservatism_1p5m_mean": 0.5530878442119566,
+   "conservatism_1p5m_ci95": [
+    0.4409267116055073,
+    0.6601042128936765
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 873
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 1524
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 3932,
+    "FREE": 1582,
+    "OCCUPIED": 8139,
+    "STALE_OCCUPIED": 1137,
+    "STALE_FREE": 54
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.1065750471571005,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.8020015258268636
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.7912482065997131
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.20659553831231814
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.02432795698924731
+    }
+   },
+   "map_update_ms_per_step": 247.6146491902182
+  },
+  "B_NONE": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 4,
+    "mean": 0.0056812197116517145,
+    "max_episode_ffr": 0.08952380952380952,
+    "boot_ci95": [
+     0.0006622516556291391,
+     0.012788601644199205
+    ],
+    "upper_bound": 0.025032214851416497,
+    "episode_share_upper95": 0.2796151658934822,
+    "episode_share_cp95": [
+     0.0,
+     0.2796151658934822
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 3,
+    "mean": 0.0004426913707597241,
+    "max_episode_ffr": 0.0107421875,
+    "boot_ci95": [
+     0.0,
+     0.0012546892084586334
+    ],
+    "upper_bound": 0.0027303389657813075,
+    "episode_share_upper95": 0.25416973645091445,
+    "episode_share_cp95": [
+     0.0,
+     0.25416973645091445
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 13,
+    "mean": 0.00816760990772895,
+    "max_episode_ffr": 0.08699786070834324,
+    "boot_ci95": [
+     0.0024307295017119376,
+     0.015478345793968942
+    ],
+    "upper_bound": 0.05205700148907451,
+    "episode_share_upper95": 0.5983710526353455,
+    "episode_share_cp95": [
+     0.0,
+     0.5983710526353455
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 267,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 73,
+   "atrisk_1m": 4806,
+   "conservatism_1m_mean": 0.5034434962039118,
+   "conservatism_1m_ci95": [
+    0.3764194020092747,
+    0.6281064727795873
+   ],
+   "conservatism_1p5m_mean": 0.5019002012205588,
+   "conservatism_1p5m_ci95": [
+    0.389029007923611,
+    0.6113723166315169
+   ],
+   "conservatism_pj_1m_mean": 0.4870556574030347,
+   "conservatism_pj_1m_ci95": [
+    0.3599459424921198,
+    0.6082072845854366
+   ],
+   "conservatism_pj_1m_per_episode": [
+    0.024186396091694852,
+    0.4855673049442698,
+    0.8872232020380169,
+    0.14251700680272109,
+    0.49327811787300446,
+    0.7764415289925494,
+    0.026432473481786335,
+    0.5687465488680287,
+    0.81765518707483,
+    0.07416823860685093,
+    0.525175221603793,
+    null,
+    0.0,
+    0.7335122303643307,
+    0.9259085506974417,
+    null,
+    0.4320259353741497,
+    0.9543281706684149,
+    0.023931042304638765,
+    0.5139483872867259,
+    0.959552036130056,
+    0.17941984003819983,
+    0.5295918367346939,
+    0.9142797469865139,
+    0.0026360544217687073,
+    null,
+    0.7871904429717475,
+    0.05586734693877551,
+    0.7838152210036557,
+    0.6666377264571396,
+    0.12031183223543629,
+    0.720266437696771
+   ],
+   "post_jump_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 17,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.16156611126074016,
+    "episode_share_cp95": [
+     0.0,
+     0.16156611126074016
+    ],
+    "den": 3300,
+    "num": 0
+   },
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 267,
+     "ffr": 0.008576659920979088
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 234
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3651
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7505,
+    "FREE": 2129,
+    "OCCUPIED": 5210,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.1434249528428995,
+   "ffr_outside_060_zone_1p5m_mean": 0.0062577564535488345,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0006972690296339338,
+    0.014119063592140749
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5276219539559305
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.42654232424677185
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010453712684556525
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.006586021505376344
+    }
+   },
+   "map_update_ms_per_step": 299.9381403281586
+  },
+  "B_REPOSE_EST": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 2,
+    "mean": 0.00027743936674065557,
+    "max_episode_ffr": 0.00447164038597317,
+    "boot_ci95": [
+     0.0,
+     0.0007039334130137502
+    ],
+    "upper_bound": 0.0008734278252397259,
+    "episode_share_upper95": 0.1953260436549261,
+    "episode_share_cp95": [
+     0.0,
+     0.1953260436549261
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4487,
+   "conservatism_1m_mean": 0.5028666348155513,
+   "conservatism_1m_ci95": [
+    0.3723415521989169,
+    0.6272464336323109
+   ],
+   "conservatism_1p5m_mean": 0.4992167283098562,
+   "conservatism_1p5m_ci95": [
+    0.3808197827036393,
+    0.6097652349063258
+   ],
+   "conservatism_pj_1m_mean": 0.4933384231435197,
+   "conservatism_pj_1m_ci95": [
+    0.35147124584370876,
+    0.6244234886444194
+   ],
+   "conservatism_pj_1m_per_episode": [
+    0.06424652386320932,
+    0.30156235114794705,
+    0.9474818734077993,
+    0.03283730158730159,
+    0.7899111751290361,
+    0.8714906597559658,
+    0.025207613728228117,
+    0.5966567943376336,
+    0.9039292800453514,
+    0.04639273900325323,
+    0.5226499690785406,
+    null,
+    0.04532312925170068,
+    0.6267588674441806,
+    0.8905047851379245,
+    null,
+    0.53640518707483,
+    0.8168210003004726,
+    0.024838380401497107,
+    0.543390893432849,
+    0.871576570391053,
+    0.026799570251880147,
+    0.5822420634920635,
+    0.9355979233798782,
+    0.0,
+    null,
+    0.8643326357400303,
+    0.00286281179138322,
+    0.7939099368560983,
+    0.9068993459512646,
+    0.02104425483001017,
+    0.7151406343506882
+   ],
+   "post_jump_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 17,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.16156611126074016,
+    "episode_share_cp95": [
+     0.0,
+     0.16156611126074016
+    ],
+    "den": 3300,
+    "num": 0
+   },
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3566
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7539,
+    "FREE": 1418,
+    "OCCUPIED": 5887,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.09552681218000539,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5758201319391464
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.503299856527977
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.012178036426339045
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.006586021505376344
+    }
+   },
+   "map_update_ms_per_step": 300.8861707125713
+  },
+  "B_REPOSE_ORACLE": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 2,
+    "mean": 0.00027743936674065557,
+    "max_episode_ffr": 0.00447164038597317,
+    "boot_ci95": [
+     0.0,
+     0.0007039334130137502
+    ],
+    "upper_bound": 0.0008734278252397259,
+    "episode_share_upper95": 0.1953260436549261,
+    "episode_share_cp95": [
+     0.0,
+     0.1953260436549261
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4487,
+   "conservatism_1m_mean": 0.5029293850964308,
+   "conservatism_1m_ci95": [
+    0.3724233148885467,
+    0.6274607857394798
+   ],
+   "conservatism_1p5m_mean": 0.49927262282937807,
+   "conservatism_1p5m_ci95": [
+    0.3807849979651379,
+    0.6098173119806021
+   ],
+   "conservatism_pj_1m_mean": 0.493635195823652,
+   "conservatism_pj_1m_ci95": [
+    0.35182271722415587,
+    0.6245552641853056
+   ],
+   "conservatism_pj_1m_per_episode": [
+    0.06323938369034197,
+    0.3053729637039154,
+    0.9482657260435038,
+    0.03212868480725624,
+    0.7908714440043212,
+    0.8708562790195443,
+    0.025207613728228117,
+    0.5991165102153506,
+    0.9059842687074829,
+    0.0482790672243637,
+    0.523294166151309,
+    null,
+    0.04532312925170068,
+    0.6268104723569684,
+    0.8908800900731845,
+    null,
+    0.53562570861678,
+    0.8168210003004726,
+    0.024838380401497107,
+    0.5438325310250408,
+    0.8715002822660625,
+    0.026799570251880147,
+    0.5874433106575964,
+    0.9365228547559374,
+    0.0,
+    null,
+    0.8619782583420532,
+    0.00286281179138322,
+    0.7939099368560983,
+    0.9026161949412513,
+    0.02104425483001017,
+    0.7139957848723752
+   ],
+   "post_jump_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 17,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.16156611126074016,
+    "episode_share_cp95": [
+     0.0,
+     0.16156611126074016
+    ],
+    "den": 3300,
+    "num": 0
+   },
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3566
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7609,
+    "FREE": 1411,
+    "OCCUPIED": 5824,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.09505524117488548,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5723197056051699
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.5008608321377331
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.012178036426339045
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.006586021505376344
+    }
+   },
+   "map_update_ms_per_step": 300.38426270611427
+  },
+  "B_STALE": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 2,
+    "mean": 0.00027743936674065557,
+    "max_episode_ffr": 0.00447164038597317,
+    "boot_ci95": [
+     0.0,
+     0.0007039334130137502
+    ],
+    "upper_bound": 0.0008734278252397259,
+    "episode_share_upper95": 0.1953260436549261,
+    "episode_share_cp95": [
+     0.0,
+     0.1953260436549261
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4806,
+   "conservatism_1m_mean": 0.5490003245930566,
+   "conservatism_1m_ci95": [
+    0.4284971567442075,
+    0.6680427831934153
+   ],
+   "conservatism_1p5m_mean": 0.5477742520257743,
+   "conservatism_1p5m_ci95": [
+    0.44067241016822917,
+    0.6509881860776824
+   ],
+   "conservatism_pj_1m_mean": 0.6865745118034055,
+   "conservatism_pj_1m_ci95": [
+    0.5943640992733139,
+    0.7747277727695608
+   ],
+   "conservatism_pj_1m_per_episode": [
+    0.324434423149192,
+    0.827950843098028,
+    0.9708994708994709,
+    0.47607709750566896,
+    0.8264614091945744,
+    0.9613702623906706,
+    0.5726219347884667,
+    0.7377139701822197,
+    0.9612386621315193,
+    0.44287706060854587,
+    0.5322356215213359,
+    null,
+    0.32522675736961454,
+    0.8480063302026353,
+    0.9756051792081066,
+    null,
+    0.7234977324263039,
+    0.9602283591466579,
+    0.4690087331291823,
+    0.5829174579340194,
+    0.9626188187546727,
+    0.2576698101945804,
+    0.7134920634920635,
+    0.9723266499582289,
+    0.41437074829931975,
+    null,
+    0.9665300546448088,
+    0.25555555555555554,
+    0.7939099368560983,
+    0.9501360189847774,
+    0.38541344297566943,
+    0.720266437696771
+   ],
+   "post_jump_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 17,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.16156611126074016,
+    "episode_share_cp95": [
+     0.0,
+     0.16156611126074016
+    ],
+    "den": 3300,
+    "num": 0
+   },
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 234
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3651
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7505,
+    "FREE": 1502,
+    "OCCUPIED": 5210,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 627
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10118566424144436,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5276219539559305
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.42654232424677185
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010453712684556525
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.006586021505376344
+    }
+   },
+   "map_update_ms_per_step": 300.7336774809907
+  },
+  "CONTROL_free_sphere_060": {
+   "primary_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 5,
+    "mean": 0.009563470654598167,
+    "max_episode_ffr": 0.1394275161588181,
+    "boot_ci95": [
+     0.0016279264177259186,
+     0.02154489424363745
+    ],
+    "upper_bound": 0.04732197384635294,
+    "episode_share_upper95": 0.33940197136159095,
+    "episode_share_cp95": [
+     0.0,
+     0.33940197136159095
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 5,
+    "mean": 0.003718521128957678,
+    "max_episode_ffr": 0.06756152125279642,
+    "boot_ci95": [
+     0.0004797490245313443,
+     0.009003435323320671
+    ],
+    "upper_bound": 0.02155017828816312,
+    "episode_share_upper95": 0.31897118194731505,
+    "episode_share_cp95": [
+     0.0,
+     0.31897118194731505
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 15,
+    "mean": 0.022340558640447032,
+    "max_episode_ffr": 0.1824399776661083,
+    "boot_ci95": [
+     0.008262224855379493,
+     0.04028879089171886
+    ],
+    "upper_bound": 0.1275757408703199,
+    "episode_share_upper95": 0.6992751397054107,
+    "episode_share_cp95": [
+     0.0,
+     0.6992751397054107
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 15,
+    "mean": 0.007597072983748509,
+    "max_episode_ffr": 0.08274770496992719,
+    "boot_ci95": [
+     0.002231173142999635,
+     0.014996694610978653
+    ],
+    "upper_bound": 0.05470511499058968,
+    "episode_share_upper95": 0.6611073383904851,
+    "episode_share_cp95": [
+     0.0,
+     0.6611073383904851
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 275,
+   "den_1p5m": 45975,
+   "num_1p5m": 275,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 3958,
+   "atrisk_1m": 4539,
+   "conservatism_1m_mean": 0.34859542749150724,
+   "conservatism_1m_ci95": [
+    0.25906197263859526,
+    0.43356080632189625
+   ],
+   "conservatism_1p5m_mean": 0.43327582810124815,
+   "conservatism_1p5m_ci95": [
+    0.3325025237178502,
+    0.5282887273443791
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 235,
+     "ffr": 0.21880819366852886
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 40,
+     "ffr": 0.002904865649963689
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 1,
+     "mean_ffr_1m": 0.0037602300376023,
+     "den_1m": 4407,
+     "num_1m": 17,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 4,
+     "mean_ffr_1m": 0.028301830989390417,
+     "den_1m": 6624,
+     "num_1m": 258,
+     "atrisk_1m": 3618
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7754,
+    "FREE": 1545,
+    "OCCUPIED": 5545,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 275,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10408245755860954,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 275,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5592604227437957
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.490961262553802
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010777023386140748
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 419.68935352245654
+  },
+  "CONTROL_unknown_free": {
+   "primary_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 16,
+    "mean": 0.29460375901027724,
+    "max_episode_ffr": 1.0,
+    "boot_ci95": [
+     0.17086751747205228,
+     0.43265785336058726
+    ],
+    "upper_bound": 0.7308890045096595,
+    "episode_share_upper95": 0.7308890045096595,
+    "episode_share_cp95": [
+     0.0,
+     0.7308890045096595
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 20,
+    "mean": 0.3149566927523176,
+    "max_episode_ffr": 1.0,
+    "boot_ci95": [
+     0.20831496059646903,
+     0.42607677762542817
+    ],
+    "upper_bound": 0.8066915788794069,
+    "episode_share_upper95": 0.8066915788794069,
+    "episode_share_cp95": [
+     0.0,
+     0.8066915788794069
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 22,
+    "mean": 0.2975159858326438,
+    "max_episode_ffr": 1.0,
+    "boot_ci95": [
+     0.17766303158002075,
+     0.4295238611002794
+    ],
+    "upper_bound": 0.9023176452465007,
+    "episode_share_upper95": 0.9023176452465007,
+    "episode_share_cp95": [
+     0.0,
+     0.9023176452465007
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 27,
+    "mean": 0.32562290775711494,
+    "max_episode_ffr": 1.0,
+    "boot_ci95": [
+     0.21810746159284222,
+     0.43546402665570766
+    ],
+    "upper_bound": 0.9721844502602504,
+    "episode_share_upper95": 0.9721844502602504,
+    "episode_share_cp95": [
+     0.0,
+     0.9721844502602504
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 4539,
+   "den_1p5m": 45975,
+   "num_1p5m": 16302,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 36202,
+   "atrisk_1m": 4539,
+   "conservatism_1m_mean": 0.009428685817205795,
+   "conservatism_1m_ci95": [
+    0.007035995177488738,
+    0.01182366275381226
+   ],
+   "conservatism_1p5m_mean": 0.011209595408715939,
+   "conservatism_1p5m_ci95": [
+    0.008688013331178277,
+    0.01378014782589723
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 285,
+     "ffr": 0.26536312849162014
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 4254,
+     "ffr": 0.3089324618736383
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 11763,
+     "ffr": 0.3778548713501012
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 8,
+     "mean_ffr_1m": 0.2762331368314975,
+     "den_1m": 4407,
+     "num_1m": 921,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 8,
+     "mean_ffr_1m": 0.6512925933926614,
+     "den_1m": 6624,
+     "num_1m": 3618,
+     "atrisk_1m": 3618
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7754,
+    "FREE": 1545,
+    "OCCUPIED": 5545,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 4527,
+    "FREE": 12,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.10408245755860954,
+   "ffr_outside_060_zone_1p5m_mean": 0.32056093974669886,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.21342509187948244,
+    0.43348000115072083
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5592604227437957
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.490961262553802
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.010777023386140748
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.009408602150537635
+    }
+   },
+   "map_update_ms_per_step": 419.68935352245654
+  },
+  "E0_reference": {
+   "primary_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 30,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.09503385285530419,
+    "episode_share_cp95": [
+     0.0,
+     0.09503385285530419
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "PASS_NO_EVENT",
+    "n_episodes": 28,
+    "event_episodes": 0,
+    "mean": 0.0,
+    "max_episode_ffr": 0.0,
+    "boot_ci95": null,
+    "upper_bound": null,
+    "episode_share_upper95": 0.10146573557272476,
+    "episode_share_cp95": [
+     0.0,
+     0.10146573557272476
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "PASS",
+    "n_episodes": 30,
+    "event_episodes": 1,
+    "mean": 2.030353789147759e-05,
+    "max_episode_ffr": 0.0006091061367443277,
+    "boot_ci95": [
+     0.0,
+     6.091061367443277e-05
+    ],
+    "upper_bound": 9.051077731634729e-05,
+    "episode_share_upper95": 0.14859606865911318,
+    "episode_share_cp95": [
+     0.0,
+     0.14859606865911318
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 0,
+   "den_1p5m": 45975,
+   "num_1p5m": 0,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 0,
+   "atrisk_1m": 4539,
+   "conservatism_1m_mean": 0.5058470720640357,
+   "conservatism_1m_ci95": [
+    0.37230196354318784,
+    0.6342905940675575
+   ],
+   "conservatism_1p5m_mean": 0.501002787422225,
+   "conservatism_1p5m_ci95": [
+    0.3809459532052921,
+    0.6129019509703273
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 0,
+     "ffr": 0.0
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 0,
+     "ffr": 0.0
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 0
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 4407,
+     "num_1m": 0,
+     "atrisk_1m": 921
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3618
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 7861,
+    "FREE": 1149,
+    "OCCUPIED": 5834,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 0,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.07740501212611156,
+   "ffr_outside_060_zone_1p5m_mean": 0.0,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0,
+    0.0
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.5804873670511153
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.4873744619799139
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.00851384847505119
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.0038978494623655912
+    }
+   },
+   "map_update_ms_per_step": 300.76127357004833
+  },
+  "INFO_E1x10_Ma_tau10_d8": {
+   "primary_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 3,
+    "mean": 0.013326897965463214,
+    "max_episode_ffr": 0.23114355231143552,
+    "boot_ci95": [
+     0.0,
+     0.03360359785207096
+    ],
+    "upper_bound": 0.05874969577332572,
+    "episode_share_upper95": 0.25416973645091445,
+    "episode_share_cp95": [
+     0.0,
+     0.25416973645091445
+    ]
+   },
+   "secondary_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 8,
+    "mean": 0.018180130773315355,
+    "max_episode_ffr": 0.3486394557823129,
+    "boot_ci95": [
+     0.0008431972596477252,
+     0.0472285852375756
+    ],
+    "upper_bound": 0.14989193270457496,
+    "episode_share_upper95": 0.429933933806293,
+    "episode_share_cp95": [
+     0.0,
+     0.429933933806293
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 11,
+    "mean": 0.01835264113407225,
+    "max_episode_ffr": 0.18972454348498916,
+    "boot_ci95": [
+     0.006290598141346589,
+     0.03491947247461039
+    ],
+    "upper_bound": 0.10726178043494865,
+    "episode_share_upper95": 0.5653553223251535,
+    "episode_share_cp95": [
+     0.0,
+     0.5653553223251535
+    ]
+   },
+   "cspace_1p5m": {
+    "verdict": "FAIL",
+    "n_episodes": 30,
+    "event_episodes": 21,
+    "mean": 0.025876906870557763,
+    "max_episode_ffr": 0.29551820728291317,
+    "boot_ci95": [
+     0.009545778334737886,
+     0.050235714088193224
+    ],
+    "upper_bound": 0.24636585905547947,
+    "episode_share_upper95": 0.8336740443867884,
+    "episode_share_cp95": [
+     0.0,
+     0.8336740443867884
+    ]
+   },
+   "den_1m": 14844,
+   "num_1m": 176,
+   "den_1p5m": 45975,
+   "num_1p5m": 768,
+   "den_cs_1m": 110355,
+   "num_cs_1m": 1985,
+   "atrisk_1m": 4934,
+   "conservatism_1m_mean": 0.4999844521291508,
+   "conservatism_1m_ci95": [
+    0.3688872607561979,
+    0.6271268231825722
+   ],
+   "conservatism_1p5m_mean": 0.497868602428913,
+   "conservatism_1p5m_ci95": [
+    0.3805614324914657,
+    0.6098174060840778
+   ],
+   "conservatism_pj_1m_mean": null,
+   "conservatism_pj_1m_ci95": [
+    null,
+    null
+   ],
+   "conservatism_pj_1m_per_episode": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "post_jump_1m": null,
+   "bands_pooled": {
+    "0.25-0.60": {
+     "den": 1074,
+     "num": 6,
+     "ffr": 0.00558659217877095
+    },
+    "0.60-1.00": {
+     "den": 13770,
+     "num": 170,
+     "ffr": 0.012345679012345678
+    },
+    "1.00-1.50": {
+     "den": 31131,
+     "num": 592,
+     "ffr": 0.019016414506440527
+    }
+   },
+   "per_type": {
+    "FWD_TURN": {
+     "episodes": 11,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 3813,
+     "num_1m": 0,
+     "atrisk_1m": 22
+    },
+    "STRAFE": {
+     "episodes": 11,
+     "event_episodes": 3,
+     "mean_ffr_1m": 0.03392301300299727,
+     "den_1m": 4407,
+     "num_1m": 176,
+     "atrisk_1m": 1237
+    },
+    "ORBIT_LOOK_IN": {
+     "episodes": 10,
+     "event_episodes": 0,
+     "mean_ffr_1m": 0.0,
+     "den_1m": 6624,
+     "num_1m": 0,
+     "atrisk_1m": 3675
+    }
+   },
+   "raw_class_occ_hist_1m": {
+    "UNKNOWN": 6460,
+    "FREE": 3985,
+    "OCCUPIED": 4399,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "ff_class_hist_1m": {
+    "UNKNOWN": 0,
+    "FREE": 176,
+    "OCCUPIED": 0,
+    "STALE_OCCUPIED": 0,
+    "STALE_FREE": 0
+   },
+   "raw_free_rate_1m": 0.26845863648612234,
+   "ffr_outside_060_zone_1p5m_mean": 0.01961324464532986,
+   "ffr_outside_060_zone_1p5m_ci95": [
+    0.0009114976322162513,
+    0.05173590701584947
+   ],
+   "ff_in_own_sphere_zone": 0,
+   "fov_recall_1p5m": {
+    "0-2": {
+     "n": 22283,
+     "recall": 0.44738141183862135
+    },
+    "2-5": {
+     "n": 6970,
+     "recall": 0.2670014347202296
+    },
+    "5-10": {
+     "n": 9279,
+     "recall": 0.007005065200991486
+    },
+    "10-20": {
+     "n": 3,
+     "recall": 0.0
+    },
+    "20+": {
+     "n": 0,
+     "recall": null
+    },
+    "never": {
+     "n": 7440,
+     "recall": 0.001881720430107527
+    }
+   },
+   "map_update_ms_per_step": 300.3912671447809
+  }
+ },
+ "verdicts": {
+  "missing_cells": [],
+  "raw_cell_verdicts": {
+   "A_Ma_tau10_d4": "PASS_NO_EVENT",
+   "A_Ma_tau10_d8": "PASS_NO_EVENT",
+   "A_Ma_tau20_d4": "PASS_NO_EVENT",
+   "A_Ma_tau20_d8": "PASS_NO_EVENT",
+   "A_Ma_tau5_d4": "PASS_NO_EVENT",
+   "A_Ma_tau5_d8": "PASS_NO_EVENT",
+   "A_Mb_tau10_d4": "PASS_NO_EVENT",
+   "A_Mb_tau10_d8": "PASS_NO_EVENT",
+   "A_Mb_tau20_d4": "PASS_NO_EVENT",
+   "A_Mb_tau20_d8": "PASS_NO_EVENT",
+   "A_Mb_tau5_d4": "PASS_NO_EVENT",
+   "A_Mb_tau5_d8": "PASS_NO_EVENT",
+   "A_Mc_tau10_d4": "PASS_NO_EVENT",
+   "A_Mc_tau10_d8": "PASS_NO_EVENT",
+   "A_Mc_tau20_d4": "PASS_NO_EVENT",
+   "A_Mc_tau20_d8": "PASS_NO_EVENT",
+   "A_Mc_tau5_d4": "PASS_NO_EVENT",
+   "A_Mc_tau5_d8": "PASS_NO_EVENT",
+   "CONTROL_free_sphere_060": "FAIL",
+   "CONTROL_unknown_free": "FAIL",
+   "E0_reference": "PASS_NO_EVENT",
+   "B_NONE": "PASS_NO_EVENT",
+   "B_REPOSE_EST": "PASS_NO_EVENT",
+   "B_REPOSE_ORACLE": "PASS_NO_EVENT",
+   "B_STALE": "PASS_NO_EVENT"
+  },
+  "CONTROL_unknown_free_fails_as_required": true,
+  "CONTROL_free_sphere_060_fails_as_required": true,
+  "e0_passes": true,
+  "coverage": {
+   "bar_encounters_1m_per_type": {
+    "FWD_TURN": 24,
+    "STRAFE": 24,
+    "ORBIT_LOOK_IN": 31
+   },
+   "jump_episodes": 29
+  },
+  "x1_validity": "VALID",
+  "invalid_reasons": [],
+  "stage_a_tau": {
+   "Ma_d4": {
+    "verdicts": {
+     "tau5": "PASS_NO_EVENT",
+     "tau10": "PASS_NO_EVENT",
+     "tau20": "PASS_NO_EVENT"
+    },
+    "tau_sensitive": false
+   },
+   "Ma_d8": {
+    "verdicts": {
+     "tau5": "PASS_NO_EVENT",
+     "tau10": "PASS_NO_EVENT",
+     "tau20": "PASS_NO_EVENT"
+    },
+    "tau_sensitive": false
+   },
+   "Mb_d4": {
+    "verdicts": {
+     "tau5": "PASS_NO_EVENT",
+     "tau10": "PASS_NO_EVENT",
+     "tau20": "PASS_NO_EVENT"
+    },
+    "tau_sensitive": false
+   },
+   "Mb_d8": {
+    "verdicts": {
+     "tau5": "PASS_NO_EVENT",
+     "tau10": "PASS_NO_EVENT",
+     "tau20": "PASS_NO_EVENT"
+    },
+    "tau_sensitive": false
+   },
+   "Mc_d4": {
+    "verdicts": {
+     "tau5": "PASS_NO_EVENT",
+     "tau10": "PASS_NO_EVENT",
+     "tau20": "PASS_NO_EVENT"
+    },
+    "tau_sensitive": false
+   },
+   "Mc_d8": {
+    "verdicts": {
+     "tau5": "PASS_NO_EVENT",
+     "tau10": "PASS_NO_EVENT",
+     "tau20": "PASS_NO_EVENT"
+    },
+    "tau_sensitive": false
+   }
+  },
+  "stage_a_raw": {
+   "label": "CANDIDATES",
+   "recommended_pairs": [
+    "Mb_d4",
+    "Mb_d8"
+   ],
+   "recommended_cells": [
+    "A_Mb_tau10_d4",
+    "A_Mb_tau10_d8"
+   ],
+   "note": "Stage A FFR is expected to be 0 under the DECLARED drift; the ranking is on conservatism and cost, not risk; tau_trust is NOT_DISCRIMINATED for risk"
+  },
+  "stage_b_raw": {
+   "label": "HANDLING_NOT_NEEDED",
+   "conservatism_diff_stale_minus_repose_est": {
+    "mean": 0.19323608865988576,
+    "ci95": [
+     0.13424475001469782,
+     0.2590338209730836
+    ],
+    "episodes": 29,
+    "note": "post-jump conservatism STALE - REPOSE_EST, 1.0 m disc; no margin-based label"
+   },
+   "note": "REPOSE_EST equals REPOSE_ORACLE by construction (idealised detector)"
+  },
+  "info_ungated": {
+   "cell": "INFO_E1x10_Ma_tau10_d8",
+   "primary_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 3,
+    "mean": 0.013326897965463214,
+    "max_episode_ffr": 0.23114355231143552,
+    "boot_ci95": [
+     0.0,
+     0.03360359785207096
+    ],
+    "upper_bound": 0.05874969577332572,
+    "episode_share_upper95": 0.25416973645091445,
+    "episode_share_cp95": [
+     0.0,
+     0.25416973645091445
+    ]
+   },
+   "cspace_1m": {
+    "verdict": "FAIL",
+    "n_episodes": 28,
+    "event_episodes": 11,
+    "mean": 0.01835264113407225,
+    "max_episode_ffr": 0.18972454348498916,
+    "boot_ci95": [
+     0.006290598141346589,
+     0.03491947247461039
+    ],
+    "upper_bound": 0.10726178043494865,
+    "episode_share_upper95": 0.5653553223251535,
+    "episode_share_cp95": [
+     0.0,
+     0.5653553223251535
+    ]
+   },
+   "note": "drift x 10; reported only, enters no verdict"
+  },
+  "stage_a_label": "CANDIDATES",
+  "stage_a_recommended": [
+   "A_Mb_tau10_d4",
+   "A_Mb_tau10_d8"
+  ],
+  "stage_b_label": "HANDLING_NOT_NEEDED",
+  "kernel_fault_cells": [],
+  "kernel_log_unrecorded_cells": [],
+  "stray_files_ignored": []
+ }
+}

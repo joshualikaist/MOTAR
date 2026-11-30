@@ -28494,3 +28494,27 @@ the authorized remote push.
   x 32 envs; compute ~6-8 h on three 4-core sets.
 - **Next:** X2-F prerequisites, then commit the preregistration and review it.
 
+## 2026-11-30 — X1 sealed run (61001-61032): VALID; Stage A no event in any map; 0.60 m free sphere fails; Stage B not informative (CONDITIONAL)
+
+- **Launch attempt 2** (`~/motar_tmp/vnext_20261130/x1/sealed_run/run_sealed.sh`, clean clone of cdf970f): suite 36
+  failures, all also on ab79944 -> opened 20:18, finished 21:03, rc 0, host faults 0 -> 0. Marker and records:
+  `docs/evidence/vnext_2026-11-30/x1_sealed_61001/` (summary.json sha256 `bcfb6b933cc6…`, cell files bound by
+  `out_61001_run1_SHA256SUMS.txt`); report `docs/evidence/vnext_2026-11-30/08_x1_sealed_result.md`.
+- **Result (primary: FFR inside the 1.0 m envelope, 28 episodes with points):**
+
+  | Cell | Verdict | Mean FFR | Event episodes |
+  |---|---|---|---|
+  | Stage A (18 cells), E0 | PASS_NO_EVENT (bound 10.1 %) | 0 | 0/28 |
+  | CONTROL unknown = free | FAIL (required) | 29.5 % | 16/28 |
+  | CONTROL free sphere 0.60 m | FAIL (required) | 0.96 % | 5/28 |
+  | INFO drift x10 | FAIL (information) | 1.33 % | 3/28 |
+  | Stage B, post-jump, n_B = 17 | all four arms 0 events | 0 | 0/17 |
+
+  Validity VALID (coverage 24/24/31 bars per type, 29 jump episodes). Amendment 2 reading: Stage A recommends M-b then
+  M-c at 78×58 (ties < 1 pp within a map, cheaper first); Stage B NOT_INFORMATIVE + LOW_POWER (B_NONE did not fail;
+  raw runner label HANDLING_NOT_NEEDED superseded); STALE - REPOSE_EST post-jump conservatism +19.3 pp (13.4-25.9).
+- **Decision input:** the 0.60 m own-sphere used by planner A and R4/R5 is unsafe (false-free in 5 of 28 episodes);
+  0.20 m is the setting to carry forward (filter v2 `free_sphere_r_m`). Map choice for Isaac: M-b (0.15 m, +-4.8 m) at
+  78×58 unless the results review objects.
+- **Next:** independent results review (Opus); then the X1 verdict moves from CONDITIONAL.
+

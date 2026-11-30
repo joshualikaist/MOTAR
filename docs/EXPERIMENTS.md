@@ -1141,7 +1141,7 @@ family that is in the test's scope.
   standoff without contact, and finally approached to a stop within 0.70 m centre distance without coming closer than 0.40 m (D-2026-11-30-2..4; obstacles always avoided)? Does an interpretable local 3D memory with a
   predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
 - **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
-- **Status:** spec v3 + §21 detailed design (outcome, perception, control, reward) + §22 vehicle reply 1; review r2 ACCEPT_WITH_FIXES (FINAL_APPROACH answered by D-2026-11-30-2..4, not yet re-reviewed). Modules v0 and `outcome_reward.py` (CPU tests). SITL runs on PX4 v1.17.0, the vehicle's firmware (converted 2026-11-30, smoke 5 COMPLETED). Bench reward ordering holds (development). No GPU run yet.
+- **Status:** X1 sealed run 2026-11-30: VALID; Stage A all PASS_NO_EVENT (recommend M-b, then M-c, at 78×58; conservatism and cost only), Stage B NOT_INFORMATIVE (LOW_POWER), the 0.60 m free sphere FAILs as a known-bad control -> 0.20 m; CONDITIONAL until the results review. Filter v2 (R6) ends the bench deadlock (development). Site page published (ab79944). No GPU run yet.
 - **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
 - **Lineage:**
   - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,

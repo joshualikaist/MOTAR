@@ -1,0 +1,5 @@
+start commit=cdf970f faults=0 2026-11-30T19:59:00+09:00 free=4.4G
+clone at cdf970fbab75c211e3b4d415b69722779c7d390f status_lines=0 2026-11-30T19:59:02+09:00 free=3.8G
+suite ok: 36 failures, all also on ab79944 2026-11-30T20:18:22+09:00 free=3.8G
+sealed launch faults_before=0 2026-11-30T20:18:22+09:00 free=3.8G
+sealed end rc=0 faults_after=0 2026-11-30T21:03:02+09:00 free=3.6G
