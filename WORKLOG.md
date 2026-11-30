@@ -28418,3 +28418,17 @@ the authorized remote push.
   only through the 32-episode coverage floors (expected at n = 12). Projected sealed run ~42 min.
 - **Next:** independent re-review of the amendment and diff; then the sealed run (61001-61032).
 
+## 2026-11-30 — X1 pre-run review r2 GO_WITH_FIXES (no P1); amendment 2 (text only); launch plan
+
+- **Review r2** (Claude Opus 5.5, read-only, `~/motar_tmp/vnext_20261130/x1/review_prerun_r2/REVIEW.md`): every r1
+  finding fixed in code; pins in amendment 1 §12 match the committed bytes. Full dev run on the pinned bytes (seeds
+  69401-69432, 32 episodes, 26 cells, ~51 min): VALID; Stage A and E0 0/30 event episodes; unknown = free FAIL 19/30
+  (mean 43.4 %); 0.60 m sphere FAIL 12/30; Stage B (n = 20 with post-jump data) NONE FAIL 8/20 (27.1 %), STALE and REPOSE
+  0/20; coverage 33/32/25 bars per type, 26 jump episodes; detector 65/65 jumps. Chance of an INVALID sealed run about
+  0.1-2.5 %. Six P2 items to fix or accept in writing.
+- **Amendment 2** `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md` (text only, pins unchanged): Stage B n_B and
+  LOW_POWER below 20; NOT_INFORMATIVE if NONE does not fail; NO_DATA; Stage A ties below 1.0 pp, cheaper first,
+  recommendations from different maps; VOID -> one rerun on 62001-62032; INVALID -> no rerun; full PUBLIC_CPU in a clean
+  clone before opening, no failure beyond ab79944's list; launch from a clean clone into a new empty folder with caps.
+- **Next:** clean clone -> suite comparison -> sealed run (61001-61032) if the suite condition holds.
+
