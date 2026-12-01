@@ -415,7 +415,8 @@ class VNextPipeline:
     def motion_a(self, out: PipelineStep, search_yaw_hold: bool = False):
         """E_A (scripted local motion) for this step: O-frame velocity request [N, 3] and yaw rate [N]."""
         return self.motion.act(self.modes.mode, out.p_est, out.yaw, self.track.x[:, :3], self.track.x[:, 3:],
-                               out.subgoal, search_yaw_hold=search_yaw_hold, clearance=out.extras.get("clear_occ_m"))
+                               out.subgoal, search_yaw_hold=search_yaw_hold, clearance=out.extras.get("clear_occ_m"),
+                               v=out.v_est)
 
     def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool = True,
                 filter_level: str | None = None, oracle: dict | None = None):

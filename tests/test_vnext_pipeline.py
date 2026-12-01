@@ -1085,5 +1085,104 @@ class BenchSmokeTest(unittest.TestCase):
         self.assertTrue(torch.equal(res["return"], res2["return"]))          # reproducible
 
 
+class PlannerFinalStopV4Test(unittest.TestCase):
+    """v4 FINAL stop law and STOP-HOLD trigger (user-approved runtime correction, 2026-12-01). Positive and negative
+    controls: unit shape, the user's rule (detection this frame, box not clipped, predicted stop within d*), and the
+    closing distance on the speed-response model fitted from the Isaac ordering run2 logs (dead time delay+1 steps,
+    two lags alpha 0.35 / 0.5 per 0.1 s), where the legacy law and trigger reach contact and the v4 ones do not."""
+
+    def test_law_and_trigger_shape(self):
+        cfg = PA.PlannerConfig()
+        self.assertEqual((cfg.final_law, cfg.stop_hold_rule), ("hold", "response"))
+        self.assertEqual(cfg.latency_s, 0.2)                        # the actor-observation t_lat is unchanged
+        d = torch.tensor([3.0, 1.0, 0.62, 0.55])
+        vc = torch.tensor([0.5, 0.4, 0.0, 0.0])
+        c = PA.final_hold_speed(d, vc, cfg)
+        self.assertAlmostEqual(float(c[0]), cfg.final_vmax)
+        e1 = 1.0 - 0.60 - 0.4 * cfg.final_look_ahead_s
+        self.assertAlmostEqual(float(c[1]), min(cfg.final_vmax, cfg.final_kp * e1, math.sqrt(2 * cfg.final_a_brake * e1)),
+                               places=6)
+        self.assertAlmostEqual(float(c[2]), cfg.final_kp * 0.02, places=6)
+        self.assertAlmostEqual(float(c[3]), -cfg.final_kp * 0.05, places=6)      # inside d*: back away
+        v = torch.tensor([0.5])
+        self.assertAlmostEqual(float(PA.stop_travel(v, cfg)), 0.5 * (0.4 + 0.5 / 3.0), places=6)
+        self.assertAlmostEqual(float(PA.stop_travel(v, replace(cfg, stop_hold_rule="legacy"))), 0.1, places=6)
+        with self.assertRaises(ValueError):
+            PA.stop_travel(v, replace(cfg, stop_hold_rule="nope"))
+
+    def _latch(self, cfg, r, v, det=True, clipped=False):
+        m = PA.ModeMachine(1, cfg)
+        m.mode[:] = PA.FINAL
+        p = torch.zeros(1, 3)
+        track = torch.tensor([[r, 0.0, 0.0]])
+        v_out, _ = m.stop_hold(torch.tensor([[v, 0.0, 0.0]]), torch.zeros(1), p_est=p, v_est=torch.tensor([[v, 0.0, 0.0]]),
+                               yaw=torch.zeros(1), track_p=track, det_now=torch.tensor([det]),
+                               clipped=torch.tensor([clipped]), r_now=torch.tensor([r]))
+        return bool(m.latched[0]), float(v_out[0, 0])
+
+    def test_trigger_keeps_the_users_rule(self):
+        cfg = PA.PlannerConfig()
+        self.assertEqual(self._latch(cfg, 0.85, 0.5), (True, 0.0))      # predicted stop 0.567 <= 0.60: hold (positive)
+        self.assertFalse(self._latch(cfg, 0.95, 0.5)[0])                # predicted stop 0.667 > 0.60: no hold
+        self.assertFalse(self._latch(replace(cfg, stop_hold_rule="legacy"), 0.85, 0.5)[0])   # legacy: 0.75 > d*
+        self.assertFalse(self._latch(cfg, 0.85, 0.5, det=False)[0])     # no detection this frame: never
+        self.assertFalse(self._latch(cfg, 0.85, 0.5, clipped=True)[0])  # clipped box: never
+        self.assertFalse(self._latch(replace(cfg, stop_hold_latch=False), 0.5, 0.0)[0])
+
+    @staticmethod
+    def _model(cfg, n=200, seed=3):
+        """1D FINAL closing on the fitted Isaac response (perfect estimates), planner law + trigger. Returns min d."""
+        g = torch.Generator().manual_seed(seed)
+        d = 1.5 + torch.rand(n, generator=g) * 1.1
+        dead = torch.randint(1, 3, (n,), generator=g) + 1
+        a1 = 0.35 * (0.7 + 0.6 * torch.rand(n, generator=g))
+        a2 = 0.5 * (0.7 + 0.6 * torch.rand(n, generator=g))
+        hist = torch.zeros(n, 6)
+        x = torch.zeros(n)
+        v = torch.zeros(n)
+        vprev = torch.zeros(n)
+        latched = torch.zeros(n, dtype=torch.bool)
+        dmin = d.clone()
+        for _ in range(250):
+            if cfg.final_law == "hold":
+                c = PA.final_hold_speed(d, v, cfg)
+            else:
+                de = d - vprev * cfg.latency_s
+                c = torch.sqrt((cfg.final_v_term ** 2 + 2 * cfg.final_a_f * (de - 0.60)).clamp(min=0.0)).clamp(
+                    max=cfg.final_vmax)
+                c = torch.where(de <= 0.60, torch.zeros_like(c), c)
+                vprev = c
+            latched = latched | (d - PA.stop_travel(v.clamp(min=0.0), cfg) <= cfg.final_r_end_m)
+            c = torch.where(latched, torch.zeros_like(c), c)
+            hist = torch.roll(hist, 1, 1)
+            hist[:, 0] = c
+            x = x + a1 * (hist[torch.arange(n), dead] - x)
+            v = v + a2 * (x - v)
+            d = d - v * 0.1
+            dmin = torch.minimum(dmin, d)
+        return dmin
+
+    def test_closing_distance_on_the_fitted_response(self):
+        new = self._model(PA.PlannerConfig())
+        old = self._model(replace(PA.PlannerConfig(), final_law="legacy", stop_hold_rule="legacy"))
+        self.assertGreater(float(new.min()), 0.55)                   # v4: rests near d*, far from 0.40 m
+        self.assertLess(float((new - 0.60).abs().median()), 0.05)
+        self.assertGreater(int((old <= 0.40).sum()), 0)               # negative control: legacy reaches contact
+        self.assertLess(float(old.median()), 0.50)
+
+    def test_act_needs_velocity_in_final(self):
+        cfg = PA.PlannerConfig()
+        lm = PA.LocalMotionA(1, cfg)
+        sg = PA.SubGoal(xy=torch.zeros(1, 2), heading=torch.zeros(1), v_search=torch.zeros(1, 3))
+        args = (torch.tensor([PA.FINAL]), torch.zeros(1, 3), torch.zeros(1), torch.tensor([[1.0, 0.0, 0.0]]),
+                torch.zeros(1, 3), sg)
+        with self.assertRaises(ValueError):
+            lm.act(*args)
+        v_des, _ = lm.act(*args, v=torch.zeros(1, 3))
+        self.assertGreater(float(v_des[0, 0]), 0.0)                 # closes toward the target from 1 m
+        v_des, _ = lm.act(*args, v=torch.tensor([[1.0, 0.0, 0.0]]))  # fast closing: brake / back off
+        self.assertLess(float(v_des[0, 0]), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

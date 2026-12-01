@@ -37,7 +37,10 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   expected revealed belief mass per unit time on a 1 m pooled belief, recomputed every `search_every_steps` steps (the
   choice is held in between, with a per-step reachability check of the held move); motion is only along the camera
   heading. OBSERVE keeps the standoff d_obs; FINAL closes with the latency-compensated law of spec H8 on the nominal range
-  estimate.
+  estimate; since v4 (2026-12-01) by default as a closed-loop hold on the measured closing speed (final_law 'hold').
+  The STOP-HOLD trigger predicts the stop point from the measured closing speed with the vehicle response and braking
+  distance (stop_hold_rule 'response'); the user's rule (D-2026-11-30-7: stop when the predicted stop point is within
+  d* = 0.60 m, target detected this frame, box not clipped) is otherwise unchanged.
 - `PlannerA`: thin wrapper (D then E_A then the latch) with the previous call signature.
 Inputs are deployable estimates only (estimated pose, track, belief, map).
 """
@@ -70,6 +73,24 @@ def _wrap(a):
     return torch.atan2(torch.sin(a), torch.cos(a))
 
 
+def final_hold_speed(d, v_close, cfg):
+    """FINAL hold law 'hold' (PlannerConfig comment): signed closing-speed command toward the target."""
+    e = d - cfg.final_r_end_m - v_close * cfg.final_look_ahead_s
+    fwd = torch.minimum(torch.minimum(torch.full_like(e, cfg.final_vmax), cfg.final_kp * e),
+                        torch.sqrt(2 * cfg.final_a_brake * e.clamp(min=0.0)))
+    back = torch.clamp(cfg.final_kp * e, min=-cfg.final_v_back)
+    return torch.where(e > 0, fwd, back)
+
+
+def stop_travel(v_close, cfg):
+    """Predicted travel after a zero command at closing speed v_close >= 0 (STOP-HOLD trigger)."""
+    if cfg.stop_hold_rule == "legacy":
+        return v_close * cfg.latency_s
+    if cfg.stop_hold_rule == "response":
+        return v_close * (cfg.latch_t_resp_s + v_close / (2.0 * cfg.latch_a_stop))
+    raise ValueError("unknown stop_hold_rule %r" % cfg.stop_hold_rule)
+
+
 def scan_rate(cfg) -> float:
     """SCAN yaw rate (rad/s): scan_yaw_rate within the yaw-rate cap."""
     return float(min(abs(cfg.scan_yaw_rate), cfg.yaw_rate_max))
@@ -98,7 +119,23 @@ class PlannerConfig:
     final_v_term: float = 0.10
     final_a_f: float = 0.5
     final_vmax: float = 0.5
-    latency_s: float = 0.2
+    latency_s: float = 0.2               # latency budget (actor observation t_lat, filter); NOT the FINAL stop look-ahead
+    # FINAL stop law v4 (2026-12-01, user-approved correction before C1; Isaac ordering run2/run3 evidence): the legacy
+    # law used the previous COMMANDED closing speed x 0.2 s and a latched zero, which overshot d* by ~0.1-0.2 m under the
+    # Isaac response (dead time delay+1 steps, two lags ~0.23 s / 0.14 s; fitted on run2 logs). 'hold': closed-loop hold
+    # on the MEASURED (estimated) closing speed: e = d - d* - v_c * final_look_ahead_s, command
+    # min(final_vmax, final_kp e, sqrt(2 final_a_brake e)) for e > 0 and max(-final_v_back, final_kp e) otherwise.
+    # 'legacy' reproduces the pre-v4 law (historical replays only).
+    final_law: str = "hold"
+    final_look_ahead_s: float = 0.5
+    final_kp: float = 1.2
+    final_a_brake: float = 0.4
+    final_v_back: float = 0.3
+    # STOP-HOLD trigger v4: r_now - v_c * (latch_t_resp_s + v_c / (2 latch_a_stop)) <= d* (the predicted stop point of a
+    # zero command: response travel + braking distance); 'legacy': r_now - v_c * latency_s <= d* (pre-v4).
+    stop_hold_rule: str = "response"
+    latch_t_resp_s: float = 0.4
+    latch_a_stop: float = 1.5
     lost_observe_s: float = 1.0
     lost_final_s: float = 0.3
     final_target_vmax: float = 0.2      # static-target rule: no FINAL if the track moves faster (spec 20.1)
@@ -403,7 +440,7 @@ class ModeMachine:
         d = rel.norm(dim=-1)
         u = rel / d.clamp(min=1e-6)[:, None]
         v_close = (v_est[:, :2] * u).sum(-1).clamp(min=0.0)
-        trigger = fin & det_now & ~clipped & (r_now - v_close * cfg.latency_s <= cfg.final_r_end_m)
+        trigger = fin & det_now & ~clipped & (r_now - stop_travel(v_close, cfg) <= cfg.final_r_end_m)
         self.latched = (self.latched | trigger) & fin
         v_out = v_des.clone()
         v_out[:, :2] = torch.where(self.latched[:, None], torch.zeros_like(v_des[:, :2]), v_des[:, :2])
@@ -639,9 +676,10 @@ class LocalMotionA:
         return SubGoal(xy=xy, heading=head, v_search=v_s)
 
     # ---- command ---------------------------------------------------------------------------------------------------
-    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False, clearance=None):
+    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False, clearance=None, v=None):
         """E_A command (O-frame velocity [N, 3], yaw rate [N]) from the mode, the track and the sub-goal. clearance [N]:
-        map distance to the nearest occupied voxel (OBSERVE speed limit, when observe_clear_limit)."""
+        map distance to the nearest occupied voxel (OBSERVE speed limit, when observe_clear_limit). v [N, 3]: the
+        estimated vehicle velocity (required in FINAL by final_law 'hold': measured closing speed)."""
         cfg = self.cfg
         N, dev = self.N, p.device
         v_des = torch.zeros(N, 3, device=dev)
@@ -663,10 +701,21 @@ class LocalMotionA:
             vo = torch.maximum(torch.minimum(vo, cap), -cap)
         v_des[:, :2] = torch.where(obs[:, None], u * vo[:, None], v_des[:, :2])
         fin = mode == FINAL
-        d_eff = d - self.v_close_prev * cfg.latency_s
-        vc = torch.sqrt((cfg.final_v_term ** 2 + 2 * cfg.final_a_f * (d_eff - cfg.final_r_end_m)).clamp(min=0.0))
-        vc = torch.minimum(vc, torch.full_like(vc, cfg.final_vmax))
-        vc = torch.where(d_eff <= cfg.final_r_end_m, torch.zeros_like(vc), vc)
+        if cfg.final_law == "legacy":
+            d_eff = d - self.v_close_prev * cfg.latency_s
+            vc = torch.sqrt((cfg.final_v_term ** 2 + 2 * cfg.final_a_f * (d_eff - cfg.final_r_end_m)).clamp(min=0.0))
+            vc = torch.minimum(vc, torch.full_like(vc, cfg.final_vmax))
+            vc = torch.where(d_eff <= cfg.final_r_end_m, torch.zeros_like(vc), vc)
+        elif cfg.final_law == "hold":
+            if v is None:
+                if bool(fin.any()):
+                    raise ValueError("final_law 'hold' needs the estimated velocity v in FINAL")
+                v_c = torch.zeros_like(d)
+            else:
+                v_c = ((v[:, :2] - track_v[:, :2]) * u).sum(-1)
+            vc = final_hold_speed(d, v_c, cfg)
+        else:
+            raise ValueError("unknown final_law %r" % cfg.final_law)
         v_des[:, :2] = torch.where(fin[:, None], track_v[:, :2] + u * vc[:, None], v_des[:, :2])
         self.v_close_prev = torch.where(fin, vc, torch.zeros_like(vc))
         rec = mode == RECOVER               # retrace toward the sub-goal waypoint at <= recover_v_mps, facing the motion
@@ -741,7 +790,7 @@ class PlannerA:
         sg = self.motion.subgoal(t, self.modes.mode, p, yaw, belief, lmap, hfov, occluder, track.x[:, :3],
                                  entered=self.modes.entered)
         v_des, yaw_rate = self.motion.act(self.modes.mode, p, yaw, track.x[:, :3], track.x[:, 3:], sg,
-                                          search_yaw_hold=search_yaw_hold)
+                                          search_yaw_hold=search_yaw_hold, v=v)
         # the previous signature carries no box range: the corrected track's centre distance stands in for r_now here
         # (the pipeline uses this frame's box measurement)
         r_now = (track.x[:, :3] - p).norm(dim=-1)
