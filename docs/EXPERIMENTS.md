@@ -1141,7 +1141,7 @@ family that is in the test's scope.
   standoff without contact, and finally approached to a stop within 0.70 m centre distance without coming closer than 0.40 m (D-2026-11-30-2..4; obstacles always avoided)? Does an interpretable local 3D memory with a
   predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
 - **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
-- **Status:** X1 sealed run 2026-11-30: **PASS_WITH_LIMITS** (results review r1; read 08 with addendum 09); Stage B NOT_INFORMATIVE (LOW_POWER). B0 GPU smoke: **B0_PASS_O_REVIEW** on the Warp path, results review **PASS_WITH_LIMITS** (read `REVIEW_b0_results_r1.md` and `b0_run1/summary.json`). Option-A filter correction committed; X2-F validation remains a separate CPU development run. Isaac reward ordering is **NOT_RUN** while its preregistration and execution guards are prepared. C1 is **DRAFT_NOT_RUN / NOT_READY**: the implementation audit records missing controls; C1 GPU remains unapproved.
+- **Status:** X1 sealed run 2026-11-30: **PASS_WITH_LIMITS** (results review r1; read 08 with addendum 09); Stage B NOT_INFORMATIVE (LOW_POWER). B0 GPU smoke: **B0_PASS_O_REVIEW** on the Warp path, results review **PASS_WITH_LIMITS** (read `REVIEW_b0_results_r1.md` and `b0_run1/summary.json`). Option-A filter correction committed; X2-F descriptive CPU validation completed (68 cells, no adoption GO). Isaac reward ordering is **NOT_RUN**; preregistration/guards and clean-clone preflight are prepared, with full PUBLIC_CPU **FAIL** classified and the two new C1 test-fixture cwd failures repaired. C1 is **DRAFT_NOT_RUN / NOT_READY**: the implementation audit records missing controls; C1 GPU remains unapproved.
 - **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
 - **Lineage:**
   - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,
@@ -1155,6 +1155,8 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_2026-11-30/c1_readiness/REVIEW_implementation_2026-12-01.md` (current C1 implementation versus the original working draft; FAIL_CURRENT_DRAFT_NOT_FINALIZABLE, not a training result)
   - → `docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md` (Isaac scripted reward ordering, NOT_RUN; Codex independent preparation review, clean-clone execution still pending)
   - → `docs/evidence/vnext_2026-11-30/isaac_order_prepare/REVIEW_prerun_r1.md` (CONDITIONAL_PREPARATION_REVIEW / HOLD_LAUNCH; source pins, CPU controls and development smoke; no GPU result)
+  - → `docs/evidence/vnext_2026-11-30/isaac_order_prepare/clone_preflight_2026-12-01.json` (4,946-test full PUBLIC_CPU FAIL classified; C1 fixture repair, 27 targeted tests PASS, X2-F validation closure; no GPU result)
+  - → `docs/evidence/vnext_2026-11-30/isaac_order_prepare/REVIEW_clone_release_2026-12-01.md` (independent fixture repair/release review; full-suite FAIL preserved and dynamic launch conditions separate)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,

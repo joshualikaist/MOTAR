@@ -1,0 +1,116 @@
+{
+  "recorded_at": "2026-12-01T02:47:57.784021+00:00",
+  "branch": "vnext/dev",
+  "unit_base": "2d844ee807cc588d1731b02e478a1e87f2e1b66c",
+  "launch_clone": "/home/fair/motar_tmp/vnext_20261201_codex/order_clone",
+  "launch_head": "2d844ee807cc588d1731b02e478a1e87f2e1b66c",
+  "cpu_clone": "/home/fair/motar_tmp/vnext_20261201_codex/clean_launch_2d844ee",
+  "PUBLIC_CPU": {
+    "created_at": "2026-12-01T02:46:44.660122+00:00",
+    "head": "2d844ee807cc588d1731b02e478a1e87f2e1b66c",
+    "suite_report": {
+      "profile": "PUBLIC_CPU",
+      "status": "FAIL",
+      "ran": 4946,
+      "failures": 25,
+      "errors": 16,
+      "skipped": 28,
+      "excluded": 9,
+      "excluded_reasons": {
+        "test_camera_runtime_cams2.CudaV2Equivalence": "compares the CUDA (torch float64) CAM-S2 projection with the CPU one; needs a CUDA device",
+        "test_navrl_nonoverlap_placement.TestFootprintClearancePlacement": "setUpClass starts a worker that imports aerial_gym (Isaac Gym and Warp need a CUDA device)",
+        "test_navrl_physical_target_lower_contract.LowerContractTest.test_fresh_child_imports_isaacgym_before_packed_torch": "the child process imports isaacgym, which needs a CUDA device"
+      }
+    },
+    "elapsed_s": 1445.210779991001,
+    "classification_counts": {
+      "KNOWN_LOW_DISK_3_GB_FLOOR": 2,
+      "PREEXISTING_CLEAN_CLONE_BASELINE": 37,
+      "NEW_TEST_FIXTURE_CWD_CONFIRMED": 2
+    },
+    "all_other_traceback_sources_identical_to_reference": true,
+    "reference_identical_source_file_count": 23,
+    "original_focused_tests": "2 failures / 2 tests",
+    "cwd_fixture_control": "2 PASS / 2 tests",
+    "direct_origin_controls": "foreign cwd rejected rc2; fixture cwd accepted rc0",
+    "clean_tree": true,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "assessment": "FULL_PUBLIC_CPU_FAIL; 37 raw baseline headers + 2 previously known low-disk errors + 2 newly exposed fixture-cwd failures; no executed ordering-source failure observed; production source unchanged; no full-suite PASS claimed.",
+    "usage": "LAST_OBSERVED_NOT_LIVE: user30% at2026-12-01T01:54:08Z; no fresh usage signal",
+    "git_traceability": {
+      "branch": "vnext/dev",
+      "base_sha": "2d844ee807cc588d1731b02e478a1e87f2e1b66c",
+      "new_commit_sha": null,
+      "changed_tracked_files": [],
+      "working_tree": "CLEAN",
+      "remote_push": false,
+      "main_merge": false,
+      "raw_checkpoint_integrity": "unchanged; existing evidence preserved"
+    }
+  },
+  "fixture_repair": {
+    "path": "tests/test_vnext_c1_prereqs.py",
+    "sha256": "5f14297f5ba7f571b9c42cb2f7ec2e583c082d90993a2a2075d82467fa4a9418",
+    "production_sources_changed": false,
+    "targeted_tests": 27,
+    "seconds": 50.88,
+    "status": "PASS",
+    "description": "Launch each temporary fixture from its own root; paired explicit foreign-cwd origin rejection remains."
+  },
+  "x2f": {
+    "status": "VALIDATION_COMPLETE_WITH_RECORDED_LIMITS",
+    "cells": 68,
+    "episodes": 544,
+    "all_four_shard_rc": 0,
+    "host_faults_before": 0,
+    "host_faults_after": 0,
+    "adoption_GO": false,
+    "sealed_run": false
+  },
+  "gpu_ordering": "NOT_RUN",
+  "C1": "DRAFT_NOT_RUN / NOT_READY / GPU_NOT_APPROVED",
+  "usage": "USAGE_UNKNOWN live; historical user30percent01:54:08Z LAST_OBSERVED_NOT_LIVE",
+  "external_evidence": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_cpu_validation/summary.json",
+      "sha256": "4af686eed10fea6a0e3d04126178fe4dda76cf0ebb8b289970a36413e6e45bca"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_cpu_validation/comparison.json",
+      "sha256": "1b6c37cb2ceeeecb6b92ceb1c918826dce895cd1e68852b4ce816ba9f806c23a"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_cpu_validation/public_cpu.log",
+      "sha256": "9594981e85c9f6a6789c1da0caa2462ef21180e7d5ed7d3924a7e20fbf00fd9e"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_cpu_validation/focused_launcher_result.json",
+      "sha256": "cc49ba3d128eb5002efab063c438d9f1ebcbd03cdcf69f6bf0bead3c5fae4bc0"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_cpu_validation/launcher_origin_control_result.json",
+      "sha256": "c5df1fbf1a1b9010d5f0f3f8a2d4a7e076a5ede737a36621fc8761bbd26e32c6"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_cpu_validation/c1_prereqs_fixture_fix.log",
+      "sha256": "6076061b392a466c0b0969a7db59a44302023dd7cb92da83db7f3e55f6ddd07b"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_launch_review/REPORT.md",
+      "sha256": "16e6c565a24c075aa8723d72021540c22909a15b01db19ab90364bbe8eb96dfc"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_launch_review/x2f_procedure/CLOSURE_2026-12-01.md",
+      "sha256": "83921f20d8f5142469b451a19f70d2fa87862cfafd525e0aae239cae9a276f9f"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_launch_review/x2f_procedure/closure_2026-12-01.json",
+      "sha256": "5b787a4fe1a2cd96395667fd4151f08f0294d1e429c4f1948f02f347f397ac85"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/resume_preflight_initial.json",
+      "sha256": "5a5b3c7a28e7998f6bae8a5ffcaf8ffc886b253129a9b227b71759b7b0c853c8"
+    }
+  ]
+}

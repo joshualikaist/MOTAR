@@ -294,7 +294,7 @@ def _clean_env(**extra):
 
 def _launch(args, env, root=ROOT):
     return subprocess.run(["bash", str(pathlib.Path(root) / "tools" / "train_vnext_c.sh")] + list(args) +
-                          ["--preflight-only"], env=env, capture_output=True, text=True, timeout=120)
+                          ["--preflight-only"], cwd=str(root), env=env, capture_output=True, text=True, timeout=120)
 
 
 def _env_lines(out):
@@ -379,6 +379,18 @@ class Launcher(unittest.TestCase):
             self.assertEqual(r.returncode, 2)                                          # test switch refused in c1
         r = _launch(["--kind", "b0", "--prereg", str(B0_PREREG)], self.env(VNEXT_TEST="1", VNEXT_TEST_NOSCAN="1"))
         self.assertEqual(r.returncode, 0, r.stderr)                                    # allowed in b0
+
+    def test_import_origin_rejects_a_foreign_current_directory(self):
+        with _TempRoot({C1_NAME: C1_TEXT}) as root:
+            args = ["--kind", "c1", "--prereg", str(root / "docs/plans" / C1_NAME)]
+            valid = _launch(args, self.env(), root)
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            foreign = subprocess.run(
+                ["bash", str(root / "tools/train_vnext_c.sh")] + args + ["--preflight-only"],
+                cwd=str(ROOT), env=self.env(), capture_output=True, text=True, timeout=120)
+            self.assertEqual(foreign.returncode, 2, foreign.stderr)
+            self.assertIn("aerial_gym resolves outside this tree", foreign.stderr)
+            self.assertIn(str(ROOT / "aerial_gym/__init__.py"), foreign.stderr)
 
     def test_minibatch_fallback_needs_the_prereg_to_name_it(self):
         named = C1_TEXT + "fallback: ppo_vnext_c_mb1024.yaml through --minibatch-fallback\n"

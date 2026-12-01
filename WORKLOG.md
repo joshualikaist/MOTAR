@@ -28835,3 +28835,38 @@ the authorized remote push.
   finish, then execute the already-approved ordering Stage 0 and qualified Stage 1 under the frozen preregistration.
   Record and independently review the result before returning to C1 implementation/final preregistration.
 
+## 2026-12-01 — Clean-clone CPU preflight completed with classified failures; C1 launcher fixture corrected
+
+- **Scope/base:** user requested the remaining schedule; branch `vnext/dev`, base `2d844ee807cc588d1731b02e478a1e87f2e1b66c`.
+  Both `~/motar_tmp/vnext_20261201_codex/clean_launch_2d844ee` (CPU) and the preregistration's literal `order_clone`
+  were created at that commit. The ordering clone stays clean and its 35 source pins, exact B0 exceptions, committed
+  preregistration, import origin and all behavior environment guards match. No executed ordering source was changed.
+- **Full PUBLIC_CPU is FAIL:** 4,946 tests in 1,437.611 s, 25 failures, 16 errors, 28 skips, 9 GPU exclusions;
+  actual kernel fault counts 0 -> 0 and CPU clone clean before/after. All 41 raw failure/error headers were classified:
+  37 match the historical clean-clone baseline, two BOIA planner errors reproduce the known 3 GB disk floor, and two
+  newly exposed C1 launcher fixture failures come from a missing subprocess cwd. The 23 historical traceback source
+  files are byte-identical to `ab79944`. This does not satisfy the everyday all-green check and is not reported PASS.
+- **Fixture repair:** the temporary test repository now supplies its own subprocess cwd. The unchanged launcher's
+  origin guard still rejects an explicit foreign cwd; both valid and rejected controls are asserted. Original focused
+  tests reproduced 2/2 failures; an external cwd-only positive control passed 2/2; the repaired prerequisite suite
+  passed **27 tests in 50.880 s**. No production source, reward, outcome, frozen preregistration or GPU settings changed.
+  A full-suite rerun was not made; its recorded FAIL stands. The registered ordering preflight requires its focused
+  source tests and all-behavior smoke, rather than a new universal full-suite-zero release gate.
+  Experiment-index checks passed (9 tests, 0.242 s) and the staged diff whitespace check passed.
+- **X2-F preserved and finished naturally:** `val3_host.txt` records ALL_DONE at 11:33:30 KST; every shard rc=0,
+  host faults 0 -> 0, 68/68 cells and 544 episodes. Independent closure review verified source/settings/file bindings.
+  This is descriptive validation, with no filter adoption GO or sealed-run claim. Existing draft r2/r2b is stale;
+  no r3 preregistration document was found. Its completion releases the timing host, not a new safety claim.
+- **Evidence/review:** `isaac_order_prepare/clone_preflight_2026-12-01.json` binds the raw CPU log, exact comparison,
+  focused controls, repaired suite and X2-F closure review. External root is `~/motar_tmp/vnext_20261201_codex/`;
+  `resume_launch_review/REPORT.md` is CONDITIONAL_RELEASE_READY with dynamic idle-host checks remaining. Independent
+  fixture review is copied beside this record. Existing ordering GPU approval remains available; no GPU ran in this
+  preflight unit. No push/merge and no raw/checkpoint modification.
+- **C1 preparation only:** an external implementation roadmap and pure protocol candidate exist under
+  `c1_implementation_plan/` and `c1_protocol_preparation/`; 30 bounded CPU tests passed and static independent review
+  accepts the original gate logic with integration limits. Nothing is integrated; recorder, synchronous epoch hook,
+  PPO, assisted starts, RNG and launch supervision still need implementation. C1 remains NOT_READY/GPU_NOT_APPROVED.
+- **Usage/next:** current quota USAGE_UNKNOWN; the user's historical 30% at 01:54:08Z is LAST_OBSERVED_NOT_LIVE.
+  Finish the reviewed local preflight commit, recheck live idle-host/source/disk/kernel conditions, then execute the
+  already-approved Stage 0, qualify from measured V1-V3/time/memory, and only then Stage 1 and independent results review.
+
