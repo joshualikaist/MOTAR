@@ -29030,3 +29030,19 @@ the authorized remote push.
   p50 0.520 m and p0 0.417 m (descriptive). Fixing it is C1 scope and needs the user.
 - Next: user's renewed explicit GPU approval for this single v3 unit, then clean clone `order_clone_v3`, df check, then
   §7 Stage 0 → Stage `v3`.
+
+## 2026-12-01 — Isaac reward-ordering v3 run3: Stage 0 stop rule refused the interpreted stage (obstructed S_F paths); v4 next
+- The user approved the single v3 unit, confirmed the control definitions and approved fixing planner A's stop law before
+  C1. Clean clone `670e7ae`; guard, pins and git returned no problems. Stage 0 ran 12/12 batches, rc 0, kernel 0 → 0.
+- The runner refused the interpreted stage `v3` under C3a: each of FINAL_030/060/075 realised 115/123 = 93.5 %, below
+  95 %. Seeds 63101–63103/63111 are unspent. The approval is consumed.
+- Cause: the same 8 envs (2, 9, 35, 40, 73, 101, 109, 117) crashed in every control, at steps 21–32. Their straight
+  start-to-target segment passes a bar at 0.021–0.204 m; the other envs have ≥ 0.253 m (median 0.877).
+- All 115 non-crash episodes realised their control. Terminal medians: CONTACT 0.384 m, SUCCESS 0.617 m, SAFE_MISS
+  0.780 m. Hypothesis "the hold law still fails" rejected.
+- Operator note: my background wait loop matched its own command line in `pgrep -f`, so it never ended. It was stopped
+  after the driver had finished; no effect on the run. Future waits test the driver PID.
+- Next: v4 preregistration covering (1) S_F placement with straight-path clearance ≥ 0.30 m (crash radius 0.18 m +
+  0.12 m, geometric, resampled so the floors hold) and (2) the approved planner-A / runtime FINAL stop-law correction.
+  Then CPU checks, independent review, renewed user approval and seeds 63101–63103/63111.
+- Evidence: `docs/evidence/vnext_2026-11-30/isaac_order_run3/`.
