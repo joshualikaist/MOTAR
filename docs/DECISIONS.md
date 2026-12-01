@@ -838,3 +838,43 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - Both enter the world-model plan alongside the joint occupancy + target-presence predictor (D-2026-12-01-5 moving
     target; claim drafts in `~/motar_tmp/vnext_20261201_codex/claim_wm/`).
   - Keep `datasets/eth_ds5` and `datasets/eth_ds5_cam0_extracted`; they are not deletion candidates.
+
+## D-2026-12-02-2 — Central claim W, C1′ (expert imitation → PPO), 1 s success hold, items to add before C1′ (from the gap audit)
+
+- **Source (user, 2026-12-02).** The answers below followed the full gap audit
+  (`~/motar_tmp/vnext_20261201_codex/gap_audit/GAP_AUDIT.md`: 59 requirements; 25 reflected, 20 partial,
+  4 contradicted, 3 missing).
+- **Decisions.**
+  - **Central claim (claim W):** "짧게 … 이대로 확정 (권장)" (confirm as is, recommended).
+    - Jointly predicting unobserved occupancy and an obstacle-bounded, learned motion of the hidden target finds a
+      hidden moving drone faster (M1, first detection) and re-acquires it faster after loss (M2), with collisions not
+      increased.
+    - Tested with the 2×2 scene factorial (obstacle structure × target-motion correlation with structure, plus a
+      density-preserving shuffle control) and an adversarial-predictor safety arm.
+    - Drafts: `~/motar_tmp/vnext_20261201_codex/claim_wm/*_v2.md`, not yet reviewed.
+  - **C1 becomes C1′:** "C1′: 전문가 모방 → PPO (권장)" (expert imitation, then PPO; recommended).
+    - BC, then DAgger from a privileged GT teacher (planner A + GT), then PPO.
+    - In SEARCH the teacher gets the GT map and the student's belief, never the GT target.
+    - GT is never a student input.
+  - **Success judgement:** "짧게 유지한 뒤 성공 (예: 1초)" (succeed after a short hold, e.g. 1 s).
+    - Within 0.60 m, with the target visible and a clear line of sight, the rule stop engages. The vehicle then follows
+      the moving target for **1 s** without contact (> 0.40 m) and within the band; that is SUCCESS and the episode
+      ends.
+    - Replaces the 2 s hold.
+  - **Added before C1′:**
+    - "합격 기준 숫자화" (numeric acceptance criteria): collision rate ≤ 20 % and success clearly above 50 %, from the
+      user's earlier statements. The exact success target is fixed in the C1′ preregistration.
+    - "표적 형상을 실제 드론으로" (real target shape): a quadrotor-shaped target with the measured frontal width
+      0.165–0.222 m instead of the 0.30×0.30×0.10 m box, and depth see-through of the thin body.
+    - "하늘 가짜 depth + 동적 장애물" (false sky depth and dynamic obstacles): sky false-depth modelling (D-2026-11-13-1)
+      and moving obstacles.
+  - **Left for before real flight:** VIO jump injection and uneven ground. They were not selected now.
+- **Also from the gap audit, already implied by earlier user statements; to be fixed without a new decision:**
+  - vehicle dynamics and motor randomisation are allowed in vNext (11-06 "모터 스펙도 학습해야함(랜덤화)" (the motor
+    specs must also be learned, randomised); D-2026-11-30-1), centred on the measured vehicle;
+  - the C1 launcher's GPU display cap uses the measured-baseline rule;
+  - spec text: remove the static-target and ≤ 0.2 m/s wording;
+  - real-vehicle gateway `vxy_max` 1.5 → 2.0 to follow the simulator (vehicle-team change);
+  - the public site's target and speed text.
+- **Open, for the user or the vehicle team:** RC-loss action (the user suggested landing; the vehicle team kept RTL with a
+  30 m climb); a camera+LiDAR comparison arm; daily publish deferred for disk.
