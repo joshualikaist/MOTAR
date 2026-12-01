@@ -152,7 +152,8 @@ class PipelineConfig:
     free_max_m: float = 5.0              # FAR rule (spec 21.2 A1)
     self_free_r_m: float = 0.18          # vehicle radius written as FREE around the estimate
     track_memory_s: float = 5.0
-    track_q_acc: float = 0.5
+    track_q_acc: float = 2.0             # CV-track process noise (m/s^2) [PRIOR]: 2.0 since 2026-12-02 for the moving target
+                                         # (1.0-1.5 m/s, turns; NavRL target max_accel 4.0); 0.5 before (hovering target)
     meas_sigma_a: float = 0.05           # track measurement std a + b * range estimate [PRIOR]
     meas_sigma_b: float = 0.03
     # track measurement covariance model (2026-12-01, B0 results review): "iso" = meas_sigma_a + b * r in every direction
@@ -168,7 +169,8 @@ class PipelineConfig:
     arena_half_m: float = 20.0
     alt_ref_m: float = 1.5               # ALT_HOLD reference (spec 21.8)
     alt_gain: float = 1.5
-    v_xy_cap_mps: float = 1.5            # our command caps (spec 21.8)
+    v_xy_cap_mps: float = 2.0            # our horizontal command cap (spec 21.8): 2.0 m/s since D-2026-12-01-5 (follow a
+                                         # 1.5 m/s target with margin; = NAVRL_MAX_VELOCITY); 1.5 before 2026-12-02
     start_exclude_r_m: float = 1.0       # belief prior excludes the start cell(s)
     reach_free_sphere_r_m: float | None = 0.60   # E_A reach grid and R4/R5 grid free sphere; None = filter_cfg's.
                                                  # 0.60 explicit since 2026-12-01 (R6's free_sphere_r_m became 0.20)
@@ -437,7 +439,7 @@ class VNextPipeline:
             v_des, yaw_rate_des = self.modes.stop_hold(v_des, yaw_rate_des, p_est=out.p_est, v_est=out.v_est,
                                                        yaw=out.yaw, track_p=self.track.x[:, :3],
                                                        det_now=out.det_valid, clipped=out.clipped_now,
-                                                       r_now=out.r_box_now)
+                                                       r_now=out.r_box_now, track_v=self.track.x[:, 3:])
         else:
             self.modes.latched = torch.zeros_like(self.modes.latched)
         latch = self.modes.latched.clone()

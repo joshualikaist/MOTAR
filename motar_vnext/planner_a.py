@@ -4,16 +4,23 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
 
 - `ModeMachine` (D, spec 21.5 table): SEARCH -> CONFIRM (one detection with confidence >= 0.5) -> OBSERVE (3 of the last
   5 frames detected) or back to SEARCH (not confirmed within 0.5 s); OBSERVE -> RE_SEARCH after 1.0 s without detection
-  (belief re-seeded as a Gaussian about the last track estimate, sigma = 1 m + 0.5 m/s x time since the last detection);
+  (belief re-seeded as a Gaussian about the last track estimate, sigma = 1 m + 1.5 m/s x time since the last detection;
+  the rate is the moving target's speed bound since 2026-12-02, 0.5 m/s before);
   RE_SEARCH -> CONFIRM on a detection, -> SEARCH after 5 s (belief re-seeded again with the same sigma law);
   OBSERVE <-> FINAL with the entry and abort rules of the previous planner (OBSERVE held 3 s, horizontal track distance
-  <= 2.6 m, detection within 0.3 s, track speed <= 0.2 m/s, box not clipped; abort on 0.3 s without detection, a clipped
-  box or a moving track; F's NO_FEASIBLE optional, default off).
+  <= 2.6 m, detection within 0.3 s, box not clipped; abort on 0.3 s without detection or a clipped box; F's NO_FEASIBLE
+  optional, default off). Moving target (D-2026-12-01-5, 2026-12-02): the static-target rule 'track speed <= 0.2 m/s'
+  (spec 20.1, `final_target_vmax`) is withdrawn (default None); 0.2 reproduces it for replays.
   STOP-HOLD latch (D/F, `stop_hold_latch`, default ON; adopted by the user 2026-11-30): in FINAL it engages only on a
   detection in this frame whose box is not clipped and whose centre-distance estimate satisfies
   r_hat <= d* (0.60 m) with the estimated closing speed <= latch_v_settle (rule 'settle', 2026-12-01; earlier rules
-  'response' and 'legacy' r_hat - v_close * t_lat <= d* remain for replays); then the non-learned layer commands zero horizontal velocity and yaws to the
-  track bearing until FINAL is left on a spec 21.5 abort. OFF: the policy / planner command passes.
+  'response' and 'legacy' r_hat - v_close * t_lat <= d* remain for replays); then the non-learned layer holds the
+  standoff in the target's frame and yaws to the track bearing until FINAL is left on a spec 21.5 abort. OFF: the
+  policy / planner command passes. Moving target (D-2026-12-01-5, 2026-12-02): the closing speed is RELATIVE,
+  (v_est - track_v) . u (`latch_frame` 'relative'; 'ego' = v_est . u, the pre-2026-12-02 rule for replays), and the
+  held command is velocity matching, track_v + u x final_hold_speed(d, relative closing speed) (`latch_hold` 'match';
+  'zero' = zero horizontal velocity, replays). With a hovering target both reduce to the previous behaviour except
+  that 'match' keeps the hold law's small correction toward final_hold_target_m instead of an exact zero.
   RECOVER (2026-11-30, filter v2 work; `recover_enable`, default OFF so the stage-1 behaviour is unchanged): any mode
   -> RECOVER when F has reported NO_FEASIBLE for >= recover_after_s (0.5 s) in a row. RECOVER retraces the vehicle's
   own estimated positions of the last 10 s (recover_history_n = 100 updates at 10 Hz, recorded outside RECOVER /
@@ -37,7 +44,8 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
 - `LocalMotionA` (E_A): the scripted local motion. SEARCH / RE_SEARCH pick a viewpoint (position candidate x heading) by
   expected revealed belief mass per unit time on a 1 m pooled belief, recomputed every `search_every_steps` steps (the
   choice is held in between, with a per-step reachability check of the held move); motion is only along the camera
-  heading. OBSERVE keeps the standoff d_obs; FINAL closes with the latency-compensated law of spec H8 on the nominal range
+  heading. OBSERVE keeps the standoff d_obs, since 2026-12-02 in the target's frame: track_v + u x the standoff
+  correction (`observe_track_ff`; False = the static law u x correction); FINAL closes with the latency-compensated law of spec H8 on the nominal range
   estimate; since v4 (2026-12-01) by default as a closed-loop hold on the measured closing speed (final_law 'hold').
   The STOP-HOLD trigger predicts the stop point from the measured closing speed with the vehicle response and braking
   distance (stop_hold_rule 'response'); the user's rule (D-2026-11-30-7: stop when the predicted stop point is within
@@ -116,13 +124,16 @@ class PlannerConfig:
     conf_min: float = 0.5                # detection confidence for SEARCH -> CONFIRM (spec 21.5)
     observe_d_m: float = 2.5             # OBSERVE band [2.0, 3.5] m (spec 21.5)
     observe_gain: float = 0.8
-    observe_vmax: float = 1.0
+    observe_vmax: float = 1.0            # standoff correction cap RELATIVE to the track (track_v is added on top since
+                                         # 2026-12-02; the total is capped by the pipeline's v_xy_cap_mps = 2.0 m/s, so a
+                                         # 1.5 m/s target leaves >= 0.5 m/s of relative authority)
+    observe_track_ff: bool = True        # OBSERVE adds the track velocity (moving target); False = static law (replays)
     observe_hold_s: float = 3.0          # confirmed track held in OBSERVE before FINAL (spec 21.5)
     final_start_d_m: float = 2.6         # FINAL entry distance (spec 21.5; 20.1 had 2.0 with OBSERVE at 3.0)
     final_r_end_m: float = 0.60          # stop target d* (user 2026-11-30, D-2026-11-30-4)
     final_v_term: float = 0.10
     final_a_f: float = 0.5
-    final_vmax: float = 0.5
+    final_vmax: float = 0.5              # FINAL closing-speed cap RELATIVE to the track (command = track_v + u x vc)
     latency_s: float = 0.2               # latency budget (actor observation t_lat, filter); NOT the FINAL stop look-ahead
     # FINAL stop law v4 (2026-12-01, user-approved correction before C1; Isaac ordering run2/run3 evidence): the legacy
     # law used the previous COMMANDED closing speed x 0.2 s and a latched zero, which overshot d* by ~0.1-0.2 m under the
@@ -152,10 +163,17 @@ class PlannerConfig:
     final_hold_target_m: float = 0.57
     lost_observe_s: float = 1.0
     lost_final_s: float = 0.3
-    final_target_vmax: float = 0.2      # static-target rule: no FINAL if the track moves faster (spec 20.1)
+    # static-target rule of spec 20.1 (no FINAL if the track moves faster than this): WITHDRAWN by D-2026-12-01-5 (moving
+    # target 1.0-1.5 m/s). None = no gate (default); 0.2 reproduces the pre-2026-12-02 rule for replays only
+    final_target_vmax: float | None = None
+    # STOP-HOLD in the target's frame (D-2026-12-01-5, 2026-12-02): 'relative' closing speed (v_est - track_v) . u for the
+    # latch; 'ego' = v_est . u (pre-2026-12-02, replays). Held command 'match' = track_v + u x final_hold_speed(d, v_c_rel);
+    # 'zero' = zero horizontal velocity (pre-2026-12-02, replays)
+    latch_frame: str = "relative"
+    latch_hold: str = "match"
     research_s: float = 5.0             # RE_SEARCH -> SEARCH (spec 21.5)
     research_sigma0_m: float = 1.0      # re-seed sigma = sigma0 + rate x time since the last detection (spec 21.5)
-    research_sigma_rate_mps: float = 0.5
+    research_sigma_rate_mps: float = 1.5  # target speed bound (D-2026-12-01-5: 1.0-1.5 m/s); 0.5 before 2026-12-02
     reseed_on_research_entry: bool = True   # interpretation (see module docstring of pipeline.py)
     reseed_on_research_exit: bool = True
     abort_on_no_feasible: bool = False  # spec 21.5 FINAL abort on F's NO_FEASIBLE; off = the previous rules
@@ -417,7 +435,10 @@ class ModeMachine:
         # OBSERVE -> FINAL (entry rules of the previous planner)
         rel = track_p - p_est
         d = rel[:, :2].norm(dim=-1)
-        slow = track_v[:, :2].norm(dim=-1) <= cfg.final_target_vmax
+        if cfg.final_target_vmax is None:      # withdrawn static-target gate (D-2026-12-01-5)
+            slow = torch.ones_like(clipped)
+        else:
+            slow = track_v[:, :2].norm(dim=-1) <= cfg.final_target_vmax
         go_final = (self.mode == OBSERVE) & ((t - self.mode_since) >= cfg.observe_hold_s - TIME_EPS) \
             & (d <= cfg.final_start_d_m) & (since_det < 0.3) & slow & ~clipped & track_active
         self._set(go_final, FINAL, t)
@@ -437,13 +458,16 @@ class ModeMachine:
         self.latched = self.latched & (self.mode == FINAL)
         return {"confirmed": confirmed, "since_det": since_det}
 
-    def stop_hold(self, v_des, yaw_rate, *, p_est, v_est, yaw, track_p, det_now, clipped, r_now):
+    def stop_hold(self, v_des, yaw_rate, *, p_est, v_est, yaw, track_p, det_now, clipped, r_now, track_v=None):
         """STOP-HOLD latch (user decision 2026-11-30: adopted). It may ENGAGE only when all hold in this frame:
         mode FINAL, (a) a detection in THIS frame (det_now: confidence-thresholded detector output, not a track
         prediction), (b) that box is not clipped at the image edge, (c) r_now - v_close * t_lat <= d* (0.60 m), with r_now
         the centre distance measured from this frame's box and v_close the estimated closing speed (>= 0) toward the
         track. So the target must be in view with a clear line of sight; a stop 0.6 m 'through' a bar cannot latch.
-        While latched: zero horizontal velocity, yaw rate toward the track bearing. It stays latched until FINAL is left
+        Moving target (2026-12-02): v_close is relative to track_v [N, 3] (latch_frame 'relative'; track_v None = a
+        hovering track) and, while latched, the command matches the track velocity plus the hold law's correction
+        (latch_hold 'match'); 'ego' / 'zero' reproduce the previous rule.
+        While latched: the held command, yaw rate toward the track bearing. It stays latched until FINAL is left
         on a spec 21.5 abort (update()). With stop_hold_latch False the commands pass and it never latches."""
         cfg = self.cfg
         if not cfg.stop_hold_latch:
@@ -453,13 +477,23 @@ class ModeMachine:
         rel = track_p[:, :2] - p_est[:, :2]
         d = rel.norm(dim=-1)
         u = rel / d.clamp(min=1e-6)[:, None]
-        v_close = (v_est[:, :2] * u).sum(-1).clamp(min=0.0)
+        if cfg.latch_frame not in ("relative", "ego") or cfg.latch_hold not in ("match", "zero"):
+            raise ValueError("unknown latch_frame %r / latch_hold %r" % (cfg.latch_frame, cfg.latch_hold))
+        tv = torch.zeros_like(v_est[:, :2]) if track_v is None else track_v[:, :2]
+        v_rel = v_est[:, :2] - tv if cfg.latch_frame == "relative" else v_est[:, :2]
+        v_c_signed = (v_rel * u).sum(-1)
+        v_close = v_c_signed.clamp(min=0.0)
         trigger = fin & det_now & ~clipped & (r_now - stop_travel(v_close, cfg) <= cfg.final_r_end_m)
         if cfg.stop_hold_rule == "settle":
             trigger = trigger & (v_close <= cfg.latch_v_settle)
         self.latched = (self.latched | trigger) & fin
         v_out = v_des.clone()
-        v_out[:, :2] = torch.where(self.latched[:, None], torch.zeros_like(v_des[:, :2]), v_des[:, :2])
+        if cfg.latch_hold == "match":
+            v_c_hold = ((v_est[:, :2] - tv) * u).sum(-1)
+            held = tv + u * final_hold_speed(d, v_c_hold, cfg)[:, None]
+        else:
+            held = torch.zeros_like(v_des[:, :2])
+        v_out[:, :2] = torch.where(self.latched[:, None], held, v_des[:, :2])
         dy = _wrap(torch.atan2(rel[:, 1], rel[:, 0]) - yaw)
         yr = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
         return v_out, torch.where(self.latched, yr, yaw_rate)
@@ -715,7 +749,10 @@ class LocalMotionA:
         if cfg.observe_clear_limit and clearance is not None:
             cap = (cfg.observe_clear_k * (clearance - cfg.observe_clear_margin_m)).clamp(min=0.0, max=cfg.observe_vmax)
             vo = torch.maximum(torch.minimum(vo, cap), -cap)
-        v_des[:, :2] = torch.where(obs[:, None], u * vo[:, None], v_des[:, :2])
+        v_obs = u * vo[:, None]
+        if cfg.observe_track_ff:            # standoff in the target's frame (moving target, 2026-12-02)
+            v_obs = track_v[:, :2] + v_obs
+        v_des[:, :2] = torch.where(obs[:, None], v_obs, v_des[:, :2])
         fin = mode == FINAL
         if cfg.final_law == "legacy":
             d_eff = d - self.v_close_prev * cfg.latency_s
@@ -811,4 +848,4 @@ class PlannerA:
         # (the pipeline uses this frame's box measurement)
         r_now = (track.x[:, :3] - p).norm(dim=-1)
         return self.modes.stop_hold(v_des, yaw_rate, p_est=p, v_est=v, yaw=yaw, track_p=track.x[:, :3],
-                                    det_now=det_now, clipped=clipped & det_now, r_now=r_now)
+                                    det_now=det_now, clipped=clipped & det_now, r_now=r_now, track_v=track.x[:, 3:])

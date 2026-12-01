@@ -29,7 +29,7 @@ class BeliefConfig:
     p_detect: float = 0.85             # detector hit probability in view and in range [UNKNOWN for the real detector]
     det_range_m: float = 10.0
     occlusion_tol_m: float = 0.5       # a cell counts as unoccluded if the measured depth reaches within this of it
-    drone_speed_bound_mps: float = 0.0 # 0 = hovering target
+    drone_speed_bound_mps: float = 1.5 # moving target 1.0-1.5 m/s (D-2026-12-01-5, 2026-12-02); 0 = hovering (pre-2026-12-02)
 
 
 class PresenceBelief:

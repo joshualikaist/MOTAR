@@ -558,7 +558,13 @@ class ModeMachineTest(unittest.TestCase):
         self.to_final()
         tv = torch.tensor([[0.0, 0.0, 0.0], [0.3, 0.0, 0.0]])
         m = self.step((True, True), track_v=tv)
-        self.assertEqual(m, [PA.FINAL, PA.OBSERVE])             # moving track
+        self.assertEqual(m, [PA.FINAL, PA.FINAL])               # moving track: no abort since D-2026-12-01-5
+        self.setUp()
+        self.mm = PA.ModeMachine(self.N, replace(PA.PlannerConfig(), final_target_vmax=0.2))   # pre-2026-12-02 rule
+        self.mm.reset(torch.arange(self.N))
+        self.to_final()
+        m = self.step((True, True), track_v=tv)
+        self.assertEqual(m, [PA.FINAL, PA.OBSERVE])             # replay rule: moving track aborts
         self.setUp()
         self.mm = PA.ModeMachine(self.N, replace(PA.PlannerConfig(), abort_on_no_feasible=True))
         self.mm.reset(torch.arange(self.N))
@@ -599,7 +605,9 @@ class StopHoldTest(unittest.TestCase):
         # pinned to the original 'legacy' trigger formula this test was written for; the engagement conditions it checks
         # (this frame's detection, unclipped box, FINAL only, hold until abort) apply to every rule ('settle' is
         # covered by PlannerFinalStopSettleTest)
-        mm = PA.ModeMachine(n, replace(PA.PlannerConfig(), stop_hold_latch=on, stop_hold_rule="legacy"))
+        # (and to the pre-2026-12-02 ego-frame / zero hold; the moving-target hold is in test_vnext_moving_target.py)
+        mm = PA.ModeMachine(n, replace(PA.PlannerConfig(), stop_hold_latch=on, stop_hold_rule="legacy",
+                                       latch_frame="ego", latch_hold="zero"))
         mm.reset(torch.arange(n))
         mm.mode[:] = PA.FINAL
         mm.mode[2] = PA.OBSERVE
@@ -661,7 +669,9 @@ class StopHoldTest(unittest.TestCase):
 
     def test_pipeline_command_latch_uses_this_frame_box(self):
         sc = bars_scene([(25.0, 25.0, 0.1)], N=2)
-        pcfg = replace(PL.PipelineConfig(), filter_cfg=replace(PL.PipelineConfig().filter_cfg, level="OFF"))
+        # zero hold (pre-2026-12-02) so the sent command is exactly 0; the engagement conditions are rule-independent
+        pcfg = replace(PL.PipelineConfig(), filter_cfg=replace(PL.PipelineConfig().filter_cfg, level="OFF"),
+                       planner_cfg=replace(PL.PipelineConfig().planner_cfg, latch_hold="zero"))
         p = torch.tensor([[0.0, 0.0, 1.5], [0.0, 0.0, 1.5]])
         v_des = torch.tensor([[0.4, 0.0, 0.0], [0.4, 0.0, 0.0]])
         w_close = CAM_FULL.fx * 0.191 / 0.45          # camera Z 0.45 m -> centre distance ~0.53 m
@@ -698,9 +708,9 @@ class StopHoldTest(unittest.TestCase):
 # ==== observation builder ===========================================================================================
 class ObsBuilderTest(unittest.TestCase):
     def test_schema_shapes_and_dtypes(self):
-        self.assertEqual(OB.ACTOR_VEC_DIM, 37)                 # mode one-hot 8 slots since SCAN (2026-12-01)
-        self.assertEqual(OB.ACTOR_FLAT_DIM, 2 * 1024 + 1024 + 37)
-        self.assertEqual(OB.CRITIC_DIM, 37 + 3 + 3 + 1 + 1024)
+        self.assertEqual(OB.ACTOR_VEC_DIM, 40)                 # 8 mode slots (SCAN, 2026-12-01) + track_vel_H (v2, 2026-12-02)
+        self.assertEqual(OB.ACTOR_FLAT_DIM, 2 * 1024 + 1024 + 40)
+        self.assertEqual(OB.CRITIC_DIM, 40 + 3 + 3 + 1 + 1024)
         sc = bars_scene([(2.0, 0.5, 0.15), (3.0, -1.0, 0.12)], N=2)
         pipe = PL.VNextPipeline(2)
         p = torch.tensor([[0.0, 0.0, 1.5], [0.5, 0.5, 1.5]])
@@ -1201,7 +1211,10 @@ class PlannerFinalStopSettleTest(unittest.TestCase):
         self.assertEqual((cfg.stop_hold_rule, cfg.final_hold_target_m, cfg.latch_v_settle, cfg.final_r_end_m),
                          ("settle", 0.57, 0.10, 0.60))
         lt = PlannerFinalStopV4Test._latch
-        self.assertEqual(lt(None, cfg, 0.58, 0.05), (True, 0.0))      # arrived and settled: hold (positive)
+        lat, v_held = lt(None, cfg, 0.58, 0.05)                         # arrived and settled: hold (positive)
+        self.assertTrue(lat)                                             # held command (hovering track, 'match'): the
+        self.assertAlmostEqual(v_held, float(PA.final_hold_speed(torch.tensor([0.58]), torch.tensor([0.05]), cfg)[0]),
+                               places=6)                                 # hold law's correction toward 0.57 m
         self.assertFalse(lt(None, cfg, 0.58, 0.30)[0])                # inside d* but still closing: no hold yet
         self.assertFalse(lt(None, cfg, 0.85, 0.50)[0])                # v4 would latch here (predicted stop 0.567)
         self.assertFalse(lt(None, cfg, 0.65, 0.0)[0])                 # outside d*: never

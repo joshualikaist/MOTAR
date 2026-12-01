@@ -10,7 +10,8 @@ Actor (all deployable; nothing here reads ground truth):
 - `actor_belief` [1, 32, 32] float32: heading-aligned crop of the presence belief pooled to 1 m cells (+-16 m, which holds
   the 10 m detection range of every viewpoint candidate); value q = p * M / (1 + p * M) with M the number of 1 m cells,
   so a uniform belief reads 0.5 and a ruled-out cell 0.
-- `actor_vec` [36] float32, fields and scales in ACTOR_VEC_FIELDS.
+- `actor_vec` [40] float32, fields and scales in ACTOR_VEC_FIELDS (v2, 2026-12-02: the moving target's estimated
+  velocity track_vel_H appended; velocities scaled by 2.0 m/s = our horizontal maximum, D-2026-12-01-5).
 Why these crops: the spec-literal 3 x 32 x 32 x 8 map (24,576 values) does not fit the 8 GB rollout budget at 128 envs
 (port plan VRAM table); 0.2 m keeps every bar (0.20-0.30 m footprint) at >= 1 cell while one crop covers the whole map
 window, and 1 m is the belief's native cell, so the belief crop loses nothing at the centre.
@@ -32,7 +33,8 @@ import torch
 
 from motar_vnext import local_map as LM
 
-SCHEMA_VERSION = "vnext-obs-v1"
+SCHEMA_VERSION = "vnext-obs-v2"   # v2 (2026-12-02, moving target D-2026-12-01-5): + track_vel_H, velocity scale 2.0,
+                                  # r_low on the relative closing speed
 DTYPE = torch.float32
 
 MAP_CROP_N = 32
@@ -46,7 +48,7 @@ BELIEF_CROP_RES_M = 1.0
 # normalisation scales (divide by)
 POS_SCALE_M = 10.0
 STD_SCALE_M = 5.0
-VEL_SCALE_MPS = 1.5
+VEL_SCALE_MPS = 2.0               # our horizontal maximum (NAVRL_MAX_VELOCITY) since D-2026-12-01-5; 1.5 in schema v1
 VZ_SCALE_MPS = 0.5
 YAW_RATE_SCALE = 1.5708
 TIME_SCALE_S = 10.0
@@ -60,18 +62,19 @@ ACTOR_VEC_FIELDS = (
     ("track_std_H", 3),           # position std along x_H, y_H, z, / 5 m, clipped to 1 (0 if inactive)
     ("track_corr_xy", 1),         # x_H-y_H correlation of the track covariance
     ("r_hat", 1),                 # range from the last box (fx W_ref / w along the ray), / 10 m (0 if inactive)
-    ("r_low", 1),                 # 0.862 r_hat - v_close t_lat (spec 21.2 A3), / 10 m
+    ("r_low", 1),                 # 0.862 r_hat - v_close t_lat (spec 21.2 A3), / 10 m; v_close relative to the track (v2)
     ("time_since_det", 1),        # s / 10, clipped to 1 (1 = never)
     ("box_clipped", 1),           # last detection's box touched the image edge (spec 22.3)
-    ("ego_vel_B", 3),             # estimated velocity in body FLU / 1.5 m/s
+    ("ego_vel_B", 3),             # estimated velocity in body FLU / 2.0 m/s
     ("gravity_B", 3),             # unit gravity direction in body FLU
     ("yaw_rate", 1),              # / 1.5708 rad/s
-    ("prev_cmd_H", 4),            # previous sent command: vx_H, vy_H / 1.5, vz / 0.5, yaw rate / 1.5708
+    ("prev_cmd_H", 4),            # previous sent command: vx_H, vy_H / 2.0, vz / 0.5, yaw rate / 1.5708
     ("mode_onehot", 8),           # SEARCH CONFIRM OBSERVE FINAL RE_SEARCH HOLD RECOVER SCAN (SCAN added 2026-12-01,
                                   # D-2026-12-01-2; 7 -> 8 slots, no policy was trained on the 7-slot schema)
     ("subgoal_rel_H", 2),         # sub-goal point - estimated position, heading frame, / 5 m, clipped to +-1
     ("subgoal_heading", 2),       # cos, sin of (sub-goal heading - yaw)
     ("stop_hold_latched", 1),     # the non-learned STOP-HOLD latch is overriding the command
+    ("track_vel_H", 3),           # track (CV Kalman) velocity estimate, heading frame, / 2.0 m/s (0 if inactive); v2
 )
 ACTOR_VEC_DIM = sum(n for _, n in ACTOR_VEC_FIELDS)
 ACTOR_MAP_SHAPE = (2, MAP_CROP_N, MAP_CROP_N)
@@ -80,7 +83,7 @@ ACTOR_FLAT_DIM = 2 * MAP_CROP_N ** 2 + BELIEF_CROP_N ** 2 + ACTOR_VEC_DIM
 
 CRITIC_GT_FIELDS = (
     ("gt_target_rel_H", 3),       # GT target - true position, true heading frame, / 10 m
-    ("gt_target_vel_H", 3),       # GT target velocity, true heading frame, / 1.5 m/s
+    ("gt_target_vel_H", 3),       # GT target velocity, true heading frame, / 2.0 m/s
     ("gt_min_clear", 1),          # GT min obstacle distance - vehicle radius, clipped [-1, 3] m, / 3 m
     ("gt_occ_crop", MAP_CROP_N * MAP_CROP_N),   # GT 2-D occupancy, true pose, same crop geometry as actor_map
 )
@@ -211,7 +214,7 @@ def actor_vector(*, t: float, p_est, q_est, v_est, yaw_rate_est, yaw, track_x, t
     corr = (Hxy / (sx * sy).clamp(min=1e-9)).clamp(-1.0, 1.0) * act
     d = rel[:, :2].norm(dim=-1)
     u = rel[:, :2] / d.clamp(min=1e-6)[:, None]
-    v_close = (v_est[:, :2] * u).sum(-1).clamp(min=0.0)
+    v_close = ((v_est[:, :2] - track_x[:, 3:5]) * u).sum(-1).clamp(min=0.0)     # relative closing speed (v2)
     rh = r_hat * act
     rl = (0.862 * r_hat - v_close * t_lat_s) * act
     tsd = ((float(t) - t_last_det) / TIME_SCALE_S).clamp(0.0, 1.0)
@@ -225,10 +228,12 @@ def actor_vector(*, t: float, p_est, q_est, v_est, yaw_rate_est, yaw, track_x, t
     sg = (torch.stack([sgx, sgy], -1) / SUBGOAL_SCALE_M).clamp(-1.0, 1.0)
     dh = subgoal_heading - yaw
     sgh = torch.stack([torch.cos(dh), torch.sin(dh)], -1)
+    tvx, tvy = _rot_O_to_H(track_x[:, 3], track_x[:, 4], yaw)
+    tvel_H = torch.stack([tvx, tvy, track_x[:, 5]], -1) / VEL_SCALE_MPS * act[:, None]
     cols = [act[:, None], track_confirmed.to(DTYPE)[:, None], rel_H, std_H, corr[:, None],
             (rh / POS_SCALE_M)[:, None], (rl / POS_SCALE_M)[:, None], tsd[:, None], clipped.to(DTYPE)[:, None],
             vel_B / VEL_SCALE_MPS, grav_B, (yaw_rate_est / YAW_RATE_SCALE)[:, None], pc, onehot, sg, sgh,
-            latched.to(DTYPE)[:, None]]
+            latched.to(DTYPE)[:, None], tvel_H]
     out = torch.cat([x.to(DTYPE) for x in cols], -1)
     assert out.shape[1] == ACTOR_VEC_DIM
     return out

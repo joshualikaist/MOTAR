@@ -32,6 +32,16 @@ X2-F prerequisites (2026-12-01):
   and excluded from the intervention share. For scripted requesters D's RECOVER / HOLD is not in control (as before), so
   recover_enable is switched off for them (no RECOVER-timeout scans either).
 - ORACLE-L (level R6_ORACLE_L) receives only the true per-env delay.
+
+Moving target (2026-12-02, D-2026-12-01-5): `target_motion` 'route' (default) moves the target with
+moving_target.GTRouteTarget: speed U[1.0, 1.5] m/s per episode (own generator stream, seed + 9,000,003), collision-free
+routes of the NavRL GT route planner on the bars' AABBs (simulation side; GT allowed). The hidden placement then also
+requires a route-safe start. The outcome's stop test uses the RELATIVE speed |v - v_target|; CONTACT is a swept test
+in the target's frame (relative segment over the step against 0.40 m, as the Isaac task's capture test); the critic
+gets the true target velocity. Records: target_min_clear (GT clearance of the target centre to the nearest bar surface
+minus its xy support; < 0 = a target-bar collision), target_bar_collision_steps, target route records, and
+final_rel_dist (true centre distance when an episode ends in FINAL). 'static' reproduces the pre-2026-12-02 bench
+(hovering target; replays only).
 """
 from __future__ import annotations
 
@@ -51,6 +61,7 @@ from motar_vnext import outcome_reward as OR
 from motar_vnext import detector_emulator as DE
 from motar_vnext import obs_builder as OB
 from motar_vnext import pipeline as PL
+from motar_vnext import moving_target as MT
 
 # outcome codes and priority: spec 21.1 (outcome_reward.py); NONE while an episode is still running
 OUTCOME_NAMES = OR.OUTCOME_NAMES
@@ -62,7 +73,8 @@ PLANNER_BEHAVIOURS = ("planner", "blind_search")
 # runs inside the pipeline (observation), but its mode never enters the reward, the filter or the STOP-HOLD latch, as
 # before (the previous bench did not step the planner for them).
 
-STREAM_DEPTH, STREAM_DET, STREAM_EGO = 1_000_003, 2_000_003, 3_000_003
+STREAM_DEPTH, STREAM_DET, STREAM_EGO, STREAM_TARGET = 1_000_003, 2_000_003, 3_000_003, 9_000_003
+TARGET_MOTIONS = ("route", "static")
 
 
 @dataclass(frozen=True)
@@ -113,6 +125,8 @@ class BenchConfig:
     end_at_final: bool = False                # end the episode at FINAL_APPROACH entry (outcome FINAL_REACHED)
     deadlock_run_s: float = 5.0               # a run of zero command by F's NO_FEASIBLE or D's HOLD this long = deadlock
     reward_filter_f_only: bool = True         # reward filter term on F's own change (u_f_in -> u_f_out), not D's
+    target_motion: str = "route"              # 'route' = moving GT-routed target (D-2026-12-01-5); 'static' = replays
+    moving_target_cfg: MT.MovingTargetConfig = MT.MovingTargetConfig()
     seed: int = 0
 
 
@@ -243,6 +257,14 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
     inside = (cand[..., :2].abs() > cfg.arena_half_m - 1.0).any(-1)
     clear_d = (cand[:, :, None, :2] - scene.bar_xy[:, None, :, :]).norm(dim=-1) - scene.bar_r[:, None, :]
     clear = ((clear_d > 0.6) | (scene.bar_r[:, None, :] == 0)).all(-1) & ~inside
+    if cfg.target_motion == "route":          # moving target: the start must be safe for the route planner (AABB rule)
+        mc = cfg.moving_target_cfg
+        sup = MT.xy_support_from_half(scene.target_half[0].tolist())
+        ext = scene.bar_r[:, None, :] + sup + mc.tracking_margin_m
+        dxy = (cand[:, :, None, :2] - scene.bar_xy[:, None, :, :]).abs()
+        in_box = (dxy <= ext[..., None]).all(-1) & (scene.bar_r[:, None, :] > 0)
+        lim = cfg.arena_half_m - mc.boundary_margin_m - sup
+        clear = clear & ~in_box.any(-1) & (cand[..., :2].abs() < lim).all(-1)
     pref = occl & clear if cfg.hidden == "occluded" else (occl | outfov) & clear
     score = pref.float() * 2 + ((occl | outfov) & clear).float() + clear.float() * 0.5
     idx = score.argmax(-1)
@@ -282,6 +304,24 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     scene.bar_r = torch.where(dtb < 0.6, torch.zeros_like(scene.bar_r), scene.bar_r)
     if scene_hook is not None:
         scene_hook(scene)
+    if cfg.target_motion not in TARGET_MOTIONS:
+        raise ValueError("unknown target_motion %r" % cfg.target_motion)
+    moving = cfg.target_motion == "route"
+    t_sup = MT.xy_support_from_half(scene.target_half[0].tolist())
+    t_vel = torch.zeros(N, 3, device=dev)
+    mtgt = None
+    if moving:                               # simulation side: GT bars drive only the target's own route
+        g_tgt = torch.Generator(device=dev)
+        g_tgt.manual_seed(int(cfg.seed) + STREAM_TARGET)
+        mtgt = MT.GTRouteTarget(N, cfg.moving_target_cfg, device=dev, seed=int(cfg.seed) + STREAM_TARGET)
+        cfg.moving_target_cfg.validate(cfg.dt)
+        ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
+        mtgt.reset(torch.arange(N, device=dev), scene.target_p, scene.bar_xy, scene.bar_r[..., None].expand(-1, -1, 2),
+                   -ah, ah, t_sup, generator=g_tgt)
+    t_min_clear = torch.full((N,), float("inf"), device=dev)
+    t_coll_steps = torch.zeros(N, dtype=torch.long, device=dev)
+    tdist_end = torch.full((N,), float("nan"), device=dev)
+    rel_speed_end = torch.full((N,), float("nan"), device=dev)
     los_fn = DE.bar_scene_los(scene, max_range_m=cfg.detector_cfg.det_range_m + 2.0)
     los_gt = DE.bar_scene_los(scene, max_range_m=4.0 * cfg.arena_half_m)          # judgement only
     # state
@@ -413,6 +453,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             trace.setdefault("p", []).append(p.cpu().clone())
             trace.setdefault("mode", []).append(mode.cpu().clone())
             trace.setdefault("det_valid", []).append(det_valid.cpu().clone())
+            trace.setdefault("target_p", []).append(scene.target_p.cpu().clone())
         # ---- motion (E): planner A or a scripted control ---------------------------------------------------------
         if planner_like:
             v_des, yaw_rate_des = pipe.motion_a(out, search_yaw_hold=cfg.behaviour == "blind_search")
@@ -484,7 +525,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         if cfg.compute_critic:
             inside = OB.discs_inside_fn(scene.bar_xy, scene.bar_r, scene.bar_h, p[:, 2])
             clr0 = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
-            critic = pipe.critic_state(out, target_p=scene.target_p, target_v=torch.zeros_like(scene.target_p),
+            critic = pipe.critic_state(out, target_p=scene.target_p, target_v=t_vel,
                                        p_true=p, yaw_true=yaw, min_clear_m=clr0 - cfg.vehicle_r_m,
                                        occ_inside_fn=inside)
             if trace is not None:
@@ -495,8 +536,16 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         cmd_hist[:, 0, 3] = yaw_cmd
         applied = cmd_hist[torch.arange(N, device=dev), k_delay]
         applied = torch.where(alive[:, None], applied, torch.zeros_like(applied))
-        # ---- dynamics --------------------------------------------------------------------------------------------
+        # ---- dynamics (vehicle and target move during the same interval) -----------------------------------------
+        rel_prev = p - scene.target_p
         p, v, yaw, yaw_rate, acc = dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg)
+        if moving:
+            tp, t_vel = mtgt.step(cfg.dt, alive)
+            scene.target_p = tp.clone()
+            t_vel = t_vel.clone()
+            t_clr = S.nearest_surface_distance(scene, scene.target_p[:, None, :])[:, 0] - t_sup
+            t_min_clear = torch.where(alive, torch.minimum(t_min_clear, t_clr), t_min_clear)
+            t_coll_steps += (alive & (t_clr < 0.0)).long()
         # ---- termination and metrics (ground truth) --------------------------------------------------------------
         clr = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
         tdist = (p - scene.target_p).norm(dim=-1)
@@ -507,9 +556,16 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         # false-free: memory says FREE at the vehicle's own true position while GT says inside an obstacle envelope
         cls_here = PL.query_classes(pipe.lmap, out.cls, p[:, None, :])[:, 0]
         false_free += (alive & (cls_here == LM.FREE) & (clr < 0.0)).long()
-        # outcome (spec 21.1; GT used for judgement only). Static target: relative speed = own speed
+        # outcome (spec 21.1; GT used for judgement only). Relative speed to the (moving) target; CONTACT swept in the
+        # target's frame over the step (the Isaac task's capture test), so a fast pass cannot tunnel between samples
         crash = alive & (clr < cfg.vehicle_r_m)
-        contact = alive & (tdist <= cfg.outcome_cfg.contact_r_m)
+        rel_now = p - scene.target_p
+        seg = rel_now - rel_prev
+        tc = (-(rel_prev * seg).sum(-1) / (seg * seg).sum(-1).clamp(min=1e-9)).clamp(0.0, 1.0)
+        seg_d = (rel_prev + tc[:, None] * seg).norm(dim=-1)
+        swept = (seg_d <= cfg.outcome_cfg.contact_r_m) & torch.full_like(alive, moving)   # static: the point test as before
+        contact = alive & ((tdist <= cfg.outcome_cfg.contact_r_m) | swept)
+        rel_speed = (v - t_vel).norm(dim=-1)
         oob = alive & ((p[:, :2].abs() > cfg.arena_half_m).any(-1) | (p[:, 2] < 0.2) | (p[:, 2] > 2.9))
         last = step == steps_total - 1
         timeout = alive & torch.full_like(alive, bool(last))
@@ -520,7 +576,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         tvis = gt_target_visible(cam_full, origin_j, R_j, scene.target_p, los_gt)
         if trace is not None:
             trace.setdefault("target_visible", []).append(tvis.cpu())
-        oc = outc.step(crash, contact, oob, fin_now & alive, tdist, v.norm(dim=-1), det_valid, timeout,
+        oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
                        target_visible=tvis)
         if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
             oc = final_reached_outcome(oc, fin_now, alive)
@@ -550,6 +606,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         for k_ in D_COUNTERS:
             d_snap[k_] = torch.where(alive, getattr(pipe.modes, k_), d_snap[k_])
         end_mode = torch.where(newly, mode, end_mode)
+        tdist_end = torch.where(newly, tdist, tdist_end)
+        rel_speed_end = torch.where(newly, rel_speed, rel_speed_end)
         outcome = torch.where(newly, oc, outcome)
         t_end = torch.where(newly, torch.full_like(t_end, t + cfg.dt), t_end)
         alive = alive & ~newly
@@ -583,6 +641,10 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "pre_search_steps": pre_search_steps.cpu(), "pre_search_interv_steps": pre_search_interv.cpu(),
         "pre_track_steps": pre_track_steps.cpu(), "pre_track_interv_steps": pre_track_interv.cpu(),
         "command_frame": cfg.command_frame, "end_at_final": cfg.end_at_final, "planner_like": planner_like,
+        "target_motion": cfg.target_motion, "target_min_clear": t_min_clear.cpu(),
+        "target_bar_collision_steps": t_coll_steps.cpu(), "tdist_end": tdist_end.cpu(),
+        "rel_speed_end": rel_speed_end.cpu(),
+        "target_records": None if mtgt is None else mtgt.records(),
     }
 
 

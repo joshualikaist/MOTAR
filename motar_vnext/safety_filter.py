@@ -15,7 +15,16 @@ measured (user request 2026-11-30: "can the six limits be fixed in the existing 
   R3   + invalid depth treated as a near obstacle (at MinZ along the invalid pixel's ray) instead of free.
   R4   + persistent local memory (LocalMap) with UNKNOWN blocking outside a small free sphere; blind cap removed.
   R5   + keep-out sphere around the tracked drone (predicted position + 2 sigma + d_min; shrinks to the final-approach
-       radius in FINAL_APPROACH).
+       radius in FINAL_APPROACH). The drone is predicted at constant velocity from the track (its moving frame).
+       Moving target (2026-12-02, D-2026-12-01-5; `target_keepout_rollout`): 'either' (default) blocks a candidate
+       only if BOTH continuations violate the keep-out: the brake-to-rest rollout (the obstacle rollout) and a HOLD
+       rollout (current velocity for the latency, then the candidate velocity held over the horizon). Braking to rest
+       is the safe fallback against static obstacles only: against a target flying toward the vehicle it made every
+       candidate infeasible (NO_FEASIBLE -> brake -> CONTACT in the first moving-target bench smoke), while a held
+       escape candidate at up to 2.0 m/s can keep the distance; the hold rollout alone blocked following a moving
+       target (it extrapolates the closing for the whole 2.5 s horizon). The obstacle checks keep the brake rollout
+       unchanged (a candidate must pass them as before). 'hold' / 'brake' = one rollout only; 'brake' is the
+       pre-2026-12-02 rule (replays).
   ORACLE  R2-style rollout checked against ground-truth geometry with the true state and the true delay.
   R6   filter v2 (2026-11-30; the bench's NO_FEASIBLE deadlock, WORKLOG "Isaac port stage 1"): the R4 map with two
        envelopes instead of one inflated grid, and an escape rule.
@@ -153,6 +162,7 @@ class FilterConfig:
     escape_vmax_mps: float = 0.30      # escape-only candidates (inside SOFT) are limited to this speed (= RECOVER's cap)
     escape_in_hard: bool = True        # escape rule also inside HARD (HARD clearance non-decreasing); see module docstring
     r6_target_keepout: bool = False    # R5's target keep-out inside R6 (off: R6 has R4's component set)
+    target_keepout_rollout: str = "either"   # 'either' (moving target, 2026-12-02) | 'hold' | 'brake' (pre-2026-12-02)
     occ_hold_s: float = 10.0           # R6 (pipeline): a voxel OCCUPIED within this time stays an obstacle for F even if
                                        # later free-carved (0 = off); see pipeline.VNextPipeline.filter_classes
     arc_rollouts: bool = True          # C-H: rollouts turn with the commanded yaw rate (FilterInputs.yaw_rate_cmd)
@@ -308,6 +318,39 @@ def inflight_of(cfg: FilterConfig, x, lat):
     J = x.sent_cmds_H.shape[1]
     n = torch.round(_as_env(lat, N, x.p) / cfg.cmd_period_s).long().clamp(0, J)
     return {"cmds": x.sent_cmds_H.to(x.p.dtype), "n": n, "yaw0": x.yaw}
+
+
+def target_keepout_blocked(cfg: FilterConfig, x, cand: torch.Tensor, pts_brake: torch.Tensor) -> torch.Tensor:
+    """[N, C] candidates blocked by the target keep-out (R5 / R6 with r6_target_keepout): any rollout point at time
+    (k + 1) check_dt within r + 2 sigma of the constant-velocity prediction target_p + target_v t, r = final_keepout_m in
+    FINAL_APPROACH else d_min_target_m; only for an active track. Rollouts (cfg.target_keepout_rollout): 'hold' =
+    current velocity for latency_s, then the candidate held (straight, horizontal); 'brake' = pts_brake (the obstacle
+    rollout); 'either' = blocked only if both are."""
+    N, dev = cand.shape[0], cand.device
+    M = pts_brake.shape[2]
+    mode = cfg.target_keepout_rollout
+    if mode not in ("either", "hold", "brake"):
+        raise ValueError("unknown target_keepout_rollout %r" % mode)
+    tt = (torch.arange(M, device=dev).float() + 1) * cfg.check_dt_s
+    r = torch.where(x.final_approach, torch.full((N,), cfg.final_keepout_m, device=dev),
+                    torch.full((N,), cfg.d_min_target_m, device=dev))
+    tp = x.target_p[:, None, None, :] + x.target_v[:, None, None, :] * tt[None, None, :, None]
+    rr = (r + 2.0 * x.target_sigma)[:, None, None]
+
+    def hit(pts):
+        return ((pts - tp).norm(dim=-1) < rr).any(-1)
+    blocked = None
+    if mode in ("either", "hold"):
+        lat = float(cfg.latency_s)
+        t_l = tt.clamp(max=lat)
+        t_c = (tt - lat).clamp(min=0.0)
+        xy = x.p[:, None, None, :2] + x.v[:, None, None, :2] * t_l[None, None, :, None] \
+            + cand[:, :, None, :] * t_c[None, None, :, None]
+        blocked = hit(torch.cat([xy, x.p[:, None, None, 2:3].expand(N, cand.shape[1], M, 1)], -1))
+    if mode in ("either", "brake"):
+        b = hit(pts_brake)
+        blocked = b if blocked is None else (blocked & b)
+    return blocked & x.target_active[:, None]
 
 
 def blind_cap(v_xy: torch.Tensor, yaw: torch.Tensor, half_fov: float, blind_mps: float) -> torch.Tensor:
@@ -552,14 +595,7 @@ def apply(cfg: FilterConfig, x: FilterInputs):
             hit = x.grid_map.window_lookup(grid, pts.reshape(N, C * M, 3)).reshape(N, C, M)
             blocked = hit.any(-1)
         if lvl == "R5" and x.target_p is not None:
-            r = torch.where(x.final_approach, torch.full((N,), cfg.final_keepout_m, device=dev),
-                            torch.full((N,), cfg.d_min_target_m, device=dev))
-            M = pts.shape[2]
-            tt = (torch.arange(M, device=dev).float() + 1) * cfg.check_dt_s
-            tp = x.target_p[:, None, None, :] + x.target_v[:, None, None, :] * tt[None, None, :, None]
-            dd = (pts - tp).norm(dim=-1)
-            rr = (r + 2.0 * x.target_sigma)[:, None, None]
-            blocked = blocked | ((dd < rr).any(-1) & x.target_active[:, None])
+            blocked = blocked | target_keepout_blocked(cfg, x, cand, pts)
         feasible = ~blocked
         feasible[:, -1] = True   # brake is always executable; whether it is safe is recorded as NO_FEASIBLE
         cost = (cand - v_des_xy[:, None, :]).norm(dim=-1)
@@ -651,12 +687,7 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     d_occ_k, d_unk_k = d_o[:, i2:i3].reshape(N, C, K), d_u[:, i2:i3].reshape(N, C, K)
     extra = None
     if cfg.r6_target_keepout and x.target_p is not None:
-        r = torch.where(x.final_approach, torch.full((N,), cfg.final_keepout_m, device=dev),
-                        torch.full((N,), cfg.d_min_target_m, device=dev))
-        tt = (torch.arange(M, device=dev).float() + 1) * cfg.check_dt_s
-        tp = x.target_p[:, None, None, :] + x.target_v[:, None, None, :] * tt[None, None, :, None]
-        dd = (pts - tp).norm(dim=-1)
-        extra = (dd < (r + 2.0 * x.target_sigma)[:, None, None]).any(-1) & x.target_active[:, None]
+        extra = target_keepout_blocked(cfg, x, cand, pts)
     idx, reason, det = r6_select(cfg, cand, v_des_xy, x.p, d_occ0, pts_n, d_occ_n, d_unk_n, d_occ_e, p_lat, d_occ_lat,
                                  d_unk_lat, pts_k, d_occ_k, d_unk_k, extra_block=extra)
     out_xy = cand[torch.arange(N, device=dev), idx]
