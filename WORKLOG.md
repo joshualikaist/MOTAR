@@ -28738,3 +28738,25 @@ the authorized remote push.
   (`test_r6_intervenes_before_the_delay_and_scan_overrides`) and is being updated.
 - **Next:** X2-F re-validation on 62105-62108 (CPU), then ordering/C1 preregistrations.
 
+## 2026-12-01 — Jetson-side answers (relayed by the user): runtime depth is 312x234 min-valid, not 78x58; Jetson sends no commands yet
+
+- **Depth reduction (DECLARED, Jetson team via the user):** the runtime does not reduce to 78x58. It moves every valid
+  pixel of the 624x468 aligned frame into the training camera 312x234 (fx 237.0), using the current roll/pitch and the
+  mount, nearest training pixel, keeping the smallest optical-axis depth per pixel (`project_rgbd_min_valid`). A training
+  pixel is invalid only if no valid sample lands in it and only invalid rays do; one valid sample makes it valid. The
+  invalid mask is built at 312x234; they can reduce shadow-test records to 78x58 by a rule we specify.
+- **Consequence for vNext:** our `centre` mask pooling (B0-M) overstates invalid pixels relative to the vehicle; the
+  vehicle rule corresponds to `all` (invalid only if every sub-pixel is invalid; 7.74 % at 78x58 vs native 14.48 %), and
+  depth should be min over valid samples, which also widens thin bars versus a single centre ray. Parent decision for C1
+  (to implement before the C1 preregistration is frozen): render at 312x234 (Warp render cost ~16x of 2.7 ms), reduce to
+  78x58 by 4x4 blocks with value = min valid depth and invalid only if all 16 are invalid; mask pooling `all`. Ask the
+  Jetson team for 78x58 shadow records with exactly that rule (4x4 blocks of 312x234, any valid -> valid, min depth).
+- **Commands:** in the current plan the Jetson sends nothing to PX4 (proposals only, no /mavros/* publishing); the
+  OFFBOARD order (stream -> OFFBOARD -> arm) and "no direct OFFBOARD -> AUTO.LAND" are recorded on their side for later.
+  FC values MEASURED 2026-11-30: COM_OF_LOSS_T 1.0 s, COM_OBL_RC_ACT 0, COM_ARM_WO_GPS 1, COM_RC_OVERRIDE 1; PX4 limits
+  MPC_Z_VEL_MAX_UP 3.0, MPC_Z_VEL_MAX_DN 1.5, MPC_XY_VEL_MAX 12, MC_YAWRATE_MAX 200 deg/s -> the 0.5 / 1.5 m/s and
+  90 deg/s limits must be enforced on our side. Rate limiting and the 90 deg/s yaw test are deferred until after R2.
+- **Other:** camera 1.70 deg up (+-1 deg) confirmed by their gravity comparison; photo R1-2, R5-3 (front and diagonal prop
+  reach) and R6 (extended disparity first) are first in ground session 1; R2/R4 after maintenance with parameters, ULog
+  and VIO bag.
+
