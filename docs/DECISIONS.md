@@ -862,8 +862,16 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
       ends.
     - Replaces the 2 s hold.
   - **Added before C1′:**
-    - "합격 기준 숫자화" (numeric acceptance criteria): collision rate ≤ 20 % and success clearly above 50 %, from the
-      user's earlier statements. The exact success target is fixed in the C1′ preregistration.
+    - "합격 기준 숫자화" (numeric acceptance criteria). The first draft (collision ≤ 20 %, success clearly above 50 %)
+      was rejected by the user: "합격 기준은 다시 정의해. 숫자 다시" ("Redefine the acceptance criteria. New numbers").
+      The user then chose "균형안 (권장)" (the balanced set, recommended). For the judgement evaluation with the moving
+      target (1.0–1.5 m/s):
+      - **success ≥ 70 %** (within 0.60 m, 1 s hold);
+      - **obstacle collision ≤ 5 %**;
+      - **target contact (≤ 0.40 m) ≤ 2 %**;
+      - **collision ≤ 10 % with the filter OFF**;
+      - **filter intervention share ≤ 10 %**.
+      The C1′ preregistration fixes the confidence-bound form.
     - "표적 형상을 실제 드론으로" (real target shape): a quadrotor-shaped target with the measured frontal width
       0.165–0.222 m instead of the 0.30×0.30×0.10 m box, and depth see-through of the thin body.
     - "하늘 가짜 depth + 동적 장애물" (false sky depth and dynamic obstacles): sky false-depth modelling (D-2026-11-13-1)
