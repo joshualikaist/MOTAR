@@ -29012,3 +29012,21 @@ the authorized remote push.
 - Tests: ordering tools **41 OK** (48.3 s), experiment index 9 OK; kernel faults 0. New pins: runner `46700ad4…`,
   analysis `dbab9beb…`. Evidence `~/motar_tmp/vnext_20261201_codex/v3_prep/` (`bench_stage0_2x40/`, `tests/*_r3.log`).
 - Next: re-review of the fix round, then the user decides on disk, committing the v3 prereg and renewed GPU approval.
+
+## 2026-12-01 — Isaac reward-ordering v3 preregistration committed (pre-run review r2 GO); NOT_RUN, renewed GPU approval pending
+- `docs/plans/prereg_vnext_isaac_order_v3_2026-12-01.md` is the external draft (sha256 `60d3b2fe…`, `draft_SHA256.txt`)
+  with the full section-15 pin table filled and the review r2 P3 wording applied (header names `5f83a55`, §7 step 3 has
+  the 95 % floor, hash check and idle-start wait). The runner's `pin_problems` on this file returned no problems
+  (38 rows parsed, 35 sources).
+- Pre-run review (Claude Opus 5.5): r1 GO_WITH_FIXES (P1 disk, P2 compute rule, P2 mixed-length path) → fixes `5f83a55`
+  → r2 **GO**, no P1/P2. Copies are in `docs/evidence/vnext_2026-11-30/isaac_order_v3_prep/`.
+- Disk: the user approved deleting the two clean run1 clones of 2d844ee (`order_clone`, `clean_launch_2d844ee`; record
+  `~/motar_tmp/vnext_20261201_codex/deletion_record_run1_clones.json`). Free space is about 2.6 GB, against the §7a minimum
+  of 1.55 GB.
+- Correction to the run2 verification note: the logged `u_policy` is F's input in m/s (`navrl_vnext.py` uf_in), so the
+  review's 0.154 m/s commanded speed was right. The parent's ×1.5 "units error" claim was itself wrong. Diagnosis
+  unchanged: commanded 0.15 vs measured 0.44 m/s, with a 0.6–0.7 s vehicle response.
+- Planner A's FINAL law and latch have the same 0.2 s look-ahead with no braking term. Run2 A_FINAL minimum distance was
+  p50 0.520 m and p0 0.417 m (descriptive). Fixing it is C1 scope and needs the user.
+- Next: user's renewed explicit GPU approval for this single v3 unit, then clean clone `order_clone_v3`, df check, then
+  §7 Stage 0 → Stage `v3`.
