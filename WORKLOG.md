@@ -29109,3 +29109,41 @@ the authorized remote push.
   4. WM-0 oracle headroom on the 2×2 scenes.
   5. C1 readiness.
 - Evidence: `docs/evidence/vnext_2026-11-30/isaac_order_dev4/`.
+
+## 2026-12-01 — Planner A STOP-HOLD trigger v5 'settle' (user-approved): no early stops on the bench and the fitted Isaac model
+- Diagnosis from the v4 DEV run (`docs/evidence/vnext_2026-11-30/isaac_order_dev4/`, A_FINAL 69771):
+  - SAFE_MISS episodes latched while still closing (0.34 m/s, true 0.86 m), against successes at 0.09 m/s and 0.65 m.
+  - Terminal distance correlated with the detector range factor at −0.79: SAFE_MISS share was 45 % for range factor
+    < 0.92 and 0 % for ≥ 1.0.
+  - The v4 'response' trigger subtracts the predicted stop travel, so it fires early at speed. The legacy law's 0.18 m
+    overshoot had masked the range bias.
+- Change (`motar_vnext/planner_a.py`):
+  - `stop_hold_rule = "settle"`: latch only when r_now ≤ d* (0.60) and v_close ≤ `latch_v_settle` (0.10 m/s); the
+    detection and unclipped-box conditions are unchanged.
+  - The hold law aims at `final_hold_target_m` = 0.57 m. d* = 0.60 m stays as the rule; the user accepts ±0.02–0.03 m.
+  - 'response' and 'legacy' are kept for replays.
+- Tests:
+  - New `PlannerFinalStopSettleTest`: trigger positives and negatives; a closed-loop check on the fitted response with the
+    0.84–1.16 range factor, with all episodes latched, none ≤ 0.40 and none > 0.70, plus a negative control in which v4
+    stops early.
+  - The v4 tests are pinned to the v4 config, and the legacy engagement-conditions test to `legacy`.
+  - pipeline 39, isaac wrapper 26, c1 prereqs 27, filter v2 19, modules 13 and x2f 27 all OK.
+- Fitted model, 2,000 episodes with the range factor:
+
+  | Trigger | Terminal distance p0 / p50 / p100 | Early stop > 0.70 m | Latched | Early stop at range factor < 0.92 |
+  |---|---|---|---|---|
+  | v4 | 0.517 / 0.599 / 0.714 | 5.7 % | 14.5 % | 22.3 % |
+  | v5 | 0.499 / 0.584 / 0.701 | 0.3 % | 100 % | 1.2 % |
+
+  The v5 maximum of 0.701 sits at the band edge, at range factor ≈ 0.84 (arithmetic 0.57 / 0.84 = 0.68 plus residual
+  travel).
+- CPU bench A_FINAL, 32 envs, same layouts as v4 (seed 69811, 205 bars):
+  - v5: 32 SUCCESS, terminal 0.544 / 0.598 / 0.671.
+  - v4: 26 SUCCESS + 6 SAFE_MISS, terminal 0.558 / 0.644 / 0.827.
+  - Record: `~/motar_tmp/vnext_20261201_codex/v5_settle/afinal_v5_vs_v4.json`. Kernel 0.
+- Next:
+  1. Isaac DEV re-check (needs GPU approval).
+  2. A_FINAL timeouts: F NO_FEASIBLE at 1.2–2.3 m with obstacles 0.8–1.3 m away; suspect the 2.0 m target keep-out
+     outside FINAL or unknown-space blocking.
+  3. The I4 reward term.
+  4. The S_F placement floor.

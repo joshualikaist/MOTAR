@@ -596,7 +596,10 @@ class StopHoldTest(unittest.TestCase):
     r_hat - v t_lat <= d* (0.60 m); it holds (yaw to the bearing) until a spec 21.5 abort leaves FINAL."""
 
     def _mm(self, on=True, n=5):
-        mm = PA.ModeMachine(n, replace(PA.PlannerConfig(), stop_hold_latch=on))
+        # pinned to the original 'legacy' trigger formula this test was written for; the engagement conditions it checks
+        # (this frame's detection, unclipped box, FINAL only, hold until abort) apply to every rule ('settle' is
+        # covered by PlannerFinalStopSettleTest)
+        mm = PA.ModeMachine(n, replace(PA.PlannerConfig(), stop_hold_latch=on, stop_hold_rule="legacy"))
         mm.reset(torch.arange(n))
         mm.mode[:] = PA.FINAL
         mm.mode[2] = PA.OBSERVE
@@ -1091,8 +1094,10 @@ class PlannerFinalStopV4Test(unittest.TestCase):
     closing distance on the speed-response model fitted from the Isaac ordering run2 logs (dead time delay+1 steps,
     two lags alpha 0.35 / 0.5 per 0.1 s), where the legacy law and trigger reach contact and the v4 ones do not."""
 
+    V4 = dict(stop_hold_rule="response", final_hold_target_m=None)
+
     def test_law_and_trigger_shape(self):
-        cfg = PA.PlannerConfig()
+        cfg = replace(PA.PlannerConfig(), **self.V4)
         self.assertEqual((cfg.final_law, cfg.stop_hold_rule), ("hold", "response"))
         self.assertEqual(cfg.latency_s, 0.2)                        # the actor-observation t_lat is unchanged
         d = torch.tensor([3.0, 1.0, 0.62, 0.55])
@@ -1121,7 +1126,7 @@ class PlannerFinalStopV4Test(unittest.TestCase):
         return bool(m.latched[0]), float(v_out[0, 0])
 
     def test_trigger_keeps_the_users_rule(self):
-        cfg = PA.PlannerConfig()
+        cfg = replace(PA.PlannerConfig(), **self.V4)
         self.assertEqual(self._latch(cfg, 0.85, 0.5), (True, 0.0))      # predicted stop 0.567 <= 0.60: hold (positive)
         self.assertFalse(self._latch(cfg, 0.95, 0.5)[0])                # predicted stop 0.667 > 0.60: no hold
         self.assertFalse(self._latch(replace(cfg, stop_hold_rule="legacy"), 0.85, 0.5)[0])   # legacy: 0.75 > d*
@@ -1163,7 +1168,7 @@ class PlannerFinalStopV4Test(unittest.TestCase):
         return dmin
 
     def test_closing_distance_on_the_fitted_response(self):
-        new = self._model(PA.PlannerConfig())
+        new = self._model(replace(PA.PlannerConfig(), **self.V4))
         old = self._model(replace(PA.PlannerConfig(), final_law="legacy", stop_hold_rule="legacy"))
         self.assertGreater(float(new.min()), 0.55)                   # v4: rests near d*, far from 0.40 m
         self.assertLess(float((new - 0.60).abs().median()), 0.05)
@@ -1182,6 +1187,69 @@ class PlannerFinalStopV4Test(unittest.TestCase):
         self.assertGreater(float(v_des[0, 0]), 0.0)                 # closes toward the target from 1 m
         v_des, _ = lm.act(*args, v=torch.tensor([[1.0, 0.0, 0.0]]))  # fast closing: brake / back off
         self.assertLess(float(v_des[0, 0]), 0.0)
+
+
+class PlannerFinalStopSettleTest(unittest.TestCase):
+    """v5 STOP-HOLD trigger 'settle' (user-approved 2026-12-01 after the v4 DEV run): the hold law approaches toward
+    final_hold_target_m (0.57 m); the latch only confirms arrival (r_now <= d* and v_close <= latch_v_settle, target
+    visible, box not clipped). Closed-loop check on the fitted Isaac response WITH the detector's multiplicative range
+    factor (0.84-1.16): every episode must end inside SUCCESS (0.40 < true d <= 0.70); negative control: the v4
+    'response' trigger stops early (true d > 0.70) for low range factors under the same model."""
+
+    def test_defaults_and_trigger(self):
+        cfg = PA.PlannerConfig()
+        self.assertEqual((cfg.stop_hold_rule, cfg.final_hold_target_m, cfg.latch_v_settle, cfg.final_r_end_m),
+                         ("settle", 0.57, 0.10, 0.60))
+        lt = PlannerFinalStopV4Test._latch
+        self.assertEqual(lt(None, cfg, 0.58, 0.05), (True, 0.0))      # arrived and settled: hold (positive)
+        self.assertFalse(lt(None, cfg, 0.58, 0.30)[0])                # inside d* but still closing: no hold yet
+        self.assertFalse(lt(None, cfg, 0.85, 0.50)[0])                # v4 would latch here (predicted stop 0.567)
+        self.assertFalse(lt(None, cfg, 0.65, 0.0)[0])                 # outside d*: never
+        self.assertFalse(lt(None, cfg, 0.58, 0.05, det=False)[0])     # no detection this frame: never
+        self.assertFalse(lt(None, cfg, 0.58, 0.05, clipped=True)[0])  # clipped box: never
+        self.assertAlmostEqual(float(PA.final_hold_speed(torch.tensor([0.57]), torch.tensor([0.0]), cfg)[0]), 0.0)
+
+    @staticmethod
+    def _model(cfg, n=400, seed=5):
+        """1D FINAL closing on the fitted Isaac response; the planner sees d_est = scale x d_true (scale ~ U[0.84,
+        1.16], the detector range factor) for both the hold law and the latch. Returns (true terminal d, true min d,
+        latched, scale)."""
+        g = torch.Generator().manual_seed(seed)
+        d = 1.5 + torch.rand(n, generator=g) * 1.1
+        scale = 0.84 + 0.32 * torch.rand(n, generator=g)
+        dead = torch.randint(1, 3, (n,), generator=g) + 1
+        a1 = 0.35 * (0.7 + 0.6 * torch.rand(n, generator=g))
+        a2 = 0.5 * (0.7 + 0.6 * torch.rand(n, generator=g))
+        hist = torch.zeros(n, 6)
+        x = torch.zeros(n)
+        v = torch.zeros(n)
+        latched = torch.zeros(n, dtype=torch.bool)
+        dmin = d.clone()
+        for _ in range(400):
+            de = d * scale
+            ve = v * scale
+            c = PA.final_hold_speed(de, ve, cfg)
+            trig = de - PA.stop_travel(ve.clamp(min=0.0), cfg) <= cfg.final_r_end_m
+            if cfg.stop_hold_rule == "settle":
+                trig = trig & (ve.clamp(min=0.0) <= cfg.latch_v_settle)
+            latched = latched | trig
+            c = torch.where(latched, torch.zeros_like(c), c)
+            hist = torch.roll(hist, 1, 1)
+            hist[:, 0] = c
+            x = x + a1 * (hist[torch.arange(n), dead] - x)
+            v = v + a2 * (x - v)
+            d = d - v * 0.1
+            dmin = torch.minimum(dmin, d)
+        return d, dmin, latched, scale
+
+    def test_success_band_under_range_factor(self):
+        d, dmin, lat, scale = self._model(PA.PlannerConfig())
+        self.assertTrue(bool(lat.all()))                              # every episode latches (no timeout)
+        self.assertGreater(float(dmin.min()), 0.40)                   # never contact
+        self.assertLessEqual(float(d.max()), 0.70)                    # never an early stop (SAFE_MISS)
+        d4, _, lat4, scale4 = self._model(replace(PA.PlannerConfig(), stop_hold_rule="response",
+                                                  final_hold_target_m=None))
+        self.assertGreater(int((d4 > 0.70).sum()), 0)                 # negative control: v4 stops early
 
 
 if __name__ == "__main__":

@@ -11,7 +11,8 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   box or a moving track; F's NO_FEASIBLE optional, default off).
   STOP-HOLD latch (D/F, `stop_hold_latch`, default ON; adopted by the user 2026-11-30): in FINAL it engages only on a
   detection in this frame whose box is not clipped and whose centre-distance estimate satisfies
-  r_hat - v_close * t_lat <= d* (0.60 m); then the non-learned layer commands zero horizontal velocity and yaws to the
+  r_hat <= d* (0.60 m) with the estimated closing speed <= latch_v_settle (rule 'settle', 2026-12-01; earlier rules
+  'response' and 'legacy' r_hat - v_close * t_lat <= d* remain for replays); then the non-learned layer commands zero horizontal velocity and yaws to the
   track bearing until FINAL is left on a spec 21.5 abort. OFF: the policy / planner command passes.
   RECOVER (2026-11-30, filter v2 work; `recover_enable`, default OFF so the stage-1 behaviour is unchanged): any mode
   -> RECOVER when F has reported NO_FEASIBLE for >= recover_after_s (0.5 s) in a row. RECOVER retraces the vehicle's
@@ -75,7 +76,8 @@ def _wrap(a):
 
 def final_hold_speed(d, v_close, cfg):
     """FINAL hold law 'hold' (PlannerConfig comment): signed closing-speed command toward the target."""
-    e = d - cfg.final_r_end_m - v_close * cfg.final_look_ahead_s
+    target = cfg.final_r_end_m if cfg.final_hold_target_m is None else cfg.final_hold_target_m
+    e = d - target - v_close * cfg.final_look_ahead_s
     fwd = torch.minimum(torch.minimum(torch.full_like(e, cfg.final_vmax), cfg.final_kp * e),
                         torch.sqrt(2 * cfg.final_a_brake * e.clamp(min=0.0)))
     back = torch.clamp(cfg.final_kp * e, min=-cfg.final_v_back)
@@ -88,6 +90,8 @@ def stop_travel(v_close, cfg):
         return v_close * cfg.latency_s
     if cfg.stop_hold_rule == "response":
         return v_close * (cfg.latch_t_resp_s + v_close / (2.0 * cfg.latch_a_stop))
+    if cfg.stop_hold_rule == "settle":
+        return torch.zeros_like(v_close)
     raise ValueError("unknown stop_hold_rule %r" % cfg.stop_hold_rule)
 
 
@@ -133,9 +137,19 @@ class PlannerConfig:
     final_v_back: float = 0.3
     # STOP-HOLD trigger v4: r_now - v_c * (latch_t_resp_s + v_c / (2 latch_a_stop)) <= d* (the predicted stop point of a
     # zero command: response travel + braking distance); 'legacy': r_now - v_c * latency_s <= d* (pre-v4).
-    stop_hold_rule: str = "response"
+    # STOP-HOLD trigger v5 'settle' (2026-12-01, user-approved after the v4 DEV run, evidence
+    # docs/evidence/vnext_2026-11-30/isaac_order_dev4/RESULT.md): the v4 'response' trigger fired while the vehicle was
+    # still closing (A_FINAL SAFE_MISS: latch at 0.34 m/s, true 0.86 m) and, with the detector's +-16 % range factor,
+    # stopped early in 14.9 % of episodes. 'settle': the hold law does the approach; the latch only confirms arrival:
+    # r_now <= d* AND v_close <= latch_v_settle (target visible, box not clipped, as before). The hold law aims at
+    # final_hold_target_m (0.57 m) so the vehicle actually gets inside d* = 0.60 m; 0.57 / 0.84 = 0.68 m and
+    # 0.57 / 1.16 = 0.49 m keep the whole range-factor span inside SUCCESS (arithmetic, not measured).
+    # 'response' (v4) and 'legacy' (pre-v4) remain for replays.
+    stop_hold_rule: str = "settle"
     latch_t_resp_s: float = 0.4
     latch_a_stop: float = 1.5
+    latch_v_settle: float = 0.10
+    final_hold_target_m: float = 0.57
     lost_observe_s: float = 1.0
     lost_final_s: float = 0.3
     final_target_vmax: float = 0.2      # static-target rule: no FINAL if the track moves faster (spec 20.1)
@@ -441,6 +455,8 @@ class ModeMachine:
         u = rel / d.clamp(min=1e-6)[:, None]
         v_close = (v_est[:, :2] * u).sum(-1).clamp(min=0.0)
         trigger = fin & det_now & ~clipped & (r_now - stop_travel(v_close, cfg) <= cfg.final_r_end_m)
+        if cfg.stop_hold_rule == "settle":
+            trigger = trigger & (v_close <= cfg.latch_v_settle)
         self.latched = (self.latched | trigger) & fin
         v_out = v_des.clone()
         v_out[:, :2] = torch.where(self.latched[:, None], torch.zeros_like(v_des[:, :2]), v_des[:, :2])
