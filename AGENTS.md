@@ -29,8 +29,9 @@ The user reserves these decisions. Ask each time. Never infer approval from an e
 from a recommended next step.
 
 - Any GPU run, training or evaluation. New PPO training is allowed again since D-2026-11-04-1
-  (which superseded the ban D-2026-10-14-0); each run still needs the user's approval and a committed
-  preregistration.
+  (which superseded the ban D-2026-10-14-0); each run still needs the user's approval. A committed
+  preregistration is required for judgement runs (results cited as evidence); development runs (debugging,
+  sanity checks, smokes) need approval and a short run plan only, and their results are labelled DEV (D-2026-12-01-4).
 - Entering the next gate of a staged plan (for example G4 → G5, or R2 → R3).
 - Changing Frozen Policy F or a checkpoint. Committed preregistrations, existing results, raw data
   and recorded failure evidence are never edited, even with approval (see "Research rules" and
@@ -64,7 +65,8 @@ or a host fault.
   correction or observer is an opt-in layer that defaults to OFF. Before measuring it ON, show that
   OFF reproduces the native run.
 - **Never auto-start PPO training or GPU evaluation.** Every GPU run needs the user's explicit approval
-  for that run and a preregistration committed before execution.
+  for that run; judgement runs also need a preregistration committed before execution (development runs:
+  D-2026-12-01-4).
 - **Never silently change a frozen experiment.** Do not edit rewards, the controller, target-motion
   definitions, termination values, observation schemas, checkpoints or safety-filter settings to
   change a recorded outcome.

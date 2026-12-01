@@ -744,3 +744,30 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - Map size for the Isaac port: M-c (0.20 m voxels, 64x64x12, +-6.4 m), 78x58 depth. Revisit if the user prefers M-b
     after the explanation.
 
+
+## D-2026-12-01-4 — Two classes of experiment: preregistration only for judgement runs; development runs need approval only
+
+- **Source (user, 2026-12-01).** The user asked what a preregistration is and whether it is mandatory. The proposal was:
+  - keep preregistration for judgement runs, whose results feed a claim or the paper (policy evaluation, baseline
+    comparison);
+  - drop it for development runs (debugging, sanity checks such as the reward-ordering check, short smokes). These
+    still need run approval, and their results are recorded as development only.
+  The user answered: "ㅇㅇ 이렇게 바꾸자. 그게 훨씬 시간 절감되겠네" ("Yes, let's change it to this; that saves a lot of
+  time"). The trigger was the reward-ordering check, which needed three new dated files, reviews and approvals (v2, v3, v4).
+- **Decision.**
+  - **Judgement runs** (results cited as evidence for a claim, in EVIDENCE, the site or the paper): unchanged. They need
+    a committed preregistration, independent pre-run and results review, and the user's approval for the run.
+  - **Development runs** (debugging, sanity checks, smokes, tuning):
+    - Need the user's GPU approval, which states the scope, and a short run plan in the WORKLOG or the run folder, both
+      before launch.
+    - Need no preregistration and no pre-run review.
+    - Results are labelled `DEV` and are never cited as a gate pass, as evidence or as a claim.
+    - Host-fault checks, memory/time caps, a clean committed source (no edits during the run) and raw preservation
+      still apply.
+  - A development result may motivate a judgement run. That run is then preregistered before it is measured.
+  - PPO training (C1 and later) is a judgement-run input: its evaluation is preregistered. A training smoke may be a
+    development run.
+- **Applies now:** the Isaac reward-ordering check continues as a development run (v4 DEV). Its outcome is a C1 readiness
+  signal, not an ORDER_PASS claim.
+- **Supersedes** the "every GPU run needs a committed preregistration" wording of AGENTS.md for development runs; AGENTS.md
+  is updated to point here.
