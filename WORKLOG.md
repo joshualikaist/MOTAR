@@ -28870,3 +28870,41 @@ the authorized remote push.
   Finish the reviewed local preflight commit, recheck live idle-host/source/disk/kernel conditions, then execute the
   already-approved Stage 0, qualify from measured V1-V3/time/memory, and only then Stage 1 and independent results review.
 
+## 2026-12-01 — Ordering Stage 0 EXITED_1 on kernel-log decoding; repair and v2 prepared, renewed GPU approval required
+
+- **Actual attempt:** the approved unit launched from frozen clean `order_clone` at `2d844ee`, after preparation
+  commit `c919e66` and idle/source/disk/kernel checks. HOVER/69701 was the only attempted batch: `EXITED_1`, rc=1,
+  31.292119 s, parent kernel counts 0 -> 0. Sampled whole-GPU peak 6,366 MiB, process-tree 6,008 MiB, RSS 5,797,820 KiB.
+  Driver stopped correctly; no retry/resume or Stage 1 launch occurred. All owned driver/worker processes ended.
+- **Failure:** the post-simulation journal read used ASCII and raised UnicodeDecodeError on UTF-8 byte 0xe2 at offset
+  85,235, before NPZ/episode serialization. Actual host-log bytes reproduce that offset (a historical AnyDesk warning's
+  UTF-8 arrow). Which native component changed effective locale is NOT_RECORDED. Exact completed steps/episode
+  outcomes/returns and qualification timing are NOT_RECORDED. No durable episodes exist.
+- **Verdict/limits:** failed development Stage 0 qualification, operational `EXITED_1` / DEV_NOT_INTERPRETED scope;
+  no interpreted reward gate ran, so no ORDER_PASS, ORDER_FAIL or VOID_HOST_FAULT is claimed. V1-V3 and all12 memory/time
+  qualification are not established. Immutable run1/raw/source/preregistration remain in place. Independent fresh-context
+  actual-attempt review and hashes: `isaac_order_run1/REVIEW_attempt1.md`, `isaac_order_run1/attempt.json`.
+- **Repair:** only `tools/vnext_order_run.py` changes among the 35 pinned sources: explicit UTF-8/replacement decoding
+  for both journal readers; failed commands/timeouts/unreadable logs remain fail-closed; failed excerpt queries return
+  no stale lines. An isolated ASCII-locale regression reproduces implicit decoding failure then accepts the repaired
+  readers, with positive fault markers, zero faults and failed-read controls. The complete ordering-tool suite passed
+  **31 tests in 37.220 s**. Actual host journal under the same ASCII locale: preserved v1 fails at85,235; repaired reader
+  returns0. No GPU was used for these controls.
+- **Current-source development smoke:** all12 serialized CPU bench behaviors completed at2envs x40steps/60bars;
+  offline V1/V2/V3 true, DEV_NOT_INTERPRETED, with short-run floors/V4/V8 false as expected. No development item is
+  interpreted. `isaac_order_prepare/encoding_fix_2026-12-01.json` binds the source, tests, real-journal control and bench.
+  Full PUBLIC_CPU remains the previous recorded FAIL; it was not rerun or promoted to PASS.
+- **New concrete contract:** `prereg_vnext_isaac_order_v2_2026-12-01.md` is an infrastructure amendment, not an implicit
+  retry of run1. Only runner pin/operations change; scientific criteria/reward/outcome/other34 sources and B0 evidence
+  remain unchanged. All12 dev batches69701/69711 repeat under an explicit disclosed new-unit exception; Stage1 still
+  uses unmeasured63001-63003/63011. Future interpreted-gate replacement seeds631xx stay reserved. New output run2 and
+  clean launch clone `order_clone_v2`; sparse checkout may omit only historical `results/**` to avoid a346MiB duplicate,
+  with all runtime resources and35pins present. Existing raw/results/checkpoints are preserved.
+- **Review/next:** independent repair/preregistration review is copied beside the preparation record. Finish the
+  reviewed local commit and clean-clone pin/origin/host preflight, then request renewed explicit approval for this
+  v2 Stage0/Stage1 unit. The original single-use approval is consumed; no second GPU launch is authorized yet.
+  C1 remains NOT_READY/GPU_NOT_APPROVED; its external pure-protocol candidate is not integrated. Opus recheck after
+  14:00 KST remains pending, with no automatic timer. Live usage USAGE_UNKNOWN; historical user30%01:54:08Z is not live.
+  Review verdict CONDITIONAL_PREPARATION_ACCEPT / HOLD_GPU, no open P1/P2. Index checks passed (9 tests, 0.245 s)
+  and the staged diff whitespace check passed; these do not authorize another GPU run.
+

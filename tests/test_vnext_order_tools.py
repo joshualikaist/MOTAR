@@ -270,6 +270,58 @@ class Refusals(unittest.TestCase):
             self.assertEqual(RUN.gpu_guard_problems(6800)[0], [])
             self.assertTrue(RUN.gpu_guard_problems(6900)[0])
 
+    def test_kernel_log_decoding_after_ascii_locale_mutation(self):
+        # Isolate the C locale and UTF-8 mode from this test process. The old
+        # implicit decoder must fail before the production readers are checked.
+        code = r'''
+import importlib.util, json, locale, pathlib, subprocess, sys
+locale.setlocale(locale.LC_CTYPE, "C")
+spec = importlib.util.spec_from_file_location("ordering_locale_regression", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+payload = b"ordinary \xe2\x80\x94 boot\nMachine check bank0 \xff\nsegfault process\n"
+emit = "import sys; sys.stdout.buffer.write(" + repr(payload) + ")"
+original_run = subprocess.run
+implicit_failed = False
+try:
+    original_run([sys.executable, "-c", emit], capture_output=True, text=True, check=True)
+except UnicodeDecodeError:
+    implicit_failed = True
+assert implicit_failed, "positive reproduction of the original ASCII decoder failure is missing"
+def journal(command, **kwargs):
+    assert command == ["journalctl", "-k", "-b", "0", "--no-pager"]
+    return original_run([sys.executable, "-c", emit], **kwargs)
+module.subprocess.run = journal
+assert module.crash_count() == 2
+lines = module.kernel_fault_lines()
+assert len(lines) == 2 and "Machine check" in lines[0] and "segfault" in lines[1]
+assert module.kernel_fault_lines(1) == ["segfault process"]
+print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count": 2, "lines": lines}))
+'''
+        result = subprocess.run([PY, "-I", "-X", "utf8=0", "-B", "-c", code,
+                                 str(ROOT / "tools/vnext_order_run.py")],
+                                capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["implicit_ascii_failure_reproduced"])
+        self.assertEqual(json.loads(result.stdout)["count"], 2)
+
+    def test_kernel_read_failures_remain_fail_closed(self):
+        good = subprocess.CompletedProcess([], 0, "ordinary boot\nMachine check bank0\nsegfault process\n", "")
+        with mock.patch.object(RUN.subprocess, "run", return_value=good):
+            self.assertEqual(RUN.crash_count(), 2)
+            self.assertEqual(RUN.kernel_fault_lines(1), ["segfault process"])
+        with mock.patch.object(RUN.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "normal\n", "")):
+            self.assertEqual(RUN.crash_count(), 0)
+            self.assertEqual(RUN.kernel_fault_lines(), [])
+        bad = subprocess.CompletedProcess([], 1, "Machine check stale partial text\n", "denied")
+        with mock.patch.object(RUN.subprocess, "run", return_value=bad):
+            self.assertIsNone(RUN.crash_count())
+            self.assertEqual(RUN.kernel_fault_lines(), [])
+        for failure in (OSError("journalctl unavailable"), subprocess.TimeoutExpired("journalctl", 60)):
+            with mock.patch.object(RUN.subprocess, "run", side_effect=failure):
+                self.assertIsNone(RUN.crash_count())
+                self.assertEqual(RUN.kernel_fault_lines(), [])
+
     def test_stage0_qualification_uses_actual_summary_writer(self):
         out = pathlib.Path(self.tmp.name) / "qualification"
         out.mkdir()

@@ -230,7 +230,10 @@ def link_exclusive(tmp, final):
 def crash_count():
     """Host kernel fault count (AGENTS.md); None if the kernel log is unreadable."""
     try:
-        out = subprocess.run(["journalctl", "-k", "-b", "0", "--no-pager"], capture_output=True, text=True, timeout=60)
+        # Isaac Gym may change LC_CTYPE to C after task construction. Journal
+        # text still contains UTF-8; fault tokens are ASCII and must survive it.
+        out = subprocess.run(["journalctl", "-k", "-b", "0", "--no-pager"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if out.returncode != 0:
@@ -240,7 +243,10 @@ def crash_count():
 
 def kernel_fault_lines(n=50):
     try:
-        out = subprocess.run(["journalctl", "-k", "-b", "0", "--no-pager"], capture_output=True, text=True, timeout=60)
+        out = subprocess.run(["journalctl", "-k", "-b", "0", "--no-pager"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=60)
+        if out.returncode != 0:
+            return []
         return [l for l in out.stdout.splitlines() if re.search(CRASH_RE, l)][-n:]
     except (OSError, subprocess.TimeoutExpired):
         return []
