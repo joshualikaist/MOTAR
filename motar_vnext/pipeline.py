@@ -155,6 +155,14 @@ class PipelineConfig:
     track_q_acc: float = 0.5
     meas_sigma_a: float = 0.05           # track measurement std a + b * range estimate [PRIOR]
     meas_sigma_b: float = 0.03
+    # track measurement covariance model (2026-12-01, B0 results review): "iso" = meas_sigma_a + b * r in every direction
+    # (default: bench / X2-F records unchanged); "ray" = belief.CVTrack ray-aligned R: along the camera ray
+    # meas_sigma_a + meas_range_rel * r (the detector emulator's range model: per-episode log-uniform scale over
+    # 1/1.160..1/0.862, std 0.086 in log, and 5 % per-frame width noise -> ~0.10), across it meas_sigma_a +
+    # r * meas_bearing_px / fx (box-centre noise ~1 px at the full-resolution fx) [PRIOR]
+    track_meas_model: str = "iso"
+    meas_range_rel: float = 0.10
+    meas_bearing_px: float = 1.0
     dyn_r0_m: float = 0.5                # dynamic-mask sphere 0.5 m + 2 sigma about the track
     dyn_hold_s: float = 1.0
     arena_half_m: float = 20.0
@@ -200,7 +208,12 @@ class PipelineStep:
 class VNextPipeline:
     def __init__(self, num_envs: int, cfg: PipelineConfig = PipelineConfig(), cam: G.PinholeCamera | None = None,
                  cam_full: G.PinholeCamera | None = None, device=None):
+        if cfg.planner_cfg.scan_enable is None:      # auto (2026-12-01 option A): the start-up scan is on with R6
+            cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg,
+                                                   scan_enable=cfg.filter_cfg.level in SF.R6_LEVELS))
         self.cfg, self.N = cfg, int(num_envs)
+        if cfg.track_meas_model not in ("iso", "ray"):
+            raise ValueError("PipelineConfig.track_meas_model must be 'iso' or 'ray', got %r" % (cfg.track_meas_model,))
         self.device = torch.device(device) if device is not None else torch.device("cpu")
         dev = self.device
         self.cam = cam if cam is not None else G.PinholeCamera().scaled(8)
@@ -220,6 +233,7 @@ class VNextPipeline:
         self.motion.reach_free_sphere_m = self.reach_fs
         self.motion.reach_inflate_z_m = fc.inflate_z_m
         self.prev_cmd_H = torch.zeros(self.N, 4, device=dev)
+        self.sent_H = torch.zeros(self.N, 4, 3, device=dev)   # sent commands, most recent first (vx_H, vy_H, yaw rate)
         self.r_hat = torch.zeros(self.N, device=dev)
         self.clipped = torch.zeros(self.N, dtype=torch.bool, device=dev)
         self.no_feasible = torch.zeros(self.N, dtype=torch.bool, device=dev)
@@ -270,6 +284,7 @@ class VNextPipeline:
         self.modes.reset(env_ids, t_int)
         self.motion.reset(env_ids)
         self.prev_cmd_H[env_ids] = 0.0
+        self.sent_H[env_ids] = 0.0
         self.r_hat[env_ids] = 0.0
         self.clipped[env_ids] = False
         self.no_feasible[env_ids] = False
@@ -331,8 +346,13 @@ class VNextPipeline:
         use_pred = clipped & self.track.active & (pc_pred[:, 2] > 0.1)
         z_over = torch.where(use_pred, pc_pred[:, 2], torch.full_like(pc_pred[:, 2], float("inf")))
         z_meas, r_meas, _ = DE.box_measurement(det, self.cam_full, origin_est, R_est, cfg.w_ref_m, z_override=z_over)
-        sig = cfg.meas_sigma_a + cfg.meas_sigma_b * r_meas
-        self.track.correct(t, z_meas, sig, det_valid)
+        if cfg.track_meas_model == "ray":            # ray-aligned R (CVTrack.correct ray / range_sigma)
+            s_b = cfg.meas_sigma_a + r_meas * (cfg.meas_bearing_px / float(self.cam_full.fx))
+            s_r = cfg.meas_sigma_a + cfg.meas_range_rel * r_meas
+            self.track.correct(t, z_meas, s_b, det_valid, ray=z_meas - origin_est, range_sigma=s_r)
+        else:
+            sig = cfg.meas_sigma_a + cfg.meas_sigma_b * r_meas
+            self.track.correct(t, z_meas, sig, det_valid)
         self.track.expire(t, memory_s=cfg.track_memory_s)
         self.r_hat = torch.where(det_valid & ~clipped, r_meas, self.r_hat)
         r_box_now = torch.where(det_valid & ~clipped, (z_meas - p_est).norm(dim=-1), torch.full_like(r_meas, float("inf")))
@@ -442,7 +462,7 @@ class VNextPipeline:
                              half_fov=self.cam.hfov_rad * 0.5, target_p=self.track.x[:, :3],
                              target_v=self.track.x[:, 3:], target_sigma=self.track.pos_sigma(),
                              target_active=self.track.active & trk_mode & torch.full_like(trk_mode, allow_latch),
-                             final_approach=fin, yaw_rate_cmd=yaw_rate_des)
+                             final_approach=fin, yaw_rate_cmd=yaw_rate_des, sent_cmds_H=self.sent_H)
         lvl = fcfg.level
         if lvl in SF.GT_LEVELS:
             fx.p = oracle["p_true"]
@@ -496,6 +516,7 @@ class VNextPipeline:
                                              torch.full_like(finfo["reason"], SF.REASON_RECOVER), finfo["reason"])
         vx, vy = OB._rot_O_to_H(v_cmd[:, 0], v_cmd[:, 1], out.yaw)
         self.prev_cmd_H = torch.stack([vx, vy, v_cmd[:, 2], yaw_rate_des], -1)
+        self.sent_H = torch.cat([torch.stack([vx, vy, yaw_rate_des], -1)[:, None], self.sent_H[:, :-1]], 1)
         finfo["v_cmd_H"] = torch.stack([vx, vy, v_cmd[:, 2]], -1)      # C-H: re-rotated with the latest yaw at send
         finfo["scan"] = scan & torch.full_like(scan, bool(pc.scan_enable))
         finfo["v_des_filtered_in"] = v_des

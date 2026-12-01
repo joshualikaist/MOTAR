@@ -202,8 +202,15 @@ class CVTrack:
         self.x = self.x @ self.F.T
         self.P = self.F @ self.P @ self.F.T + self.Q
 
-    def correct(self, t: float, z, meas_sigma, detected):
+    def correct(self, t: float, z, meas_sigma, detected, ray=None, range_sigma=None):
         """z [N, 3] measured position; meas_sigma [N] isotropic std; detected [N].
+
+        Ray-aligned measurement covariance (optional; 2026-12-01, B0 results review: with R = sigma^2 I and the
+        axis-separable CV model the x-y covariance stays exactly 0, so the actor's track_corr_xy was constant): with
+        ray [N, 3] (the camera-to-measurement direction in O; normalised here) and range_sigma [N], meas_sigma is the
+        std ACROSS the ray and range_sigma the std ALONG it, R = s_b^2 I + (s_r^2 - s_b^2) u u^T (= Rot diag(s_r^2,
+        s_b^2, s_b^2) Rot^T), also used as the position block of a new track's covariance. range_sigma == meas_sigma
+        gives exactly the isotropic update (equivalence test in tests/test_vnext_c1_prereqs.py).
 
         No host synchronisation: the initialisation and the Kalman update are computed for every env and selected with
         torch.where (the per-matrix arithmetic is the same as the previous masked-subset version; equivalence test in
@@ -215,11 +222,18 @@ class CVTrack:
         new = detected & ~self.active
         x_new = torch.cat([z, torch.zeros_like(z)], -1)
         P0 = torch.eye(6, device=dev).repeat(self.N, 1, 1)
-        P0[:, :3, :3] *= (sig ** 2)[:, None, None]
         H = torch.zeros(3, 6, device=dev)
         H[:, :3] = torch.eye(3)
         P = self.P
         R = torch.eye(3, device=dev)[None] * (sig ** 2)[:, None, None]
+        if ray is None:
+            P0[:, :3, :3] *= (sig ** 2)[:, None, None]
+        else:
+            u = ray / ray.norm(dim=-1, keepdim=True).clamp(min=1e-9)
+            u = torch.where(detected[:, None], u, torch.zeros_like(u))
+            s_r = torch.where(detected, range_sigma, sig)
+            R = R + (s_r ** 2 - sig ** 2)[:, None, None] * (u[:, :, None] * u[:, None, :])
+            P0[:, :3, :3] = R
         S = H @ P @ H.T + R
         K = P @ H.T @ torch.linalg.inv(S)
         innov = z - self.x[:, :3]

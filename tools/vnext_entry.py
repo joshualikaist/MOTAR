@@ -1,6 +1,7 @@
 """Entry point of the vNext C-plan Isaac Gym runs (Isaac port stage 3; pattern of tools/realveh_entry.py).
 
 usage: python tools/vnext_entry.py --kind b0|c1 --prereg PATH SCRIPT [ARGS...]   (SCRIPT = runner.py; tools/train_vnext_c.sh)
+       python -I tools/vnext_entry.py --env-strip-names   (the inherited names the launcher must unset, one per line)
 
 Run kinds: b0 = the B0 smoke (--train with at most B0_MAX_EPOCHS epochs; evaluation-only switches and the test-only
 switches of T-GT3 allowed), c1 = a training run (refuses VNEXT_TEST=1, any test-only switch and the evaluation-only
@@ -9,26 +10,37 @@ VNEXT_PROFILE / VNEXT_OBS_DIGEST).
 Before anything imports Isaac Gym, torch or aerial_gym it validates (SystemExit on any refusal):
   - the preregistration named by --prereg: inside this repository, tracked, and identical to its committed HEAD bytes
     (no staged or unstaged change), so a GPU run is never launched against an uncommitted plan (AGENTS.md);
+  - the kind-to-preregistration binding (prereg_kind_problems, 2026-12-01, B0 review r1 P3-9): --kind K runs only with
+    docs/plans/prereg_vnext_<K>_v<N>_<YYYY-MM-DD>.md whose title line starts with "# <K upper>" (a B0 file cannot launch
+    C1, nor the reverse; amendments and other preregistrations are refused as --prereg);
+  - the inherited environment (env_problems, B0 review r1 P3-4): no variable that changes parsing or behaviour outside
+    the NAVRL_* / VNEXT_* contracts (ENV_STRIP_*: e.g. AERIAL_RL_PLAIN_STATS, PYTORCH_CUDA_ALLOC_CONF, NVIDIA_TF32_OVERRIDE,
+    OMP_NUM_THREADS, PYTHONOPTIMIZE, LD_PRELOAD) except the names the launcher itself sets (ENV_KEEP); the launcher
+    unsets them (--env-strip-names) before it starts this entry;
   - the worktree: no tracked or untracked change anywhere (git status --porcelain; ignored files such as runs/ are
     allowed), so the receipt's SHA-256 list and HEAD describe the code that runs;
   - PYTHONPATH: its first entry is this repository and `aerial_gym` resolves inside it (worktree import hazard; checked
     again after the import);
   - the VNEXT_* settings (aerial_gym/task/navrl_task/navrl_vnext.py settings_from_env, loaded privately, stdlib only)
     and the NavRLTask environment contract (task_env_problems); VNEXT_RECEIPT set and not existing;
-  - the runner arguments: --file is this repository's ppo_vnext_c.yaml, --task navrl_task, --num_envs 128;
+  - the runner arguments: --file is this repository's ppo_vnext_c.yaml, --task navrl_task, --num_envs 128; the
+    minibatch-1,024 fallback ppo_vnext_c_mb1024.yaml only when the preregistration names that file and the launcher
+    flag --minibatch-fallback (fallback_yaml_problems);
   - for --train: the PPO environment contract (squashed Gaussian, x/y std <= 0.35, KL stop 0.04 with epoch rollback,
     the YAML learning rate, save every 250 epochs); kind c1: no test-only or evaluation-only VNEXT_* switch; kind b0:
     --max_epochs given and <= B0_MAX_EPOCHS.
 Then: Isaac Gym, the aerial_gym origin check, exactly one CUDA device (its name goes into the receipt), the vNext install
 (navrl_vnext.install: wrappers + schema dimensions on task_config), registration of the "vnext_c" network, the receipt
 (refuses to overwrite; SHA-256 of every vNext source, the YAML, the preregistration; git HEAD; all VNEXT_* / NAVRL_*
-environment; install records), and runner.py as __main__.
+environment under "env" and the complete process environment under "env_full", values of credential-like names replaced
+by "<redacted>"; install records), and runner.py as __main__.
 """
 import hashlib
 import importlib.util
 import json
 import os
 import pathlib
+import re
 import runpy
 import subprocess
 import sys
@@ -37,6 +49,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 RL = ROOT / "aerial_gym" / "rl_training" / "rl_games"
 VNEXT_MODULE = ROOT / "aerial_gym" / "task" / "navrl_task" / "navrl_vnext.py"
 YAML = RL / "ppo_vnext_c.yaml"
+YAML_MB1024 = RL / "ppo_vnext_c_mb1024.yaml"       # minibatch fallback; only with --minibatch-fallback named in the prereg
+FALLBACK_FLAG = "--minibatch-fallback"
 RUNNER = RL / "runner.py"
 NUM_ENVS = 128
 TASK = "navrl_task"
@@ -48,6 +62,7 @@ HASHED = {
     "vnext_warp_render": ROOT / "aerial_gym" / "task" / "navrl_task" / "vnext_warp_render.py",
     "vnext_network": RL / "vnext_network.py",
     "ppo_vnext_c_yaml": YAML,
+    "ppo_vnext_c_mb1024_yaml": YAML_MB1024,
     "runner": RUNNER,
     "early_stop_a2c_agent": RL / "early_stop_a2c_agent.py",
     "navrl_action_models": RL / "navrl_action_models.py",
@@ -58,8 +73,25 @@ HASHED = {
     "env_object_config": ROOT / "aerial_gym" / "config" / "asset_config" / "env_object_config.py",
     "lee_controller_config_navrl": ROOT / "aerial_gym" / "config" / "controller_config" / "lee_controller_config_navrl.py",
     "robot_config": ROOT / "aerial_gym" / "config" / "robot_config" / "navrl_quad_config.py",
+    "vnext_run_guard": ROOT / "tools" / "vnext_run_guard.py",
 }
 MOTAR_VNEXT = ROOT / "motar_vnext"
+# Kind-to-preregistration binding: docs/plans/prereg_vnext_<kind>_v<N>_<YYYY-MM-DD>.md, title "# <KIND>..."
+PREREG_DIR = "docs/plans"
+PREREG_NAME = r"prereg_vnext_%s_v[0-9]+_[0-9]{4}-[0-9]{2}-[0-9]{2}\.md"
+# Inherited environment that changes parsing or behaviour outside the NAVRL_* / VNEXT_* contracts (B0 review r1 P3-4):
+# the launcher unsets these names, the entry refuses them. AERIAL_*: dashboard format (AERIAL_RL_PLAIN_STATS, which
+# B0's STEP_TIME parser depends on), run summary, quiet start-up, task-config module; PYTORCH_* / TORCH*: allocator
+# (VRAM), TF32 / determinism / compile switches; NVIDIA_TF32_OVERRIDE, CUBLAS_* / CUDNN_*: GPU numerics;
+# CUDA_LAUNCH_BLOCKING / CUDA_MODULE_LOADING: timing and memory; OMP_* / MKL_* / OPENBLAS_*: CPU thread counts;
+# PYTHON*: interpreter behaviour (PYTHONOPTIMIZE strips asserts, PYTHONHASHSEED, PYTHONWARNINGS, PYTHONSTARTUP);
+# LD_PRELOAD: injected libraries; NUM_ENVS: the agent's env-count fallback.
+ENV_STRIP_PREFIXES = ("AERIAL_", "PYTORCH_", "TORCH", "CUBLAS_", "CUDNN_", "OMP_", "MKL_", "OPENBLAS_", "PYTHON")
+ENV_STRIP_EXACT = ("NVIDIA_TF32_OVERRIDE", "CUDA_LAUNCH_BLOCKING", "CUDA_MODULE_LOADING", "LD_PRELOAD", "NUM_ENVS")
+ENV_KEEP = ("PYTHONPATH", "PYTHONNOUSERSITE", "AERIAL_GYM_SIM_NAME", "AERIAL_RUN_TAG")    # set by the launcher
+# Values never written to the receipt (credentials of other tools in the operator's shell).
+SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSW|API_?KEY|ACCESS_?KEY|PRIVATE|CREDENTIAL|AUTH|COOKIE|(^|_)KEY($|_)",
+                         re.IGNORECASE)
 PPO_ENV_EXACT = {
     "NAVRL_ACTION_POLICY": ("squashed_gaussian",),
     "NAVRL_PPO_KL_STOP": ("0.04",),
@@ -126,6 +158,54 @@ def prereg_problems(path, repo=None, git_fn=None):
     return []
 
 
+def prereg_kind_problems(kind, path, repo=None):
+    """--kind K needs a K preregistration (B0 review r1 P3-9): the file is docs/plans/prereg_vnext_<K>_v<N>_<date>.md of
+    this repository and its first line (the title) starts with "# <K upper>" followed by a space, an em dash or the end
+    of the line. Refused: another kind's file, an amendment or any other plan as --prereg, a matching name whose title
+    names another kind. The commit state is prereg_problems' job."""
+    repo = pathlib.Path(repo or ROOT).resolve()
+    if kind not in KINDS or not path:
+        return []                                     # kind_problems / prereg_problems report these
+    p = pathlib.Path(path)
+    p = (p if p.is_absolute() else pathlib.Path.cwd() / p).resolve()
+    try:
+        rel = p.relative_to(repo).as_posix()
+    except ValueError:
+        return []                                     # prereg_problems: outside the repository
+    want = re.compile(r"%s/%s\Z" % (re.escape(PREREG_DIR), PREREG_NAME % re.escape(kind)))
+    if not want.match(rel):
+        return ["--kind %s needs a %s preregistration %s/%s (got %s)"
+                % (kind, kind.upper(), PREREG_DIR, (PREREG_NAME % kind).replace("\\", ""), rel)]
+    try:
+        with open(p, encoding="utf-8") as fh:
+            title = fh.readline().rstrip("\n")
+    except OSError as exc:
+        return ["preregistration %s unreadable: %s" % (rel, exc)]
+    if not re.match(r"# %s(\s|—|$)" % re.escape(kind.upper()), title):
+        return ["--kind %s: the title of %s does not start with '# %s' (%r)" % (kind, rel, kind.upper(), title[:80])]
+    return []
+
+
+def env_strip_names(environ):
+    """Inherited names that change parsing or behaviour outside the NAVRL_* / VNEXT_* contracts (the launcher unsets
+    them; ENV_KEEP are the launcher's own)."""
+    return sorted(k for k in environ if k not in ENV_KEEP
+                  and (k in ENV_STRIP_EXACT or any(k.startswith(p) for p in ENV_STRIP_PREFIXES)))
+
+
+def env_problems(environ):
+    names = env_strip_names(environ)
+    if names:
+        return ["inherited variable(s) that change parsing or behaviour: %s (tools/train_vnext_c.sh unsets them)"
+                % ", ".join(names)]
+    return []
+
+
+def env_record(environ):
+    """The complete environment for the receipt; values of credential-like names are replaced by '<redacted>'."""
+    return {k: ("<redacted>" if SECRET_NAME.search(k) else v) for k, v in sorted(environ.items())}
+
+
 def worktree_problems(repo=None, git_fn=None):
     repo = pathlib.Path(repo or ROOT).resolve()
     g = git_fn or (lambda *a: git(*a, cwd=repo))
@@ -151,26 +231,57 @@ def pythonpath_problems(environ, origin=None):
     return problems
 
 
-def runner_args_problems(rest):
-    """runner.py arguments: --file must be this repository's ppo_vnext_c.yaml, --task navrl_task, --num_envs 128."""
-    def value(flag):
-        if flag in rest:
-            i = rest.index(flag)
-            return rest[i + 1] if i + 1 < len(rest) else None
-        for a in rest:
-            if a.startswith(flag + "="):
-                return a.split("=", 1)[1]
+def _arg_value(rest, flag):
+    if flag in rest:
+        i = rest.index(flag)
+        return rest[i + 1] if i + 1 < len(rest) else None
+    for a in rest:
+        if a.startswith(flag + "="):
+            return a.split("=", 1)[1]
+    return None
+
+
+def yaml_of(rest):
+    """The YAML the runner arguments select: YAML, YAML_MB1024, or None (anything else)."""
+    f = _arg_value(rest, "--file")
+    if f is None:
         return None
+    for y in (YAML, YAML_MB1024):
+        if pathlib.Path(f).resolve() == y.resolve():
+            return y
+    return None
+
+
+def runner_args_problems(rest):
+    """runner.py arguments: --file must be this repository's ppo_vnext_c.yaml (or its minibatch fallback
+    ppo_vnext_c_mb1024.yaml, see fallback_yaml_problems), --task navrl_task, --num_envs 128."""
+    def value(flag):
+        return _arg_value(rest, flag)
     problems = []
     f = value("--file")
-    if f is None or pathlib.Path(f).resolve() != YAML.resolve():
-        problems.append("--file must be %s (got %r)" % (YAML, f))
+    if yaml_of(rest) is None:
+        problems.append("--file must be %s or %s (got %r)" % (YAML, YAML_MB1024, f))
     if value("--task") != TASK:
         problems.append("--task must be %s (got %r)" % (TASK, value("--task")))
     n = value("--num_envs")
     if n != str(NUM_ENVS):
         problems.append("--num_envs must be %d (got %r)" % (NUM_ENVS, n))
     return problems
+
+
+def fallback_yaml_problems(rest, prereg):
+    """The minibatch-1,024 fallback YAML only when the preregistration names it: its file name and the launcher flag
+    --minibatch-fallback must both appear in the preregistration text (B0 results review, 2026-12-01)."""
+    if yaml_of(rest) != YAML_MB1024:
+        return []
+    try:
+        text = pathlib.Path(prereg).read_text(encoding="utf-8") if prereg else ""
+    except OSError:
+        text = ""
+    if YAML_MB1024.name not in text or FALLBACK_FLAG not in text:
+        return ["%s is the minibatch fallback: the preregistration must name %s and %s"
+                % (YAML_MB1024.name, YAML_MB1024.name, FALLBACK_FLAG)]
+    return []
 
 
 def yaml_learning_rate(path=YAML):
@@ -186,7 +297,7 @@ def yaml_learning_rate(path=YAML):
     raise ValueError("learning_rate not found in %s" % path)
 
 
-def ppo_env_problems(environ, s):
+def ppo_env_problems(environ, s, yaml_path=YAML):
     problems = []
     for name, allowed in PPO_ENV_EXACT.items():
         val = environ.get(name, "").strip()
@@ -201,12 +312,12 @@ def ppo_env_problems(environ, s):
         problems.append("NAVRL_ACTION_STD=%r must be 4 positive values with x, y <= %.2f" % (std, MAX_XY_STD))
     lr = environ.get("NAVRL_LEARNING_RATE", "").strip()
     try:
-        ok = abs(float(lr) - yaml_learning_rate()) < 1e-15
+        ok = abs(float(lr) - yaml_learning_rate(yaml_path)) < 1e-15
     except ValueError:
         ok = False
     if not ok:
         problems.append("NAVRL_LEARNING_RATE=%r must equal the YAML learning rate %g (fixed LR)"
-                        % (lr, yaml_learning_rate()))
+                        % (lr, yaml_learning_rate(yaml_path)))
     return problems
 
 
@@ -265,9 +376,11 @@ def settings(environ=None, argv=None, git_fn=None, origin=None, check_tree=True)
     if os.path.basename(script) != "runner.py" or pathlib.Path(script).resolve() != RUNNER.resolve():
         problems.append("only %s may be run through this entry, got %s" % (RUNNER, script))
     problems += prereg_problems(prereg, git_fn=git_fn)
+    problems += prereg_kind_problems(kind, prereg)
     if check_tree:
         problems += worktree_problems(git_fn=git_fn)
     problems += pythonpath_problems(env, origin=origin)
+    problems += env_problems(env)
     receipt = env.get("VNEXT_RECEIPT", "").strip()
     if not receipt:
         problems.append("VNEXT_RECEIPT is required")
@@ -281,9 +394,10 @@ def settings(environ=None, argv=None, git_fn=None, origin=None, check_tree=True)
     if s is not None:
         problems += vnext.task_env_problems(env, settings=s)
     problems += runner_args_problems(rest)
+    problems += fallback_yaml_problems(rest, prereg)
     train = "--train" in rest
     if train and s is not None:
-        problems += ppo_env_problems(env, s)
+        problems += ppo_env_problems(env, s, yaml_of(rest) or YAML)
     if s is not None:
         problems += kind_problems(kind, s, rest)
     if problems:
@@ -346,7 +460,9 @@ def main():
             "cuda_devices": names, "torch": torch.__version__,
             "sha256": source_hashes(),
             "env": {k: v for k, v in sorted(os.environ.items()) if k.startswith(("NAVRL_", "VNEXT_", "AERIAL_"))},
+            "env_full": env_record(os.environ),
             "script": cfg["script"], "argv": cfg["rest"], "train": cfg["train"], "kind": cfg["kind"],
+            "yaml": str(yaml_of(cfg["rest"])), "minibatch_fallback": yaml_of(cfg["rest"]) == YAML_MB1024,
             "entry": str(pathlib.Path(__file__).resolve())}
     info["install"] = vn.install(s, task_config)
     from rl_games.algos_torch import model_builder
@@ -363,4 +479,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--env-strip-names"]:
+        print("\n".join(env_strip_names(os.environ)))
+    else:
+        main()

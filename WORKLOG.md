@@ -28705,3 +28705,20 @@ the authorized remote push.
   around the CURRENT position; scan on by default with R6; re-validate on new seeds 62105-62108; X2-F draft r3; the
   sealed X2-F run needs review and the user's approval. C1 and the Isaac ordering check wait for the fixed pipeline.
 
+## 2026-12-01 — Pre-C1 fixes committed (filter penalty F-only, E1 drift, vz 0.5, run guard, kind binding, env stripping, ray-aligned track covariance, OOB by bound)
+
+- **Worker agent (Claude Opus 5.5), resumed after a usage-limit stop; tests 104 OK** (wrapper, pipeline, B0 tools, index,
+  new `tests/test_vnext_c1_prereqs.py` 26 tests); no GPU.
+- **Changes:** wrapper filter penalty uses F's input/output only (D overrides not penalised); `VNEXT_DRIFT=e1` (X1 E1 model,
+  launcher sets it for c1); launcher vz cap 0.5; `tools/vnext_run_guard.py` (RSS sum over the process tree; c1 VRAM guard:
+  VRAM_ABORT if > 7,444 MiB for > 5 s after epoch 1 or on OOM, alarm at 6,672 + 400 MiB, refuse launch if GPU memory
+  > 350 MiB); kind-to-prereg binding (`docs/plans/prereg_vnext_<kind>_v<N>_<date>.md`, title `# <KIND>`); env stripping
+  and full redacted env in the receipt; `ppo_vnext_c_mb1024.yaml` selectable only if the prereg names it; test-only
+  `VNEXT_TEST_NOSCAN` and `--require-modes` for T-GT3 over non-scan modes; CVTrack ray-aligned measurement covariance
+  (`VNEXT_TRACK_MEAS=ray` default in the wrapper; `iso` reproduces B0; bench seed 1: same outcomes, detection 0.375 both);
+  `_vnext_oob_bound` bit mask (xy / z low / z high).
+- **Consequences:** B0 pins no longer match these files (expected); the ordering runner needs `PIN_EXCEPTIONS` for them
+  and its intervention statistics now mean F-only; C1 prereg must pass `--wall-h 5`, set RECOVER, and cannot run T-GT3
+  under kind c1 (test switches refused) — use a separate test run bound to the C1 prereg.
+- **Still uncommitted (another worker, in progress):** option-A filter fix (`bench.py`, `planner_a.py`, `safety_filter.py`).
+

@@ -1,0 +1,112 @@
+# FALLBACK of ppo_vnext_c.yaml (2026-12-01, B0 results review): identical except minibatch_size 1,024 in config AND in
+# central_value_config (4 minibatches of the same 4,096 batch). Selected only by tools/train_vnext_c.sh
+# --minibatch-fallback, and tools/vnext_entry.py refuses it unless the run's preregistration names this file
+# (ppo_vnext_c_mb1024.yaml) and the flag (--minibatch-fallback). Never an in-run change.
+#
+# vNext C plan (Isaac port stage 3, docs/evidence/vnext_2026-11-30/07_isaac_port_plan.md): learned local motion on the
+# explicit map, belief crop, track, ego state and mode; D and F non-learned (aerial_gym/task/navrl_task/navrl_vnext.py).
+# Launched only through tools/train_vnext_c.sh -> tools/vnext_entry.py (receipt with this file's SHA-256).
+#
+# PPO contract (port plan "Pilot preregistration items"):
+#   - fixed LR 3e-5, no adaptive schedule; critic LR <= actor LR (here equal)
+#   - horizon 32, 128 envs -> batch 4,096; minibatch 2,048 (2 minibatches). Fallback if the B0 smoke's VRAM peak exceeds
+#     its preregistered limit: minibatch_size 1,024 here AND in central_value_config (4 minibatches, same batch), as
+#     a new preregistered setting, not an in-run change
+#   - 4 mini-epochs, gamma 0.99, tau (GAE lambda) 0.95
+#   - squashed Gaussian (model navrl_squashed_gaussian, NAVRL_ACTION_POLICY=squashed_gaussian) with fixed per-axis std
+#     NAVRL_ACTION_STD=0.30,0.30,0.05,0.15 (x, y <= 0.35; z is unused: altitude is held by the controller)
+#   - PPO safety switches (environment, copied from train_navrl_v2_search.sh): NAVRL_PPO_KL_STOP=0.04 with
+#     NAVRL_PPO_EPOCH_ROLLBACK=1 (reject the epoch and restore the pre-epoch weights), NAVRL_PPO_ROLLBACK_LR_FACTOR=0.5,
+#     NAVRL_PPO_ROLLBACK_MIN_LR=1e-6, NAVRL_PPO_ROLLBACK_PATIENCE=5, NAVRL_PPO_LOG_RATIO_CLAMP=10.0,
+#     NAVRL_RESET_ACTOR_OPTIMIZER=0; latent margin 2.0 on every axis at coef 0.01
+#   - save every 250 epochs (NAVRL_SAVE_FREQUENCY=250 as well), max 3,000 epochs
+params:
+  seed: 42
+  algo:
+    name: a2c_continuous
+
+  model:
+    name: navrl_squashed_gaussian
+
+  load_checkpoint: False
+
+  network:
+    name: vnext_c
+    separate: False
+    space:
+      continuous:
+        mu_activation: None
+        sigma_activation: None
+        mu_init:
+          name: default
+        sigma_init:
+          name: const_initializer
+          val: 0
+        fixed_sigma: True
+
+  config:
+    env_name: navrl_task
+    env_config:
+      num_envs: 128
+    name: vnext_c
+    reward_shaper:
+      scale_value: 0.1
+    normalize_advantage: True
+    gamma: 0.99
+    tau: 0.95
+    ppo: True
+    learning_rate: 3e-5
+    lr_schedule: None
+    kl_threshold: 0.04
+    save_best_after: 50
+    save_frequency: 250
+    score_to_win: 100000
+    grad_norm: 1.0
+    entropy_coef: 0.0
+    truncate_grads: True
+    e_clip: 0.2
+    clip_value: False
+    num_actors: 128
+    horizon_length: 32
+    minibatch_size: 1024
+    mini_epochs: 4
+    critic_coef: 2
+    normalize_input: True
+    bounds_loss_coef: 0.0
+    max_epochs: 3000
+    normalize_value: True
+    use_diagnostics: True
+    value_bootstrap: True
+    use_smooth_clamp: False
+    # torch.compile off: the CAM-S3 smoke at 128 envs ran out of memory inside Triton's autotuning (do_bench asked
+    # for 246 MiB with 6.49 GiB in use, 1.42 GiB of it PyTorch; ~/motar_tmp/cams3_20261127/train_w_smoke_134545/
+    # launcher.log), and the vNext networks are small. Checkpoint keys then carry no _orig_mod. prefix.
+    torch_compile: False
+
+    # Asymmetric critic on obs['states'] = obs_builder.critic_state (actor vector + GT target rel / vel, GT clearance,
+    # GT 32x32 occupancy crop): 1,068-D with the 8-slot mode one-hot. Train-time only.
+    central_value_config:
+      minibatch_size: 1024
+      mini_epochs: 4
+      learning_rate: 3e-5
+      lr_schedule: None
+      clip_value: False
+      normalize_input: True
+      truncate_grads: True
+      grad_norm: 1.0
+      network:
+        name: actor_critic
+        central_value: True
+        mlp:
+          units: [512, 256, 128]
+          activation: elu
+          d2rl: False
+          initializer:
+            name: default
+          regularizer:
+            name: None
+
+    player:
+      render: False
+      deterministic: True
+      games_num: 100

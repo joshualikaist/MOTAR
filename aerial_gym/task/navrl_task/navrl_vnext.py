@@ -14,10 +14,13 @@ methods are wrapped or replaced on the class by `install_task` (tools/vnext_entr
   compute_state_reward_and_terminations (wrapped)  the original runs first (its swept target test, with
       success_radius = 0.40 m, is part of the CONTACT test); then OutcomeTracker (spec 21.1, GT target visibility) and
       RewardComputer (spec 21.9) overwrite rewards and terminations. TIMEOUT stays the task's truncation (rl_games
-      bootstraps it through infos["time_outs"]).
+      bootstraps it through infos["time_outs"]). The reward's filter term is F's own change, |u_f_in - u_f_out| from
+      VNextPipeline.command() (2026-12-01, B0 preregistration section 14 item 1); D's overrides (start-up scan,
+      STOP-HOLD latch, RECOVER / HOLD) are not penalised. The smoothness term uses the final decided command.
   reset_idx (wrapped)  the original (TF32 off around it: its spawn test uses torch.cdist), then the pipeline reset (fresh
-      map, belief without the start cell, empty track, D in SCAN when VNEXT_SCAN=1), outcome / reward state, delay
-      buffer and per-episode draws (delay, detector range scale, renderer mount pitch, target yaw, mask pointer, drift).
+      map, belief without the start cell, empty track, D in SCAN when VNEXT_SCAN=1 and not VNEXT_TEST_NOSCAN), outcome
+      / reward state, delay buffer and per-episode draws (delay, detector range scale, renderer mount pitch, target yaw,
+      mask pointer, drift; E1: drift rate and direction, the VIO origin).
   _sample_general_target (wrapped)  placement: with probability VNEXT_START_OBSERVE_FRAC the target starts in view in the
       OBSERVE band (2.0-3.5 m, bearing within HFOV/2 - 10 deg, clear line of sight; the track is then confirmed by the
       normal detector-emulator path, nothing is injected); otherwise hidden placement (bench._place_target rule):
@@ -36,6 +39,10 @@ estimate in FINAL), R6 free sphere 0.20 m, start-up scan on; planner A's reach-g
 yaw-rate cap 1.5708 rad/s; optional OBSERVE-band start fraction; target = oriented box 0.30 x 0.30 x 0.10 m (random yaw
 per episode; the detector's range reference width stays 0.191 m); measured-mask pooling rule exposed, default 'centre'
 (the 78 x 58 invalid share closest to the library's native share: 14.52 % vs 14.48 %; 'all' 7.74 %, 'any' 23.22 %).
+2026-12-01 (B0 results review): the track's measurement covariance is ray-aligned by default (VNEXT_TRACK_MEAS=ray,
+pipeline track_meas_model; B0 ran the isotropic model, under which the actor's track_corr_xy is exactly 0 by
+construction); 'iso' reproduces B0. OUT_OF_BOUNDS records which bound it violated (task._vnext_oob_bound bit mask 1 x/y
+arena edge, 2 z low, 4 z high; per-bound counts in the [vnext] line).
 
 GT isolation (AGENTS.md observation contract, spec 21.2): ground truth enters the deployable path only through the
 rendered depth image (the target box is a surface like any other) and `emulate()`'s DetectorOutput. The renderer's
@@ -46,6 +53,12 @@ point in `VNextRuntime.observe` reads only the depth frame, the detector output 
 Frames: the pipeline's O frame is the env's arena-centred frame, p_O = p_world - centre(env bounds) in x, y (z unchanged,
 floor at z = 0): PresenceBelief / OccluderMap2D assume an arena centred on O's origin. Rendering, the detector emulator
 and every GT test run in Isaac's world coordinates; only translations separate the two.
+Ego estimate: VNEXT_DRIFT=off (default) gives the pipeline the true pose (plus the optional VNEXT_DRIFT_MPS random walk);
+VNEXT_DRIFT=e1 (2026-12-01, for C1) gives it X1's E1 estimate (EgoDriftE1: drift 0.2-0.7 % of the distance travelled
+along a per-episode horizontal direction, yaw walk 1 deg / sqrt(min), no jumps), i.e. the true pose transformed about
+the episode start. The map, belief, track, D and F then live in the estimated frame; the reward's GT gates that compare
+with the track (first detection) and the map query ahead of the vehicle use the GT target / velocity transformed into the
+same estimated frame. Commands are heading-frame (C-H), so the yaw error does not rotate the executed command.
 
 Map M-c (D-2026-12-01-3, 0.20 m voxels 64 x 64 x 12) and the actor map crop: obs_builder.map_crop is tuned for 0.10 m
 voxels (3 height samples spaced by the voxel size). `map_crop_isaac` keeps the schema (2 x 32 x 32 at 0.20 m, +-3.2 m,
@@ -64,7 +77,9 @@ perturbations (VNEXT_TEST_TGT3: 'gt' moves the GT copies and the private hit bit
 DetectorOutput (positive control), 'move' moves the hidden target to another occluded candidate and shifts the bars
 farther than VNEXT_TEST_FAR_M from the start in the simulator at reset), the FINAL-start placement (VNEXT_TEST_START=final),
 forced FINAL mode (VNEXT_TEST_FORCE_FINAL), a GT stop before a crash (VNEXT_TEST_GT_STOP_S, the 'reckless stopped'
-behaviour), the planner stop-target override (VNEXT_TEST_D_STAR_M, FINAL ordering) and `scripted_actions()` for drivers.
+behaviour), the planner stop-target override (VNEXT_TEST_D_STAR_M, FINAL ordering), VNEXT_TEST_NOSCAN (D's start-up scan
+forced off whatever VNEXT_SCAN says, so a T-GT3 window of the first 33 observations covers SEARCH / CONFIRM / OBSERVE /
+FINAL instead of SCAN only; B0 review r1 P2-1) and `scripted_actions()` for drivers.
 
 Top-level imports are stdlib only: tools/vnext_entry.py loads this file privately to validate settings before Isaac Gym
 (which must be imported before torch). torch, motar_vnext and the render module are imported lazily (`_modules`).
@@ -103,6 +118,9 @@ PARAMETERS = {
     "VNEXT_Z_MIN_M": ("float", "0.2", (0.0, 1.0)),             # altitude band, outside = OUT_OF_BOUNDS (bench)
     "VNEXT_Z_MAX_M": ("float", "2.9", (1.5, 8.0)),
     "VNEXT_DRIFT_MPS": ("float", "0.0", (0.0, 0.5)),           # ego-estimate random-walk drift scale (bench drift_mps)
+    "VNEXT_DRIFT": (("off", "e1"), "off", None),               # ego-estimate error model: X1's E1 (EgoDriftE1) or none
+    "VNEXT_TRACK_MEAS": (("ray", "iso"), "ray", None),         # track measurement covariance (pipeline track_meas_model;
+                                                               # 'iso' reproduces B0, which ran before 2026-12-01's fix)
     "VNEXT_MOUNT_PITCH_RAND_DEG": ("float", "1.5", (0.0, 5.0)),  # renderer-only mount pitch U(-x, x) about -1.7 deg
     "VNEXT_MASK_LIBRARY": ("path", "", None),                  # measured invalid-mask library (.npz); "" = none
     "VNEXT_MASK_SHA256": ("sha", "", None),
@@ -120,11 +138,12 @@ PARAMETERS = {
     "VNEXT_TEST_FORCE_FINAL": ("bool", "0", None),             # D's mode forced to FINAL after every pipeline step
     "VNEXT_TEST_GT_STOP_S": ("float", "0.0", (0.0, 3.0)),      # > 0: zero the command if GT clearance ahead is too small
     "VNEXT_TEST_D_STAR_M": ("float", "0.0", (0.0, 1.5)),       # > 0: planner stop target (and latch) override
+    "VNEXT_TEST_NOSCAN": ("bool", "0", None),                  # T-GT3 over non-scan modes: D's start-up scan forced off
 }
 EVAL_ONLY = ("VNEXT_PROFILE", "VNEXT_OBS_DIGEST")
 # Launcher / entry names (tools/train_vnext_c.sh, tools/vnext_entry.py): not module settings, recorded in the receipt.
 LAUNCHER_NAMES = ("VNEXT_RECEIPT", "VNEXT_OUT_ROOT", "VNEXT_PYTHON", "VNEXT_NUM_BARS", "VNEXT_ALT_HOLD_VMAX",
-                  "VNEXT_RSS_CAP_GB")
+                  "VNEXT_RSS_CAP_GB", "VNEXT_VRAM_LIMIT_MIB")
 TEST_SWITCHES = tuple(k for k in PARAMETERS if k.startswith("VNEXT_TEST_"))
 
 # The NavRLTask environment contract of the vNext C plan. Values are compared as stripped strings.
@@ -223,7 +242,8 @@ def settings_from_env(environ=None):
     """Every VNEXT_* setting, validated without torch. Unset names take the default in PARAMETERS; the resolved dict is
     the receipt record. Refused: an unknown VNEXT_* name (typo protection), a malformed or out-of-range value,
     DELAY_MIN > DELAY_MAX, TARGET_DIST_MIN >= TARGET_DIST_MAX, Z_MIN >= Z_MAX, a mask library without its SHA-256 (or
-    the reverse), a missing library file, a test switch without VNEXT_TEST=1, a D* override outside [0.2, 1.5] m."""
+    the reverse), a missing library file, a test switch without VNEXT_TEST=1, a D* override outside [0.2, 1.5] m, both
+    ego-error models at once (VNEXT_DRIFT=e1 with VNEXT_DRIFT_MPS > 0)."""
     env = os.environ if environ is None else environ
     unknown = sorted(k for k in env if k.startswith(ENV_PREFIX) and k not in PARAMETERS and k not in LAUNCHER_NAMES)
     if unknown:
@@ -244,6 +264,9 @@ def settings_from_env(environ=None):
         raise ValueError("VNEXT_MASK_LIBRARY %s not found" % out["VNEXT_MASK_LIBRARY"])
     if 0.0 < out["VNEXT_TEST_D_STAR_M"] < 0.2:
         raise ValueError("VNEXT_TEST_D_STAR_M must be 0 (off) or in [0.2, 1.5] m")
+    if out["VNEXT_DRIFT"] != "off" and out["VNEXT_DRIFT_MPS"] > 0:
+        raise ValueError("VNEXT_DRIFT=%s and VNEXT_DRIFT_MPS > 0 are two ego-error models; set one"
+                         % out["VNEXT_DRIFT"])
     on = test_switches_on(out)
     if on and not out["VNEXT_TEST"]:
         raise ValueError("test-only switch(es) %s need VNEXT_TEST=1" % ", ".join(on))
@@ -329,11 +352,11 @@ def _modules():
         return _MOD["m"]
     import torch
     from motar_vnext import belief, detector_emulator, geometry, local_map, obs_builder, outcome_reward, pipeline
-    from motar_vnext import planner_a, safety_filter, warp_integrate
+    from motar_vnext import planner_a, safety_filter, warp_integrate, x1_memory
     m = _Mods()
     m.torch, m.B, m.DE, m.G, m.LM, m.OB, m.OR, m.PL = (torch, belief, detector_emulator, geometry, local_map,
                                                        obs_builder, outcome_reward, pipeline)
-    m.PA, m.SF, m.WI = planner_a, safety_filter, warp_integrate
+    m.PA, m.SF, m.WI, m.X1 = planner_a, safety_filter, warp_integrate, x1_memory
     m.R = _load_render()
     _MOD["m"] = m
     return m
@@ -483,8 +506,85 @@ def request_to_actions(v_O, yaw_rate, yaw_est, vmax, yaw_rate_max):
     return a.clamp(-1.0, 1.0)
 
 
+def quat_yaw_premul(psi, q):
+    """xyzw quaternion of Rz(psi) R(q) (a world-frame yaw error applied to the attitude q [N, 4]; psi [N])."""
+    torch = _modules().torch
+    s, c = torch.sin(0.5 * psi), torch.cos(0.5 * psi)
+    x, y, z, w = q.unbind(-1)
+    return torch.stack([c * x - s * y, c * y + s * x, c * z + s * w, c * w - s * z], -1)
+
+
+class EgoDriftE1:
+    """Ego-estimate error E1 of the X1 benchmark (docs/plans/prereg_vnext_x1_v1_2026-11-30.md and amendments; the model
+    and its constants are imported from motar_vnext/x1_memory.py, not copied): per episode a drift rate rho ~
+    U[X1Config.rho_range] (0.2-0.7 % of the distance travelled, DECLARED hand-held VIO) along a random horizontal unit
+    vector, and a yaw random walk of sigma X1Config.yaw_rw_deg_sqrt_min (1 deg / sqrt(min)); no jumps (E2's jumps are
+    off). As x1_memory.Episode.delta('E1') / psi_of('E1') and x1_memory.to_est, the estimated frame is the true O frame
+    transformed about the episode start p0 (the VIO origin, spec 5.1):
+        x_est = p0 + Rz(psi) (x - p0) + rho * path * dir,   q_est = Rz(psi) q,   v_est = Rz(psi) v,
+    path = the true distance travelled since the reset (3-D step lengths, x1_memory build_episode), psi = 0 and path = 0
+    at the reset observation; each later observation adds one N(0, sigma^2 dt / 60 s) yaw increment (one draw per env
+    per observation from the runtime's 'ego' generator, so the draw count does not depend on which envs reset)."""
+
+    def __init__(self, N, dt, device, generator):
+        m = _modules()
+        torch, X1 = m.torch, m.X1
+        xc = X1.X1Config()
+        self.X1, self.N, self.dev, self.g = X1, int(N), device, generator
+        self.rho_range = (float(xc.rho_range[0]), float(xc.rho_range[1]))
+        self.sigma = math.radians(float(xc.yaw_rw_deg_sqrt_min)) * math.sqrt(float(dt) / 60.0)
+        self.p0 = torch.zeros(N, 3, device=device)
+        self.prev = torch.zeros(N, 3, device=device)
+        self.dir = torch.zeros(N, 3, device=device)
+        self.rho = torch.zeros(N, device=device)
+        self.path = torch.zeros(N, device=device)
+        self.psi = torch.zeros(N, device=device)
+        self.fresh = torch.ones(N, dtype=torch.bool, device=device)
+
+    def reset(self, ids, p_O):
+        """New episode for env ids [n] starting at the true O-frame positions p_O [n, 3]: fresh rho and direction."""
+        torch = _modules().torch
+        n = int(ids.numel())
+        ang = torch.rand(n, generator=self.g, device=self.dev) * (2 * math.pi)
+        lo, hi = self.rho_range
+        rho = lo + torch.rand(n, generator=self.g, device=self.dev) * (hi - lo)
+        self.dir[ids] = torch.stack([torch.cos(ang), torch.sin(ang), torch.zeros_like(ang)], -1)
+        self.rho[ids] = rho
+        self.p0[ids] = p_O
+        self.prev[ids] = p_O
+        self.path[ids] = 0.0
+        self.psi[ids] = 0.0
+        self.fresh[ids] = True
+
+    def step(self, p_O):
+        """One observation at the true O-frame positions p_O [N, 3]: accumulate the path and the yaw walk."""
+        torch = _modules().torch
+        inc = torch.randn(self.N, generator=self.g, device=self.dev) * self.sigma
+        live = ~self.fresh
+        zero = torch.zeros_like(inc)
+        self.psi = self.psi + torch.where(live, inc, zero)
+        self.path = self.path + torch.where(live, (p_O - self.prev).norm(dim=-1), zero)
+        self.prev = p_O.clone()
+        self.fresh = torch.zeros_like(self.fresh)
+
+    def delta(self):
+        return self.rho[:, None] * self.path[:, None] * self.dir
+
+    def to_est(self, x_O):
+        """True O-frame points [N, ..., 3] -> estimated frame (x1_memory.to_est)."""
+        return self.X1.to_est(x_O, self.p0, self.psi, self.delta())
+
+    def vec(self, v):
+        """True O-frame vectors [N, 3] (velocity) -> estimated frame (x1_memory.rotate_z)."""
+        return self.X1.rotate_z(v, self.psi)
+
+    def quat(self, q):
+        return quat_yaw_premul(self.psi, q)
+
+
 class SimFrame:
-    """Simulation side of one observation (GT allowed). The deployable side reads only `depth`, `det` and `p_est`."""
+    """Simulation side of one observation (GT allowed). The deployable side reads only `depth`, `det` and the ego
+    estimate (`p_est`, `q_est`, `v_est`)."""
 
     def __init__(self, **kw):
         self.__dict__.update(kw)
@@ -527,7 +627,8 @@ class VNextRuntime:
         self.H, self.W = self.cam.height, self.cam.width
         self.det_cfg = DE.DetectorConfig()
         self.crash_r = float(s["VNEXT_CRASH_RADIUS_M"])
-        pc = replace(PA.PlannerConfig(), scan_enable=bool(s["VNEXT_SCAN"]), recover_enable=bool(s["VNEXT_RECOVER"]),
+        self.scan_on = bool(s["VNEXT_SCAN"]) and not bool(s["VNEXT_TEST_NOSCAN"])     # test only: T-GT3 non-scan
+        pc = replace(PA.PlannerConfig(), scan_enable=self.scan_on, recover_enable=bool(s["VNEXT_RECOVER"]),
                      stop_hold_latch=bool(s["VNEXT_STOP_HOLD_LATCH"]), yaw_rate_max=self.yaw_rate_max)
         if float(s["VNEXT_TEST_D_STAR_M"]) > 0:
             pc = replace(pc, final_r_end_m=float(s["VNEXT_TEST_D_STAR_M"]))
@@ -537,7 +638,7 @@ class VNextRuntime:
             map_cfg=WI.map_config(MAP_PRESET), belief_cfg=replace(B.BeliefConfig(), half_extent_m=half),
             planner_cfg=pc, filter_cfg=fc, w_ref_m=self.det_cfg.w_ref_m, dt=self.dt, free_max_m=self.dcfg.free_max_m,
             self_free_r_m=self.crash_r, arena_half_m=half, alt_ref_m=float(tc.flight_altitude), v_xy_cap_mps=self.vmax,
-            reach_free_sphere_r_m=REACH_FREE_SPHERE_M)
+            reach_free_sphere_r_m=REACH_FREE_SPHERE_M, track_meas_model=str(s["VNEXT_TRACK_MEAS"]))
         if abs(self.dcfg.free_max_m - self.pcfg.free_max_m) > 1e-12:     # stage-2 note 4: one FAR threshold
             raise RuntimeError("vnext: DepthModelConfig.free_max_m != PipelineConfig.free_max_m")
         self.pipe = PL.VNextPipeline(N, self.pcfg, cam=self.cam, cam_full=self.cam_full, device=dev)
@@ -565,14 +666,21 @@ class VNextRuntime:
         self.delay = torch.randint(self.dmin, self.dmax + 1, (N,), generator=gens["delay"], device=dev)
         self.hist = torch.zeros(N, self.dmax + 1, 4, device=dev)
         self.drift = torch.zeros(N, 3, device=dev)
+        self.ego = None                                                     # VNEXT_DRIFT=e1: X1's E1 ego error
+        if s["VNEXT_DRIFT"] == "e1":
+            self.ego = EgoDriftE1(N, self.dt, dev, gens["ego"])
+            self.ego.reset(torch.arange(N, device=dev), task.obs_dict["robot_position"].to(dev, torch.float32)
+                           - self.centre)
         self.masks = None
         if s["VNEXT_MASK_LIBRARY"]:
             self.masks = self._load_masks(s)
         self.outc = OR.OutcomeTracker(N, replace(OR.OutcomeConfig(), dt=self.dt, contact_r_m=CONTACT_RADIUS_M),
                                       device=dev)
         self.rew = OR.RewardComputer(N, OR.RewardConfig(), device=dev)
-        self.u_policy = torch.zeros(N, 4, device=dev)
-        self.u_filt = torch.zeros(N, 4, device=dev)
+        self.u_policy = torch.zeros(N, 4, device=dev)       # the request (after the action scaling and norm cap)
+        self.u_filt = torch.zeros(N, 4, device=dev)         # the final decided command (D, caps, F, test GT stop)
+        self.uf_in = torch.zeros(N, 4, device=dev)          # F's own input / output (pipeline.command u_f_in / u_f_out):
+        self.uf_out = torch.zeros(N, 4, device=dev)         # the reward's filter term penalises F's change only
         self.cmd_prev = torch.zeros(N, 4, device=dev)
         self.tdist_prev = torch.zeros(N, device=dev)
         self.start_kind = torch.zeros(N, dtype=torch.long, device=dev)    # 0 hidden, 1 OBSERVE band, 2 test FINAL
@@ -596,6 +704,8 @@ class VNextRuntime:
                       "latched": torch.zeros((), dtype=torch.long, device=dev),
                       # placement: hidden-occluded, hidden-outfov, hidden-other-clear, observe-band, test-final, fallback
                       "place": torch.zeros(6, dtype=torch.long, device=dev),
+                      # OUT_OF_BOUNDS episodes per violated bound: arena x/y edge, z below Z_MIN, z above Z_MAX
+                      "oob_bound": torch.zeros(3, dtype=torch.long, device=dev),
                       "terms": {}, "timing": {}}
 
     # ---- helpers ----------------------------------------------------------------------------------------------------
@@ -688,12 +798,18 @@ class VNextRuntime:
                 self.drift = self.drift + step * float(self.s["VNEXT_DRIFT_MPS"]) * math.sqrt(self.dt) \
                     * torch.tensor([1.0, 1.0, 0.3], device=self.dev)
             sensed = det.detected | ((ro.kind == R.KIND_TARGET) & depth.valid.reshape(self.N, -1)).any(-1)
+            if self.ego is not None:                              # E1: the estimate is the true pose transformed
+                p_O = p - self.centre
+                self.ego.step(p_O)
+                p_est, q_est, v_est = self.ego.to_est(p_O), self.ego.quat(q), self.ego.vec(v)
+            else:
+                p_est, q_est, v_est = p - self.centre + self.drift, q, v
             sim = SimFrame(t=t, p=p, q=q, v=v, wz=wz, lo=lo, hi=hi, tgt=tgt, render=ro, depth=depth, det=det,
-                           p_est=p - self.centre + self.drift, sensed=sensed)
+                           p_est=p_est, q_est=q_est, v_est=v_est, sensed=sensed)
             if self.post_emulator_hook is not None:
                 self.post_emulator_hook(task, sim)
             # ---- deployable side: sim.depth, sim.det and the ego estimate only ----------------------------------------
-            frame = PL.SensorFrame(t=t, p_est=sim.p_est, q_est=q, v_est=v, yaw_rate_est=wz,
+            frame = PL.SensorFrame(t=t, p_est=sim.p_est, q_est=sim.q_est, v_est=sim.v_est, yaw_rate_est=wz,
                                    depth_z=sim.depth.depth_z, depth_valid=sim.depth.valid, det=sim.det)
             out = self.pipe.step(frame, build_obs=False)
             if bool(self.s["VNEXT_TEST_FORCE_FINAL"]):            # test only: D's mode forced to FINAL
@@ -834,6 +950,12 @@ class VNextRuntime:
         z = torch.zeros_like(yr)
         self.u_policy = torch.stack([v_des[:, 0], v_des[:, 1], z, yr], -1)
         self.u_filt = torch.stack([v_cmd[:, 0], v_cmd[:, 1], z, yaw_cmd], -1)
+        # F's own change (B0 preregistration section 14 item 1; bench reward_filter_f_only): F's input is the request
+        # after D's overrides (STOP-HOLD latch, start-up scan, RECOVER / HOLD) and the caps; its output is F's command.
+        # vz is ALT_HOLD's in both (identical) and zeroed here as in u_policy / u_filt (the wrapper commands no vz).
+        f_in, f_out = finfo["u_f_in"], finfo["u_f_out"]
+        self.uf_in = torch.stack([f_in[:, 0], f_in[:, 1], z, f_in[:, 3]], -1)
+        self.uf_out = torch.stack([f_out[:, 0], f_out[:, 1], z, f_out[:, 3]], -1)
         self.finfo = finfo
         self.stats["interv"] += ((finfo["reason"] != SF.REASON_NONE) & ~finfo["scan"]).sum()
         self.stats["scan"] += finfo["scan"].sum()
@@ -853,8 +975,10 @@ class VNextRuntime:
             clr = clearance(p, lo, hi, self.floor_z)
             crash = crash_phys.to(self.dev) | (clr < self.crash_r)
             contact = task.captured_now.to(self.dev).bool() | (tdist <= CONTACT_RADIUS_M)
-            oob = ((p[:, :2] < self.b_min[:, :2]) | (p[:, :2] > self.b_max[:, :2])).any(-1) \
-                | (p[:, 2] < float(self.s["VNEXT_Z_MIN_M"])) | (p[:, 2] > float(self.s["VNEXT_Z_MAX_M"]))
+            oob_xy = ((p[:, :2] < self.b_min[:, :2]) | (p[:, :2] > self.b_max[:, :2])).any(-1)
+            oob_zlo = p[:, 2] < float(self.s["VNEXT_Z_MIN_M"])
+            oob_zhi = p[:, 2] > float(self.s["VNEXT_Z_MAX_M"])
+            oob = oob_xy | oob_zlo | oob_zhi
             timeout = task.sim_env.sim_steps.to(self.dev) >= self.episode_len
             mode = out.mode
             fin = mode == PA.FINAL
@@ -862,7 +986,9 @@ class VNextRuntime:
             tvis = gt_target_visible(self.cam_full, origin_j, R_j, tgt, lo, hi, self.det_cfg.los_eps_m)
             oc = self.outc.step(crash, contact, oob, fin, tdist, v.norm(dim=-1), out.det_valid, timeout,
                                 target_visible=tvis)
-            ahead = out.p_est[:, None, :] + v[:, None, :] * (self.dt * torch.linspace(0.2, 1.0, 5, device=self.dev))[
+            v_map = v if self.ego is None else self.ego.vec(v)     # the map is in the estimated frame
+            ahead = out.p_est[:, None, :] + v_map[:, None, :] * (self.dt * torch.linspace(0.2, 1.0, 5,
+                                                                                           device=self.dev))[
                 None, :, None]
             cls_ahead = PL.query_classes(self.pipe.lmap, out.cls, ahead)
             unk_frac = ((cls_ahead == LM.UNKNOWN) | (cls_ahead == LM.STALE_FREE)
@@ -870,13 +996,16 @@ class VNextRuntime:
             mv = torch.atan2(v[:, 1], v[:, 0]) - G.yaw_of(q)
             mv = torch.atan2(torch.sin(mv), torch.cos(mv))
             confirmed = PA.mode_in(mode, (PA.OBSERVE, PA.FINAL)) & self.pipe.track.active
-            trk_err = (self.pipe.track.x[:, :3] + self.centre - tgt).norm(dim=-1)
+            if self.ego is None:
+                trk_err = (self.pipe.track.x[:, :3] + self.centre - tgt).norm(dim=-1)
+            else:                                                  # the track lives in the estimated frame
+                trk_err = (self.pipe.track.x[:, :3] - self.ego.to_est(tgt - self.centre)).norm(dim=-1)
             r, terms = self.rew.step(outcome=oc, mass_ruled_out=out.mass_ruled_out, confirmed_track=confirmed,
                                      track_gt_err_m=trk_err, observe_mode=mode == PA.OBSERVE, detected=out.det_valid,
                                      target_dist=tdist, final_mode=fin, target_dist_prev=self.tdist_prev,
                                      obstacle_clear_m=clr - self.crash_r, speed_xy=v[:, :2].norm(dim=-1),
-                                     move_angle_from_cam_rad=mv, unknown_frac=unk_frac, u_policy=self.u_policy,
-                                     u_filtered=self.u_filt, du=self.u_filt - self.cmd_prev)
+                                     move_angle_from_cam_rad=mv, unknown_frac=unk_frac, u_policy=self.uf_in,
+                                     u_filtered=self.uf_out, du=self.u_filt - self.cmd_prev)
             self.tdist_prev = tdist
             self.cmd_prev = self.u_filt
         if not bool(torch.isfinite(r).all()):
@@ -890,9 +1019,15 @@ class VNextRuntime:
             task.terminations.device)
         task._vnext_outcome = oc
         task._vnext_terms = terms
+        # which bound an OUT_OF_BOUNDS outcome violated (bit mask: 1 arena x/y edge, 2 z < Z_MIN, 4 z > Z_MAX; 0 for
+        # every other outcome), per env for the episode records, counted per bound in the [vnext] line (C1 reporting)
+        is_oob = oc == OR.OUT_OF_BOUNDS
+        task._vnext_oob_bound = torch.where(is_oob, oob_xy.long() + 2 * oob_zlo.long() + 4 * oob_zhi.long(),
+                                            torch.zeros_like(oc))
         st = self.stats
         st["steps"] += 1
         st["outcomes"] += torch.bincount(oc[oc >= 0], minlength=len(OR.OUTCOME_NAMES))[:len(OR.OUTCOME_NAMES)]
+        st["oob_bound"] += torch.stack([(is_oob & oob_xy).sum(), (is_oob & oob_zlo).sum(), (is_oob & oob_zhi).sum()])
         for k, val in terms.items():
             st["terms"][k] = st["terms"].get(k, torch.zeros((), device=self.dev)) + val.sum()
         if st["steps"] % self.report_every == 0:
@@ -913,6 +1048,12 @@ class VNextRuntime:
                 "occluded=%d outfov=%d other=%d observe_band=%d test_final=%d fallback=%d | terms/env-step %s"
                 % (st["steps"], self.t, " ".join(parts), float(st["interv"]) / steps, float(st["scan"]) / steps,
                    float(st["latched"]) / steps, pl[0], pl[1], pl[2], pl[3], pl[4], pl[5], terms))
+        ob = st["oob_bound"].tolist()                             # OUT_OF_BOUNDS episodes per violated bound
+        line += " | oob_bound xy=%d z_low=%d z_high=%d" % (ob[0], ob[1], ob[2])
+        if self.ego is not None:                                  # current E1 error over the envs (not a GT input)
+            line += " | ego_e1 mean_err_m=%.4f max_err_m=%.4f mean_abs_psi_deg=%.4f" % (
+                float(self.ego.delta().norm(dim=-1).mean()), float(self.ego.delta().norm(dim=-1).max()),
+                math.degrees(float(self.ego.psi.abs().mean())))
         if self.dev.type == "cuda":
             line += " | vram_max_alloc_mb=%.0f vram_max_reserved_mb=%.0f" % (
                 torch.cuda.max_memory_allocated(self.dev) / 2 ** 20, torch.cuda.max_memory_reserved(self.dev) / 2 ** 20)
@@ -935,6 +1076,8 @@ class VNextRuntime:
             self._move_far_bars(task, ids)
         p = task.obs_dict["robot_position"][ids].to(self.dev, torch.float32)
         self.drift[ids] = 0.0
+        if self.ego is not None:
+            self.ego.reset(ids, p - self.centre[ids])
         self.pipe.reset(ids, p - self.centre[ids])
         self.outc.reset(ids)
         self.rew.reset(ids)
@@ -952,6 +1095,8 @@ class VNextRuntime:
         self.cmd_prev[ids] = 0.0
         self.u_filt[ids] = 0.0
         self.u_policy[ids] = 0.0
+        self.uf_in[ids] = 0.0
+        self.uf_out[ids] = 0.0
         self.tdist_prev[ids] = (p - task.target_position[ids].to(self.dev, torch.float32)).norm(dim=-1)
         if self.digest_path:
             lo, hi = self.boxes(task)
@@ -1154,6 +1299,18 @@ def apply_config(task_config, s):
     return {"config_before": before, "config_after": after}
 
 
+def _ego_record(s):
+    """Receipt record of the ego-estimate error model."""
+    if s["VNEXT_DRIFT"] == "e1":
+        X1 = _modules().X1
+        xc = X1.X1Config()
+        return {"model": "e1", "source": "motar_vnext/x1_memory.py (X1Config, to_est, rotate_z)",
+                "rho_range": list(xc.rho_range), "yaw_rw_deg_sqrt_min": float(xc.yaw_rw_deg_sqrt_min), "jumps": False}
+    if float(s["VNEXT_DRIFT_MPS"]) > 0:
+        return {"model": "random_walk", "drift_mps": float(s["VNEXT_DRIFT_MPS"])}
+    return {"model": "off"}
+
+
 def install_task(task_cls, s, task_config=None):
     """Wrap / replace the methods listed in WRAPPED / REPLACED on task_cls. Refuses a second install, any other runtime
     wrapper on the class, and (with task_config) a config outside the vNext contract."""
@@ -1212,6 +1369,9 @@ def install_task(task_cls, s, task_config=None):
     return {"wrapped": list(WRAPPED), "replaced": list(REPLACED), "map_preset": MAP_PRESET,
             "r6_free_sphere_m": R6_FREE_SPHERE_M, "reach_free_sphere_m": REACH_FREE_SPHERE_M,
             "r6_target_keepout": R6_TARGET_KEEPOUT, "command_order": "decision-time D/F, then delay (C-H)",
+            "reward_filter_term": "F only: |u_f_in - u_f_out| (pipeline.command), not D's overrides",
+            "ego_error_model": _ego_record(s), "track_meas_model": str(s["VNEXT_TRACK_MEAS"]),
+            "scan_effective": bool(s["VNEXT_SCAN"]) and not bool(s["VNEXT_TEST_NOSCAN"]),
             "actor_flat_dim": int(OB.ACTOR_FLAT_DIM), "actor_vec_dim": int(OB.ACTOR_VEC_DIM),
             "critic_dim": int(OB.CRITIC_DIM), "schema_version": OB.SCHEMA_VERSION, "torch": torch.__version__,
             "test_switches_on": test_switches_on(s)}

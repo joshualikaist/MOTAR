@@ -855,21 +855,30 @@ class Entry(unittest.TestCase):
                          ("b0", "x.md", "runner.py", ["--a"]))
 
     def test_settings_end_to_end_with_injected_git(self):
-        prereg = str(ROOT / "docs" / "plans" / "prereg_tload_v1.md")
+        # 2026-12-01: the kind is bound to its preregistration (prereg_kind_problems), so the positive control runs
+        # kind b0 with the committed B0 preregistration; a c1 run with that file (or any non-C1 plan) is refused
+        prereg = str(ROOT / "docs" / "plans" / "prereg_vnext_b0_v1_2026-12-01.md")
         env = dict(GOOD_TASK_ENV, **GOOD_PPO_ENV, PYTHONPATH=str(ROOT))
         with tempfile.TemporaryDirectory() as d:
             env["VNEXT_RECEIPT"] = os.path.join(d, "receipt.json")
-            argv = ["--kind", "c1", "--prereg", prereg, str(E.RUNNER), "--file", str(E.YAML), "--task", "navrl_task",
-                    "--num_envs", "128", "--train"]
+            argv = ["--kind", "b0", "--prereg", prereg, str(E.RUNNER), "--file", str(E.YAML), "--task", "navrl_task",
+                    "--num_envs", "128", "--train", "--max_epochs", "20"]
             clean = lambda *a: ""                                                  # noqa: E731
             cfg = E.settings(environ=env, argv=argv, git_fn=clean, origin=str(ROOT / "aerial_gym" / "__init__.py"))
-            self.assertEqual((cfg["kind"], cfg["train"]), ("c1", True))
+            self.assertEqual((cfg["kind"], cfg["train"]), ("b0", True))
+            for kind, plan in (("c1", prereg), ("c1", str(ROOT / "docs" / "plans" / "prereg_tload_v1.md"))):
+                bad = ["--kind", kind, "--prereg", plan] + argv[4:]
+                with self.assertRaises(SystemExit):
+                    E.settings(environ=env, argv=bad, git_fn=clean, origin=str(ROOT / "aerial_gym" / "__init__.py"))
             dirty = lambda *a: " M aerial_gym/x.py" if a[0] == "status" else ""   # noqa: E731
             with self.assertRaises(SystemExit):
                 E.settings(environ=env, argv=argv, git_fn=dirty, origin=str(ROOT / "aerial_gym" / "__init__.py"))
-            with self.assertRaises(SystemExit):
-                E.settings(environ=dict(env, VNEXT_TEST="1", VNEXT_TEST_TGT3="gt"), argv=argv, git_fn=clean,
+            with self.assertRaises(SystemExit):                                   # b0 is a smoke: <= 50 epochs
+                E.settings(environ=env, argv=argv[:-1] + ["3000"], git_fn=clean,
                            origin=str(ROOT / "aerial_gym" / "__init__.py"))
+            # test switches are allowed in b0 (T-GT3) and refused in c1 (kind_problems, test above)
+            self.assertEqual(E.settings(environ=dict(env, VNEXT_TEST="1", VNEXT_TEST_TGT3="gt"), argv=argv,
+                                        git_fn=clean, origin=str(ROOT / "aerial_gym" / "__init__.py"))["kind"], "b0")
             pathlib.Path(env["VNEXT_RECEIPT"]).write_text("{}")
             with self.assertRaises(SystemExit):                                   # existing receipt
                 E.settings(environ=env, argv=argv, git_fn=clean, origin=str(ROOT / "aerial_gym" / "__init__.py"))
