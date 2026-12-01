@@ -748,6 +748,14 @@ class WarpPathAndTestSwitches(unittest.TestCase):
         m1 = OB.unpack_actor(tasks[1].task_obs["observations"])["actor_map"]
         self.assertGreaterEqual(float((m0 == m1).float().mean()), 0.99)
 
+    def test_sensed_start_pose_survives_in_place_simulator_update(self):
+        task=make_task(1,s=settings(VNEXT_SCAN=0))
+        rt=task._vnext_rt
+        old=rt.sim.p.clone()
+        task.obs_dict["robot_position"].add_(.5)
+        self.assertTrue(torch.equal(rt.sim.p,old))
+        self.assertFalse(torch.equal(rt.sim.p,task.obs_dict["robot_position"]))
+
     def test_digest_and_move_far_bars(self):
         bars = [(25.0, 20.0, 0.15, 0.15), (39.2, 38.0, 0.15, 0.15), (2.0, 2.0, 0.15, 0.15)]
         with tempfile.TemporaryDirectory() as d:
@@ -761,7 +769,7 @@ class WarpPathAndTestSwitches(unittest.TestCase):
             self.assertEqual(len(recs), 2)
             self.assertEqual(len(recs[-1]["env"]), 2)
             self.assertEqual(len(recs[-1]["h"]), 64)
-            self.assertEqual(task._vnext_rt.far_bars.tolist(), [[False, True, True], [False, True, True]])
+            self.assertEqual(task._vnext_rt.far_bars[:, :3].tolist(), [[False, True, True], [False, True, True]])
             self.assertEqual(recs[-1]["farbar"], [0, 0])                                # none within 20 m yet
             task._vnext_rt.report()
             with open(path + ".stats.json") as fh:

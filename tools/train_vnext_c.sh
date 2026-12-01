@@ -154,6 +154,21 @@ for name in $(compgen -e); do
         NAVRL_*) unset "${name}"; STRIPPED="${STRIPPED} ${name}" ;;   # start from a clean NavRL environment
     esac
 done
+# Fresh C1 candidate: normalized translational surrogate of measured 1.1kg
+# vehicle (T/W3.5 INFERRED), NOT a claim of matched frame inertia/geometry.
+if [[ "${KIND}" == "c1" ]]; then
+    export VNEXT_VEHICLE_PRIOR="${VNEXT_VEHICLE_PRIOR:-measured_v1}"
+fi
+case "${VNEXT_VEHICLE_PRIOR:-off}" in
+    measured_v1)
+        export NAVRL_VEH_RAND=1 NAVRL_VEH_RAND_SEED="${SEED}"
+        export NAVRL_VEH_RAND_TW_NOMINAL=3.5 NAVRL_VEH_RAND_LIMIT_MODE=raise
+        export NAVRL_VEH_RAND_TW_SCALE=0.20 NAVRL_VEH_RAND_MOTOR_IMBAL=0.05
+        export NAVRL_VEH_RAND_TAU_MIN=0.020 NAVRL_VEH_RAND_TAU_MAX=0.060
+        export NAVRL_GAIN_RAND=1 NAVRL_GAIN_RAND_SCALE=0.20 NAVRL_GAIN_RAND_SEED="${SEED}" ;;
+    off) ;;
+    *) echo "[vnext-train] unknown VNEXT_VEHICLE_PRIOR" >&2; exit 2 ;;
+esac
 export AERIAL_GYM_SIM_NAME=base_sim
 export NAVRL_SEED="${SEED}"
 export NAVRL_VISION=1 NAVRL_PERCEPTION=0 NAVRL_GENERAL_TRAIN=1 NAVRL_FOV_CURRICULUM_EPOCHS=0
@@ -169,7 +184,12 @@ export NAVRL_ALT_HOLD_VMAX="${VNEXT_ALT_HOLD_VMAX:-0.5}" NAVRL_MAX_TILT_DEG=45.0
 export NAVRL_GENERAL_GOAL_DIST_MIN="${VNEXT_TARGET_DIST_MIN_M:-5.0}" NAVRL_GENERAL_GOAL_DIST_MAX="${VNEXT_TARGET_DIST_MAX_M:-15.0}"
 export NAVRL_SPEED_GOVERNOR=off NAVRL_CRASH_DIAG=1
 # PPO (copied from train_navrl_v2_search.sh's safety switches; symmetric x/y for vNext)
-export NAVRL_ACTION_POLICY=squashed_gaussian NAVRL_ACTION_STD=0.30,0.30,0.05,0.15 NAVRL_ACTION_MU_SCALE=1.0,1.0,1.0,1.0
+if [[ "${KIND}" == "c1" ]]; then
+    export NAVRL_ACTION_STD=0.225,0.225,0.05,0.15 # D-2026-12-02-3: 0.45m/s at action scale2m/s
+else
+    export NAVRL_ACTION_STD=0.30,0.30,0.05,0.15 # historical B0 smoke contract
+fi
+export NAVRL_ACTION_POLICY=squashed_gaussian NAVRL_ACTION_MU_SCALE=1.0,1.0,1.0,1.0
 export NAVRL_ENTROPY_COEF=0.0 NAVRL_LEARNING_RATE=3e-5 NAVRL_RESET_ACTOR_OPTIMIZER=0
 export NAVRL_PPO_LOG_RATIO_CLAMP=10.0 NAVRL_PPO_KL_STOP=0.04 NAVRL_PPO_EPOCH_ROLLBACK=1
 export NAVRL_PPO_ROLLBACK_LR_FACTOR=0.5 NAVRL_PPO_ROLLBACK_MIN_LR=1e-6 NAVRL_PPO_ROLLBACK_PATIENCE=5

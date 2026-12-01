@@ -72,6 +72,7 @@ HASHED = {
     "navrl_bars_env": ROOT / "aerial_gym" / "config" / "env_config" / "navrl_bars_env.py",
     "env_object_config": ROOT / "aerial_gym" / "config" / "asset_config" / "env_object_config.py",
     "lee_controller_config_navrl": ROOT / "aerial_gym" / "config" / "controller_config" / "lee_controller_config_navrl.py",
+    "vehicle_randomization": ROOT / "aerial_gym/task/navrl_task/navrl_vehicle_rand.py",
     "robot_config": ROOT / "aerial_gym" / "config" / "robot_config" / "navrl_quad_config.py",
     "vnext_run_guard": ROOT / "tools" / "vnext_run_guard.py",
 }
@@ -464,6 +465,15 @@ def main():
             "script": cfg["script"], "argv": cfg["rest"], "train": cfg["train"], "kind": cfg["kind"],
             "yaml": str(yaml_of(cfg["rest"])), "minibatch_fallback": yaml_of(cfg["rest"]) == YAML_MB1024,
             "entry": str(pathlib.Path(__file__).resolve())}
+    rand = vn.randomization_settings(os.environ)
+    info["randomization"] = rand
+    info["vehicle_reference"]={"measured_mass_kg":1.1,"inferred_tw":3.5,
+        "model":"navrl_quad normalized translational surrogate; frame inertia/geometry NOT_MATCHED",
+        "prior":s["VNEXT_VEHICLE_PRIOR"]}
+    if rand["vehicle"] is not None:
+        from aerial_gym.task.navrl_task import navrl_vehicle_rand
+        info["vehicle_randomization_install"] = navrl_vehicle_rand.install(
+            rand["vehicle"], record_path=cfg["receipt"] + ".vehicle.json")
     info["install"] = vn.install(s, task_config)
     from rl_games.algos_torch import model_builder
     from aerial_gym.rl_training.rl_games.vnext_network import VNextCBuilder, parameter_count  # noqa: F401

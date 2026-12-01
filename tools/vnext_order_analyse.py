@@ -273,11 +273,18 @@ def recompute_outcomes(B):
     return out
 
 
+def reward_config(meta):
+    """Explicit per-log contract; records without it retain their historical rule."""
+    _,OR,_,_ = _torch_modules()
+    raw=meta.get("reward_config")
+    return OR.RewardConfig(first_detect_aligned=False) if raw is None else OR.RewardConfig(**raw)
+
+
 def recompute_rewards(B, oc_seq, cfg=None, legacy=False):
     """Per-env return (float64 sum of float32 per-step rewards over the first episode), per-term sums and the per-step
     reward [T, N] for a RewardConfig (default: the pinned defaults)."""
     torch, OR, _, _ = _torch_modules()
-    cfg = OR.RewardConfig() if cfg is None else cfg
+    cfg = reward_config(getattr(B,"meta",{})) if cfg is None else cfg
     cls = _legacy_class(OR, torch) if legacy else OR.RewardComputer
     rc = cls(B.N, cfg)
     a, f = B.a, B.flag
@@ -451,7 +458,7 @@ def evaluate_items(cfg, batches, R, OR, ret_of, approach_of, possum_of, floors):
                 crash_ret.append(float(r[i]))
             elif B.outcome[i] == OR.CONTACT:
                 contact_ret.append(float(r[i]))
-    U = OR.RewardConfig().positive_step_upper_bound()
+    U = OR.RewardConfig(first_detect_aligned=False).positive_step_upper_bound()
     nonneg = int(sum(1 for x in crash_ret + contact_ret if x >= 0))
     mx = max(possum) if possum else None
     items["I5"] = {"crash_episodes": len(crash_ret), "contact_episodes": len(contact_ret),
@@ -467,7 +474,7 @@ def evaluate_items(cfg, batches, R, OR, ret_of, approach_of, possum_of, floors):
         B = batches.get(R.batch_id("FINAL_CYCLE", s))
         if B is None:
             continue
-        c = OR.RewardConfig()
+        c = OR.RewardConfig(first_detect_aligned=False)
         rows += [r for r in i6_bound(B, approach_of(B), c.d_star_m, c.k_approach) if r is not None]
     n6 = len(rows)
     bound_ok = sum(1 for r in rows if r["holds"])
@@ -486,8 +493,8 @@ def evaluate_items(cfg, batches, R, OR, ret_of, approach_of, possum_of, floors):
 
 
 # ==== known-bads =======================================================================================================
-def kb_table(OR):
-    c = OR.RewardConfig()
+def kb_table(OR, cfg=None):
+    c = OR.RewardConfig(first_detect_aligned=False) if cfg is None else cfg
     return [
         {"id": "KB1", "change": "legacy approach rule k_a (d_prev - max(d, d*)) on every FINAL step", "legacy": True,
          "cfg": c, "gates": ["I6"]},
@@ -864,7 +871,7 @@ def analyse(run_dir, dev_floors=False, floors_override=None):
     for bid, B in batches.items():
         oc_seq[bid] = recompute_outcomes(B)
         base[bid] = recompute_rewards(B, oc_seq[bid])
-        possum_rec = recompute_rewards(B, oc_seq[bid], replace(OR.RewardConfig(), k_overshoot=0.0))
+        possum_rec = recompute_rewards(B, oc_seq[bid], replace(reward_config(B.meta), k_overshoot=0.0))
         t = possum_rec["terms"]
         possum[bid] = t["info"] + t["first_detect"] + t["observe"] + t["approach"]
         wiring[bid] = wiring_check(B, oc_seq[bid], base[bid])
@@ -874,7 +881,7 @@ def analyse(run_dir, dev_floors=False, floors_override=None):
     items = evaluate_items(cfg, batches, R, OR, ret_isaac, app_base, pos_of, floors)
     kb_results = []
     for kb in kb_table(OR):
-        rr = {bid: recompute_rewards(B, oc_seq[bid], kb["cfg"], legacy=kb.get("legacy", False))
+        rr = {bid: recompute_rewards(B, oc_seq[bid], next(k["cfg"] for k in kb_table(OR,reward_config(B.meta)) if k["id"]==kb["id"]), legacy=kb.get("legacy", False))
               for bid, B in batches.items()}
         it = evaluate_items(cfg, batches, R, OR, lambda B, rr=rr: rr[B.id]["ret"],
                             lambda B, rr=rr: rr[B.id]["terms"]["approach"], pos_of, floors)

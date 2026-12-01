@@ -153,6 +153,7 @@ class RewardConfig:
     # step terms
     k_info: float = 5.0
     cap_info: float = 5.0
+    first_detect_aligned: bool = True
     r_first_detect: float = 2.0
     first_detect_gt_m: float = 0.5
     first_detect_rel: float = 0.25
@@ -202,6 +203,7 @@ class RewardComputer:
              final_mode, target_dist_prev, obstacle_clear_m, speed_xy, move_angle_from_cam_rad, unknown_frac,
              u_policy, u_filtered, du):
         c, terms = self.cfg, {}
+        blind = (speed_xy > c.blind_min_speed) & (move_angle_from_cam_rad.abs() > c.blind_half_angle_deg * torch.pi / 180)
         z = torch.zeros(self.N, device=target_dist.device)
         # search information (deployable signal), capped
         info = c.k_info * mass_ruled_out.clamp(min=0.0)
@@ -213,6 +215,8 @@ class RewardComputer:
         # would never pay a correct confirmation beyond ~3 m (Isaac port review 2026-11-30)
         gate = torch.clamp(c.first_detect_rel * target_dist, min=c.first_detect_gt_m)
         pay = confirmed_track & ~self.detect_paid & (track_gt_err_m <= gate)
+        if c.first_detect_aligned:
+            pay = pay & ~blind
         self.detect_paid = self.detect_paid | pay
         terms["first_detect"] = pay.float() * c.r_first_detect
         # observe band, capped; too close while observing

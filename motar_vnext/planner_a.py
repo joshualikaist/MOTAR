@@ -114,6 +114,7 @@ class PlannerConfig:
     step_m: float = 1.5                  # position candidate distance
     n_dirs: int = 8
     n_headings: int = 12
+    follow_acc_ff_s: float = 0.45        # bounded deployable track-acceleration response lead
     yaw_gain: float = 2.0
     yaw_rate_max: float = 1.5708         # 90 deg/s, our cap (user 2026-11-30, D-2026-11-30-6; PX4 limits offboard only by
                                          # MC_YAWRATE_MAX 200 deg/s). 60 deg/s was the CAM-S2b contract, not vNext
@@ -127,6 +128,7 @@ class PlannerConfig:
     observe_vmax: float = 1.0            # standoff correction cap RELATIVE to the track (track_v is added on top since
                                          # 2026-12-02; the total is capped by the pipeline's v_xy_cap_mps = 2.0 m/s, so a
                                          # 1.5 m/s target leaves >= 0.5 m/s of relative authority)
+    confirm_track_ff: bool = True       # match velocity during confirmation, avoiding a stationary intercept
     observe_track_ff: bool = True        # OBSERVE adds the track velocity (moving target); False = static law (replays)
     observe_hold_s: float = 3.0          # confirmed track held in OBSERVE before FINAL (spec 21.5)
     final_start_d_m: float = 2.6         # FINAL entry distance (spec 21.5; 20.1 had 2.0 with OBSERVE at 3.0)
@@ -726,7 +728,7 @@ class LocalMotionA:
         return SubGoal(xy=xy, heading=head, v_search=v_s)
 
     # ---- command ---------------------------------------------------------------------------------------------------
-    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False, clearance=None, v=None):
+    def act(self, mode, p, yaw, track_p, track_v, sg: SubGoal, search_yaw_hold: bool = False, clearance=None, v=None, track_acc=None):
         """E_A command (O-frame velocity [N, 3], yaw rate [N]) from the mode, the track and the sub-goal. clearance [N]:
         map distance to the nearest occupied voxel (OBSERVE speed limit, when observe_clear_limit). v [N, 3]: the
         estimated vehicle velocity (required in FINAL by final_law 'hold': measured closing speed)."""
@@ -744,6 +746,8 @@ class LocalMotionA:
         trk = mode_in(mode, TRACKING_MODES)
         yaw_target = torch.where(trk, bearing, yaw_target)
         u = rel[:, :2] / d.clamp(min=1e-6)[:, None]
+        if cfg.confirm_track_ff:
+            v_des[:,:2] = torch.where((mode == CONFIRM)[:,None], track_v[:,:2], v_des[:,:2])
         obs = mode == OBSERVE
         vo = (cfg.observe_gain * (d - cfg.observe_d_m)).clamp(-cfg.observe_vmax, cfg.observe_vmax)
         if cfg.observe_clear_limit and clearance is not None:
@@ -775,8 +779,14 @@ class LocalMotionA:
         v_rec, _ = self.recover_hold_command(mode, p, yaw, sg)
         v_des[:, :2] = torch.where(rec[:, None], v_rec[:, :2], v_des[:, :2])
         yaw_target = torch.where(rec, sg.heading, yaw_target)
+        if track_acc is not None:
+            v_des[:,:2] += torch.where(trk[:,None],track_acc[:,:2]*cfg.follow_acc_ff_s,torch.zeros_like(v_des[:,:2]))
         dy = torch.atan2(torch.sin(yaw_target - yaw), torch.cos(yaw_target - yaw))
         yaw_rate = (cfg.yaw_gain * dy).clamp(-cfg.yaw_rate_max, cfg.yaw_rate_max)
+        if v is not None:
+            rv = track_v[:,:2]-v[:,:2]
+            bearing_rate = (rel[:,0]*rv[:,1]-rel[:,1]*rv[:,0])/d.square().clamp(min=.25)
+            yaw_rate = torch.where(trk,(yaw_rate+bearing_rate).clamp(-cfg.yaw_rate_max,cfg.yaw_rate_max),yaw_rate)
         scan = mode == SCAN                 # SCAN: zero translation (v_des stays 0), constant yaw rate
         yaw_rate = torch.where(scan, torch.full_like(yaw_rate, scan_rate(cfg)), yaw_rate)
         return v_des, yaw_rate
@@ -849,3 +859,28 @@ class PlannerA:
         r_now = (track.x[:, :3] - p).norm(dim=-1)
         return self.modes.stop_hold(v_des, yaw_rate, p_est=p, v_est=v, yaw=yaw, track_p=track.x[:, :3],
                                     det_now=det_now, clipped=clipped & det_now, r_now=r_now, track_v=track.x[:, 3:])
+
+
+class PrivilegedTeacherA:
+    """Simulation-only expert labels. Never an actor input or a deployable API.
+
+    SEARCH/RE_SEARCH use E_A unchanged. Target GT is used only after a confirmed
+    deployable detection in a tracking mode (D-2026-12-02-1). The expert latch is
+    kept separate from the student's latch, map, belief and observation state.
+    """
+    def __init__(self,num_envs,cfg=PlannerConfig(),device=None):
+        self.motion=LocalMotionA(num_envs,cfg,device=device)
+        self.cfg=cfg
+        self.latched=torch.zeros(num_envs,dtype=torch.bool,device=device)
+
+    def act(self,*,mode,confirmed,p,v,yaw,track_p,track_v,subgoal,target_p,target_v,target_acc,det_now,clipped):
+        known=mode_in(mode,TRACKING_MODES)&confirmed
+        tp=torch.where(known[:,None],target_p,track_p)
+        tv=torch.where(known[:,None],target_v,track_v)
+        ta=torch.where(known[:,None],target_acc,torch.zeros_like(target_acc))
+        vel,yr=self.motion.act(mode,p,yaw,tp,tv,subgoal,v=v,track_acc=ta)
+        rel=tp-p; d=rel[:,:2].norm(dim=-1)
+        close=((v[:,:2]-tv[:,:2])*rel[:,:2]/d.clamp(min=1e-6)[:,None]).sum(-1)
+        self.latched &= (mode==FINAL)&known
+        self.latched |= (mode==FINAL)&known&det_now&~clipped&(d<=self.cfg.final_r_end_m)&(close.abs()<=self.cfg.latch_v_settle)
+        return vel,yr,known

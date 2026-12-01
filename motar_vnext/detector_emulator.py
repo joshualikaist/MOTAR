@@ -115,7 +115,7 @@ def cam_coords(R_O_C, rel):
 
 
 def emulate(cfg: DetectorConfig, cam_full, target_p, target_half, cam_origin, R_O_C, los_blocked_fn, range_scale,
-            generator=None, active=None) -> DetectorOutput:
+            generator=None, active=None, target_q=None) -> DetectorOutput:
     """Synthesise one detector frame. GT enters here and only here.
 
     target_p / target_half [N, 3] (axis-aligned box, O), cam_origin [N, 3] and R_O_C [N, 3, 3] the TRUE camera pose,
@@ -133,6 +133,9 @@ def emulate(cfg: DetectorConfig, cam_full, target_p, target_half, cam_origin, R_
     n_fpbox = torch.rand(N, 4, generator=generator, device=dev)
     # line of sight: centre + 8 shrunk corners
     corners = _CORNERS.to(dev)[None] * (target_half[:, None, :] * cfg.corner_shrink)
+    if target_q is not None:
+        from motar_vnext.realism import rotate
+        corners = rotate(target_q[:, None], corners)
     pts = torch.cat([target_p[:, None, :], target_p[:, None, :] + corners], 1)                 # [N, 9, 3]
     occ_frac = los_blocked_fn(cam_origin, pts).float().mean(1)
     # projection
@@ -145,8 +148,17 @@ def emulate(cfg: DetectorConfig, cam_full, target_p, target_half, cam_origin, R_
     v0 = fy * pc[:, 1] / zc + cy
     dist = rel.norm(dim=-1)
     w_full = fx * cfg.w_ref_m / (zc * range_scale)
+    if target_q is not None:
+        full_corners = _CORNERS.to(dev)[None]*target_half[:,None,:]
+        full_corners = rotate(target_q[:,None],full_corners)
+        pc_corners = cam_coords(R_O_C,target_p[:,None]+full_corners-cam_origin[:,None,:])
+        uv = pc_corners[...,:2] / pc_corners[...,2:3].clamp(min=.05)
+        wh = (uv.amax(1)-uv.amin(1)).clamp(min=1e-6)
+        w_full = fx * wh[:,0] / range_scale
     aspect = target_half[:, 2] / target_half[:, :2].mean(-1).clamp(min=1e-6)
     h_full = w_full * aspect
+    if target_q is not None:
+        h_full = fy * wh[:,1] / range_scale
     sc = torch.exp(cfg.width_log_sigma * n_box[:, 2])
     sig_c = cfg.centre_sigma_px + cfg.centre_sigma_frac * w_full
     u = u0 + n_box[:, 0] * sig_c
@@ -172,7 +184,13 @@ def emulate(cfg: DetectorConfig, cam_full, target_p, target_half, cam_origin, R_
     bu = 0.5 * (torch.clamp(ul, min=0.0) + torch.clamp(ur, max=W))
     bv = 0.5 * (torch.clamp(vt, min=0.0) + torch.clamp(vb, max=H))
     hw_clip = 0.5 * fx * cfg.clip_width_m / zc
-    clip_tp = (u - hw_clip <= 0.0) | (u + hw_clip >= W) | (vt <= 0.0) | (vb >= H)
+    if target_q is not None:
+        hw_clip = torch.maximum(hw_clip,.5*fx*wh[:,0])
+    clip_tp = (ul <= 0.0) | (ur >= W) | (u - hw_clip <= 0.0) | (u + hw_clip >= W) | (vt <= 0.0) | (vb >= H)
+    if target_q is not None:
+        physical_clip = (fx*uv[...,0].amin(1)+cx<=0) | (fx*uv[...,0].amax(1)+cx>=W)
+        physical_clip |= (fy*uv[...,1].amin(1)+cy<=0) | (fy*uv[...,1].amax(1)+cy>=H)
+        clip_tp |= physical_clip
     conf_tp = (cfg.conf_base + cfg.conf_gain * p_d / cfg.p_max + cfg.conf_sigma * n_conf).clamp(0.0, 1.0)
     # false positives
     fp = (n_fp < cfg.fp_rate) & ~tp

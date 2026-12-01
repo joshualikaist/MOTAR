@@ -151,6 +151,7 @@ class PipelineConfig:
     dt: float = 0.1
     free_max_m: float = 5.0              # FAR rule (spec 21.2 A1)
     self_free_r_m: float = 0.18          # vehicle radius written as FREE around the estimate
+    depth_target_range: bool = False    # measured depth in detected box, gated against the size estimate
     track_memory_s: float = 5.0
     track_q_acc: float = 2.0             # CV-track process noise (m/s^2) [PRIOR]: 2.0 since 2026-12-02 for the moving target
                                          # (1.0-1.5 m/s, turns; NavRL target max_accel 4.0); 0.5 before (hovering target)
@@ -226,6 +227,8 @@ class VNextPipeline:
         self.fmap = None
         self.belief = B.PresenceBelief(self.N, cfg.belief_cfg, device=dev)
         self.occl = B.OccluderMap2D(self.N, half_extent_m=cfg.arena_half_m, device=dev)
+        self.track_acc = torch.zeros(self.N,3,device=dev)
+        self.track_v_previous = torch.zeros(self.N,3,device=dev)
         self.track = B.CVTrack(self.N, cfg.dt, q_acc=cfg.track_q_acc, device=dev)
         self.modes = PA.ModeMachine(self.N, cfg.planner_cfg, device=dev)
         self.motion = PA.LocalMotionA(self.N, cfg.planner_cfg, device=dev)
@@ -283,6 +286,8 @@ class VNextPipeline:
         self.belief.reset(env_ids, exclude_xy=p_est[:, :2], exclude_r_m=self.cfg.start_exclude_r_m)
         self.occl.reset(env_ids)
         self.track.reset(env_ids)
+        self.track_acc[env_ids] = 0
+        self.track_v_previous[env_ids] = 0
         self.modes.reset(env_ids, t_int)
         self.motion.reset(env_ids)
         self.prev_cmd_H[env_ids] = 0.0
@@ -348,14 +353,44 @@ class VNextPipeline:
         use_pred = clipped & self.track.active & (pc_pred[:, 2] > 0.1)
         z_over = torch.where(use_pred, pc_pred[:, 2], torch.full_like(pc_pred[:, 2], float("inf")))
         z_meas, r_meas, _ = DE.box_measurement(det, self.cam_full, origin_est, R_est, cfg.w_ref_m, z_override=z_over)
+        depth_used = torch.zeros_like(det_valid)
+        if cfg.depth_target_range:
+            # Deployable RGB-D association: central 3x3 depth samples, inside
+            # this detection's box and within 30% of its size-based range.
+            # No target-hit bit, semantic mask or GT position is read.
+            uu = det.u / float(self.cam_full.width) * W
+            vv = det.v / float(self.cam_full.height) * H
+            offsets = torch.tensor([-1,0,1],device=p_est.device)
+            ox,oy = torch.meshgrid(offsets,offsets,indexing="ij")
+            ix = uu[:,None].long()+ox.flatten()[None]
+            iy = vv[:,None].long()+oy.flatten()[None]
+            in_box = ((ix.float()+.5-uu[:,None]).abs() <= det.w[:,None]*W/self.cam_full.width*.35)
+            in_box &= ((iy.float()+.5-vv[:,None]).abs() <= det.h[:,None]*H/self.cam_full.height*.35)
+            index = iy.clamp(0,H-1)*W+ix.clamp(0,W-1)
+            zz = depth_z.reshape(N,-1).gather(1,index)
+            good = depth_valid.reshape(N,-1).gather(1,index) & in_box & (ix>=0)&(ix<W)&(iy>=0)&(iy<H)
+            zp = DE.cam_coords(R_est,z_meas-origin_est)[:,2]
+            good &= (zz > zp[:,None]*.7) & (zz < zp[:,None]*1.3)
+            zm = torch.where(good,zz,torch.full_like(zz,float("inf"))).amin(-1)+.025
+            depth_used = det_valid & ~clipped & good.any(-1)
+            new_z = origin_est+(z_meas-origin_est)*(zm/zp.clamp(min=.05))[:,None]
+            z_meas = torch.where(depth_used[:,None],new_z,z_meas)
+            r_meas = (z_meas-origin_est).norm(dim=-1)
         if cfg.track_meas_model == "ray":            # ray-aligned R (CVTrack.correct ray / range_sigma)
             s_b = cfg.meas_sigma_a + r_meas * (cfg.meas_bearing_px / float(self.cam_full.fx))
             s_r = cfg.meas_sigma_a + cfg.meas_range_rel * r_meas
+            s_r = torch.where(depth_used,torch.full_like(s_r,.025),s_r)
             self.track.correct(t, z_meas, s_b, det_valid, ray=z_meas - origin_est, range_sigma=s_r)
         else:
             sig = cfg.meas_sigma_a + cfg.meas_sigma_b * r_meas
+            sig = torch.where(depth_used,torch.full_like(sig,.025),sig)
             self.track.correct(t, z_meas, sig, det_valid)
         self.track.expire(t, memory_s=cfg.track_memory_s)
+        da = (self.track.x[:,3:]-self.track_v_previous)/cfg.dt
+        da = da * (1.0/da.norm(dim=-1,keepdim=True).clamp(min=1.0))
+        self.track_acc = .5*self.track_acc+.5*da
+        self.track_acc = torch.where((self.track.active & (self.track.hits>=4))[:,None],self.track_acc,torch.zeros_like(da))
+        self.track_v_previous = self.track.x[:,3:].clone()
         self.r_hat = torch.where(det_valid & ~clipped, r_meas, self.r_hat)
         r_box_now = torch.where(det_valid & ~clipped, (z_meas - p_est).norm(dim=-1), torch.full_like(r_meas, float("inf")))
         self.r_hat = torch.where(self.track.active, self.r_hat, torch.zeros_like(self.r_hat))
@@ -418,7 +453,7 @@ class VNextPipeline:
         """E_A (scripted local motion) for this step: O-frame velocity request [N, 3] and yaw rate [N]."""
         return self.motion.act(self.modes.mode, out.p_est, out.yaw, self.track.x[:, :3], self.track.x[:, 3:],
                                out.subgoal, search_yaw_hold=search_yaw_hold, clearance=out.extras.get("clear_occ_m"),
-                               v=out.v_est)
+                               v=out.v_est,track_acc=self.track_acc)
 
     def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool = True,
                 filter_level: str | None = None, oracle: dict | None = None):
@@ -442,6 +477,10 @@ class VNextPipeline:
                                                        r_now=out.r_box_now, track_v=self.track.x[:, 3:])
         else:
             self.modes.latched = torch.zeros_like(self.modes.latched)
+        if allow_latch:
+            v_des = v_des.clone()
+            v_des[:,:2] += torch.where(self.modes.latched[:,None], self.track_acc[:,:2]*pc.follow_acc_ff_s,
+                                       torch.zeros_like(v_des[:,:2]))
         latch = self.modes.latched.clone()
         d_rh = PA.mode_in(self.modes.mode, (PA.RECOVER, PA.HOLD))
         if cfg.enforce_recover_hold:        # D's RECOVER retrace / HOLD replaces any requester's command
@@ -467,6 +506,16 @@ class VNextPipeline:
                              target_active=self.track.active & trk_mode & torch.full_like(trk_mode, allow_latch),
                              final_approach=fin, yaw_rate_cmd=yaw_rate_des, sent_cmds_H=self.sent_H)
         lvl = fcfg.level
+        if oracle is not None and "teacher_target" in oracle:
+            if lvl != "R6_ORACLE" or not fcfg.r6_target_keepout:
+                raise ValueError("privileged teacher target requires R6_ORACLE with target keep-out")
+            gt=oracle["teacher_target"]
+            known=PA.mode_in(mode,PA.TRACKING_MODES)&self.modes.confirmed
+            fx.target_p=torch.where(known[:,None],gt["p"],fx.target_p)
+            fx.target_v=torch.where(known[:,None],gt["v"],fx.target_v)
+            fx.target_sigma=torch.where(known,torch.zeros_like(fx.target_sigma),fx.target_sigma)
+            fx.target_active=known
+            fx.final_approach=(mode==PA.FINAL)&known
         if lvl in SF.GT_LEVELS:
             fx.p = oracle["p_true"]
             fx.oracle_scene = oracle["scene"]

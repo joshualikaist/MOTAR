@@ -95,6 +95,7 @@ class DepthModelConfig:
     sky_elev_sin: float = 0.17             # no-return rays steeper than ~10 deg up = sky (invalid)
     top_invalid_frac: float = 19.0 / 468.0
     stereo_fb_pxm: float = 29.88           # f * B (DECLARED)
+    sky_false_p: float = 0.0             # opt-in ray prior, not calibrated from field bins
     stereo_sigma_d_px: float = 0.1         # disparity noise (PROPOSED)
 
 
@@ -517,6 +518,9 @@ def depth_model(out: RenderOutput, rays_C: torch.Tensor, H: int, W: int, cfg: De
     none = out.kind == KIND_NONE
     rng = torch.where(none, torch.full_like(out.range_m, float("inf")), out.range_m)
     rng = torch.where(none & (out.dirs_O[..., 2] < cfg.sky_elev_sin), torch.full_like(rng, cfg.background_m), rng)
+    if cfg.sky_false_p > 0:
+        from motar_vnext.realism import sky_false_ranges
+        rng = sky_false_ranges(rng, none & (out.dirs_O[...,2] >= cfg.sky_elev_sin), stereo_generator, cfg.sky_false_p)
     cz = rays_C[:, 2][None, :]
     z = rng * cz
     fin = torch.isfinite(z)

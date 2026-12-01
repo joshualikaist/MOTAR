@@ -29244,3 +29244,37 @@ the authorized remote push.
   - keep-out 2.0 m vs 1.2 m to be compared on the CPU bench;
   - PPO action std 0.225 normalised (0.45 m/s).
 - Evidence: `docs/evidence/vnext_2026-11-30/moving_contracts/`.
+
+
+## 2026-12-02 — Codex CPU moving-task candidate, D5 motion limits, usage-based closeout; C1′ HOLD
+- User authorized Codex items 1–5; Claude owns radius comparison, ETH/literature and WM files. Started from
+  `15935f171377417f8c3bf258bd3520a535e53dde`; concurrent user decision commits `f3fccc1` and `296fa1a` are retained.
+  Branch `vnext/dev`. No GPU, training, push or main merge.
+- Implemented candidate: common obstacle/target brake/hold chronology with yaw/sent queue, separate escape mask,
+  bounded soft-radius escape; exact conservative geometry oracle; moving-follow feed-forward/RGB-D association;
+  separate confirmed-track privileged teacher; validated vehicle/motor/gain installation and launcher priors;
+  thin quad + acceleration tilt + bounded 5° wobble, sky false depth, moving obstacles with relative swept checks;
+  I4 alignment bonus and 1024 memory-bounded placement candidates; explicit historical reward/outcome replay.
+- D-2026-12-02-5 / `296fa1a` implemented in the shared virtual-target module: .75m margin, tangent circular fillets,
+  anticipatory speed envelope, realized vector acceleration <=1m/s² and heading<=45deg/s checks, continuous goal
+  lookahead with dead-end tail resampling, completed-prefix rebasing, goal-leg duration prior U[3.5,9]s. This prior
+  has NOT established the actual straight-duration distribution. Failed planning still aborts, never silently hovers.
+- Validation: 31 closeout contract tests PASS in 7.444s, including 400s small-buffer and positive/negative safety
+  controls; earlier intermediate 123 core PASS in109.317s is not a final-tree all-suite pass. Final 24x60s dense
+  target test TIMEOUT180s; integrated attempt TIMEOUT240s with two visible failures (static outcome rule selected
+  too broadly; repaired in closeout). Final-source closeout35 PASS14.566s includes all four wrapper reward/outcome controls after the replay fix;
+  the broader ordering recheck TIMEOUT60s is incomplete. PUBLIC_CPU historical FAIL
+  is preserved. Kernel0->0. No measured current remaining quota is inferred from time.
+- CPU fake-task placement:128/128 each for69751,69771,69811 in a fixed205-bar fixture, not the Isaac floor.
+  Pre-D5 teacher run stopped at32/64 completed:205bars/101 success9 contact0 timeout7;20bars/102 success8 contact1
+  safe_miss1 timeout6. Intermediate oracle/source, LIMITED_VALIDITY, not a matched repeat of the old0/64.
+- Independent source-packet reviews (`gpt-6.1-sol`, separate CLI contexts) found geometry/chronology/clip/replay/
+  telemetry/provenance/long-route faults; fixes and scope are recorded. Final deltas still need fresh re-review.
+  Rejected generic track-near static-hold erasure remains absent. Surrogate plant does not match measured1.1kg inertia.
+- Evidence and machine-readable source/evidence hashes: `docs/evidence/vnext_2026-11-30/moving_repairs/RESULT.md`
+  and `VALIDATION.json`; raw/scripts/packets/source snapshots under `/home/fair/motar_tmp/vnext_repairs_20261202/`.
+- User reported15% remaining and requested wrap-up; helper entered WRAP_UP using that report. No new long unit
+  started after it. Next: finish/profile the dense D5 cohort, re-review final source, qualify A/teacher, then approved
+  Isaac DEV checks and C1′ preregistration. C1′ remains NOT_READY / NOT_RUN; no unfinished Bead is closed as complete.
+- Closeout index:9 tests PASS0.342s; source AST, launcher bash syntax and staged diff checks PASS. Review-copy
+  Markdown trailing spaces normalized; external original review bytes are preserved.

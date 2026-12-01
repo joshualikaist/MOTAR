@@ -62,11 +62,12 @@ from motar_vnext import detector_emulator as DE
 from motar_vnext import obs_builder as OB
 from motar_vnext import pipeline as PL
 from motar_vnext import moving_target as MT
+from motar_vnext import realism as REAL
 
 # outcome codes and priority: spec 21.1 (outcome_reward.py); NONE while an episode is still running
 OUTCOME_NAMES = OR.OUTCOME_NAMES
-BEHAVIOURS = ("planner", "hover", "reckless", "blind_search", "strafe_blind", "strafe_aligned")
-PLANNER_BEHAVIOURS = ("planner", "blind_search")
+BEHAVIOURS = ("teacher", "planner", "hover", "reckless", "blind_search", "strafe_blind", "strafe_aligned")
+PLANNER_BEHAVIOURS = ("teacher", "planner", "blind_search")
 # all but "planner" are scripted controls for the reward ordering check (spec 21.9). strafe_*: the same open-loop path
 # (sideways to the start heading at search speed); _blind keeps the camera on the start heading, _aligned turns it to
 # the motion direction. Run them with the filter OFF so the paths stay identical. For the scripted behaviours D still
@@ -127,6 +128,11 @@ class BenchConfig:
     reward_filter_f_only: bool = True         # reward filter term on F's own change (u_f_in -> u_f_out), not D's
     target_motion: str = "route"              # 'route' = moving GT-routed target (D-2026-12-01-5); 'static' = replays
     moving_target_cfg: MT.MovingTargetConfig = MT.MovingTargetConfig()
+    depth_target_range: bool = True
+    target_quad: bool = True
+    target_wobble_deg: float = 5.0
+    sky_false_p: float = .027
+    moving_obstacles: int = 2
     seed: int = 0
 
 
@@ -226,7 +232,7 @@ def f_io_digest(fx: SF.FilterInputs, v_out: torch.Tensor, info: dict) -> list:
 
 
 def pipeline_config(cfg: BenchConfig, fcfg: SF.FilterConfig) -> PL.PipelineConfig:
-    return PL.PipelineConfig(map_cfg=cfg.map_cfg, belief_cfg=cfg.belief_cfg, planner_cfg=cfg.planner_cfg,
+    return PL.PipelineConfig(depth_target_range=cfg.depth_target_range,map_cfg=cfg.map_cfg, belief_cfg=cfg.belief_cfg, planner_cfg=cfg.planner_cfg,
                              filter_cfg=fcfg, w_ref_m=cfg.detector_cfg.w_ref_m, dt=cfg.dt, free_max_m=cfg.free_max_m,
                              self_free_r_m=cfg.vehicle_r_m, arena_half_m=cfg.arena_half_m, alt_ref_m=cfg.alt_m,
                              reach_free_sphere_r_m=cfg.reach_free_sphere_r_m)
@@ -259,7 +265,7 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
     clear = ((clear_d > 0.6) | (scene.bar_r[:, None, :] == 0)).all(-1) & ~inside
     if cfg.target_motion == "route":          # moving target: the start must be safe for the route planner (AABB rule)
         mc = cfg.moving_target_cfg
-        sup = MT.xy_support_from_half(scene.target_half[0].tolist())
+        sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
         ext = scene.bar_r[:, None, :] + sup + mc.tracking_margin_m
         dxy = (cand[:, :, None, :2] - scene.bar_xy[:, None, :, :]).abs()
         in_box = (dxy <= ext[..., None]).all(-1) & (scene.bar_r[:, None, :] > 0)
@@ -267,6 +273,8 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
         clear = clear & ~in_box.any(-1) & (cand[..., :2].abs() < lim).all(-1)
     pref = occl & clear if cfg.hidden == "occluded" else (occl | outfov) & clear
     score = pref.float() * 2 + ((occl | outfov) & clear).float() + clear.float() * 0.5
+    if not bool(clear.any(-1).all()):
+        raise RuntimeError("target placement exhausted candidates; obstacle deletion forbidden")
     idx = score.argmax(-1)
     ar = torch.arange(N, device=dev)
     return cand[ar, idx], occl[ar, idx], outfov[ar, idx]
@@ -296,18 +304,31 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     start[:, 2] = cfg.alt_m
     scene = S.random_bar_scene(N, cfg.num_bars, cfg.arena_half_m, cfg.bar_r_range, clear_xy=start[:, None, :2],
                                clear_radius=1.2, generator=g, device=dev)
+    g_real = torch.Generator(device=dev).manual_seed(int(cfg.seed)+10_000_003)
+    phase = torch.rand(N,2,generator=g_real,device=dev)*2*math.pi
+    scene.target_quad = cfg.target_quad
+    if cfg.target_quad:
+        width = .165 + torch.rand(N,generator=g_real,device=dev)*(.222-.165)
+        scene.target_half = torch.stack([width/2,width/2,width*.08],-1)
     yaw0 = (torch.rand(N, generator=g, device=dev) * 2 - 1) * math.pi
     tgt, start_occluded, start_outfov = _place_target(cfg, scene, start, yaw0, cam, g, dev)
     scene.target_p = tgt
-    # bars overlapping the target are removed (target hovers in free space)
-    dtb = (scene.bar_xy - tgt[:, None, :2]).norm(dim=-1) - scene.bar_r
-    scene.bar_r = torch.where(dtb < 0.6, torch.zeros_like(scene.bar_r), scene.bar_r)
     if scene_hook is not None:
         scene_hook(scene)
     if cfg.target_motion not in TARGET_MOTIONS:
         raise ValueError("unknown target_motion %r" % cfg.target_motion)
     moving = cfg.target_motion == "route"
-    t_sup = MT.xy_support_from_half(scene.target_half[0].tolist())
+    dynobs = None
+    if cfg.moving_obstacles:
+        ah = torch.full((N,2),cfg.arena_half_m,device=dev)
+        dynobs = REAL.MovingObstacles(N,cfg.moving_obstacles,-ah,ah,g_real,dev)
+        bad = (dynobs.centre-start[:,None,:2]).norm(dim=-1)<2
+        bad |= (dynobs.centre-scene.target_p[:,None,:2]).norm(dim=-1)<2
+        dynobs.centre = torch.where(bad[...,None],torch.full_like(dynobs.centre,1000),dynobs.centre)
+        scene.bar_xy = torch.cat([scene.bar_xy,dynobs.centre],1)
+        scene.bar_r = torch.cat([scene.bar_r,torch.full((N,cfg.moving_obstacles),.95,device=dev)],1)
+        scene.bar_h = torch.cat([scene.bar_h,torch.full((N,cfg.moving_obstacles),3.,device=dev)],1)
+    t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
     t_vel = torch.zeros(N, 3, device=dev)
     mtgt = None
     if moving:                               # simulation side: GT bars drive only the target's own route
@@ -338,6 +359,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     if cfg.behaviour not in BEHAVIOURS:
         raise ValueError("unknown behaviour %r" % cfg.behaviour)
     planner_like = cfg.behaviour in PLANNER_BEHAVIOURS
+    teacher = PA.PrivilegedTeacherA(N,cfg.planner_cfg,device=dev) if cfg.behaviour=="teacher" else None
+    if teacher is not None and (fcfg.level != "R6_ORACLE" or not fcfg.r6_target_keepout):
+        raise ValueError("teacher bench requires R6_ORACLE with target keep-out enabled")
     if not planner_like and cfg.planner_cfg.recover_enable:     # D's RECOVER / HOLD is not in control of a script
         cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, recover_enable=False))
     rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
@@ -406,6 +430,12 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     for step in range(steps_total):
         t = step * cfg.dt
         # ---- sensing (true pose -> camera; simulation side) -----------------------------------------------------
+        if dynobs is not None:
+            scene.bar_xy[:,-cfg.moving_obstacles:] = dynobs.xy(t)
+            scene.bar_r[:,-cfg.moving_obstacles:] = .3
+        if cfg.target_quad:
+            ta = torch.zeros_like(t_vel) if step == 0 else (t_vel-last_t_vel)/cfg.dt
+            scene.target_q = REAL.target_attitude(t_vel,ta,t,phase,cfg.target_wobble_deg)
         q_true, origin, R = true_camera(cam, p, acc, yaw, cfg.level_camera)
         dirs = PL.rotate_dirs(R, dirs_C)                                               # renderer rays [N, P, 3]
         rng, kind, _ = S.raycast(scene, origin, dirs, max_range=20.0)
@@ -413,6 +443,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         # sky (elevation > ~10 deg) -> FAR return at 30 m (free up to 5 m only, spec 21.2 A1); sky stays invalid.
         no_ret = ~torch.isfinite(rng)
         rng = torch.where(no_ret & (dirs[..., 2] < cfg.sky_elev_sin), torch.full_like(rng, cfg.background_m), rng)
+        if cfg.sky_false_p > 0:
+            rng = REAL.sky_false_ranges(rng,no_ret & (dirs[...,2]>=cfg.sky_elev_sin),g_real,cfg.sky_false_p)
         z_depth = rng * dirs_C[:, 2].reshape(1, -1)
         valid = torch.isfinite(rng) & (z_depth >= cam.min_range_m)
         valid = valid.view(N, H, W)
@@ -425,7 +457,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         depth_z = torch.where(valid, torch.nan_to_num(z_depth, posinf=0.0).view(N, H, W), torch.zeros(N, H, W, device=dev))
         # ---- detector emulator: the only place GT target data enters (spec 21.2) --------------------------------
         det = DE.emulate(cfg.detector_cfg, cam_full, scene.target_p, scene.target_half, origin, R, los_fn, rscale,
-                         generator=g_det, active=alive)
+                         generator=g_det, active=alive, target_q=scene.target_q if cfg.target_quad else None)
         if det_hook is not None:
             det = det_hook(step, det)
         # ---- ego estimate (drift / jumps) ------------------------------------------------------------------------
@@ -455,7 +487,13 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             trace.setdefault("det_valid", []).append(det_valid.cpu().clone())
             trace.setdefault("target_p", []).append(scene.target_p.cpu().clone())
         # ---- motion (E): planner A or a scripted control ---------------------------------------------------------
-        if planner_like:
+        teacher_known = None
+        if teacher is not None:
+            t_acc = torch.zeros_like(t_vel) if step==0 else (t_vel-last_t_vel)/cfg.dt
+            v_des,yaw_rate_des,teacher_known=teacher.act(mode=mode,confirmed=pipe.modes.confirmed,p=p,v=v,yaw=yaw,
+                track_p=pipe.track.x[:,:3],track_v=pipe.track.x[:,3:],subgoal=out.subgoal,target_p=scene.target_p,
+                target_v=t_vel,target_acc=t_acc,det_now=det_valid,clipped=out.clipped_now)
+        elif planner_like:
             v_des, yaw_rate_des = pipe.motion_a(out, search_yaw_hold=cfg.behaviour == "blind_search")
         elif cfg.behaviour == "hover":
             v_des, yaw_rate_des = torch.zeros(N, 3, device=dev), torch.zeros(N, device=dev)
@@ -479,9 +517,11 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             oracle = {"latency_s": k_delay.float() * cfg.dt}
         else:
             oracle = None
+        if teacher is not None:
+            oracle["teacher_target"]={"p":scene.target_p,"v":t_vel}
         u_pol = torch.cat([v_des, yaw_rate_des[:, None]], -1)
-        v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=planner_like, oracle=oracle)
-        latched_steps += (pipe.modes.latched & alive).long()
+        v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=planner_like and teacher is None, oracle=oracle)
+        latched_steps += ((pipe.modes.latched if teacher is None else teacher.latched) & alive).long()
         interv_sum += finfo["intervention_mps"] * alive
         interv_n += alive.float()
         no_feasible += ((finfo["reason"] == SF.REASON_NO_FEASIBLE) & alive).long()
@@ -537,8 +577,15 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         applied = cmd_hist[torch.arange(N, device=dev), k_delay]
         applied = torch.where(alive[:, None], applied, torch.zeros_like(applied))
         # ---- dynamics (vehicle and target move during the same interval) -----------------------------------------
+        last_t_vel = t_vel.clone()
+        p_prev = p.clone()
         rel_prev = p - scene.target_p
         p, v, yaw, yaw_rate, acc = dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg)
+        dyn_clear = None
+        if dynobs is not None:
+            c0,c1 = dynobs.xy(t),dynobs.xy(t+cfg.dt)
+            dyn_clear = REAL.swept_cylinder_clearance(p_prev,p,c0,c1,.3,cfg.dt).amin(-1)
+            scene.bar_xy[:,-cfg.moving_obstacles:] = c1
         if moving:
             tp, t_vel = mtgt.step(cfg.dt, alive)
             scene.target_p = tp.clone()
@@ -548,6 +595,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             t_coll_steps += (alive & (t_clr < 0.0)).long()
         # ---- termination and metrics (ground truth) --------------------------------------------------------------
         clr = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
+        if dyn_clear is not None:
+            clr = torch.minimum(clr,dyn_clear)
         tdist = (p - scene.target_p).norm(dim=-1)
         min_clear = torch.where(alive, torch.minimum(min_clear, clr), min_clear)
         min_tdist = torch.where(alive, torch.minimum(min_tdist, tdist), min_tdist)
@@ -577,7 +626,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         if trace is not None:
             trace.setdefault("target_visible", []).append(tvis.cpu())
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
-                       target_visible=tvis, stop_latched=pipe.modes.latched, box_clipped=out.clipped_now)
+                       target_visible=tvis, stop_latched=pipe.modes.latched if teacher is None else teacher.latched, box_clipped=out.clipped_now)
         if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
             oc = final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))
@@ -641,6 +690,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "pre_search_steps": pre_search_steps.cpu(), "pre_search_interv_steps": pre_search_interv.cpu(),
         "pre_track_steps": pre_track_steps.cpu(), "pre_track_interv_steps": pre_track_interv.cpu(),
         "command_frame": cfg.command_frame, "end_at_final": cfg.end_at_final, "planner_like": planner_like,
+        "realism": {"target_quad":cfg.target_quad,"sky_false_p":cfg.sky_false_p,"moving_obstacles":cfg.moving_obstacles},
         "target_motion": cfg.target_motion, "target_min_clear": t_min_clear.cpu(),
         "target_bar_collision_steps": t_coll_steps.cpu(), "tdist_end": tdist_end.cpu(),
         "rel_speed_end": rel_speed_end.cpu(),

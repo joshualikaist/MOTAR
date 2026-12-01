@@ -29,6 +29,8 @@ class BarScene:
     target_half: torch.Tensor     # [N, 3] m, half extents (axis-aligned)
     floor: bool = True
     ceiling_z: float | None = None
+    target_q: torch.Tensor | None = None
+    target_quad: bool = False
 
     @property
     def num_envs(self) -> int:
@@ -36,7 +38,8 @@ class BarScene:
 
     def to(self, device):
         return BarScene(self.bar_xy.to(device), self.bar_r.to(device), self.bar_h.to(device), self.target_p.to(device),
-                        self.target_half.to(device), self.floor, self.ceiling_z)
+                        self.target_half.to(device), self.floor, self.ceiling_z,
+                        None if self.target_q is None else self.target_q.to(device), self.target_quad)
 
 
 def random_bar_scene(num_envs: int, num_bars: int, arena_half: float = 20.0, r_range=(0.10, 0.15),
@@ -133,6 +136,13 @@ def raycast(scene: BarScene, origin: torch.Tensor, dirs: torch.Tensor, max_range
         tfar = torch.maximum(ta, tb).min(-1).values
         okt = (tfar >= tnear) & (tfar > 1e-6) & (tnear < best)
         tt = torch.where(tnear > 1e-6, tnear, tfar)
+        if scene.target_quad:
+            from motar_vnext.realism import quad_range
+            q = scene.target_q
+            if q is None:
+                q = torch.zeros(N,4,device=dev); q[:,3] = 1
+            tt = quad_range(o, d, scene.target_p, q, scene.target_half)
+            okt = torch.isfinite(tt)
         okt = okt & (tt < best)
         best = torch.where(okt, tt, best)
         bkind = torch.where(okt, torch.full_like(bkind, HIT_TARGET), bkind)
@@ -165,3 +175,37 @@ def nearest_surface_distance(scene: BarScene, points: torch.Tensor, k_near: int 
     if scene.ceiling_z is not None:
         d = torch.minimum(d, scene.ceiling_z - points[..., 2])
     return d
+
+
+def exact_surface_distance(scene,points,cap_m=.3,chunk=512):
+    """Capped exact distance with a conservative query-box exclusion certificate.
+
+    A bar excluded here is farther than cap from the bounding box of ALL query
+    points; it cannot intersect any candidate. No fixed nearest-neighbour count.
+    """
+    n,m,_=points.shape
+    if scene.bar_r.shape[1]==0:
+        d=torch.full_like(points[...,0],float(cap_m))
+        if scene.floor: d=torch.minimum(d,points[...,2])
+        if scene.ceiling_z is not None: d=torch.minimum(d,scene.ceiling_z-points[...,2])
+        return d.clamp(max=cap_m)
+    lo,hi=points[...,:2].amin(1),points[...,:2].amax(1)
+    centre,half=(lo+hi)*.5,(hi-lo)*.5
+    gap=((scene.bar_xy-centre[:,None]).abs()-half[:,None]).clamp(min=0).norm(dim=-1)-scene.bar_r
+    keep=(gap<=cap_m)&(scene.bar_r>0)
+    k=max(1,int(keep.sum(-1).max()))
+    idx=keep.int().topk(min(k,scene.bar_r.shape[1]),dim=1).indices
+    xy=scene.bar_xy.gather(1,idx[...,None].expand(-1,-1,2))
+    rr=scene.bar_r.gather(1,idx); hh=scene.bar_h.gather(1,idx); active=keep.gather(1,idx)
+    result=[]
+    for i in range(0,m,chunk):
+        pt=points[:,i:i+chunk]
+        dxy=(pt[:,:,None,:2]-xy[:,None]).norm(dim=-1)-rr[:,None]
+        above=(pt[...,2:3]-hh[:,None]).clamp(min=0)
+        d=torch.sqrt(dxy.clamp(min=0).square()+above.square())
+        d=torch.where((dxy<0)&(above==0),dxy,d)
+        d=torch.where(active[:,None],d,torch.full_like(d,float(cap_m))).amin(-1)
+        if scene.floor: d=torch.minimum(d,pt[...,2])
+        if scene.ceiling_z is not None: d=torch.minimum(d,scene.ceiling_z-pt[...,2])
+        result.append(d.clamp(max=cap_m))
+    return torch.cat(result,1)

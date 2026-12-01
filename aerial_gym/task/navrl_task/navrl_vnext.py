@@ -112,6 +112,7 @@ ROOT = _HERE.parents[3]
 
 # name: (kind, default, check). kind int / float / bool / str choice tuple / "half3" / "path" / "sha".
 PARAMETERS = {
+    "VNEXT_VEHICLE_PRIOR": (("off", "measured_v1"), "off", None),
     "VNEXT_WARP": ("bool", "0", None),                         # 0 = torch reference render + integrate; 1 = Warp kernels
     "VNEXT_SEED": ("int", "7001", (0, 2 ** 31 - 1)),           # vNext noise streams (the layout seed is NAVRL_SEED)
     "VNEXT_DELAY_MIN": ("int", "1", (0, 3)),                   # command delay U{min, max} control steps
@@ -125,6 +126,10 @@ PARAMETERS = {
     "VNEXT_HIDDEN": (("occluded", "any"), "occluded", None),   # hidden placement rule (bench)
     "VNEXT_START_OBSERVE_FRAC": ("float", "0.0", (0.0, 1.0)),  # share of episodes starting in view in the OBSERVE band
     "VNEXT_TARGET_HALF_M": ("half3", "0.15,0.15,0.05", None),  # target box 0.30 x 0.30 x 0.10 m (prop-inclusive)
+    "VNEXT_TARGET_QUAD": ("bool", "1", None),
+    "VNEXT_TARGET_WOBBLE_DEG": ("float", "5.0", (0.0, 10.0)),
+    "VNEXT_SKY_FALSE_P": ("float", "0.027", (0.0, 0.2)),
+    "VNEXT_MOVING_OBSTACLES": ("int", "2", (0, 16)),
     "VNEXT_TARGET_YAW_RAND": ("bool", "1", None),              # oriented target: random yaw per episode
     "VNEXT_CRASH_RADIUS_M": ("float", "0.18", (0.10, 0.40)),   # GT clearance below this = CRASH (bench vehicle_r_m)
     "VNEXT_Z_MIN_M": ("float", "0.2", (0.0, 1.0)),             # altitude band, outside = OUT_OF_BOUNDS (bench)
@@ -182,8 +187,7 @@ TASK_ENV_EXACT = {
 }
 # Other opt-in wrappers and evaluation modes of the NavRL lineage: must be unset (or off) with vNext.
 TASK_ENV_FORBIDDEN_PREFIXES = ("NAVRL_CAMSAFE", "NAVRL_CAMS2", "NAVRL_CAMS3", "NAVRL_YAWCLIP", "NAVRL_INVIEW_",
-                               "NAVRL_KROC2027", "NAVRL_DEPTH_MEAS", "NAVRL_DEPTH_VALIDITY", "NAVRL_VEH_RAND",
-                               "NAVRL_GAIN_RAND", "NAVRL_P9_", "NAVRL_GENERAL_EVAL", "NAVRL_INTERACTIVE",
+                               "NAVRL_KROC2027", "NAVRL_DEPTH_MEAS", "NAVRL_DEPTH_VALIDITY", "NAVRL_P9_", "NAVRL_GENERAL_EVAL", "NAVRL_INTERACTIVE",
                                "NAVRL_BULK_EVAL", "NAVRL_EVAL_FULL_DISTRIBUTION")
 TASK_ENV_FORBIDDEN_EXACT = ("NAVRL_SENSOR_ABLATION", "NAVRL_DEPTH_MODEL", "NAVRL_DYNAMIC_MESH_TREATMENT")
 _OFF = ("", "0", "off", "false", "no")
@@ -205,7 +209,7 @@ IN_VIEW_MARGIN_DEG = 10.0      # in-view starts: bearing within HFOV/2 - this
 # + 0.12 m margin; exact xy segment-to-box distance), drawn from FINAL_START_CANDIDATES candidates (resampling, not
 # exclusion). Other starts (training, OBSERVE band) are unchanged.
 FINAL_START_SEG_CLEAR_M = 0.30
-FINAL_START_CANDIDATES = 128
+FINAL_START_CANDIDATES = 1024
 STREAMS = {"delay": 11, "stereo": 1_000_003, "det": 2_000_003, "ego": 3_000_003, "mask": 4_000_003,
            "place": 5_000_003, "scale": 6_000_003, "mount": 7_000_003, "tgt3": 8_000_003, "tmotion": 9_000_003}
 MAX_VELOCITY_MPS = 2.0         # D-2026-12-01-5: our horizontal maximum (NAVRL_MAX_VELOCITY, task_config.max_velocity)
@@ -290,6 +294,11 @@ def settings_from_env(environ=None):
     if out["VNEXT_DRIFT"] != "off" and out["VNEXT_DRIFT_MPS"] > 0:
         raise ValueError("VNEXT_DRIFT=%s and VNEXT_DRIFT_MPS > 0 are two ego-error models; set one"
                          % out["VNEXT_DRIFT"])
+    if out["VNEXT_TEST_STATIC_TARGET"]:
+        # Historical ordering is pinned to its original scene model.
+        out["VNEXT_TARGET_QUAD"] = False
+        out["VNEXT_SKY_FALSE_P"] = 0.0
+        out["VNEXT_MOVING_OBSTACLES"] = 0
     on = test_switches_on(out)
     if on and not out["VNEXT_TEST"]:
         raise ValueError("test-only switch(es) %s need VNEXT_TEST=1" % ", ".join(on))
@@ -301,10 +310,51 @@ def test_switches_on(s):
     return [k for k in TEST_SWITCHES if s.get(k) != _parse(k, PARAMETERS[k][1])]
 
 
+def randomization_settings(env):
+    """Validated opt-in priors; historical OFF runs keep the original plant.
+
+    Translational T/W is matched using the actual simulated mass. This is not
+    a claim that navrl_quad has the measured 1.1kg frame's rotational dynamics.
+    """
+    path = _HERE.with_name("navrl_vehicle_rand.py")
+    spec = importlib.util.spec_from_file_location("_vnext_vehicle_rand_settings", path)
+    vr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vr)
+    enabled = env.get("NAVRL_VEH_RAND", "0").strip() == "1"
+    names = set(vr.REQUIRED) | {vr.ENV, vr.LIMIT_MODE_KEY}
+    for k in env:
+        if k.startswith("NAVRL_VEH_RAND") and (k not in names or (not enabled and k != vr.ENV)):
+            raise ValueError("unknown or disabled vehicle randomisation setting " + k)
+    if env.get(vr.ENV, "0").strip() not in ("", "0", "1"):
+        raise ValueError("NAVRL_VEH_RAND must be 0 or 1")
+    vehicle = vr.settings_from_env(env) if enabled else None
+    if vehicle and vr.worst_case_thrust_to_weight(vehicle) < 1.5:
+        raise ValueError("vehicle prior worst-case T/W below 1.5")
+    gain_on = env.get("NAVRL_GAIN_RAND", "0").strip() == "1"
+    gain_names = {"NAVRL_GAIN_RAND", "NAVRL_GAIN_RAND_SCALE", "NAVRL_GAIN_RAND_SEED"}
+    for k in env:
+        if k.startswith("NAVRL_GAIN_RAND") and (k not in gain_names or (not gain_on and k != "NAVRL_GAIN_RAND")):
+            raise ValueError("unknown or disabled gain randomisation setting " + k)
+    if env.get("NAVRL_GAIN_RAND", "0").strip() not in ("", "0", "1"):
+        raise ValueError("NAVRL_GAIN_RAND must be 0 or 1")
+    gain = None
+    if gain_on:
+        scale = float(env["NAVRL_GAIN_RAND_SCALE"])
+        seed = int(env["NAVRL_GAIN_RAND_SEED"])
+        if not math.isfinite(scale) or not 0 <= scale < 1 or seed < 0:
+            raise ValueError("invalid gain randomisation scale/seed")
+        gain = {"scale": scale, "seed": seed}
+    return {"vehicle": vehicle, "gain": gain}
+
+
 def task_env_problems(environ=None, settings=None):
     """The NavRLTask environment contract of the vNext C plan (stdlib only). Returns a list of problems (empty = ok)."""
     env = os.environ if environ is None else environ
     problems = []
+    try:
+        randomization_settings(env)
+    except (ValueError, KeyError) as exc:
+        problems.append("randomisation: " + str(exc))
     for name, allowed in TASK_ENV_EXACT.items():
         val = env.get(name, "").strip()
         if val not in allowed:
@@ -405,6 +455,8 @@ def segment_blocked(origin, pts, lo, hi, eps_m=0.05):
     (slab test on the unit direction; an origin inside a box counts as blocked)."""
     torch = _modules().torch
     N, M = pts.shape[0], pts.shape[1]
+    if M > 64:
+        return torch.cat([segment_blocked(origin,pts[:,i:i+64],lo,hi,eps_m) for i in range(0,M,64)],1)
     if lo.shape[1] == 0:
         return torch.zeros(N, M, dtype=torch.bool, device=pts.device)
     rel = pts - origin[:, None, :]
@@ -682,11 +734,11 @@ class VNextRuntime:
         self.episode_len = int(tc.episode_len_steps)
         # cameras: the renderer's (true, randomised mount) and the pipeline's nominal EEPROM camera (stage-2 note 1)
         self.rcfg = replace(R.RenderConfig(), mount_pitch_rand_deg=float(s["VNEXT_MOUNT_PITCH_RAND_DEG"]))
-        self.dcfg = R.DepthModelConfig()
+        self.dcfg = replace(R.DepthModelConfig(), sky_false_p=float(s["VNEXT_SKY_FALSE_P"]))
         self.cam, self.cam_full = self.rcfg.camera(), self.rcfg.camera_full()
         self.rays_C = R.unit_rays_C(self.cam, dev).contiguous()
         self.H, self.W = self.cam.height, self.cam.width
-        self.det_cfg = DE.DetectorConfig()
+        self.det_cfg = replace(DE.DetectorConfig(),clip_width_m=.222 if s["VNEXT_TARGET_QUAD"] else .30)
         self.crash_r = float(s["VNEXT_CRASH_RADIUS_M"])
         self.scan_on = bool(s["VNEXT_SCAN"]) and not bool(s["VNEXT_TEST_NOSCAN"])     # test only: T-GT3 non-scan
         pc = replace(PA.PlannerConfig(), scan_enable=self.scan_on, recover_enable=bool(s["VNEXT_RECOVER"]),
@@ -698,7 +750,7 @@ class VNextRuntime:
         self.pcfg = PL.PipelineConfig(
             map_cfg=WI.map_config(MAP_PRESET), belief_cfg=replace(B.BeliefConfig(), half_extent_m=half),
             planner_cfg=pc, filter_cfg=fc, w_ref_m=self.det_cfg.w_ref_m, dt=self.dt, free_max_m=self.dcfg.free_max_m,
-            self_free_r_m=self.crash_r, arena_half_m=half, alt_ref_m=float(tc.flight_altitude), v_xy_cap_mps=self.vmax,
+            depth_target_range=bool(s["VNEXT_TARGET_QUAD"]), self_free_r_m=self.crash_r, arena_half_m=half, alt_ref_m=float(tc.flight_altitude), v_xy_cap_mps=self.vmax,
             reach_free_sphere_r_m=REACH_FREE_SPHERE_M, track_meas_model=str(s["VNEXT_TRACK_MEAS"]))
         if abs(self.dcfg.free_max_m - self.pcfg.free_max_m) > 1e-12:     # stage-2 note 4: one FAR threshold
             raise RuntimeError("vnext: DepthModelConfig.free_max_m != PipelineConfig.free_max_m")
@@ -722,6 +774,14 @@ class VNextRuntime:
             N, 3).clone()
         self.target_q = torch.zeros(N, 4, device=dev)
         self.target_q[:, 3] = 1.0
+        from motar_vnext import realism as REAL
+        self.real_g = torch.Generator(device=dev).manual_seed(int(s["VNEXT_SEED"])+10_000_003)
+        self.target_phase = torch.rand(N,2,generator=self.real_g,device=dev)*2*math.pi
+        self.target_acc = torch.zeros(N,3,device=dev)
+        if s["VNEXT_TARGET_QUAD"]:
+            width = .165 + torch.rand(N,generator=self.real_g,device=dev)*(.222-.165)
+            self.target_half = torch.stack([width/2,width/2,width*.08],-1)
+        self.dynobs = REAL.MovingObstacles(N,int(s["VNEXT_MOVING_OBSTACLES"]),b_min[:,:2],b_max[:,:2],self.real_g,dev)
         self.range_scale = DE.sample_range_scale(N, self.det_cfg, generator=gens["scale"], device=dev)
         self.dmin, self.dmax = int(s["VNEXT_DELAY_MIN"]), int(s["VNEXT_DELAY_MAX"])
         self.delay = torch.randint(self.dmin, self.dmax + 1, (N,), generator=gens["delay"], device=dev)
@@ -742,12 +802,13 @@ class VNextRuntime:
             MT = _modules().MT
             self.mt_cfg = MT.MovingTargetConfig()
             self.mt_cfg.validate(self.dt)
-            self.mt_support = MT.xy_support_from_half(tuple(s["VNEXT_TARGET_HALF_M"]))
+            self.mt_support = MT.xy_support_from_half((.111,.111,.111*.16) if s["VNEXT_TARGET_QUAD"] else tuple(s["VNEXT_TARGET_HALF_M"]))
             self.mt = MT.GTRouteTarget(N, self.mt_cfg, device=dev, seed=int(s["VNEXT_SEED"]) + STREAMS["tmotion"])
         self.mt_init = torch.zeros(N, dtype=torch.bool, device=dev)       # route initialised for the current episode
-        self.outc = OR.OutcomeTracker(N, replace(OR.OutcomeConfig(), dt=self.dt, contact_r_m=CONTACT_RADIUS_M),
+        self.outc = OR.OutcomeTracker(N, replace(OR.OutcomeConfig(), dt=self.dt, contact_r_m=CONTACT_RADIUS_M,
+                                      hold_s=1.0, hold_entry_r_m=.60),
                                       device=dev)
-        self.rew = OR.RewardComputer(N, OR.RewardConfig(), device=dev)
+        self.rew = OR.RewardComputer(N, replace(OR.RewardConfig(),first_detect_aligned=not bool(s["VNEXT_TEST_STATIC_TARGET"])), device=dev)
         self.u_policy = torch.zeros(N, 4, device=dev)       # the request (after the action scaling and norm cap)
         self.u_filt = torch.zeros(N, 4, device=dev)         # the final decided command (D, caps, F, test GT stop)
         self.uf_in = torch.zeros(N, 4, device=dev)          # F's own input / output (pipeline.command u_f_in / u_f_out):
@@ -816,12 +877,27 @@ class VNextRuntime:
         return (od["robot_position"].to(self.dev, torch.float32), od["robot_orientation"].to(self.dev, torch.float32),
                 od["robot_linvel"].to(self.dev, torch.float32), od["robot_angvel"][:, 2].to(self.dev, torch.float32))
 
-    def boxes(self, task):
+    def boxes(self, task, time_s=None):
         torch = _modules().torch
         lo, hi = bar_boxes(task)
-        return lo.to(self.dev, torch.float32), hi.to(self.dev, torch.float32)
+        lo, hi = lo.to(self.dev, torch.float32), hi.to(self.dev, torch.float32)
+        if getattr(self,"dynobs",None) is not None and self.dynobs.count:
+            dl, dh = self.dynobs.boxes(getattr(self,"t",0.0) if time_s is None else time_s)
+            lo, hi = torch.cat([lo,dl],1), torch.cat([hi,dh],1)
+        return lo, hi
 
     def render(self, p, q, lo, hi, tgt):
+        if not self.s.get("VNEXT_TARGET_QUAD",False):
+            return self._render_base(p,q,lo,hi,tgt)
+        from motar_vnext.realism import quad_range
+        ro = self._render_base(p,q,lo,hi,None)
+        tr = quad_range(ro.origin,ro.dirs_O,tgt,self.target_q,self.target_half)
+        take = (tr < ro.range_m) & (tr < self.rcfg.far_plane_m)
+        ro.range_m = _modules().torch.where(take,tr,ro.range_m)
+        ro.kind = _modules().torch.where(take,_modules().torch.full_like(ro.kind,_modules().R.KIND_TARGET),ro.kind)
+        return ro
+
+    def _render_base(self, p, q, lo, hi, tgt):
         m = _modules()
         R = m.R
         if self.use_warp:
@@ -851,7 +927,7 @@ class VNextRuntime:
             t0 = self._tick("", None)
             # ---- simulation side (GT allowed) ---------------------------------------------------------------------
             p, q, v, wz = self.true_state(task)
-            lo, hi = self.boxes(task)
+            lo, hi = self.boxes(task,self.t+self.dt)
             tgt = task.target_position.to(self.dev, torch.float32)
             ro = self.render(p, q, lo, hi, tgt)
             t0 = self._tick("render", t0)
@@ -864,7 +940,8 @@ class VNextRuntime:
             def los_fn(origin, pts):
                 return segment_blocked(origin, pts, lo, hi, eps)
             det = DE.emulate(self.det_cfg, self.cam_full, tgt, self.target_half, ro.origin, ro.R_O_C, los_fn,
-                             self.range_scale, generator=self.g["det"])
+                             self.range_scale, generator=self.g["det"],
+                             target_q=self.target_q if self.s.get("VNEXT_TARGET_QUAD",False) else None)
             t0 = self._tick("emulator", t0)
             if self.s["VNEXT_DRIFT_MPS"] > 0:
                 step = torch.randn(self.N, 3, generator=self.g["ego"], device=self.dev)
@@ -877,7 +954,7 @@ class VNextRuntime:
                 p_est, q_est, v_est = self.ego.to_est(p_O), self.ego.quat(q), self.ego.vec(v)
             else:
                 p_est, q_est, v_est = p - self.centre + self.drift, q, v
-            sim = SimFrame(t=t, p=p, q=q, v=v, wz=wz, lo=lo, hi=hi, tgt=tgt, render=ro, depth=depth, det=det,
+            sim = SimFrame(t=t, p=p.clone(), q=q, v=v, wz=wz, lo=lo, hi=hi, tgt=tgt, render=ro, depth=depth, det=det,
                            p_est=p_est, q_est=q_est, v_est=v_est, sensed=sensed)
             if self.post_emulator_hook is not None:
                 self.post_emulator_hook(task, sim)
@@ -1050,7 +1127,11 @@ class VNextRuntime:
         tvw = getattr(task, "target_vel_w", None)
         if tvw is not None:
             tvw[:] = tv.to(tvw.device, tvw.dtype)
+        acc = (tv.to(self.dev,torch.float32)-self.tgt_v)/self.dt
         self.tgt_v = tv.to(self.dev, torch.float32).clone()
+        if self.s.get("VNEXT_TARGET_QUAD",False):
+            from motar_vnext.realism import target_attitude
+            self.target_q = target_attitude(self.tgt_v,acc,self.t,self.target_phase,self.s["VNEXT_TARGET_WOBBLE_DEG"])
 
     # ---- compute_state_reward_and_terminations -----------------------------------------------------------------------
     def judge(self, task, crash_phys):
@@ -1063,6 +1144,18 @@ class VNextRuntime:
             tgt = task.target_position.to(self.dev, torch.float32)
             tdist = (p - tgt).norm(dim=-1)
             clr = clearance(p, lo, hi, self.floor_z)
+            if getattr(self,"dynobs",None) is not None and self.dynobs.count:
+                c0,c1 = self.dynobs.xy(self.t),self.dynobs.xy(self.t+self.dt)
+                # Moving boxes in a relative frame. Exact segment-to-box
+                # clearance; subtract the bound on sine-vs-chord deviation.
+                p0 = self.sim.p[:,:2]
+                n,k = c0.shape[:2]
+                rel0 = p0[:,None,:]-c0
+                rel1 = p[:,None,:2]-c1
+                half = self.dynobs.half.reshape(n*k,1,2)
+                swept = segment_box_clearance_xy(rel0.reshape(n*k,2),rel1.reshape(n*k,1,2),-half,half)
+                swept = swept.reshape(n,k).amin(-1)-.6*.25**2*self.dt**2/8
+                clr = torch.minimum(clr,swept)
             crash = crash_phys.to(self.dev) | (clr < self.crash_r)
             contact = task.captured_now.to(self.dev).bool() | (tdist <= CONTACT_RADIUS_M)
             oob_xy = ((p[:, :2] < self.b_min[:, :2]) | (p[:, :2] > self.b_max[:, :2])).any(-1)
@@ -1183,6 +1276,10 @@ class VNextRuntime:
             yaw_t = torch.zeros_like(yaw_t)
         zero = torch.zeros_like(yaw_t)
         self.target_q[ids] = G.quat_from_euler(zero, zero, yaw_t)
+        if self.s.get("VNEXT_TARGET_QUAD",False):
+            width = .165 + torch.rand(n,generator=self.real_g,device=self.dev)*(.222-.165)
+            self.target_half[ids] = torch.stack([width/2,width/2,width*.08],-1)
+            self.target_phase[ids] = torch.rand(n,2,generator=self.real_g,device=self.dev)*2*math.pi
         if self.masks is not None:
             self.masks.reset(ids)
         self.cmd_prev[ids] = 0.0
@@ -1205,6 +1302,15 @@ class VNextRuntime:
         torch = _modules().torch
         lo, hi = self.boxes(task)
         ctr, half = 0.5 * (lo[ids, :, :2] + hi[ids, :, :2]), 0.5 * (hi[ids, :, :2] - lo[ids, :, :2])
+        if getattr(self,"dynobs",None) is not None and self.dynobs.count:
+            # Route against the full obstacle sweep, not a single phase.
+            dc, dh = self.dynobs.route_geometry()
+            count = self.dynobs.count
+            tp = task.target_position[ids,:2].to(self.dev)
+            sp = task.obs_dict["robot_position"][ids,:2].to(self.dev)
+            bad = ((dc[ids]-tp[:,None]).norm(dim=-1)<2) | ((dc[ids]-sp[:,None]).norm(dim=-1)<2)
+            dc[ids] = torch.where(bad[...,None],torch.full_like(dc[ids],1000),dc[ids])
+            ctr[:,-count:], half[:,-count:] = dc[ids], dh[ids]
         self.mt.reset(ids, task.target_position[ids].to(self.dev, torch.float32), ctr, half, self.b_min[ids, :2],
                       self.b_max[ids, :2], self.mt_support, generator=self.g["tmotion"])
         self.mt_init[ids] = True
@@ -1240,6 +1346,8 @@ class VNextRuntime:
 
     def _clear(self, cand, lo, hi, b_min, b_max):
         torch = _modules().torch
+        if cand.shape[1] > 64:
+            return torch.cat([self._clear(cand[:,i:i+64],lo,hi,b_min,b_max) for i in range(0,cand.shape[1],64)],1)
         bmin = b_min.to(self.dev, torch.float32)[:, None, :2]
         bmax = b_max.to(self.dev, torch.float32)[:, None, :2]
         ok = ((cand[..., :2] >= bmin + 1.0) & (cand[..., :2] <= bmax - 1.0)).all(-1)

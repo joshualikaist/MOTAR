@@ -43,14 +43,15 @@ class RouteFailureTest(unittest.TestCase):
         for _ in range(30):
             mt.step(0.1)
         self.assertTrue(bool(((mt.p - p0).norm(dim=-1) > 1.0).all()))
-        self._at_route_end(mt)
+        # D5 extends BEFORE reaching a terminal goal; teleporting to the old
+        # endpoint would bypass its now-known fillet and is not a valid state.
         routes = mt.routes.clone()
-        mt.step(0.1)
-        self.assertTrue(bool((mt.routes > routes).all()))
-        p0 = mt.p.clone()
-        for _ in range(10):
+        min_speed = float("inf")
+        for _ in range(400):
             mt.step(0.1)
-        self.assertTrue(bool(((mt.p - p0).norm(dim=-1) > 0.1).all()))
+            min_speed = min(min_speed,float(mt.v[:,:2].norm(dim=-1).min()))
+        self.assertTrue(bool((mt.routes > routes).all()))
+        self.assertGreater(min_speed,.05)  # continuing goal transitions, no hover
 
     def test_unsafe_start_reports_env_and_cannot_be_scored_after_catch(self):
         mt = MT.GTRouteTarget(2, seed=43)

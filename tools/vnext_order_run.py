@@ -828,7 +828,7 @@ def bench_task_class(vn, num_bars, episode_len):
     from motar_vnext import obs_builder as OB
 
     class _TC:
-        max_velocity = 1.5
+        max_velocity = 2.0
         yaw_rate_max = 1.5708
         episode_len_steps = int(episode_len)
         flight_altitude = 1.5
@@ -1017,6 +1017,12 @@ def run_episodes(task, vn, behaviour, max_steps, log=print):
     torch = _torch()
     import numpy as np
     rt = task._vnext_rt
+    if not rt.moving:
+        # The ordering protocol is historical/static. Select its judgement
+        # here; a static target alone must still be able to test the current
+        # one-second follow contract in the general wrapper.
+        from dataclasses import replace
+        rt.outc.cfg = replace(rt.outc.cfg,hold_s=2.0,hold_entry_r_m=None)
     N, dev = rt.N, rt.dev
     OR = vn._modules().OR
     lay, hashes = layout_record(task, rt, vn)
@@ -1247,6 +1253,7 @@ def worker(args):
                       if args.backend == "bench" else None),
             "settings": {k: (list(v) if isinstance(v, tuple) else v) for k, v in s.items()},
             "outcome_config": asdict(task._vnext_rt.outc.cfg),
+            "reward_config": asdict(task._vnext_rt.rew.cfg),
             "env_vnext": venv, "env_difference": diff,
             "ec1_receipt": ({"path": str(pathlib.Path(args.ec1_receipt).resolve()),
                              "sha256": sha256_file(args.ec1_receipt), "git_head": receipt.get("git_head")}

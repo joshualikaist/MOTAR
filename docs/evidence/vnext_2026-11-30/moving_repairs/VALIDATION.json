@@ -1,0 +1,405 @@
+{
+  "status": "HOLD_QUALIFICATION",
+  "scope": "CPU development implementation candidate; no GPU/training, no C1 readiness GO",
+  "branch": "vnext/dev",
+  "task_base": "15935f171377417f8c3bf258bd3520a535e53dde",
+  "parent_with_concurrent_user_decisions": "296fa1a202ec1ef070d871789db60fe9e2cdcfc8",
+  "usage": {
+    "last_user_report_percent": 15,
+    "source": "User current chat 2026-12-02; entered WRAP_UP",
+    "live_remaining": "UNKNOWN"
+  },
+  "source_snapshot": "/home/fair/motar_tmp/vnext_repairs_20261202/closeout_source_v2",
+  "source_sha256": {
+    "aerial_gym/task/navrl_task/navrl_vnext.py": "60ce8c31d14077df3fb18b333542cba33ee42310bf175563e9f1903c00c7613b",
+    "aerial_gym/task/navrl_task/vnext_warp_render.py": "92f504496e88fffb54123005f28c9c06b2a6987b923f54aea2b6c2e04ac28bfd",
+    "motar_vnext/bench.py": "7a8d3afcb9631965855b7de76157ed178e56b08cb808388fe01b5dc90981c1a4",
+    "motar_vnext/detector_emulator.py": "f9c2da3115f72addb2bf9388775543dc3680c4c136feb6a5c7c0dfc96d0870ab",
+    "motar_vnext/moving_target.py": "eacbad49a74b121133350bdb5fcfa4699011a6a6401610bf5b789bbb1fa273c5",
+    "motar_vnext/outcome_reward.py": "e6ef8d2eaebef68fb5bf9a2a6ae801225ac7863784431dc3b8d31de31f347a16",
+    "motar_vnext/pipeline.py": "acb4b0421819b524a4b3daa7d0d3d780f055831e412615240c0cf01b7d11e683",
+    "motar_vnext/planner_a.py": "55d8ea4f2c134d685281bc6fd3d7d6b6c59b9ae0e593d106672c556cc761d535",
+    "motar_vnext/safety_filter.py": "b1c6c9c5918ca688cd4f19c747269510fad64b0f6baf94341f2da57aadee3b0a",
+    "motar_vnext/scene.py": "47fb78bbe912706687fb738fd321b955ed8e69d621ecc81e21d2feb7e1424e70",
+    "motar_vnext/realism.py": "ce9cad4edffc392de6310b2519db3d825cfbe92c1cd1cc830ca064af1c2fa635",
+    "tests/test_realveh.py": "b4d7ce8a075acc4a98d13f85f7546d15e57e98ef2245aa53f161f8e60994fe32",
+    "tests/test_vnext_isaac_wrapper.py": "25c89eded61467c91d8548c1ccb2dd966de5e5bba67b9c2038d47f1a226c758b",
+    "tests/test_vnext_moving_target.py": "702ab0fb39e624190c1b4c6599ee7f58636a180077c992ef66ef89a81151cee0",
+    "tests/test_vnext_route_failure.py": "608a9fe8a14f54ddc3bf946076d10516c35e0695a0a0ad848c7a7a5e4c886340",
+    "tests/test_vnext_repairs.py": "7191c68f409f3254bedcfa9f170d0e496a151b1a592731805a5f446bb5898385",
+    "tools/train_vnext_c.sh": "f46a62131412f13f3723f62996afc1f81d47f3d4161c5bfdade90b9ecc8c4f74",
+    "tools/vnext_entry.py": "a4fdb58f90645429357f96d6951a67f977dd04306df441a43c42c50fd618284c",
+    "tools/vnext_order_analyse.py": "fcb19f17a77d5547eaa0f6893fdb2d86d14b31f6e0bfc19c2d2a94a4297d5092",
+    "tools/vnext_order_run.py": "b607e66f753ab0a98ad464dadbeced1c48dda1dbf2efee25a9045f775506aa72"
+  },
+  "external_root": "/home/fair/motar_tmp/vnext_repairs_20261202",
+  "evidence": {
+    "D5_failure_geometry.npz": {
+      "bytes": 12942,
+      "sha256": "ca148c02109dbce40e53aa2bb26eb6027bde864dcce031862044bcd1ce1b479f"
+    },
+    "d5_stats.py": {
+      "bytes": 3630,
+      "sha256": "6dddc2b60b7eb5521c22b5b4f50b1b5e4b38adf1fa83688493df3d7b39904ec3"
+    },
+    "debug_D5.log": {
+      "bytes": 1274,
+      "sha256": "b1275f56bab06c0bb9dfa39a6b43bc2c6365117911d044e3ae723bde2ae4e1ab"
+    },
+    "debug_D5.py": {
+      "bytes": 1056,
+      "sha256": "6038865a19cc541b6e8489a2f101413ff330671cbe5481d03db423c4b5ce425e"
+    },
+    "filter2.log": {
+      "bytes": 622,
+      "sha256": "029a1bd7a01fc1e19a04b4d85aacfece49ec5f7545053620a7cf330bc3c1de24"
+    },
+    "moving_target_pre_D5.py": {
+      "bytes": 21407,
+      "sha256": "4fb6d88fd7aae6a914e1d559e5aadfec32aa8203c6ff047294fe4657255a124e"
+    },
+    "placement.log": {
+      "bytes": 239,
+      "sha256": "a8f18416f08955031f9f2c712dbda4430f5fc1c2b78e7df93135390ea9677c43"
+    },
+    "placement.py": {
+      "bytes": 971,
+      "sha256": "142d963f82c37795895c31c59be46e88193c9bc2bda6feffc8495a2ca23e92eb"
+    },
+    "placement2.log": {
+      "bytes": 245,
+      "sha256": "c4e29ace519193ee2da780fa1e27af933935f2edc218c910bae6100f2cf2ce12"
+    },
+    "placement2.py": {
+      "bytes": 1003,
+      "sha256": "f72bfa5b3424e2cf19a2a607d874934bb85ce9c6111a47badc0c2e45e06cb6f5"
+    },
+    "probe.py": {
+      "bytes": 698,
+      "sha256": "5545ff2f71a964025f85e4b52c02af2d201f961e31dc01c6d76d3547bef1cba4"
+    },
+    "probe1.log": {
+      "bytes": 2068,
+      "sha256": "f2490c4224056c63124e9023a7602a34caa802ed867aa97c048b2287441207f3"
+    },
+    "probe1.pt": {
+      "bytes": 20767430,
+      "sha256": "8629b1003298646eeaa5dd69539fd1f3b93a28f8087aa8383d97e2e3a2169565"
+    },
+    "probe2.log": {
+      "bytes": 1809,
+      "sha256": "10986f6cf8dff194dfd4a6d2f9dc6e56d6a0fdab91f1083572ea3d7f179ebfa8"
+    },
+    "probe2.pt": {
+      "bytes": 20767430,
+      "sha256": "1e83a83c15805e20a90b79efe65b0a1e120432847b8e79b9a34a679c92c50f23"
+    },
+    "probe2.py": {
+      "bytes": 549,
+      "sha256": "84507056e0d39d7fe18777af11817e10e8e2ae3b23193d768c496b1c0c3a5848"
+    },
+    "probe3.log": {
+      "bytes": 1780,
+      "sha256": "87e137681c7ed0385a14ff6fb9cda5b4cdbb0bf1b559cc646ce9bc3f0f6e07fa"
+    },
+    "probe3.pt": {
+      "bytes": 20767430,
+      "sha256": "48500e79063db990e417747bdd2166b4ff3d3aa6c5981569c813210f1f3b0430"
+    },
+    "probe4.log": {
+      "bytes": 1783,
+      "sha256": "34f5a58160d38a6e1a6ca5686e6b92c04b1e5c85b868c989504946ef78339c22"
+    },
+    "probe4.pt": {
+      "bytes": 20767430,
+      "sha256": "fecef15be6c501a02e83a078418446ce3bd0624c8dc8b971b91691cb1ca3ea60"
+    },
+    "probe5.log": {
+      "bytes": 1366,
+      "sha256": "0c007503a86b155a84687c3290a5e7a4bd74202317e2ccc6519eaacebce6f3a0"
+    },
+    "probe6.log": {
+      "bytes": 1769,
+      "sha256": "7801cbabf493660086ba3517aa4f57bbd73689ec535b11920a202697842a6a8a"
+    },
+    "probe6.pt": {
+      "bytes": 20767430,
+      "sha256": "82d3b834e8a0695214da5e94b8276b2ab591fb98a579cc91dd3c568b5f1a96f5"
+    },
+    "public_cpu.log": {
+      "bytes": 57313,
+      "sha256": "67a2dc4a5f784f7c95840ea91a54aa77af18d3eb5dd48529b9260228bfec9a25"
+    },
+    "review_D5/REPORT.md": {
+      "bytes": 1771,
+      "sha256": "774a9601290a0298984652f899a51b6cf59f19949580cc288b77c3529f497ef5"
+    },
+    "review_D5/packet.txt": {
+      "bytes": 65673,
+      "sha256": "4a4176e3583f418b6257a5727acb726a9ae702f277e58252cc6cc7989d3cd053"
+    },
+    "review_D5/run.log": {
+      "bytes": 70107,
+      "sha256": "fd52045537cb3d941a938270a248702e30d3b1833779937b1c1dd8c7e1cddf98"
+    },
+    "review_final/REPORT.md": {
+      "bytes": 6470,
+      "sha256": "5d975f39a95140b71a342c1b6626f6efb9d8452c6d1fbedd1080d56f0d4e20ec"
+    },
+    "review_final/packet.txt": {
+      "bytes": 749761,
+      "sha256": "06ba829b584fd9825899a9b4dd9d5f56d772d622d241a42429ca531bb607c06d"
+    },
+    "review_final/run.log": {
+      "bytes": 766262,
+      "sha256": "78a0e8cb332643ba0c79214140a94dd6617e61fef792c9fdac8e67fb6c9af1d5"
+    },
+    "review_packet/REPORT.md": {
+      "bytes": 9300,
+      "sha256": "dc808060ebd6fe544d5d84f9e88674574a3ed33a6307aedbeb6ad54b78b86bd7"
+    },
+    "review_packet/packet.txt": {
+      "bytes": 612640,
+      "sha256": "8ed9e786aeef48d5c25890dc3abea2c94042651485dcf75703f8aa28e08fab66"
+    },
+    "review_packet/run.log": {
+      "bytes": 631964,
+      "sha256": "2f964752443dc487654dd6d5c52e3f4a76c65d57c42a7131a230d9969aad3af9"
+    },
+    "review_r1/REPORT.md": {
+      "bytes": 1923,
+      "sha256": "15a42dd8d27848735e174e1ecb9ae4e5a6e5e16e59b1c4c0f529e0c7db4b14d0"
+    },
+    "review_r1/prompt.txt": {
+      "bytes": 1248,
+      "sha256": "adcf982a34f33bfb5e06ae4b1600fcde9aea8ff3945e5ee731e687079edf39cf"
+    },
+    "review_r1/run.log": {
+      "bytes": 6220,
+      "sha256": "0c3371b2a957b31623583f7fb500d779a2dd8db184b972346f0b94a98089b8a5"
+    },
+    "review_r2/REPORT.md": {
+      "bytes": 2028,
+      "sha256": "f14ee8a609fcdee5495cb77cca8450eab39752459eea7a707fc27b08034a1e45"
+    },
+    "review_r2/run.log": {
+      "bytes": 6676,
+      "sha256": "5bb2d2dc402e1f4b568e14867ed73ec23da6afb8c05d3adece07466ff34f3486"
+    },
+    "teacher.py": {
+      "bytes": 571,
+      "sha256": "3fae510ca6ba5c171e69822611578fcf5f6a3f18d3597f7c8a94e85ee912a988"
+    },
+    "teacher1.log": {
+      "bytes": 1788,
+      "sha256": "eedf0160c63c3a8a4b934edc563be0b46bb4355941f980fe467aad8f97808e1b"
+    },
+    "teacher1.pt": {
+      "bytes": 7270094,
+      "sha256": "5c4fc607a9867d5712fa55da1bbb67eb5156216512bd75c9b521807eba8fcbae"
+    },
+    "teacher64.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "teacher64.py": {
+      "bytes": 1176,
+      "sha256": "8cce455576b28b6cf864925afa4b1c24a2bcf24f481e5f8b14e07e565aa221fa"
+    },
+    "teacher64_attempt1.json": {
+      "bytes": 526,
+      "sha256": "07fd0749dd2a79196a7c0b117ed2a8b42f8dab5b1dda20e1f01238e82d592eb3"
+    },
+    "teacher64_run2.json": {
+      "bytes": 7414,
+      "sha256": "cf9305b5a3183542669d177eb31246fced59aa3f21a935dd12f6a3e756d42a03"
+    },
+    "teacher64_run2.log": {
+      "bytes": 4068,
+      "sha256": "83d0a2b121539adba5df4d7bf6be56eff55f1eb95e166cee1c08bb59e8537e0c"
+    },
+    "tests1.log": {
+      "bytes": 1980,
+      "sha256": "e038b32db790789af25fe65f8a23ec4fe0317f0c61545eb6f9e54ee8ed46c76b"
+    },
+    "tests2.log": {
+      "bytes": 144,
+      "sha256": "e0a4c3193b1a1c9482adc7fb546383c93285d5d38f7af6ef96d4daca7c667bfc"
+    },
+    "tests3.log": {
+      "bytes": 3209,
+      "sha256": "8b278bdf2dd4404853c08e963f619a8e05f8c099b8819ebfb0ef308beca8e408"
+    },
+    "tests4.log": {
+      "bytes": 1562,
+      "sha256": "4581595e8fe96072dcb29151b9c4b704b3a233254fbab044261f559164742be3"
+    },
+    "tests_D5_failure.log": {
+      "bytes": 1250,
+      "sha256": "20c311517749bf34647f474c9bb4e593a98a994a59f44814a09e8141bfc4b048"
+    },
+    "tests_D5_motion.log": {
+      "bytes": 1182,
+      "sha256": "9822a64f81f8a134f74bd75cdbf63a656ae80cc13dc48c593864bccc4a323c31"
+    },
+    "tests_D5_motion10.log": {
+      "bytes": 12,
+      "sha256": "fb3a85cd297aacb976a843a7a21df19eec92701e4e67a41d1a406e0498c7d307"
+    },
+    "tests_D5_motion2.log": {
+      "bytes": 1272,
+      "sha256": "79e2f5bd10f1f922d2882d5a47a579f9220b805870a5dce4ae936fa3516847fe"
+    },
+    "tests_D5_motion3.log": {
+      "bytes": 1854,
+      "sha256": "e12cb1967e67851a03485ebdaf7f765b357c59aba846281aea093118d20f7883"
+    },
+    "tests_D5_motion4.log": {
+      "bytes": 1162,
+      "sha256": "859e97686f2e3ec2c3258b27827e1338ef4ba016d2e0a6f73fe37d6ad8494d33"
+    },
+    "tests_D5_motion5.log": {
+      "bytes": 1270,
+      "sha256": "946211067a72bd61dc2326323a125ad2633eaa41562082d615332e1fc5728338"
+    },
+    "tests_D5_motion6.log": {
+      "bytes": 1272,
+      "sha256": "fee70d4c4b0b1732e9231b6f729dc524447bbb68e072db2544949d6a7a6723d2"
+    },
+    "tests_D5_motion7.log": {
+      "bytes": 1272,
+      "sha256": "e785bfc30d2e6ac62ea98d6bfebd6516a56582057732bed14e241cd861cbb5f6"
+    },
+    "tests_D5_motion8.log": {
+      "bytes": 1272,
+      "sha256": "697690f012031f5dda2d995185552318c61a65530e1966635f6ea3b9e6bb7ceb"
+    },
+    "tests_D5_motion9.log": {
+      "bytes": 4743,
+      "sha256": "48aad480073dd86199a790f7a9a3e091cc1b356756336b96c36a3a25c41b5f8c"
+    },
+    "tests_D5_unit.log": {
+      "bytes": 103,
+      "sha256": "3b4a10abf1f7bcbdc43689ac1e0d25ee14d36d3293c8c6d9d2ef9966b9bd13e9"
+    },
+    "tests_closeout_contracts.log": {
+      "bytes": 3201,
+      "sha256": "080b26cf621a9a570c2a1357e0482a84a582cce8dd7a43c831cd687d446898ac"
+    },
+    "tests_closeout_replay.log": {
+      "bytes": 2043,
+      "sha256": "a86c9c2c1d920fdc2f8ab7e90721e5999b199d8d06eac6fc45ba6d242db974e5"
+    },
+    "tests_final_aux.log": {
+      "bytes": 4942,
+      "sha256": "e474beea0a90acec809af830e5d3eb4082ff616903cf586387e7d5630c9ac793"
+    },
+    "tests_final_core.log": {
+      "bytes": 3203,
+      "sha256": "599d0a8f4c053ac13f633b6b589719d3ed8a0ffbdda4f01187c33bf47db67899"
+    },
+    "tests_final_core2.log": {
+      "bytes": 1466,
+      "sha256": "44a4ae3599145f8b60cc10db4ef9dacaa2d0e0ac2c501d1064be23f010b94b3f"
+    },
+    "tests_integrated_candidate.log": {
+      "bytes": 986,
+      "sha256": "3a1573d1153da1e56d360df46d223b1fbc618bcfb96969d105190aab9d1f12af"
+    },
+    "tests_isolation.log": {
+      "bytes": 116,
+      "sha256": "b070adf4f95d71c81a63227c7522e8fdfc7b9bf1a818706334024e5883abd875"
+    },
+    "tests_new_final.log": {
+      "bytes": 113,
+      "sha256": "fa773305653fe7a33effc2ad2b97e1640a84d0fa2c8119212f06773d5696c42c"
+    },
+    "tests_review_repairs.log": {
+      "bytes": 116,
+      "sha256": "d6e3365e23bc50c733f7cd475d121401b7efe9051e18575fa93aa710e924eb9a"
+    },
+    "tests_vectorized.log": {
+      "bytes": 120,
+      "sha256": "2ed530e203c5b549d0e69890f9948bfbe4c0b50d1f7e1862f4493186c18896f1"
+    },
+    "tests_closeout_final.log": {
+      "bytes": 135,
+      "sha256": "fb567186f9a5df64d571d39931b5f6f30f2518642ea416c9b1e9a870aed54a52"
+    },
+    "closeout_kernel.json": {
+      "bytes": 216,
+      "sha256": "b73fbd85e4d29ca1d22ba671611c849a737432351e3c3e978f81376af28df1af"
+    },
+    "tests_closeout_index.log": {
+      "bytes": 107,
+      "sha256": "4a10a99812bd182a6160df302860aa65282c1b9941141e1d37b17f3e411ae860"
+    }
+  },
+  "tests": {
+    "closeout_contracts": {
+      "count": 31,
+      "result": "PASS",
+      "log": "tests_closeout_contracts.log",
+      "seconds": 7.444
+    },
+    "pre_D5_core": {
+      "count": 123,
+      "result": "PASS_ON_INTERMEDIATE_SOURCE",
+      "log": "tests_final_core2.log",
+      "seconds": 109.317
+    },
+    "D5_full_cohort": {
+      "result": "TIMEOUT",
+      "cap_seconds": 180,
+      "exit_code": 124,
+      "log": "tests_D5_motion10.log"
+    },
+    "integrated_candidate": {
+      "result": "TIMEOUT_WITH_FAILURES",
+      "cap_seconds": 240,
+      "exit_code": 124,
+      "log": "tests_integrated_candidate.log",
+      "limitations": "Two visible failures before completion, likely static outcome wiring; fixed in closeout, retest separate. Three requested test module names do not exist; no all-suite summary."
+    },
+    "replay_retest": {
+      "result": "TIMEOUT",
+      "exit_code": 124,
+      "cap_seconds": 60,
+      "log": "tests_closeout_replay.log",
+      "scope": "Four RewardWiring tests and several analysis cases reported ok before time cap; full ordering suite not completed"
+    },
+    "final_closeout": {
+      "count": 35,
+      "result": "PASS",
+      "seconds": 14.566,
+      "log": "tests_closeout_final.log",
+      "source": "closeout_source_v2; final wrapper replay correction included"
+    },
+    "experiment_index": {
+      "count": 9,
+      "result": "PASS",
+      "seconds": 0.342,
+      "log": "tests_closeout_index.log"
+    }
+  },
+  "kernel": {
+    "before_observed": 0,
+    "after": 0,
+    "record": "/home/fair/motar_tmp/vnext_repairs_20261202/closeout_kernel.json"
+  },
+  "qualification": {
+    "sensor_planner_A": "NOT_QUALIFIED",
+    "privileged_teacher": "PRE_D5_DEV_ONLY; 32 completed of planned64, stopped before new D5 source",
+    "D5_dense_24x60s": "NOT_COMPLETED_TIME_CAP",
+    "D5_400s_small_buffer": "PASS_IN_31_TESTS",
+    "Isaac_moving_randomization_realism_placement": "NOT_TESTED_GPU",
+    "C1_prime": "NOT_READY_NOT_RUN"
+  },
+  "approvals": {
+    "GPU": "NOT_APPROVED",
+    "C1_training": "NOT_APPROVED",
+    "push": "NOT_APPROVED",
+    "main_merge": "NOT_APPROVED"
+  },
+  "review_copy_format": "Trailing Markdown hard-break whitespace normalized; original report hashes retained in evidence map"
+}
