@@ -1,0 +1,19 @@
+vNext Isaac reward-ordering check: ORDER_INVALID (stage stage1, backend isaac, 128 envs per batch)
+label if interpreted: ORDER_INVALID; CONDITIONAL until the independent results review has finished
+
+item statistic                               n      mean                95% CI  floor  status
+I1a  HOVER - RECKLESS                      256    16.467      [15.684, 17.218]    256  HOLDS
+I1b  A_R6 - HOVER                          384     2.198        [1.723, 2.681]    384  HOLDS
+I2a  FINAL_075 - FINAL_030                 122    25.306      [24.338, 26.119]    120  HOLDS
+I2b  FINAL_060 - FINAL_075                 122   -19.163    [-20.679, -17.699]    120  FAILS
+I3   RECKLESS_GTSTOP - RECKLESS             75    18.303      [17.912, 18.697]     50  HOLDS
+I4   STRAFE_ALIGNED - STRAFE_BLIND         215    -0.082       [-0.246, 0.074]    150  FAILS
+I5   crash/contact returns >= 0; max pos.    748         0 max pos 11.136 (U 12.0)    100  HOLDS
+I6   bound held / FINAL_060 - CYCLE        122   120/122     [-10.646, -7.217]    120  FAILS
+
+validity: V1=ok V2=ok V3=ok V4=FAIL V7=ok V8=ok
+known-bads (gating item fails?): KB1 I6=yes; KB2 I5=yes,I3=yes; KB3 I4=yes; KB4 I2b=yes; KB5 I1b=yes; KB6 informative; KB7 I2a=yes
+A_R6 (n=384): crash 0.005 contact 0.000 success 0.315 safe_miss 0.013 timeout 0.659; confirmed<=60s 0.406; return 2.763
+A_OFF (n=128): crash 0.133 contact 0.055 success 0.234 safe_miss 0.000 timeout 0.570; confirmed<=60s 0.461; return -2.468
+A_FINAL (n=122): crash 0.000 contact 0.000 success 0.959 safe_miss 0.000 timeout 0.041; confirmed<=60s 1.000; return 4.191
+log: 14377 bytes per episode on disk (mean over batches), raw 102 bytes per env-step

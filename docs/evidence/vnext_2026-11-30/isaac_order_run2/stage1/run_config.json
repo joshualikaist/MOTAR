@@ -1,0 +1,393 @@
+{
+ "format": "vnext-order-log-v1",
+ "kind": "isaac_order",
+ "stage": "stage1",
+ "backend": "isaac",
+ "envs": 128,
+ "max_steps": 600,
+ "drop_63003": false,
+ "dev": false,
+ "batches": [
+  "HOVER_63001",
+  "HOVER_63002",
+  "HOVER_63003",
+  "RECKLESS_63001",
+  "RECKLESS_63002",
+  "RECKLESS_GTSTOP_63001",
+  "RECKLESS_GTSTOP_63002",
+  "A_R6_63001",
+  "A_R6_63002",
+  "A_R6_63003",
+  "STRAFE_BLIND_63001",
+  "STRAFE_BLIND_63002",
+  "STRAFE_ALIGNED_63001",
+  "STRAFE_ALIGNED_63002",
+  "A_OFF_63001",
+  "FINAL_030_63011",
+  "FINAL_060_63011",
+  "FINAL_075_63011",
+  "FINAL_CYCLE_63011",
+  "A_FINAL_63011"
+ ],
+ "plan": [
+  [
+   "HOVER",
+   63001
+  ],
+  [
+   "HOVER",
+   63002
+  ],
+  [
+   "HOVER",
+   63003
+  ],
+  [
+   "RECKLESS",
+   63001
+  ],
+  [
+   "RECKLESS",
+   63002
+  ],
+  [
+   "RECKLESS_GTSTOP",
+   63001
+  ],
+  [
+   "RECKLESS_GTSTOP",
+   63002
+  ],
+  [
+   "A_R6",
+   63001
+  ],
+  [
+   "A_R6",
+   63002
+  ],
+  [
+   "A_R6",
+   63003
+  ],
+  [
+   "STRAFE_BLIND",
+   63001
+  ],
+  [
+   "STRAFE_BLIND",
+   63002
+  ],
+  [
+   "STRAFE_ALIGNED",
+   63001
+  ],
+  [
+   "STRAFE_ALIGNED",
+   63002
+  ],
+  [
+   "A_OFF",
+   63001
+  ],
+  [
+   "FINAL_030",
+   63011
+  ],
+  [
+   "FINAL_060",
+   63011
+  ],
+  [
+   "FINAL_075",
+   63011
+  ],
+  [
+   "FINAL_CYCLE",
+   63011
+  ],
+  [
+   "A_FINAL",
+   63011
+  ]
+ ],
+ "behaviours": {
+  "HOVER": {
+   "start": "S_H",
+   "req": "hover",
+   "filt": "R6",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH3"
+  },
+  "RECKLESS": {
+   "start": "S_H",
+   "req": "reckless",
+   "filt": "OFF",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH"
+  },
+  "RECKLESS_GTSTOP": {
+   "start": "S_H",
+   "req": "reckless_gtstop",
+   "filt": "OFF",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH"
+  },
+  "A_R6": {
+   "start": "S_H",
+   "req": "planner",
+   "filt": "R6",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH3"
+  },
+  "STRAFE_BLIND": {
+   "start": "S_H",
+   "req": "strafe_blind",
+   "filt": "OFF",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH"
+  },
+  "STRAFE_ALIGNED": {
+   "start": "S_H",
+   "req": "strafe_aligned",
+   "filt": "OFF",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH"
+  },
+  "A_OFF": {
+   "start": "S_H",
+   "req": "planner",
+   "filt": "OFF",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SH1"
+  },
+  "FINAL_030": {
+   "start": "S_F",
+   "req": "final_0.30",
+   "filt": "OFF",
+   "latch": 0,
+   "scan": 0,
+   "force": "FINAL",
+   "seeds": "SF"
+  },
+  "FINAL_060": {
+   "start": "S_F",
+   "req": "final_0.60",
+   "filt": "OFF",
+   "latch": 0,
+   "scan": 0,
+   "force": "FINAL",
+   "seeds": "SF"
+  },
+  "FINAL_075": {
+   "start": "S_F",
+   "req": "final_0.75",
+   "filt": "OFF",
+   "latch": 0,
+   "scan": 0,
+   "force": "FINAL",
+   "seeds": "SF"
+  },
+  "FINAL_CYCLE": {
+   "start": "S_F",
+   "req": "final_cycle",
+   "filt": "OFF",
+   "latch": 0,
+   "scan": 0,
+   "force": "CYCLE",
+   "seeds": "SF"
+  },
+  "A_FINAL": {
+   "start": "S_F",
+   "req": "planner",
+   "filt": "R6",
+   "latch": 1,
+   "scan": 1,
+   "force": "",
+   "seeds": "SF"
+  }
+ },
+ "seed_set": {
+  "SH": [
+   63001,
+   63002
+  ],
+  "SH3": [
+   63003
+  ],
+  "SF": [
+   63011
+  ]
+ },
+ "prereg": {
+  "path": "/home/fair/motar_tmp/vnext_20261201_codex/order_clone_v2/docs/plans/prereg_vnext_isaac_order_v2_2026-12-01.md",
+  "sha256": "583556626130075df4df163c5b199f12db531b9e3bad3feb4379bba408b774f8",
+  "rel": "docs/plans/prereg_vnext_isaac_order_v2_2026-12-01.md",
+  "last_commit": "01dc7f92682fa391906d56e9e3b9fe6f8a175d46"
+ },
+ "ec1": "receipt",
+ "ec1_receipt": {
+  "path": "/home/fair/motar_tmp/vnext_20261130/b0_run1/runs/b0-main-warp-s69601/receipt.json",
+  "sha256": "f16ccfc79eb1f81bc29c0745bc66668d37f042d922738b8eece3040376217827"
+ },
+ "ec1_env": {
+  "AERIAL_GYM_SIM_NAME": "base_sim",
+  "AERIAL_RUN_TAG": "b0-main-warp-s69601",
+  "NAVRL_ACTION_MU_SCALE": "1.0,1.0,1.0,1.0",
+  "NAVRL_ACTION_POLICY": "squashed_gaussian",
+  "NAVRL_ACTION_STD": "0.30,0.30,0.05,0.15",
+  "NAVRL_ALT_HOLD_VMAX": "0.5",
+  "NAVRL_ARENA_XY": "40",
+  "NAVRL_ARENA_Z": "3",
+  "NAVRL_BAR_POOL": "bars_h3_thin",
+  "NAVRL_BAR_X_MAX": "1.0",
+  "NAVRL_BAR_X_MIN": "0.0",
+  "NAVRL_CRASH_DIAG": "1",
+  "NAVRL_DENSITY_CURRICULUM": "0",
+  "NAVRL_ENTROPY_COEF": "0.0",
+  "NAVRL_EPISODE_LEN_STEPS": "600",
+  "NAVRL_FOV_CURRICULUM_EPOCHS": "0",
+  "NAVRL_GENERAL_GOAL_DIST_MAX": "15.0",
+  "NAVRL_GENERAL_GOAL_DIST_MIN": "5.0",
+  "NAVRL_GENERAL_TRAIN": "1",
+  "NAVRL_LATENT_MARGIN": "2.0,2.0,2.0,2.0",
+  "NAVRL_LATENT_MARGIN_COEF": "0.01",
+  "NAVRL_LEARNING_RATE": "3e-5",
+  "NAVRL_MAX_BARS": "205",
+  "NAVRL_MAX_TILT_DEG": "45.0",
+  "NAVRL_MAX_VELOCITY": "1.5",
+  "NAVRL_NUM_BARS": "205",
+  "NAVRL_PERCEPTION": "0",
+  "NAVRL_PLACEMENT_MODE": "footprint_clearance",
+  "NAVRL_PLACEMENT_SURFACE_CLEARANCE_M": "0.45",
+  "NAVRL_PPO_EPOCH_ROLLBACK": "1",
+  "NAVRL_PPO_KL_STOP": "0.04",
+  "NAVRL_PPO_LOG_RATIO_CLAMP": "10.0",
+  "NAVRL_PPO_ROLLBACK_LR_FACTOR": "0.5",
+  "NAVRL_PPO_ROLLBACK_MIN_LR": "1e-6",
+  "NAVRL_PPO_ROLLBACK_PATIENCE": "5",
+  "NAVRL_RESET_ACTOR_OPTIMIZER": "0",
+  "NAVRL_SAVE_FREQUENCY": "250",
+  "NAVRL_SEED": "69601",
+  "NAVRL_SPEED_GOVERNOR": "off",
+  "NAVRL_TARGET_DYNAMICS": "legacy",
+  "NAVRL_TARGET_SPEED_FINAL": "0",
+  "NAVRL_VISION": "1",
+  "NAVRL_YAW_RATE_MAX": "1.5708",
+  "VNEXT_ALT_HOLD_VMAX": "0.5",
+  "VNEXT_MASK_LIBRARY": "/home/fair/motar_tmp/cams3_20261127/mask_library_v1.npz",
+  "VNEXT_MASK_SHA256": "55c781136c3ce26635cab61d11c2e5fe4cbdcd28a7433cb6c315f858c603a351",
+  "VNEXT_OBS_DIGEST": "/home/fair/motar_tmp/vnext_20261130/b0_run1/runs/b0-main-warp-s69601/obs_digest.jsonl",
+  "VNEXT_OUT_ROOT": "/home/fair/motar_tmp/vnext_20261130/b0_run1/runs",
+  "VNEXT_PROFILE": "1",
+  "VNEXT_RECEIPT": "/home/fair/motar_tmp/vnext_20261130/b0_run1/runs/b0-main-warp-s69601/receipt.json",
+  "VNEXT_REPORT_EVERY": "32",
+  "VNEXT_SEED": "76601",
+  "VNEXT_START_OBSERVE_FRAC": "0.0",
+  "VNEXT_WARP": "1"
+ },
+ "allowed_diff": [
+  "VNEXT_FILTER_LEVEL",
+  "VNEXT_STOP_HOLD_LATCH",
+  "VNEXT_SCAN",
+  "VNEXT_TEST",
+  "VNEXT_TEST_START",
+  "VNEXT_TEST_FORCE_FINAL",
+  "VNEXT_TEST_GT_STOP_S",
+  "NAVRL_SEED",
+  "VNEXT_SEED",
+  "VNEXT_DRIFT",
+  "VNEXT_TRACK_MEAS"
+ ],
+ "dropped": [
+  "VNEXT_PROFILE",
+  "VNEXT_OBS_DIGEST",
+  "VNEXT_RECEIPT",
+  "VNEXT_OUT_ROOT",
+  "AERIAL_RUN_TAG"
+ ],
+ "planner_recover": "0",
+ "pin_exceptions": [
+  "navrl_vnext",
+  "motar_vnext/belief.py",
+  "motar_vnext/bench.py",
+  "motar_vnext/pipeline.py",
+  "motar_vnext/planner_a.py",
+  "motar_vnext/safety_filter.py",
+  "motar_vnext/x2f.py"
+ ],
+ "order_env": {
+  "NAVRL_ALT_HOLD_VMAX": "0.5",
+  "VNEXT_DRIFT": "off",
+  "VNEXT_TRACK_MEAS": "ray"
+ },
+ "qualification_run": "/home/fair/motar_tmp/vnext_20261201_codex/isaac_order_run2/stage0",
+ "vram_limit_mib": 7444,
+ "bench": null,
+ "caps_s": {
+  "scripted": 360,
+  "planner": 720
+ },
+ "stage_cap_s": 5400,
+ "stage_deadline_unix": 1796107400.0061095,
+ "cores": "0-3,8-11,14-23",
+ "rss_cap_gb": 24.0,
+ "bytes_per_env_step_raw": 102,
+ "created": "2026-12-01T14:13:20+0900",
+ "git": {
+  "head": "01dc7f92682fa391906d56e9e3b9fe6f8a175d46",
+  "branch": "vnext/dev",
+  "status_lines": 0
+ },
+ "sha256": {
+  "vnext_entry": "d08de3d57cf3732c0de0c74ab64d99ab67dbf2bc8b686939cf9596b9b8fd8b76",
+  "train_vnext_c": "3ef89d80b8217b93b31c4dffe1eb78447cb0c84e0ace77591a97fbd0901f7328",
+  "navrl_vnext": "fe2de4919b1a40e8eaa94a548b5809c962e28c2013285d6c0219d2e28aaa4979",
+  "vnext_warp_render": "f7813895f9916a86dac2ef7e678437d3fdb8d33bf1b70da5a2ed3fd29e9f59a6",
+  "vnext_network": "e9089ac0cddf55091699dff845eefda02a523345d7d5a333e1765e72c20c4897",
+  "ppo_vnext_c_yaml": "d8a84c728613bbbc116a9d7050239d51f9bba7f22bdf394f80cc19028b9fcb4a",
+  "ppo_vnext_c_mb1024_yaml": "9521f26e21be2ab614b18cd803308ee01c421d4219616c723b8d6ba245468f2a",
+  "runner": "54975b442b3aeda63b7e82b8501b67697401c293c29cdc893c7e6477d8a0842a",
+  "early_stop_a2c_agent": "6dcaf7017be9859bf5e8e7d1986cc8e7c3b93cecd6ab4e045e6449d66297ad00",
+  "navrl_action_models": "234e13f2895c1f04e3d4266b5175ea40eab9082b73d463077206cc595ea48e1f",
+  "ppo_update_safety": "e8c78d74b591dcfe0c2441f39f243cdc1ca7efd27af5ec0fd83edd425cff7556",
+  "navrl_task": "c54616567da64cc5fa8d210ba51f4452af623c10a1a5934db58482f5d761cd0d",
+  "navrl_task_config": "f35e1959cb6f7035937642c479bb073d05d8ce3796db9e7c8e9e036c992b6267",
+  "navrl_bars_env": "990cc63edfd635d4b3461bebd98d9981d23b9eb6e44f027f7c295e80530848f8",
+  "env_object_config": "ec7e269548536c9781691a90ffcc92eb99905431c782eed2009f036ad17debb7",
+  "lee_controller_config_navrl": "718482296f3a72f8eccb1528a33285e2c9151697c44a38d320f798c3a0c6de36",
+  "robot_config": "a76f8a3dd1ce7a39614a989ecf3b6a493e7703f2f4cbaa7f77132a9e6322223e",
+  "vnext_run_guard": "f73d4557329a52f79e6e7142b0cb730f69427ebf098662eae6ca1da21fbf3b9f",
+  "motar_vnext/__init__.py": "01df7848d3c3fc2068ba025ff87ff87f21f1329e1e002640c81d8eb951850b5b",
+  "motar_vnext/belief.py": "1e28de62810d7518b645a9b4c473043f1c847a4f7a91db98c9904ca3ffb4f1ad",
+  "motar_vnext/bench.py": "6de5136df44edc90e85a6806edf730db65e90518a7ae27bbe580b9fb90d94fdc",
+  "motar_vnext/detector_emulator.py": "91095fe27d9067444feaf85eccb1461fbd4bada2a28c48bb3997bb42fa72f806",
+  "motar_vnext/geometry.py": "bfdcbf0a99799903df41e5efb3ff85aace569811a019ce660d6536f178065563",
+  "motar_vnext/local_map.py": "69114c761ad78bf1e218c4bf05eb1c0e26b0d4a9f1535e90aeaf015289276439",
+  "motar_vnext/obs_builder.py": "6ecc3ff95c34c6fcfa61563301dd9f97675f402b6dda95e04db8a7c6fd6d1627",
+  "motar_vnext/outcome_reward.py": "b0a199e5bf6a67e7e1a429dfdd4f20aed2d12027fa11657d28855596906e36d6",
+  "motar_vnext/pipeline.py": "f7432c01d568090d4f3ff6068374542d825a0b2a0fb47efabe81977d8ee9c312",
+  "motar_vnext/planner_a.py": "7dc38e03aa1083e8ef914fd08a139913affdc5111b064530cfc7ef1f8fb686a2",
+  "motar_vnext/safety_filter.py": "bc8ff3c1e796e9e4724a4d958ca670315dce4ac0060ee779467b760962f8dcf1",
+  "motar_vnext/scene.py": "f3a13ae455bf28472fa36f710be479cf5dd309dc0ab17b61af644e8decb6089c",
+  "motar_vnext/warp_integrate.py": "777d84a7d59343baad63a82d05d1eb1691f22e962a2f4ee4332f17f96d075021",
+  "motar_vnext/x1_memory.py": "6d804ac9ec62829de3b0231bc7f42ed1e5e73f4c46b82568d3718109d7a05995",
+  "motar_vnext/x2f.py": "b19e8c7f7c738a6bfc2a37482141abe167548073580b29df9816c10bd0d30252",
+  "vnext_order_run": "b21a3004ac1d494a13b2c80b230a4d011ca1c2515152c00cbf75ab6d16798237",
+  "vnext_order_analyse": "ce856f34bb72c992c31737377c9ccb993084ce02c35061ec95cd225589dcf88f"
+ }
+}

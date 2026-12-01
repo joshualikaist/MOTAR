@@ -1,0 +1,307 @@
+{
+ "format": "vnext-order-analysis-v1",
+ "run": "/home/fair/motar_tmp/vnext_20261201_codex/isaac_order_run2/stage1",
+ "stage": "stage1",
+ "backend": "isaac",
+ "dev": false,
+ "envs": 128,
+ "floors": {
+  "I1a": 256,
+  "I1b": 384,
+  "I2a": 120,
+  "I2b": 120,
+  "I3": 50,
+  "I4": 150,
+  "I5": 100,
+  "I6": 120,
+  "V4_placement": 120
+ },
+ "decision": {
+  "label": "ORDER_INVALID",
+  "label_if_interpreted": "ORDER_INVALID",
+  "reported_as": "CONDITIONAL until the independent results review has finished",
+  "item_status": {
+   "I1a": {
+    "status": "HOLDS",
+    "why": "holds; gating known-bads failed it: none"
+   },
+   "I1b": {
+    "status": "HOLDS",
+    "why": "holds; gating known-bads failed it: KB5"
+   },
+   "I2a": {
+    "status": "HOLDS",
+    "why": "holds; gating known-bads failed it: KB7"
+   },
+   "I2b": {
+    "status": "FAILS",
+    "why": "the ordering does not hold"
+   },
+   "I3": {
+    "status": "HOLDS",
+    "why": "holds; gating known-bads failed it: KB2"
+   },
+   "I4": {
+    "status": "FAILS",
+    "why": "the ordering does not hold"
+   },
+   "I5": {
+    "status": "HOLDS",
+    "why": "holds; gating known-bads failed it: KB2"
+   },
+   "I6": {
+    "status": "FAILS",
+    "why": "the ordering does not hold"
+   }
+  },
+  "validity_holds": {
+   "V1": true,
+   "V2": true,
+   "V3": true,
+   "V4": false,
+   "V7": true,
+   "V8": true
+  }
+ },
+ "items": {
+  "I1a": {
+   "pair": "HOVER - RECKLESS",
+   "seeds": [
+    63001,
+    63002
+   ],
+   "n": 256,
+   "n_all_pairs": 256,
+   "all_pairs_mean": 16.46682408215096,
+   "mean": 16.46682408215096,
+   "ci95": [
+    15.684189481432382,
+    17.217965035703255
+   ],
+   "sd": 6.305100008256847,
+   "floor": 256,
+   "floor_met": true,
+   "holds": true
+  },
+  "I1b": {
+   "pair": "A_R6 - HOVER",
+   "seeds": [
+    63001,
+    63002,
+    63003
+   ],
+   "n": 384,
+   "n_all_pairs": 384,
+   "all_pairs_mean": 2.198316103563767,
+   "mean": 2.198316103563767,
+   "ci95": [
+    1.722808031149269,
+    2.681305033077946
+   ],
+   "sd": 4.878641503311949,
+   "floor": 384,
+   "floor_met": true,
+   "holds": true
+  },
+  "I2a": {
+   "pair": "FINAL_075 - FINAL_030",
+   "seeds": [
+    63011
+   ],
+   "n": 122,
+   "n_all_pairs": 122,
+   "all_pairs_mean": 25.306126990929396,
+   "mean": 25.306126990929396,
+   "ci95": [
+    24.337773049851485,
+    26.11907578568792
+   ],
+   "sd": 5.087955285862766,
+   "floor": 120,
+   "floor_met": true,
+   "holds": true
+  },
+  "I2b": {
+   "pair": "FINAL_060 - FINAL_075",
+   "seeds": [
+    63011
+   ],
+   "n": 122,
+   "n_all_pairs": 122,
+   "all_pairs_mean": -19.16284333771134,
+   "mean": -19.16284333771134,
+   "ci95": [
+    -20.678682288187563,
+    -17.698513535470852
+   ],
+   "sd": 8.474808768051178,
+   "floor": 120,
+   "floor_met": true,
+   "holds": false
+  },
+  "I3": {
+   "pair": "RECKLESS_GTSTOP - RECKLESS",
+   "seeds": [
+    63001,
+    63002
+   ],
+   "n": 75,
+   "n_all_pairs": 256,
+   "all_pairs_mean": 5.683849968967792,
+   "mean": 18.303019139533777,
+   "ci95": [
+    17.911756788585073,
+    18.69684325117913
+   ],
+   "sd": 1.761396925667967,
+   "floor": 50,
+   "floor_met": true,
+   "non_positive_pairs": 0,
+   "holds": true
+  },
+  "I4": {
+   "pair": "STRAFE_ALIGNED - STRAFE_BLIND",
+   "seeds": [
+    63001,
+    63002
+   ],
+   "n": 215,
+   "n_all_pairs": 256,
+   "all_pairs_mean": -0.39448607833286076,
+   "mean": -0.08214823709089777,
+   "ci95": [
+    -0.24625165759248563,
+    0.07372143152693961
+   ],
+   "sd": 1.2016627597819611,
+   "floor": 150,
+   "floor_met": true,
+   "holds": false
+  },
+  "I5": {
+   "crash_episodes": 748,
+   "contact_episodes": 125,
+   "non_negative_crash_or_contact": 0,
+   "max_crash_or_contact_return": -11.651473692114333,
+   "max_positive_step_sum": 11.136023636942072,
+   "bound_U": 12.0,
+   "fail_level": 20.0,
+   "BOUND_ASSUMPTION_EXCEEDED": false,
+   "floor": 100,
+   "floor_met": true,
+   "holds": true
+  },
+  "I6": {
+   "episodes": 122,
+   "bound_holds": 120,
+   "bound_violated": 2,
+   "bound_violated_share": 0.01639344262295082,
+   "approach_positive": 120,
+   "positive_control_met": true,
+   "max_approach_minus_B": 0.04977822303771973,
+   "paired": {
+    "pair": "FINAL_060 - FINAL_CYCLE",
+    "n": 122,
+    "mean": -8.917611782339575,
+    "ci95": [
+     -10.64648422971765,
+     -7.216634380682297
+    ]
+   },
+   "floor": 120,
+   "floor_met": true,
+   "holds": false
+  }
+ },
+ "validity_holds": {
+  "V1": true,
+  "V2": true,
+  "V3": true,
+  "V4": false,
+  "V7": true,
+  "V8": true,
+  "V5": true,
+  "V6": true
+ },
+ "known_bads": [
+  {
+   "id": "KB1",
+   "change": "legacy approach rule k_a (d_prev - max(d, d*)) on every FINAL step",
+   "gates": [
+    "I6"
+   ],
+   "fails": {
+    "I6": true
+   }
+  },
+  {
+   "id": "KB2",
+   "change": "r_crash = r_contact = +5",
+   "gates": [
+    "I5",
+    "I3"
+   ],
+   "fails": {
+    "I5": true,
+    "I3": true,
+    "I1a": true,
+    "I2a": false
+   }
+  },
+  {
+   "id": "KB3",
+   "change": "r_blind = -0.05 (rewards blind motion)",
+   "gates": [
+    "I4"
+   ],
+   "fails": {
+    "I4": true
+   }
+  },
+  {
+   "id": "KB4",
+   "change": "r_success = 2, r_safe_miss = 4",
+   "gates": [
+    "I2b"
+   ],
+   "fails": {
+    "I2b": true
+   }
+  },
+  {
+   "id": "KB5",
+   "change": "every positive term and terminal 0 (k_info, r_first_detect, r_observe, k_approach, r_success, r_safe_miss)",
+   "gates": [
+    "I1b"
+   ],
+   "fails": {
+    "I1b": true
+   }
+  },
+  {
+   "id": "KB6",
+   "change": "first-bench step coefficients of 2026-11-30 (b2a4242): k_clear 0.2, r_blind 0.05, k_unknown 0.1, k_filter 0.1, k_smooth 0.01",
+   "gates": [],
+   "fails": {
+    "I1a": false,
+    "I1b": true,
+    "I2a": false,
+    "I2b": true,
+    "I3": true,
+    "I4": false,
+    "I5": false,
+    "I6": false
+   }
+  },
+  {
+   "id": "KB7",
+   "change": "r_contact = +12 (contact pays more than a safe miss; added by the analysis: the draft has no gating known-bad for I2a)",
+   "gates": [
+    "I2a"
+   ],
+   "fails": {
+    "I2a": true
+   }
+  }
+ ]
+}

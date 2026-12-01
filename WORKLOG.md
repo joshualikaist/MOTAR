@@ -28923,3 +28923,30 @@ the authorized remote push.
   C1 fixes/final review/approval and Opus after14KST remain unfinished. Current usage USAGE_UNKNOWN, historical
   user30% snapshot retained; no quota reset inferred. No push or main merge.
 
+
+## 2026-12-01 — Isaac reward-ordering v2 (run2) executed: ORDER_INVALID on V4 (FINAL_075 braking overshoot); C1 NO-GO with this reward
+- User approved the single v2 unit (Stage 0 → Stage 1 if qualified). Fresh preflight in clean clone `01dc7f9`: no problems.
+- Stage 0: 12/12 COMPLETED rc 0, V1–V3 hold (DEV_NOT_INTERPRETED). The load guard (>3.0, raised by our own consecutive
+  batches) refused a batch 4 times before any worker started; exact-config `--resume` after load ≤1.5, original deadline
+  kept (review: compliant with §12.3/12.6; timing descriptive only). Projection COMPUTE_QUALIFIED 56.5 min, 63003 kept.
+- Stage 1: 20/20 COMPLETED rc 0; kernel faults 0 → 0 throughout. Label **ORDER_INVALID**: V4 fails.
+
+  | Control | Required | Realised |
+  |---|---|---|
+  | FINAL_030 | CONTACT | 118/122 |
+  | FINAL_060 | SUCCESS | 118/122 |
+  | FINAL_075 | SAFE_MISS | 0/122 (118 SUCCESS) |
+  | FINAL_CYCLE | ≥3 cycles | 117/122 |
+
+- Results review r1 (Claude Opus 5.5): **PASS_WITH_LIMITS**, label correct, recomputation matches.
+- Diagnosis: braking overshoot about 0.19 m. The law's latency term uses commanded 0.15 m/s against a measured 0.44 m/s.
+  This puts FINAL_075 at 0.572 m (inside SUCCESS) and FINAL_060 at 0.422 m (14 mm outside CONTACT).
+- Hypothesis "distance-definition mismatch" rejected: the law, outcome, reward and log all use the same 3D centre distance.
+- No item interpreted. Seeds 63001–63003/63011 spent.
+- Next: v3 fix-and-rerun preregistration covering the FINAL controls on measured speed or closed-loop hold with boundary
+  margin, the V4 check in Stage 0, I6 max(0,·), KB4/KB7 sensitivity, a batch cool-down and analysis hashes. Then CPU
+  checks, review and new user approval, then seeds 63101–63103/63111.
+- The 0.42 m realised hold of a 0.60 m target is also a C1 FINAL-law input: the prereg says the scripted law copies
+  planner A's `v_close_prev` latency term. Check planner A and the runtime FINAL law before C1 (not yet verified).
+- Evidence: `docs/evidence/vnext_2026-11-30/isaac_order_run2/` (RESULT.md, REVIEW_results_r1.md, summaries, ledgers,
+  raw SHA-256 binding); raw `~/motar_tmp/vnext_20261201_codex/isaac_order_run2/`.

@@ -1,0 +1,125 @@
+{
+  "at": "2026-12-01T05:12:54.485128+00:00",
+  "prereg_sha256": "583556626130075df4df163c5b199f12db531b9e3bad3feb4379bba408b774f8",
+  "stage0": "/home/fair/motar_tmp/vnext_20261201_codex/isaac_order_run2/stage0",
+  "summary_sha256": "af1f8111a1c899b2f3cef57599c8cc7e51acd2e675fb5ade68beaa6f1dbf4a51",
+  "measured_batches": [
+    {
+      "file": "episodes_HOVER_69701.json",
+      "sha256": "55218ba0863ab6678014a4e9bf9983eeb38d3fe1938171c8d063ae3a79cb1309",
+      "behavior": "HOVER",
+      "step_s": 0.13619625618642509,
+      "build_s": 13.17639708518982
+    },
+    {
+      "file": "episodes_RECKLESS_69701.json",
+      "sha256": "b359894cde6a0a412d4f809d4a2c9a79e2b4dee8b1bdf0a0ec90e5fe443b5c2f",
+      "behavior": "RECKLESS",
+      "step_s": 0.12048868087197964,
+      "build_s": 12.660904169082642
+    },
+    {
+      "file": "episodes_RECKLESS_GTSTOP_69701.json",
+      "sha256": "a36a9b6ca7ff12d4e4727eca12ae71ecaae8ba317e68eb349169e2c341550c5b",
+      "behavior": "RECKLESS_GTSTOP",
+      "step_s": 0.10768719252713102,
+      "build_s": 12.916719675064087
+    },
+    {
+      "file": "episodes_A_R6_69701.json",
+      "sha256": "0911519039d6873479e7891cf7255ab37224165fa0b507847e15456f5cc53399",
+      "behavior": "A_R6",
+      "step_s": 0.14081416373567968,
+      "build_s": 13.181511640548706
+    },
+    {
+      "file": "episodes_STRAFE_BLIND_69701.json",
+      "sha256": "0c2c77250d6b8faa75bd9ddefba8388aba80da4f0f262aef6187f6ba8232ecb6",
+      "behavior": "STRAFE_BLIND",
+      "step_s": 0.12213521289086202,
+      "build_s": 13.064857721328735
+    },
+    {
+      "file": "episodes_STRAFE_ALIGNED_69701.json",
+      "sha256": "f9eeb8b6b76f6addc20da75a175383410c55799c912de30f5bd236c57087d60b",
+      "behavior": "STRAFE_ALIGNED",
+      "step_s": 0.11875649703239712,
+      "build_s": 13.110273599624634
+    },
+    {
+      "file": "episodes_A_OFF_69701.json",
+      "sha256": "f1177bf4c85e68e6c4c3252c8c4afa1e2de13b022fed82cf9351cbdbafbcd601",
+      "behavior": "A_OFF",
+      "step_s": 0.09033713315147907,
+      "build_s": 12.734766721725464
+    },
+    {
+      "file": "episodes_FINAL_030_69711.json",
+      "sha256": "c083def72f511eb9f268c8b2eb1a2383761f7f382185ca8b7b464bbd7c0dca68",
+      "behavior": "FINAL_030",
+      "step_s": 0.10614145981817273,
+      "build_s": 12.679861307144165
+    },
+    {
+      "file": "episodes_FINAL_060_69711.json",
+      "sha256": "600b6eed2aed5ae26026842227dc13eb7586d51228e4fef6da24f4cfd4a798ed",
+      "behavior": "FINAL_060",
+      "step_s": 0.11526125430585428,
+      "build_s": 13.056571960449219
+    },
+    {
+      "file": "episodes_FINAL_075_69711.json",
+      "sha256": "cd8065b516f4bce932dc5418314f5bc92704db9d40aa38dc201972d9b1fea84c",
+      "behavior": "FINAL_075",
+      "step_s": 0.114380279382749,
+      "build_s": 12.69891905784607
+    },
+    {
+      "file": "episodes_FINAL_CYCLE_69711.json",
+      "sha256": "2a8171947cb7b9f6dad8230dee0c0f707c8b7aae905508d38f92bda59a0f5f82",
+      "behavior": "FINAL_CYCLE",
+      "step_s": 0.08966526962467469,
+      "build_s": 12.87387228012085
+    },
+    {
+      "file": "episodes_A_FINAL_69711.json",
+      "sha256": "fbbecf8c4f88d4c71890a9aedfbb656440129132cb084ca46f95b09b40870706",
+      "behavior": "A_FINAL",
+      "step_s": 0.13893958925133726,
+      "build_s": 13.016411304473877
+    }
+  ],
+  "stage0_elapsed_seconds": 540.6382739543915,
+  "step_seconds": 0.13619625618642509,
+  "planner_multiplier": 2.5,
+  "build_seconds": 30.0,
+  "ratio_definition": "max over every observed planner/nonplanner mean-step pair",
+  "projections": [
+    {
+      "drop_63003": false,
+      "scripted_batches": 15,
+      "planner_batches": 5,
+      "stage1_seconds": 2847.238227076014,
+      "total_seconds": 3387.8765010304055,
+      "within_90_minutes": true
+    },
+    {
+      "drop_63003": true,
+      "scripted_batches": 14,
+      "planner_batches": 4,
+      "stage1_seconds": 2501.2260890845214,
+      "total_seconds": 3041.864363038913,
+      "within_90_minutes": true
+    }
+  ],
+  "selected": {
+    "drop_63003": false,
+    "scripted_batches": 15,
+    "planner_batches": 5,
+    "stage1_seconds": 2847.238227076014,
+    "total_seconds": 3387.8765010304055,
+    "within_90_minutes": true
+  },
+  "V1_V2_V3": true,
+  "status": "COMPUTE_QUALIFIED"
+}
