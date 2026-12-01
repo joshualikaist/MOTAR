@@ -91,10 +91,11 @@ ISAAC_RUN_CORES = "0-3,8-11,14-23"
 BENCH_RUN_CORES = "8-11"
 RSS_CAP_GB_DEFAULT = 24
 BENCH_AS_CAP_GB = 16
-DISPLAY_MAX_MIB = 450
+VRAM_LIMIT_MIB = 7444
 LOAD_MAX = 3.0
 POLL_S = 0.5
 CAP_S = {"scripted": 360, "planner": 720}         # per process (draft section 12)
+STAGE_CAP_S = {"stage0": 30 * 60, "stage1": 90 * 60, "void_rerun": 90 * 60, "v2": 90 * 60}
 CRASH_RE = r"Machine check|segfault|general protection"
 
 # ---- behaviours (draft section 5) ------------------------------------------------------------------------------------
@@ -115,10 +116,9 @@ BEHAVIOURS = {
     "A_FINAL":         dict(start="S_F", req="planner",        filt="R6",  latch=1, scan=1, force="", seeds="SF"),
 }
 PLANNER_REQ = ("planner",)
-# D's RECOVER for the planner-A behaviours (A_R6, A_OFF, A_FINAL): None = EC-1's value (B0: VNEXT_RECOVER=0, wrapper
-# default); "0" / "1" = set for the planner-A behaviours only, and VNEXT_RECOVER becomes an allowed difference for them.
-# The ordering preregistration fixes this value before commit (draft section 3, "the RECOVER choice for planner A").
-PLANNER_RECOVER = None
+# D's RECOVER stays off as in B0; name it explicitly for the planner-A behaviours.
+PLANNER_RECOVER = "0"
+ORDER_KIND = "isaac_order"
 # seed sets: SH = S_H seeds of every S_H behaviour, SH3 = the extra seed of HOVER / A_R6 (I1b power), SF = S_F seed
 SEED_SETS = {
     "stage1":     {"SH": (63001, 63002), "SH3": (63003,), "SF": (63011,)},
@@ -129,21 +129,27 @@ SEED_SETS = {
 }
 STAGES = {  # stage -> (seed set, default envs, default max steps, interpreted?)
     "stage1": ("stage1", 128, EPISODE_STEPS, True), "void_rerun": ("void_rerun", 128, EPISODE_STEPS, True),
-    "v2": ("v2", 128, EPISODE_STEPS, True), "stage0": ("stage0", 8, 120, False),
+    "v2": ("v2", 128, EPISODE_STEPS, True), "stage0": ("stage0", 128, 120, False),
     "bench_dev": ("bench_dev", 4, 120, False)}
 DEV_SEED_RANGE = (69000, 69999)
 # draft section 3: the only keys in which the child environment may differ from the EC-1 (B0) receipt
 ALLOWED_DIFF = ("VNEXT_FILTER_LEVEL", "VNEXT_STOP_HOLD_LATCH", "VNEXT_SCAN", "VNEXT_TEST", "VNEXT_TEST_START",
-                "VNEXT_TEST_FORCE_FINAL", "VNEXT_TEST_GT_STOP_S", "NAVRL_SEED", "VNEXT_SEED")
+                "VNEXT_TEST_FORCE_FINAL", "VNEXT_TEST_GT_STOP_S", "NAVRL_SEED", "VNEXT_SEED",
+                "VNEXT_DRIFT", "VNEXT_TRACK_MEAS")
+# Ordering preserves B0's zero ego drift; ray-aligned track covariance is a preregistered pre-C1 source correction.
+# B0's chosen Warp receipt already has the 0.5 m/s altitude cap (it is not an allowed environment difference).
+ORDER_ENV = {"NAVRL_ALT_HOLD_VMAX": "0.5", "VNEXT_DRIFT": "off", "VNEXT_TRACK_MEAS": "ray"}
 # instrumentation of the B0 launcher (timing, digests, receipt path, run tag): dropped, never environment
-DROPPED = ("VNEXT_PROFILE", "VNEXT_OBS_DIGEST", "VNEXT_RECEIPT", "AERIAL_RUN_TAG")
+DROPPED = ("VNEXT_PROFILE", "VNEXT_OBS_DIGEST", "VNEXT_RECEIPT", "VNEXT_OUT_ROOT", "AERIAL_RUN_TAG")
 ENV_PREFIXES = ("NAVRL_", "VNEXT_", "AERIAL_")
 # source files whose SHA-256 must equal the EC-1 receipt's (keys of vnext_entry.HASHED + motar_vnext/*.py)
 PIN_KEYS_ENV = ("navrl_vnext", "vnext_warp_render", "navrl_task", "navrl_task_config", "navrl_bars_env",
                 "env_object_config", "lee_controller_config_navrl", "robot_config")
-# receipt keys allowed to differ from B0's pins (default none). A preregistered, named exception only, e.g. "navrl_vnext"
-# after the reward-wiring fix of B0 preregistration section 14 item 1; recorded in every batch and in run_config.json.
-PIN_EXCEPTIONS = ()
+# Named corrections since the chosen Warp B0 receipt. These are NOT hash-check exemptions: every source must match
+# the committed ordering preregistration's exact launch pin. Unlisted sources still have to match B0 too.
+PIN_EXCEPTIONS = ("navrl_vnext", "motar_vnext/belief.py", "motar_vnext/bench.py", "motar_vnext/pipeline.py",
+                  "motar_vnext/planner_a.py", "motar_vnext/safety_filter.py", "motar_vnext/x2f.py")
+PIN_ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]{64})`\s*\|", re.M)
 # B0 (2026-12-01, label B0_PASS_O_REVIEW) chose the Warp path: the EC-1 receipt of an interpreted isaac stage must carry
 # VNEXT_WARP=1 (the runner inherits VNEXT_WARP from the receipt; a torch-path receipt is refused).
 REQUIRED_WARP = "1"
@@ -316,6 +322,7 @@ def child_vnext_env(base_env, behaviour, seed):
     """(NAVRL_/VNEXT_/AERIAL_ environment of one batch, difference record). Instrumentation names are dropped; the
     behaviour's switches and the seeds are set; anything else stays as in the EC-1 base."""
     env = {k: v for k, v in base_env.items() if k.startswith(ENV_PREFIXES) and k not in DROPPED}
+    env.update(ORDER_ENV)
     env.update(behaviour_overrides(behaviour, seed))
     return env, env_difference(base_env, env, allowed_keys(behaviour))
 
@@ -331,7 +338,8 @@ def env_difference(base, child, allowed=ALLOWED_DIFF):
 
 def full_child_env(vnext_env, backend):
     """os.environ without any NAVRL_/VNEXT_/AERIAL_ name, plus the batch's names and the run guards."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(ENV_PREFIXES)}
+    stripped = set(entry_module().env_strip_names(os.environ))
+    env = {k: v for k, v in os.environ.items() if not k.startswith(ENV_PREFIXES) and k not in stripped}
     env.update(vnext_env)
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTHONPATH"] = str(ROOT)
@@ -355,11 +363,17 @@ def settings_problems(vnext_env, behaviour):
             "VNEXT_TEST_FORCE_FINAL": spec["force"] == "FINAL", "VNEXT_TEST_TGT3": "off",
             "VNEXT_TEST_GT_STOP_S": 0.0, "VNEXT_TEST_D_STAR_M": 0.0, "VNEXT_START_OBSERVE_FRAC": 0.0,
             "VNEXT_OBS_DIGEST": "", "VNEXT_PROFILE": False}
+    want.update({"VNEXT_DRIFT": "off", "VNEXT_DRIFT_MPS": 0.0, "VNEXT_TRACK_MEAS": "ray",
+                 "VNEXT_TEST_NOSCAN": False})
+    if spec["req"] in PLANNER_REQ:
+        want["VNEXT_RECOVER"] = bool(int(PLANNER_RECOVER))
     for k, v in want.items():
         if s.get(k) != v:
             problems.append("%s=%r, behaviour %s needs %r" % (k, s.get(k), behaviour, v))
     if int(vnext_env.get("NAVRL_EPISODE_LEN_STEPS", "0")) != EPISODE_STEPS:
         problems.append("NAVRL_EPISODE_LEN_STEPS must be %d" % EPISODE_STEPS)
+    if vnext_env.get("NAVRL_ALT_HOLD_VMAX") != ORDER_ENV["NAVRL_ALT_HOLD_VMAX"]:
+        problems.append("NAVRL_ALT_HOLD_VMAX must be %s" % ORDER_ENV["NAVRL_ALT_HOLD_VMAX"])
     return s, problems
 
 
@@ -372,14 +386,60 @@ def source_pins():
     return pins
 
 
-def pin_problems(pins, receipt):
-    """The environment sources must have the bytes B0 ran (keys present in both)."""
+def source_paths():
+    """Receipt key -> repository path for every source bound by the ordering preregistration."""
+    paths = {k: pathlib.Path(p).resolve().relative_to(ROOT).as_posix() for k, p in entry_module().HASHED.items()}
+    paths.update({"motar_vnext/" + p.name: p.relative_to(ROOT).as_posix()
+                  for p in sorted((ROOT / "motar_vnext").glob("*.py"))})
+    paths.update({"vnext_order_run": THIS.relative_to(ROOT).as_posix(),
+                  "vnext_order_analyse": "tools/vnext_order_analyse.py"})
+    return paths
+
+
+def prereg_pin_problems(prereg, pins, paths=None, root=None):
+    """Check all canonical pin rows, and require an exact launch pin for every source (including exceptions)."""
+    root = pathlib.Path(root or ROOT).resolve()
+    paths = source_paths() if paths is None else paths
+    try:
+        rows = PIN_ROW.findall(pathlib.Path(prereg).read_text(encoding="utf-8")) if prereg else []
+    except OSError as exc:
+        return ["cannot read ordering source pins: %s" % exc]
+    problems, table = [], {}
+    for rel, want in rows:
+        p = pathlib.Path(rel)
+        if p.is_absolute() or ".." in p.parts or root not in (root / p).resolve().parents:
+            problems.append("ordering pin path must stay inside the repository: %s" % rel)
+            continue
+        if rel in table:
+            problems.append("duplicate ordering source pin: %s" % rel)
+            continue
+        table[rel] = want
+        if not (root / p).is_file():
+            problems.append("ordering pinned file missing: %s" % rel)
+        elif sha256_file(root / p) != want:
+            problems.append("ordering pinned file changed: %s" % rel)
+    for key, rel in paths.items():
+        if rel not in table:
+            problems.append("ordering preregistration missing exact source pin: %s (%s)" % (key, rel))
+        elif pins.get(key) != table[rel]:
+            problems.append("source %s differs from its exact ordering launch pin" % key)
+    return problems
+
+
+def pin_problems(pins, receipt, prereg=None):
+    """B0 sources are frozen except named corrections bound to exact committed ordering launch pins."""
+    problems = prereg_pin_problems(prereg, pins) if prereg else []
     if receipt is None:
-        return []
+        return problems
     rp = receipt.get("sha256") or {}
-    keys = [k for k in PIN_KEYS_ENV if k in rp] + sorted(k for k in rp if k.startswith("motar_vnext/"))
-    bad = [k for k in keys if pins.get(k) != rp.get(k) and k not in PIN_EXCEPTIONS]
-    return ["source %s differs from the EC-1 receipt (B0 ran other bytes)" % k for k in bad]
+    keys = list(PIN_KEYS_ENV) + sorted(k for k in pins if k.startswith("motar_vnext/"))
+    for k in keys:
+        if not rp.get(k):
+            problems.append("EC-1 receipt missing source pin: %s" % k)
+        elif pins.get(k) != rp[k] and (k not in PIN_EXCEPTIONS or not prereg):
+            problems.append("source %s differs from the EC-1 receipt (B0 ran other bytes; an exception needs its "
+                            "exact ordering launch pin)" % k)
+    return problems
 
 
 def git(*args):
@@ -409,7 +469,29 @@ def prereg_record(prereg):
     return rec
 
 
-def guard_problems(backend, prereg, dev_no_prereg, check_tree=True, git_fn=None, environ=None, origin=None):
+def prereg_kind_problems(prereg, repo=None):
+    """The ordering driver is kind isaac_order; vnext_entry's training-only KINDS cannot validate this kind."""
+    if not prereg:
+        return []
+    repo = pathlib.Path(repo or ROOT).resolve()
+    p = pathlib.Path(prereg).resolve()
+    try:
+        rel = p.relative_to(repo).as_posix()
+    except ValueError:
+        return []                       # prereg_problems reports the repository boundary
+    want = r"docs/plans/prereg_vnext_isaac_order_v[0-9]+_[0-9]{4}-[0-9]{2}-[0-9]{2}\.md"
+    if not re.fullmatch(want, rel):
+        return ["--kind isaac_order needs docs/plans/prereg_vnext_isaac_order_v<N>_<date>.md (got %s)" % rel]
+    try:
+        with open(p, encoding="utf-8") as fh:
+            title = fh.readline().rstrip("\n")
+    except OSError as exc:
+        return ["ordering preregistration unreadable: %s" % exc]
+    return [] if re.match(r"# ISAAC_ORDER(\s|—|$)", title) else ["ordering preregistration title must start with "
+                                                              "'# ISAAC_ORDER' (got %r)" % title]
+
+
+def guard_problems(backend, prereg, dev_no_prereg, check_tree=True, git_fn=None, environ=None, origin=None, repo=None):
     """Preregistration / worktree / PYTHONPATH refusals that need no torch import."""
     E = entry_module()
     problems = []
@@ -420,7 +502,8 @@ def guard_problems(backend, prereg, dev_no_prereg, check_tree=True, git_fn=None,
                         "preregistration)")
     if prereg or backend == "isaac":
         problems += [p.replace("--prereg is required", "--prereg is required (the ordering check)")
-                     for p in E.prereg_problems(prereg, git_fn=git_fn)]
+                     for p in E.prereg_problems(prereg, repo=repo, git_fn=git_fn)]
+        problems += prereg_kind_problems(prereg, repo=repo)
     elif not dev_no_prereg:
         problems.append("--prereg PATH (the committed ordering preregistration) or, for the bench backend only, "
                         "--dev-no-prereg is required")
@@ -1011,10 +1094,17 @@ def worker(args):
                         % ", ".join(diff["outside_allowed"]))
     pins = source_pins()
     if args.backend == "isaac":
-        problems += pin_problems(pins, receipt)
+        problems += pin_problems(pins, receipt, args.prereg)
+        problems += entry_module().env_problems(os.environ)
+        _, qp = qualification_problems(args, pins)
+        problems += qp
+        if base is not None and base.get("VNEXT_WARP", "0") != REQUIRED_WARP:
+            problems.append("the EC-1 receipt must be B0's chosen Warp path (VNEXT_WARP=%s)" % REQUIRED_WARP)
     if problems:
         raise SystemExit("vnext order: refused:\n  - " + "\n  - ".join(problems))
     cb = crash_count()
+    if cb is None and args.backend == "isaac":
+        raise SystemExit("vnext order: unreadable host crash count before building the task; refusing")
     t0 = time.time()
     if args.backend == "bench":                 # the worker process only (never inside a test process)
         _torch().set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "4")))
@@ -1037,7 +1127,7 @@ def worker(args):
     np.savez_compressed(str(tmp_npz), **arrays)
     npz_bytes = tmp_npz.stat().st_size
     raw_bytes = int(stats["steps_run"]) * int(args.envs) * BYTES_PER_ENV_STEP
-    meta = {"format": FORMAT, "behaviour": behaviour, "spec": BEHAVIOURS[behaviour], "seed": seed,
+    meta = {"format": FORMAT, "kind": ORDER_KIND, "behaviour": behaviour, "spec": BEHAVIOURS[behaviour], "seed": seed,
             "backend": args.backend, "stage": args.stage, "dev": bool(args.dev_no_prereg) or args.backend == "bench",
             "envs": int(args.envs), "max_steps": int(args.max_steps),
             "bench": ({"bars": args.bench_bars, "episode_steps": args.bench_episode_steps}
@@ -1048,7 +1138,7 @@ def worker(args):
                              "sha256": sha256_file(args.ec1_receipt), "git_head": receipt.get("git_head")}
                             if receipt is not None else None),
             "prereg": prereg_record(args.prereg), "git": git_state(), "sha256": pins,
-            "pin_exceptions": list(PIN_EXCEPTIONS), "pin_problems_vs_receipt": pin_problems(pins, receipt),
+            "pin_exceptions": list(PIN_EXCEPTIONS), "pin_problems_vs_receipt": pin_problems(pins, receipt, args.prereg),
             "install": {k: v for k, v in info.items() if k != "settings"} if isinstance(info, dict) else None,
             "torch": torch.__version__, "tf32": {"matmul": bool(torch.backends.cuda.matmul.allow_tf32),
                                                  "cudnn": bool(torch.backends.cudnn.allow_tf32)},
@@ -1131,33 +1221,36 @@ def nvidia_query():
         return None
     try:
         g = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"],
-                           capture_output=True, text=True, timeout=20).stdout.strip().splitlines()
+                           capture_output=True, text=True, timeout=20)
         a = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory",
-                            "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout
-    except (OSError, subprocess.TimeoutExpired):
+                            "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20)
+        if g.returncode or a.returncode:
+            return None
+        lines = g.stdout.strip().splitlines()
+        if len(lines) != 1:
+            return None
+        used, total = (float(x) for x in lines[0].split(","))
+        if not (math.isfinite(used) and math.isfinite(total) and 0 <= used <= total and total > 0):
+            return None
+        apps = [l.strip() for l in a.stdout.splitlines() if l.strip()]
+        per = {}
+        for line in apps:
+            parts = [x.strip() for x in line.split(",")]
+            if len(parts) < 3 or not parts[1]:
+                return None
+            pid, memory = int(parts[0]), float(parts[-1])
+            if pid <= 0 or not math.isfinite(memory) or memory < 0:
+                return None
+            per[pid] = memory
+        return used, total, per, apps
+    except (OSError, subprocess.TimeoutExpired, ValueError, IndexError):
         return None
-    used, total = (float(x) for x in g[0].split(",")[:2]) if g else (None, None)
-    apps = [l.strip() for l in a.splitlines() if l.strip()]
-    per = {}
-    for l in apps:
-        parts = [x.strip() for x in l.split(",")]
-        try:
-            per[int(parts[0])] = float(parts[-1])
-        except (ValueError, IndexError):
-            continue
-    return used, total, per, apps
 
 
-def gpu_guard_problems(tries=4, wait_s=3.0):
-    """GPU guard before each process; the display baseline is re-read a few times (the previous worker's memory is
-    released with a short delay after it exits)."""
+def gpu_guard_problems(increment_mib=None):
+    """Record display use; refuse competing compute or insufficient measured stage-0 headroom."""
     q = nvidia_query()
-    for _ in range(tries - 1):
-        if q is None or q[0] is None or q[0] <= DISPLAY_MAX_MIB:
-            break
-        time.sleep(wait_s)
-        q = nvidia_query()
-    if q is None:
+    if q is None or q[0] is None or q[1] is None:
         return ["nvidia-smi not available (GPU guard)"], None
     used, total, _, apps = q
     problems = []
@@ -1171,12 +1264,14 @@ def gpu_guard_problems(tries=4, wait_s=3.0):
         act = []
     if act:
         problems.append("another NavRL training is running: %s" % " ".join(act))
-    if used is not None and used > DISPLAY_MAX_MIB:
-        problems.append("display baseline %.0f MiB > %d MiB" % (used, DISPLAY_MAX_MIB))
+    if used > VRAM_LIMIT_MIB or (increment_mib is not None and used + increment_mib > VRAM_LIMIT_MIB):
+        problems.append("GPU baseline %.0f MiB + qualified increment %.0f MiB exceeds %d MiB"
+                        % (used, increment_mib or 0.0, VRAM_LIMIT_MIB))
     load1 = os.getloadavg()[0]
     if load1 > LOAD_MAX:
         problems.append("1-min load average %.2f > %.1f (idle host required)" % (load1, LOAD_MAX))
-    return problems, {"gpu_used_mib": used, "gpu_total_mib": total, "load1": load1}
+    return problems, {"gpu_used_mib": used, "gpu_total_mib": total, "load1": load1,
+                      "qualified_increment_mib": increment_mib}
 
 
 def cuda_visible_count():
@@ -1205,8 +1300,65 @@ def ledger_records(out):
     return [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
 
 
+def qualification_problems(args, pins):
+    """Stage 1 uses the measured incremental GPU peak of a complete, identical 128-env stage 0."""
+    if args.backend != "isaac" or not STAGES[args.stage][3]:
+        return None, []
+    qpath = getattr(args, "qualification_run", None)
+    if not qpath:
+        return None, ["interpreted isaac stages require --qualification-run <completed stage0 folder>"]
+    out = pathlib.Path(qpath).expanduser().resolve()
+    try:
+        cfg = json.loads((out / "run_config.json").read_text())
+        summary = json.loads((out / "summary.json").read_text())
+        expected = set(batch_id(b, s) for b, s in plan("stage0"))
+        if (cfg.get("backend"), cfg.get("stage"), cfg.get("envs"), args.envs, cfg.get("max_steps")) != (
+                "isaac", "stage0", 128, 128, 120):
+            return None, ["qualification must be Isaac stage0 with 128 envs x 120 steps; interpreted envs must be 128"]
+        if cfg.get("sha256") != pins or set(cfg.get("batches", [])) != expected:
+            return None, ["qualification source pins or full 12-behaviour batch set differ"]
+        if any(summary["validity_holds"][v] is not True for v in ("V1", "V2", "V3")):
+            return None, ["qualification analysis must hold V1, V2 and V3"]
+        if args.ec1_receipt and cfg.get("ec1_receipt", {}).get("sha256") != sha256_file(args.ec1_receipt):
+            return None, ["qualification EC-1 receipt differs"]
+        if (not args.prereg or cfg.get("prereg") != prereg_record(args.prereg)
+                or cfg.get("order_env") != ORDER_ENV or cfg.get("planner_recover") != PLANNER_RECOVER):
+            return None, ["qualification preregistration or fixed environment differs"]
+        if args.ec1_receipt and cfg.get("ec1_env") != ec1_from_receipt(args.ec1_receipt)[0]:
+            return None, ["qualification fixed EC-1 environment differs"]
+        starts, ends = {}, {}
+        for r in ledger_records(out):
+            if r.get("event") == "start":
+                starts[r["batch"]] = r
+            elif r.get("event") == "end":
+                ends[r["batch"]] = r
+        increments = []
+        for b, seed in plan("stage0"):
+            bid = batch_id(b, seed)
+            end = ends[bid]
+            if end.get("status") != "COMPLETED":
+                return None, ["qualification batch not completed: %s" % bid]
+            npz, js = file_names(b, seed)
+            meta = json.loads((out / js).read_text())
+            if not meta.get("complete") or meta["log"]["sha256"] != sha256_file(out / npz):
+                return None, ["qualification batch files incomplete or changed: %s" % bid]
+            expected_env, _ = child_vnext_env(cfg["ec1_env"], b, seed)
+            if (meta.get("sha256") != pins or meta.get("prereg") != cfg["prereg"]
+                    or meta.get("env_vnext") != expected_env):
+                return None, ["qualification batch source pins, preregistration or environment differ: %s" % bid]
+            if any(end.get("files", {}).get(name) != sha256_file(out / name) for name in (npz, js)):
+                return None, ["qualification ledger file binding differs: %s" % bid]
+            peak, baseline = float(end["peak"]["gpu_used_mib"]), float(starts[bid]["guard"]["gpu_used_mib"])
+            if not (math.isfinite(peak) and math.isfinite(baseline) and baseline >= 0 and baseline < peak <= VRAM_LIMIT_MIB):
+                return None, ["qualification GPU peak invalid: %s" % bid]
+            increments.append(peak - baseline)
+        return max(increments), []
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return None, ["qualification unreadable or incomplete: %s" % exc]
+
+
 def run_config(args, batches, base_env, receipt, ec1_kind):
-    return {"format": FORMAT, "stage": args.stage, "backend": args.backend, "envs": int(args.envs),
+    return {"format": FORMAT, "kind": ORDER_KIND, "stage": args.stage, "backend": args.backend, "envs": int(args.envs),
             "max_steps": int(args.max_steps), "drop_63003": bool(args.drop_63003),
             "dev": bool(args.dev_no_prereg) or args.backend == "bench" or not STAGES[args.stage][3],
             "batches": [batch_id(b, s) for b, s in batches], "plan": [[b, s] for b, s in batches],
@@ -1216,14 +1368,24 @@ def run_config(args, batches, base_env, receipt, ec1_kind):
                              "sha256": sha256_file(args.ec1_receipt)} if args.ec1_receipt else None),
             "ec1_env": base_env, "allowed_diff": list(ALLOWED_DIFF), "dropped": list(DROPPED),
             "planner_recover": PLANNER_RECOVER, "pin_exceptions": list(PIN_EXCEPTIONS),
+            "order_env": dict(ORDER_ENV),
+            "qualification_run": str(pathlib.Path(args.qualification_run).expanduser().resolve())
+            if getattr(args, "qualification_run", None) else None,
+            "vram_limit_mib": VRAM_LIMIT_MIB,
             "bench": ({"bars": args.bench_bars, "episode_steps": args.bench_episode_steps}
                       if args.backend == "bench" else None),
             "caps_s": CAP_S if args.backend == "isaac" else {"scripted": args.bench_cap_s, "planner": args.bench_cap_s},
+            "stage_cap_s": STAGE_CAP_S.get(args.stage) if args.backend == "isaac" else None,
+            "stage_deadline_unix": getattr(args, "_stage_deadline_unix", None),
             "cores": ISAAC_RUN_CORES if args.backend == "isaac" else BENCH_RUN_CORES,
             "rss_cap_gb": args.rss_cap_gb, "bytes_per_env_step_raw": BYTES_PER_ENV_STEP}
 
 
 def launch(args):
+    args._stage_deadline_unix = (time.time() + STAGE_CAP_S[args.stage]
+                                 if args.backend == "isaac" and args.stage in STAGE_CAP_S else None)
+    args._stage_deadline = (time.monotonic() + STAGE_CAP_S[args.stage]
+                            if args.backend == "isaac" and args.stage in STAGE_CAP_S else None)
     out = pathlib.Path(os.path.expanduser(args.out)).resolve()
     if ROOT == out or ROOT in out.parents:
         raise SystemExit("vnext order: the output folder must be outside the repository")
@@ -1243,13 +1405,17 @@ def launch(args):
             problems.append("--envs must be 128 or B0's fallback 96 in an interpreted stage")
         if args.bench_episode_steps != EPISODE_STEPS:
             problems.append("--bench-episode-steps applies to the bench backend only")
+        if args.stage == "stage0" and (args.envs != 128 or args.max_steps != 120 or len(batches) != 12):
+            problems.append("Isaac stage0 qualification requires all 12 behaviours at 128 envs x 120 steps")
+        args._qualification_increment, qp = qualification_problems(args, source_pins())
+        problems += qp
     elif interpreted:
         problems.append("the bench backend never runs an interpreted stage (stage0 or bench_dev only)")
     if args.ec1_receipt:
         base_env, receipt = ec1_from_receipt(args.ec1_receipt)
         ec1_kind = "receipt"
         if args.backend == "isaac":
-            problems += pin_problems(source_pins(), receipt)
+            problems += pin_problems(source_pins(), receipt, args.prereg)
             if base_env.get("VNEXT_WARP", "0") != REQUIRED_WARP:
                 problems.append("the EC-1 receipt has VNEXT_WARP=%r; B0 chose the Warp path (VNEXT_WARP=%s): use the "
                                 "receipt of b0-main-warp" % (base_env.get("VNEXT_WARP"), REQUIRED_WARP))
@@ -1277,11 +1443,19 @@ def launch(args):
                             % out)
         elif (out / "run_config.json").is_file() and cfg is not None:
             old = json.loads((out / "run_config.json").read_text())
-            keep = ("prereg", "ec1_receipt", "stage", "backend", "envs", "max_steps", "plan", "bench", "ec1_env")
+            keep = ("prereg", "ec1_receipt", "stage", "backend", "envs", "max_steps", "plan", "bench", "ec1_env",
+                    "qualification_run", "stage_cap_s")
             changed = [k for k in keep if json.dumps(old.get(k), sort_keys=True, default=_json_default)
                        != json.dumps(cfg.get(k), sort_keys=True, default=_json_default)]
             if changed:
                 problems.append("--resume with a different configuration (%s); refusing" % ", ".join(changed))
+            if args.backend == "isaac":
+                deadline = old.get("stage_deadline_unix")
+                if not isinstance(deadline, (int, float)) or not math.isfinite(deadline):
+                    problems.append("--resume needs this run's original stage deadline")
+                else:
+                    args._stage_deadline_unix = deadline
+                    args._stage_deadline = time.monotonic() + max(0.0, deadline - time.time())
         else:
             problems.append("--resume needs this run's run_config.json in %s" % out)
     if problems:
@@ -1329,6 +1503,10 @@ def launch(args):
         if bid in failed and not args.retry_failed:
             raise SystemExit("vnext order: %s has a failed attempt in the ledger; rerun needs --retry-failed (a new "
                              "attempt of the same seed: the preregistration must allow it)" % bid)
+        if args._stage_deadline is not None and time.monotonic() >= args._stage_deadline:
+            status_all = "UNIT_WALL_CAP"
+            _ledger(out, {"event": "refused", "batch": bid, "status": status_all, "time": time.time()})
+            break
         rc, status = run_one(args, out, b, s, base_env, receipt)
         if status != "COMPLETED":
             status_all = status
@@ -1346,6 +1524,23 @@ def launch(args):
     return 0 if status_all == "COMPLETED" else 1
 
 
+def stop_owned_group(proc):
+    """Terminate only this driver's child process group, including its timeout and Python worker."""
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)   # cover a descendant that outlived its timeout parent
+    except ProcessLookupError:
+        pass
+    proc.wait(timeout=10)
+
+
 def run_one(args, out, behaviour, seed, base_env, receipt):
     bid = batch_id(behaviour, seed)
     venv, diff = child_vnext_env(base_env, behaviour, seed)
@@ -1361,6 +1556,8 @@ def run_one(args, out, behaviour, seed, base_env, receipt):
         cmd += ["--dev-no-prereg"]
     if args.ec1_receipt:
         cmd += ["--ec1-receipt", str(pathlib.Path(args.ec1_receipt).resolve())]
+    if getattr(args, "qualification_run", None):
+        cmd += ["--qualification-run", str(pathlib.Path(args.qualification_run).expanduser().resolve())]
     if args.backend == "bench":
         cmd += ["--bench-bars", str(args.bench_bars), "--bench-episode-steps", str(args.bench_episode_steps)]
         cores, prefix = BENCH_RUN_CORES, ["nice", "-n", "10"]
@@ -1369,11 +1566,14 @@ def run_one(args, out, behaviour, seed, base_env, receipt):
     full = ["taskset", "-c", cores] + prefix + ["timeout", "-k", "30", "%ds" % cap] + cmd
     guard = None
     if args.backend == "isaac":
-        gp, guard = gpu_guard_problems()
+        gp, guard = gpu_guard_problems(increment_mib=getattr(args, "_qualification_increment", None))
         if gp:
             _ledger(out, {"event": "refused", "batch": bid, "problems": gp, "time": time.time()})
             raise SystemExit("vnext order: GPU guard before %s:\n  - %s" % (bid, "\n  - ".join(gp)))
     cb = crash_count()
+    if cb is None and args.backend == "isaac":
+        _ledger(out, {"event": "refused", "batch": bid, "status": "HOST_COUNT_UNREADABLE", "time": time.time()})
+        raise SystemExit("vnext order: unreadable host crash count before %s; refusing" % bid)
     log_path = out / ("worker_%s.log" % bid)
     n = 1
     while log_path.exists():
@@ -1395,21 +1595,31 @@ def run_one(args, out, behaviour, seed, base_env, receipt):
         proc = subprocess.Popen(full, env=env, cwd=str(RL_DIR if args.backend == "isaac" else ROOT), stdout=logf,
                                 stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=preexec)
         while proc.poll() is None:
+            if getattr(args, "_stage_deadline", None) is not None and time.monotonic() >= args._stage_deadline:
+                killed = "UNIT_WALL_CAP"
+                stop_owned_group(proc)
+                break
             rss = tree_rss_kb(proc.pid)
             peak["rss_kb"] = max(peak["rss_kb"], rss)
             if rss > rss_cap_kb and killed is None:
                 killed = "RSS_CAP"
-                os.killpg(proc.pid, signal.SIGTERM)
-                time.sleep(10)
-                if proc.poll() is None:
-                    os.killpg(proc.pid, signal.SIGKILL)
+                stop_owned_group(proc)
+                break
             if args.backend == "isaac":
                 q = nvidia_query()
-                if q is not None:
+                if q is None or q[0] is None:
+                    killed = "GPU_QUERY_UNREADABLE"
+                    stop_owned_group(proc)
+                    break
+                else:
                     used, _, per, _ = q
                     peak["gpu_used_mib"] = max(peak["gpu_used_mib"], used or 0.0)
                     pids = set(tree_pids(proc.pid))
                     peak["proc_mib"] = max(peak["proc_mib"], sum(v for p, v in per.items() if p in pids))
+                    if used > VRAM_LIMIT_MIB:
+                        killed = "VRAM_CAP"
+                        stop_owned_group(proc)
+                        break
             time.sleep(POLL_S)
         rc = proc.returncode
     ca = crash_count()
@@ -1466,6 +1676,7 @@ def parse(argv=None):
         p.add_argument("--prereg", default=None)
         p.add_argument("--dev-no-prereg", action="store_true")
         p.add_argument("--ec1-receipt", default=None)
+        p.add_argument("--qualification-run", default=None)
         p.add_argument("--envs", type=int, default=None)
         p.add_argument("--max-steps", type=int, default=None)
         p.add_argument("--bench-bars", type=int, default=205)

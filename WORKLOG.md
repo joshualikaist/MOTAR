@@ -28799,3 +28799,39 @@ the authorized remote push.
   unfinished release checks and existing X2-F process state in the durable external handoff. C1 still needs its
   implementation fixes, reviewed preregistration and separate user GPU approval.
 
+## 2026-12-01 — Ordering preregistration and guarded runner prepared; CPU checks complete; GPU NOT_RUN at usage closeout
+
+- **Scope/source:** schedule item 3's ordering portion, base `8fc46b3`; C1 implementation readiness is recorded in the
+  previous commit. `docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md` fixes the final scientific parameters,
+  35 source pins and seven named B0 source exceptions. Current B0/prereg pin checks return no errors. The simulator
+  stays 78x58 centre; ordering drift is explicitly off, ray covariance on, planner RECOVER off, vz cap 0.5 m/s.
+- **Runner/analysis:** exact kind/title and source bindings; strip B0 output path and inherited behavior variables;
+  Stage 0 uses all 12 behaviors at 128 envs x 120 steps. The 450 MiB display veto is removed for this no-PPO ordering
+  unit under the user's steering. Stage 1 requires the matching completed Stage 0, V1-V3 and exact metadata/file
+  bindings; current idle baseline plus the maximum observed Stage-0 incremental peak must be <= 7,444 MiB. Sampled
+  total VRAM above that line or unreadable queries terminate the owned group. This is not an unsampled-spike guarantee
+  or a C1 training qualification. Persisted stage limits 30/90 min survive resume; per-process caps, RSS cap and host
+  checks remain. Analysis V8 fails on cfg/batch/current-source or prereg drift, including reward bytes.
+- **Independent review:** Codex fresh context, `isaac_order_prepare/REVIEW_prerun_r1.md`,
+  **CONDITIONAL_PREPARATION_REVIEW / HOLD_LAUNCH**, no open P1 on the reviewed source. Resolved findings: failed GPU
+  queries, qualification summary schema, analysis provenance and resume granting a fresh deadline. Accept the review
+  for this preparation scope; clean-clone execution/preflight remains mandatory. Opus follow-up is `motar-5la.13`.
+- **CPU validation:** 141 wrapper/pipeline/filter/X2-F/pre-C1/B0-tool tests OK; full ordering-tool suite 29 tests OK
+  (36.338 s, persisted log). Its first run failed one stale scan-input assertion: F-only logging includes D's scan yaw;
+  corrected tests prove zero translation, positive scan yaw, all-zero non-scan hover and positive reckless translation.
+  No executed reward/filter source was changed to satisfy that assertion. Experiment-index checks passed after staging
+  (9 tests, 0.240 s); `git diff --cached --check` passed.
+- **Current-source integration smoke:** all 12 serialized bench behavior processes completed at 2 envs x 40 steps,
+  60 bars; offline analysis V1/V2/V3 true, label **DEV_NOT_INTERPRETED**, not ORDER_PASS. The short unregistered run
+  does not meet V4/full-episode floors/V8. First attempt aborted before spawning because its parent memory cap was
+  below the child cap; preserved in place, then rerun with a compatible parent cap. Host faults stayed 0.
+- **Evidence:** `docs/evidence/vnext_2026-11-30/isaac_order_prepare/` binds source/review/log/smoke records;
+  raw `~/motar_tmp/vnext_20261201_codex/`. All original drafts, failed attempts, B0 raw and checkpoints are preserved.
+- **Closeout:** user reported remaining 30% at 01:54:08Z (snapshot, not live telemetry). No new long GPU unit starts.
+  Isaac Stage 0/1, full clean-clone PUBLIC_CPU and GPU results review are **NOT_RUN**. Existing Claude-owned X2-F
+  validation is untouched. Beads `motar-5la.11` remains in progress; C1 fixes `motar-5la.12` and Opus recheck
+  `motar-5la.13` remain open. C1 GPU still needs a separately reviewed implemented contract and user approval.
+- **Next:** create a clean clone of this committed ordering unit, verify its pins and CPU/preflight evidence, let X2-F
+  finish, then execute the already-approved ordering Stage 0 and qualified Stage 1 under the frozen preregistration.
+  Record and independently review the result before returning to C1 implementation/final preregistration.
+

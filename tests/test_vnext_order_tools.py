@@ -137,38 +137,51 @@ class Refusals(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.prereg = ROOT / "docs" / "plans" / "vnext_design_spec_2026-11-30.md"   # any tracked file inside the repo
+        self.repo = pathlib.Path(self.tmp.name) / "repo"
+        self.prereg = self.repo / "docs" / "plans" / "prereg_vnext_isaac_order_v1_2026-12-01.md"
+        self.prereg.parent.mkdir(parents=True)
+        self.prereg.write_text("# ISAAC_ORDER — scripted reward ordering\n")
         self.env_ok = {"PYTHONPATH": str(ROOT)}
 
     def tearDown(self):
         self.tmp.cleanup()
 
+    def guard(self, *args, **kw):
+        return RUN.guard_problems(*args, repo=self.repo, **kw)
+
     def test_prereg_guards(self):
         origin = str(ROOT / "aerial_gym" / "__init__.py")
-        ok = RUN.guard_problems("isaac", str(self.prereg), False, git_fn=self.git_fn(), environ=self.env_ok,
+        ok = self.guard("isaac", str(self.prereg), False, git_fn=self.git_fn(), environ=self.env_ok,
                                 origin=origin)
         self.assertEqual(ok, [])                                                       # positive control
         cases = {"untracked": self.git_fn(tracked=False), "modified": self.git_fn(modified=True),
                  "not in HEAD": self.git_fn(in_head=False), "dirty tree": self.git_fn(dirty=True)}
         for name, g in cases.items():
             with self.subTest(case=name):
-                p = RUN.guard_problems("isaac", str(self.prereg), False, git_fn=g, environ=self.env_ok, origin=origin)
+                p = self.guard("isaac", str(self.prereg), False, git_fn=g, environ=self.env_ok, origin=origin)
                 self.assertGreaterEqual(len(p), 1)
-        self.assertTrue(RUN.guard_problems("isaac", None, False, git_fn=self.git_fn(), environ=self.env_ok,
+        self.assertTrue(self.guard("isaac", None, False, git_fn=self.git_fn(), environ=self.env_ok,
                                            origin=origin))                           # no prereg at all
-        self.assertTrue(any("dev-no-prereg" in x for x in RUN.guard_problems(
+        self.assertTrue(any("dev-no-prereg" in x for x in self.guard(
             "isaac", str(self.prereg), True, git_fn=self.git_fn(), environ=self.env_ok, origin=origin)))
-        self.assertTrue(RUN.guard_problems("isaac", str(self.prereg), False, git_fn=self.git_fn(),
+        self.assertTrue(self.guard("isaac", str(self.prereg), False, git_fn=self.git_fn(),
                                            environ={"PYTHONPATH": "/elsewhere"}, origin=origin))
         outside = pathlib.Path(self.tmp.name) / "prereg.md"
         outside.write_text("x")
-        self.assertTrue(RUN.guard_problems("isaac", str(outside), False, git_fn=self.git_fn(), environ=self.env_ok,
+        self.assertTrue(self.guard("isaac", str(outside), False, git_fn=self.git_fn(), environ=self.env_ok,
                                            origin=origin))
         # bench: a committed preregistration or the explicit development flag
-        self.assertEqual(RUN.guard_problems("bench", None, True), [])
-        self.assertTrue(RUN.guard_problems("bench", None, False))
-        self.assertEqual(RUN.guard_problems("bench", str(self.prereg), False, git_fn=self.git_fn()), [])
-        self.assertTrue(RUN.guard_problems("bench", str(self.prereg), False, git_fn=self.git_fn(modified=True)))
+        self.assertEqual(self.guard("bench", None, True), [])
+        self.assertTrue(self.guard("bench", None, False))
+        self.assertEqual(self.guard("bench", str(self.prereg), False, git_fn=self.git_fn()), [])
+        self.assertTrue(self.guard("bench", str(self.prereg), False, git_fn=self.git_fn(modified=True)))
+        for name, title in (("prereg_vnext_b0_v1_2026-12-01.md", "# B0"),
+                            (self.prereg.name, "# C1"),
+                            ("prereg_vnext_isaac_order_v1_amendment1_2026-12-01.md", "# ISAAC_ORDER")):
+            p = self.prereg.with_name(name)
+            p.write_text(title + "\n")
+            self.assertTrue(self.guard("isaac", str(p), False, git_fn=self.git_fn(), environ=self.env_ok,
+                                       origin=origin))
 
     def test_seeds_and_cuda(self):
         self.assertTrue(RUN.seed_problems([63001], dev=True))
@@ -183,11 +196,12 @@ class Refusals(unittest.TestCase):
     def test_environment_difference_and_settings(self):
         base = dev_env()
         base["VNEXT_PROFILE"] = "1"
+        base["VNEXT_OUT_ROOT"] = "/old/b0/raw"
         for b in RUN.BEHAVIOURS:
             with self.subTest(behaviour=b):
                 venv, diff = RUN.child_vnext_env(base, b, 69801)
                 self.assertEqual(diff["outside_allowed"], [])
-                self.assertEqual(diff["dropped"], ["VNEXT_PROFILE"])
+                self.assertEqual(diff["dropped"], ["VNEXT_OUT_ROOT", "VNEXT_PROFILE"])
                 self.assertNotIn("VNEXT_PROFILE", venv)
                 s, problems = RUN.settings_problems(venv, b)
                 self.assertEqual(problems, [])
@@ -203,7 +217,10 @@ class Refusals(unittest.TestCase):
         for b, change in (("FINAL_060", {"VNEXT_TEST_FORCE_FINAL": "0"}), ("HOVER", {"VNEXT_TEST": "1",
                                                                                   "VNEXT_TEST_START": "final"}),
                           ("HOVER", {"VNEXT_START_OBSERVE_FRAC": "0.25"}), ("A_R6", {"VNEXT_FILTER_LEVEL": "OFF"}),
-                          ("RECKLESS", {"VNEXT_TEST": "1", "VNEXT_TEST_GT_STOP_S": "0.4"})):
+                          ("RECKLESS", {"VNEXT_TEST": "1", "VNEXT_TEST_GT_STOP_S": "0.4"}),
+                          ("HOVER", {"VNEXT_DRIFT": "e1"}), ("HOVER", {"VNEXT_TRACK_MEAS": "iso"}),
+                          ("HOVER", {"VNEXT_DRIFT_MPS": "0.1"}), ("HOVER", {"NAVRL_ALT_HOLD_VMAX": "0.75"}),
+                          ("FINAL_060", {"VNEXT_TEST_NOSCAN": "1"})):
             with self.subTest(behaviour=b, change=change):
                 v, _ = RUN.child_vnext_env(base, b, 69801)
                 v.update(change)
@@ -212,20 +229,108 @@ class Refusals(unittest.TestCase):
 
     def test_planner_recover_switch(self):
         base = dev_env()
-        venv, diff = RUN.child_vnext_env(base, "A_R6", 69801)
-        self.assertNotIn("VNEXT_RECOVER", venv)                                   # default: EC-1's value
-        with mock.patch.object(RUN, "PLANNER_RECOVER", "1"):
-            for b in ("A_R6", "A_OFF", "A_FINAL"):
-                venv, diff = RUN.child_vnext_env(base, b, 69801)
-                self.assertEqual(venv["VNEXT_RECOVER"], "1")
-                self.assertEqual(diff["outside_allowed"], [])
-                s, problems = RUN.settings_problems(venv, b)
-                self.assertEqual((problems, s["VNEXT_RECOVER"]), ([], True))
-            venv, _ = RUN.child_vnext_env(base, "HOVER", 69801)
-            self.assertNotIn("VNEXT_RECOVER", venv)                               # scripted: unchanged
-            bad = dict(venv, VNEXT_RECOVER="1")                                   # not allowed for HOVER
-            self.assertEqual(RUN.env_difference(base, bad, RUN.allowed_keys("HOVER"))["outside_allowed"],
-                             ["VNEXT_RECOVER"])
+        self.assertEqual(RUN.PLANNER_RECOVER, "0")
+        for b in ("A_R6", "A_OFF", "A_FINAL"):
+            venv, diff = RUN.child_vnext_env(base, b, 69801)
+            self.assertEqual(venv["VNEXT_RECOVER"], "0")
+            self.assertEqual(diff["outside_allowed"], [])
+            s, problems = RUN.settings_problems(venv, b)
+            self.assertEqual((problems, s["VNEXT_RECOVER"]), ([], False))
+            self.assertTrue(RUN.settings_problems(dict(venv, VNEXT_RECOVER="1"), b)[1])
+        venv, _ = RUN.child_vnext_env(base, "HOVER", 69801)
+        self.assertNotIn("VNEXT_RECOVER", venv)
+        self.assertEqual(RUN.env_difference(base, dict(venv, VNEXT_RECOVER="1"), RUN.allowed_keys("HOVER"))
+                         ["outside_allowed"], ["VNEXT_RECOVER"])
+
+    def test_child_strips_inherited_behavior_controls(self):
+        with mock.patch.dict(os.environ, {"PYTHONOPTIMIZE": "2", "TORCH_COMPILE": "1", "LD_PRELOAD": "old.so",
+                                          "NAVRL_NUM_BARS": "1", "OMP_NUM_THREADS": "999"}):
+            env = RUN.full_child_env(dev_env(), "isaac")
+        for name in ("PYTHONOPTIMIZE", "TORCH_COMPILE", "LD_PRELOAD", "OMP_NUM_THREADS"):
+            self.assertNotIn(name, env)
+        self.assertEqual(env["NAVRL_NUM_BARS"], "205")
+        self.assertEqual(env["PYTHONPATH"], str(ROOT))
+        self.assertEqual(RUN.entry_module().env_problems(env), [])
+
+    def test_gpu_query_and_measured_headroom(self):
+        good = subprocess.CompletedProcess([], 0, "590, 8192\n", "")
+        apps = subprocess.CompletedProcess([], 0, "42, /usr/bin/rustdesk, 190\n", "")
+        with mock.patch.object(RUN.shutil, "which", return_value="nvidia-smi"), \
+                mock.patch.object(RUN.subprocess, "run", side_effect=[good, apps]):
+            self.assertEqual(RUN.nvidia_query(), (590.0, 8192.0, {42: 190.0}, ["42, /usr/bin/rustdesk, 190"]))
+        for bad in (subprocess.CompletedProcess([], 1, "", "failed"),
+                    subprocess.CompletedProcess([], 0, "[N/A], 8192\n", ""),
+                    subprocess.CompletedProcess([], 0, "nan, 8192\n", "")):
+            with mock.patch.object(RUN.shutil, "which", return_value="nvidia-smi"), \
+                    mock.patch.object(RUN.subprocess, "run", side_effect=[bad, apps]):
+                self.assertIsNone(RUN.nvidia_query())
+        with mock.patch.object(RUN, "nvidia_query", return_value=(590, 8192, {}, [])), \
+                mock.patch.object(RUN.os, "getloadavg", return_value=(0, 0, 0)), \
+                mock.patch.object(RUN.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            self.assertEqual(RUN.gpu_guard_problems(6800)[0], [])
+            self.assertTrue(RUN.gpu_guard_problems(6900)[0])
+
+    def test_stage0_qualification_uses_actual_summary_writer(self):
+        out = pathlib.Path(self.tmp.name) / "qualification"
+        out.mkdir()
+        pins = {"source": "a" * 64}
+        cfg = {"backend": "isaac", "stage": "stage0", "envs": 128, "max_steps": 120, "sha256": pins,
+               "batches": [RUN.batch_id(b, s) for b, s in RUN.plan("stage0")],
+               "prereg": RUN.prereg_record(self.prereg), "order_env": RUN.ORDER_ENV, "ec1_env": dev_env(),
+               "planner_recover": "0"}
+        (out / "run_config.json").write_text(json.dumps(cfg))
+        # Exercise the real analyser summary writer, rather than inventing a parallel schema.
+        fake = {k: None for k in ("format", "run", "stage", "backend", "dev", "envs", "floors", "decision", "items")}
+        fake.update({"validity": {v: {"holds": True} for v in ("V1", "V2", "V3")}, "known_bads": []})
+        with mock.patch.object(ANA, "analyse", return_value=fake), mock.patch.object(ANA, "summary_text", return_value=""):
+            self.assertEqual(ANA.main(["--run", str(out)]), 0)
+        ledger = []
+        for b, s in RUN.plan("stage0"):
+            bid = RUN.batch_id(b, s)
+            npz, js = RUN.file_names(b, s)
+            (out / npz).write_bytes(b"raw")
+            (out / js).write_text(json.dumps({"complete": True, "sha256": pins, "prereg": cfg["prereg"],
+                                              "env_vnext": RUN.child_vnext_env(cfg["ec1_env"], b, s)[0],
+                                              "log": {"sha256": RUN.sha256_file(out / npz)}}))
+            ledger += [{"event": "start", "batch": bid, "guard": {"gpu_used_mib": 590}},
+                       {"event": "end", "batch": bid, "status": "COMPLETED", "peak": {"gpu_used_mib": 7000},
+                        "files": {f: RUN.sha256_file(out / f) for f in (npz, js)}}]
+        (out / "batches.jsonl").write_text("\n".join(json.dumps(r) for r in ledger) + "\n")
+        args = ns(backend="isaac", stage="stage1", envs=128, prereg=str(self.prereg), qualification_run=str(out))
+        self.assertEqual(RUN.qualification_problems(args, pins), (6410.0, []))
+        self.assertTrue(RUN.qualification_problems(args, {"source": "b" * 64})[1])
+        args.envs = 96
+        self.assertTrue(RUN.qualification_problems(args, pins)[1])
+        args.envs = 128
+        summary = json.loads((out / "summary.json").read_text())
+        summary["validity_holds"]["V3"] = False
+        (out / "summary.json").write_text(json.dumps(summary))
+        self.assertTrue(RUN.qualification_problems(args, pins)[1])
+
+    def test_stage_deadline_and_gpu_failures_stop_owned_group(self):
+        out = pathlib.Path(self.tmp.name) / "monitor"
+        out.mkdir()
+        proc = mock.Mock(pid=123, returncode=-15)
+        proc.poll.return_value = None
+        args = ns(backend="isaac", rss_cap_gb=4, _stage_deadline=10)
+        with mock.patch.object(RUN, "gpu_guard_problems", return_value=([], {})), \
+                mock.patch.object(RUN, "crash_count", return_value=0), \
+                mock.patch.object(RUN.subprocess, "Popen", return_value=proc), \
+                mock.patch.object(RUN, "stop_owned_group") as stop, \
+                mock.patch.object(RUN.time, "monotonic", return_value=11):
+            self.assertEqual(RUN.run_one(args, out, "HOVER", 69701, dev_env(), None)[1], "UNIT_WALL_CAP")
+            stop.assert_called_once_with(proc)
+        args._stage_deadline = None
+        for query, expected in ((None, "GPU_QUERY_UNREADABLE"), ((7445, 8192, {}, []), "VRAM_CAP")):
+            with mock.patch.object(RUN, "gpu_guard_problems", return_value=([], {})), \
+                    mock.patch.object(RUN, "crash_count", return_value=0), \
+                    mock.patch.object(RUN.subprocess, "Popen", return_value=proc), \
+                    mock.patch.object(RUN, "stop_owned_group") as stop, \
+                    mock.patch.object(RUN, "tree_rss_kb", return_value=100), \
+                    mock.patch.object(RUN, "tree_pids", return_value=[123]), \
+                    mock.patch.object(RUN, "nvidia_query", return_value=query):
+                self.assertEqual(RUN.run_one(args, out, "HOVER", 69701, dev_env(), None)[1], expected)
+                stop.assert_called_once_with(proc)
 
     def test_receipt_and_pins(self):
         d = pathlib.Path(self.tmp.name)
@@ -239,11 +344,32 @@ class Refusals(unittest.TestCase):
             (d / "b.json").write_text(json.dumps(bad))
             with self.assertRaises(ValueError):
                 RUN.ec1_from_receipt(d / "b.json")
-        pins = {"navrl_vnext": "a" * 64}
-        self.assertEqual(RUN.pin_problems(pins, rec), [])
-        self.assertEqual(len(RUN.pin_problems({"navrl_vnext": "b" * 64}, rec)), 1)
-        with mock.patch.object(RUN, "PIN_EXCEPTIONS", ("navrl_vnext",)):            # a named, pinned exception
-            self.assertEqual(RUN.pin_problems({"navrl_vnext": "b" * 64}, rec), [])
+        paths = {"navrl_vnext": "wrapper.py", "navrl_task": "task.py"}
+        for rel in paths.values():
+            (self.repo / rel).write_text(rel)
+        pins = {key: RUN.sha256_file(self.repo / rel) for key, rel in paths.items()}
+        receipt = {"sha256": dict(pins)}
+        rows = ["| `%s` | `%s` |" % (rel, pins[key]) for key, rel in paths.items()]
+        self.prereg.write_text("# ISAAC_ORDER\n\n" + "\n".join(rows) + "\n")
+        with mock.patch.object(RUN, "ROOT", self.repo), mock.patch.object(RUN, "source_paths", return_value=paths), \
+                mock.patch.object(RUN, "PIN_KEYS_ENV", tuple(paths)):
+            self.assertEqual(RUN.pin_problems(pins, receipt, self.prereg), [])  # exact positive control
+            old = {"sha256": dict(pins, navrl_vnext="a" * 64)}
+            self.assertTrue(RUN.pin_problems(pins, old))                      # name alone never exempts bytes
+            self.assertEqual(RUN.pin_problems(pins, old, self.prereg), [])     # exact preregistered exception
+            self.assertTrue(RUN.pin_problems(dict(pins, navrl_vnext="b" * 64), old, self.prereg))
+            unlisted = {"sha256": dict(pins, navrl_task="c" * 64)}
+            self.assertTrue(RUN.pin_problems(pins, unlisted, self.prereg))
+            self.assertTrue(RUN.pin_problems(pins, {"sha256": {}}, self.prereg))
+            self.prereg.write_text("# ISAAC_ORDER\n" + rows[0] + "\n")
+            self.assertTrue(RUN.pin_problems(pins, old, self.prereg))          # missing required launch pin
+            self.prereg.write_text("# ISAAC_ORDER\n" + "\n".join(rows + [rows[0]]) + "\n")
+            self.assertTrue(RUN.pin_problems(pins, old, self.prereg))          # duplicate pins fail closed
+            self.prereg.write_text("# ISAAC_ORDER\n" + "\n".join(rows) + "\n| `../outside` | `%s` |\n" % ("a" * 64))
+            self.assertTrue(RUN.pin_problems(pins, old, self.prereg))          # outside-repo pin refused
+            self.prereg.write_text("# ISAAC_ORDER\n" + "\n".join(rows) + "\n")
+            (self.repo / "wrapper.py").write_text("arbitrary later edit")
+            self.assertTrue(RUN.pin_problems(pins, old, self.prereg))          # on-disk bytes must match too
 
     def test_worker_refuses_existing_output(self):
         out = pathlib.Path(self.tmp.name) / "run"
@@ -354,8 +480,23 @@ class BenchBackend(unittest.TestCase):
         go = cyc["phase"] == RUN.PHASE_GO
         np.testing.assert_array_equal(cyc["mode"] == PA.FINAL, go)
         self.assertTrue((flag("HOVER", "scan")[0] == 1).all())                    # D's start-up scan, S_H
-        self.assertTrue((self.res["HOVER"][0]["u_policy"] == 0).all())
-        self.assertTrue((np.abs(self.res["RECKLESS"][0]["u_policy"][..., :2]).sum(-1) > 1.0).all())
+        hover = self.res["HOVER"][0]
+        scan = flag("HOVER", "scan").astype(bool)
+        self.assertGreater(int(scan.sum()), 0)
+        self.assertTrue((hover["u_policy"][..., :3] == 0).all())                 # no translation
+        self.assertTrue((np.abs(hover["u_policy"][..., 3][scan]) > 0).all())     # F sees D's scan yaw
+        for b in ("HOVER", "RECKLESS"):
+            venv, _ = RUN.child_vnext_env(dev_env(), b, 69801)
+            s, problems = RUN.settings_problems(venv, b)
+            self.assertEqual(problems, [])
+            task, vn, _ = RUN.build_task("bench", b, 69801, 2, dict(s, VNEXT_SCAN=False), ns(bench_bars=30))
+            arrays, _, _ = RUN.run_episodes(task, vn, b, 3)
+            self.assertGreater(arrays["u_policy"].size, 0)
+            self.assertTrue((((arrays["bits"] >> bit["scan"]) & 1) == 0).all())
+            if b == "HOVER":
+                self.assertTrue((arrays["u_policy"] == 0).all())               # non-scan F input is zero
+            else:
+                self.assertTrue((np.abs(arrays["u_policy"][..., :2]).sum(-1) > 1.0).all())
         self.assertTrue(np.isin(self.res["RECKLESS_GTSTOP"][0]["phase"], (RUN.PHASE_GO, RUN.PHASE_STOPPED)).all())
         fin = self.res["FINAL_060"][0]
         self.assertTrue((np.linalg.norm(fin["u_policy"][..., :2], axis=-1) <= 0.5 + 1e-5).all())
@@ -648,6 +789,10 @@ def write_synthetic_batch(out, beh, seed, variant):
     hc = {"before": 0, "after": 1 if variant.get("host_rise") == beh else 0}
     episodes = [{"env": i, "layout_hash": hashes[i], "path_length_m": 3.0,
                  "terms_isaac": {k: float(x[i]) for k, x in terms_sum.items()}} for i in range(E)]
+    cfg = json.loads((out / "run_config.json").read_text())
+    pins = dict(cfg["sha256"])
+    if variant.get("pin_bad") == beh:
+        pins["motar_vnext/outcome_reward.py"] = "0" * 64
     meta = {"stats": {"capture_mismatch": {"detected": 0, "target_dist": 0, "final": 0, "u_z_nonzero": 0.0},
                       "du_derivation_max_abs_err": 0.0, "done_vs_outcome_anomalies": 0, "wall_s": 1.0,
                       "step_ms_mean": 10.0},
@@ -655,7 +800,7 @@ def write_synthetic_batch(out, beh, seed, variant):
                     RUN.sha256_file(out / npz_name), "bytes": 1000, "bytes_per_episode": 250.0,
                     "raw_bytes_per_episode": 102.0 * T},
             "episodes": episodes, "host_crash_count": hc, "env_difference": {"outside_allowed": []},
-            "git": {"head": "f" * 40, "status_lines": 0}, "sha256": {"x": "1"}, "prereg": {"sha256": "p"},
+            "git": {"head": "f" * 40, "status_lines": 0}, "sha256": pins, "prereg": cfg["prereg"],
             "ec1_receipt": {"sha256": "r"}}
     (out / js_name).write_text(json.dumps(meta))
 
@@ -664,11 +809,20 @@ def write_synthetic_run(out, variant=None, behaviours=None):
     variant = variant or {}
     out.mkdir(parents=True, exist_ok=True)
     batches = RUN.plan("bench_dev", behaviours=behaviours)
+    pins = RUN.source_pins()
+    paths = RUN.source_paths()
+    prereg = out / "prereg_vnext_isaac_order_v1_2026-12-01.md"
+    prereg.write_text("# ISAAC_ORDER\n\n" + "\n".join("| `%s` | `%s` |" % (paths[k], pins[k])
+                                                              for k in sorted(pins)) + "\n")
     cfg = {"plan": [[b, s] for b, s in batches], "envs": E, "max_steps": 600, "seed_set": SEEDS,
-           "drop_63003": False, "stage": "synthetic", "backend": "bench", "dev": False, "bench": None}
+           "drop_63003": False, "stage": "synthetic", "backend": "bench", "dev": False, "bench": None,
+           "sha256": pins, "prereg": {"path": str(prereg), "sha256": RUN.sha256_file(prereg)}}
     (out / "run_config.json").write_text(json.dumps(cfg))
     for b, s in batches:
         write_synthetic_batch(out, b, s, variant)
+    if variant.get("cfg_pin_bad"):
+        cfg["sha256"]["motar_vnext/outcome_reward.py"] = "0" * 64
+        (out / "run_config.json").write_text(json.dumps(cfg))
     return out
 
 
@@ -779,6 +933,24 @@ class Analysis(unittest.TestCase):
         self.assertEqual(res["validity"]["V8"]["log_sha256_mismatch"], ["STRAFE_BLIND_69801", "STRAFE_BLIND_69802"])
         self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
         self.assertEqual(self.good["validity"]["V8"]["log_sha256_mismatch"], [])     # positive control
+
+    def test_source_and_prereg_binding_fail_closed(self):
+        self.assertTrue(self.good["validity"]["V8"]["holds"])
+        for name, variant in (("batch_pin", {"pin_bad": "HOVER"}), ("cfg_pin", {"cfg_pin_bad": True})):
+            res = self.run_variant(name, variant)
+            self.assertFalse(res["validity"]["V8"]["holds"])
+            self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+        R, cfg, batches, _, _ = ANA.load_run(self.good_dir)
+        with mock.patch.object(ANA, "_runner", return_value=R), mock.patch.object(R, "source_pins", return_value={}):
+            res = ANA.analyse(self.good_dir, floors_override=FLOORS)
+        self.assertFalse(res["validity"]["V8"]["live_source_pins_match"])
+        self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+        d = write_synthetic_run(pathlib.Path(self.tmp.name) / "prereg_changed")
+        p = d / "prereg_vnext_isaac_order_v1_2026-12-01.md"
+        p.write_text(p.read_text() + "changed after launch\n")
+        res = ANA.analyse(d, floors_override=FLOORS)
+        self.assertFalse(res["validity"]["V8"]["prereg_bytes_match"])
+        self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
 
     def test_floor_not_met(self):
         res = ANA.analyse(self.good_dir, floors_override=dict(FLOORS, I3=10 ** 6))

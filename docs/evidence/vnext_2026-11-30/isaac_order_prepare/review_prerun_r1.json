@@ -1,0 +1,169 @@
+{
+  "format": "vnext-order-prerun-review-v1",
+  "reviewed_at": "2026-12-01T02:00:51.309174+00:00",
+  "reviewer": "Codex independent fresh-context reviewer /root/review_order_prerun",
+  "model": "GPT-6 family; exact backend variant not exposed in session",
+  "beads_issue": "motar-5la.11",
+  "verdict": "CONDITIONAL_PREPARATION_REVIEW",
+  "launch_status": "HOLD_LAUNCH",
+  "open_p1": [],
+  "resolved_findings": [
+    {
+      "id": "P1-1",
+      "severity": "P1",
+      "initial_finding": "GPU queries ignored return codes and could raise numeric parse errors while an owned GPU process kept running; unreadable per-batch host count could still start a process.",
+      "final_status": "RESOLVED",
+      "resolution": "Both nvidia-smi calls require rc=0, exactly one finite valid GPU record and valid compute records; unreadable queries return None and monitoring stops the owned group. Driver and worker refuse unreadable host counts before process/build."
+    },
+    {
+      "id": "P1-2",
+      "severity": "P1",
+      "initial_finding": "Stage1 qualification read summary.validity instead of actual summary.validity_holds and rejected valid Stage0 output.",
+      "final_status": "RESOLVED",
+      "resolution": "Qualification consumes actual validity_holds booleans; positive-control test invokes ANA.main real summary writer and accepts all12 complete batches, then rejects pin/envcount/V3 changes."
+    },
+    {
+      "id": "P1-3",
+      "severity": "P1",
+      "initial_finding": "V8 only compared batch provenance with other batches, allowing current analysis or config provenance drift without invalidating the result.",
+      "final_status": "RESOLVED",
+      "resolution": "V8 requires cfg source pins equal every batch and live source_pins, exact prereg bytes/pin table, and matching reward source. Qualification also binds cfg/meta fixed environments, prereg, source pins and ledger file hashes."
+    },
+    {
+      "id": "P1-4",
+      "severity": "P1",
+      "initial_finding": "Resume reset the stage deadline despite the total stage elapsed-time cap.",
+      "final_status": "RESOLVED",
+      "resolution": "Original stage deadline is stored in run_config and reused on resume; the driver checks its monotonic deadline before batches and during monitoring."
+    }
+  ],
+  "source_binding": "final_source_binding.json",
+  "reviewed_head": "4ec7976bc5ead5445de1e7f29085ad162b93256a",
+  "reviewed_prereg": {
+    "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md",
+    "sha256": "437477eb9957a2fcb21a6ffcbaa7642a40a2c84f0c53b0e993a6cf5fc2920104"
+  },
+  "validation": [
+    {
+      "check": "Independent static source/prereg review",
+      "result": "PASS_WITH_LIMITS",
+      "scope": "Scientific items, pairing, first-episode capture, W and reward wiring, non-vacuity, provenance, memory/time/host guards; no GPU evidence"
+    },
+    {
+      "check": "Final exact prereg and B0 pin guards",
+      "result": "PASS",
+      "source": "Reviewer executed stdlib source_pins/prereg_pin_problems/pin_problems against final external prereg",
+      "source_count": 35,
+      "errors": []
+    },
+    {
+      "check": "Plan/Refusals/Analysis tests",
+      "result": "PASS_REPORTED_BY_IMPLEMENTER",
+      "tests": 22,
+      "duration_s": 24.675,
+      "source": "/root/ordering_runner_fixes final collaboration message; stdout tool-visible, persisted log NOT_RECORDED",
+      "bounds": "CUDA hidden, AS16GiB, timeout90s, nice10, CPU8-11"
+    },
+    {
+      "check": "Root targeted wrapper/pipeline/prerequisite/filter/B0 tests",
+      "result": "PASS",
+      "tests": 141,
+      "source": "/home/fair/motar_tmp/vnext_20261201_codex/checks/targeted.log",
+      "sha256": "70a99543af4002b32c004ffa126e0e6a6930ec17b8976d04a70ed82bf021ba28",
+      "limitation": "Earlier than final ordering guard repairs; excludes ordering-tool tests"
+    },
+    {
+      "check": "Full clean-clone PUBLIC_CPU",
+      "result": "NOT_RUN",
+      "source": "Root report; validation limitation"
+    },
+    {
+      "check": "Full ordering-tool tests after final test-fixture repair",
+      "result": "PASS",
+      "tests": 29,
+      "duration_s": 36.338,
+      "source": "/home/fair/motar_tmp/vnext_20261201_codex/checks/ordering_full_r2.log",
+      "sha256": "f35e6b93eadec879f34f5a0ca656f3cf43ce877d5332d14dd304bcb4b8d521b7",
+      "observed_by_reviewer": "Read persisted log ending Ran29tests and OK; no test rerun by reviewer"
+    },
+    {
+      "check": "Current-source all12 serialized bench plus analysis smoke",
+      "result": "DEVELOPMENT_PATHS_COMPLETED",
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/bench_all12_2x40_r2",
+      "batches_completed": 12,
+      "envs": 2,
+      "steps": 40,
+      "bars": 60,
+      "seeds": [
+        69701,
+        69711
+      ],
+      "label": "DEV_NOT_INTERPRETED",
+      "validity_holds": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V7": true,
+        "V4": false,
+        "V8": false
+      },
+      "summary_sha256": "33eda385617e2eb36254adfe942afceab9b585e04cece677a1486bf1d45f5b75",
+      "analysis_sha256": "663512d8427c5e447145285cee9b20a13d8064d7b79732fb95cace860be818ee",
+      "scope": "Exact final runner/analyser pins; V4/full-episode floors and registered-launch V8 intentionally not claimed"
+    }
+  ],
+  "accepted_scientific_scope": [
+    "I1a-I6 conditions, floors, bootstrap, known-bad mapping and decision priorities match the fixed preregistration.",
+    "Layout hashes include bars/start/target/per-episode draws; pair selection uses seed/env/inclusion, with I3 non-CRASH and I4 concordance declared before results.",
+    "Logs capture actual OutcomeTracker/RewardComputer inputs and learner-returned reward; W compares outcomes/returns and capture consistency on first episodes/prefixes.",
+    "F-only intervention inputs, E1 drift off, ray covariance, RECOVER off, centre pooling, Warp path and noPPO direct task path are explicit.",
+    "GT scripted controls feed only test requesters; actor path consumes emulator/depth/ego estimates, with GT retained for rendering/reward/critic/evaluation. Non-SCAN GPU T-GT3 remains separate C1 work.",
+    "Stage0 all12 at128x120; Stage1 qualification samepins/environment/prereg and V1-V3; memory increment is max stage0 peak-minus-baseline, checked against each current baseline and7444MiB.",
+    "No display450MiB veto remains; no foreign CUDA except RustDesk, load<=3, strict query failure/total7444 abort, RSS24GiB, perprocess360/720s, stage30/90min and no overwrite are implemented."
+  ],
+  "remaining_release_conditions": [
+    "Commit exact reviewed source/preregistration and explicit experiment record; create clean launch clone and recheck all pins and launch preflight there.",
+    "Root must accept this preparation review and retain later Opus follow-up requested for14:00KST; no result verdict exists yet.",
+    "GPU Stage0/Stage1 and independent results review remain NOT_RUN; C1 has separate implementation/smoke/review/approval gates."
+  ],
+  "usage": {
+    "remaining_percent": 30,
+    "source": "Explicit user report relayed by root",
+    "observed_at": "2026-12-01T01:54:08Z",
+    "status": "LAST_OBSERVED_SNAPSHOT_NOT_LIVE"
+  },
+  "processes_owned": [],
+  "git_traceability": {
+    "branch": "vnext/dev",
+    "base_sha": "8fc46b3ced601248a4386ec3a7d47da235acc188",
+    "head_at_review": "4ec7976bc5ead5445de1e7f29085ad162b93256a",
+    "new_commit_sha": "NONE_BY_REVIEWER",
+    "changed_files": "Only own external audit directory; no repository edits",
+    "tests": "Independent static/pin review; full29 ordering-tool tests and earlier141 tests read from persisted logs; current-source12-batch development smoke inspected",
+    "working_tree_at_review": [
+      " M docs/EXPERIMENTS.md",
+      " M tests/test_vnext_isaac_wrapper.py",
+      " M tests/test_vnext_order_tools.py",
+      " M tools/vnext_order_analyse.py",
+      " M tools/vnext_order_run.py",
+      "?? docs/evidence/vnext_2026-11-30/isaac_order_prepare/",
+      "?? docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md"
+    ],
+    "remote_push": "NO",
+    "main_merge": "NO",
+    "raw_checkpoint_integrity": "UNCHANGED; reviewer did not write run outputs/checkpoints"
+  },
+  "preserved_failures": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/checks/ordering_full.log",
+      "sha256": "0040d3bcee6f3ebd1cd8e9e39203b5ebf0654dd1980af1946c8d8922e77e7a56",
+      "result": "29 tests, 1 failure in38.610s",
+      "reason": "Stale HOVER log expectation asserted all u_policy zero although the corrected F-only input includes D scan yaw. Test now asserts zero translation, nonzero scan yaw and scan-off controls; production source unchanged."
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_20261201_codex/bench_all12_2x40",
+      "result": "ABORTED before worker spawn, reported by root",
+      "reason": "Parent virtual-memory cap below child16GiB cap; corrected only parent cap for r2. Original partial evidence preserved."
+    }
+  ]
+}

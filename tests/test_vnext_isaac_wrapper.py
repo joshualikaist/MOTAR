@@ -474,6 +474,10 @@ class Command(unittest.TestCase):
         task.obs_dict["robot_linvel"] = torch.tensor([[1.5, 0.0, 0.0]]).expand(2, 3).clone()
         task.process_obs_for_task()
         rt = task._vnext_rt
+        # 2026-12-01 (option A): F's latency segment rolls out the commands already sent, so the 1.5 m/s flight must be
+        # what was commanded: seed the sent history with full-speed forward commands (heading frame, yaw 0)
+        rt.pipe.sent_H.zero_()
+        rt.pipe.sent_H[:, :, 0] = 1.5
         fwd = torch.tensor([[1.0, 0.0, 0.0, 0.0]]).expand(2, 4).clone()
         task.transform_action_to_command(fwd)
         decided = rt.u_filt.clone()

@@ -1153,10 +1153,13 @@ family that is in the test's scope.
   - → `docs/plans/prereg_vnext_b0_v1_2026-12-01.md` (B0 Isaac Gym feasibility smoke: VRAM, step time, Warp on CUDA,
     T-GT3; NOT_RUN at commit)
   - → `docs/evidence/vnext_2026-11-30/c1_readiness/REVIEW_implementation_2026-12-01.md` (current C1 implementation versus the original working draft; FAIL_CURRENT_DRAFT_NOT_FINALIZABLE, not a training result)
+  - → `docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md` (Isaac scripted reward ordering, NOT_RUN; Codex independent preparation review, clean-clone execution still pending)
+  - → `docs/evidence/vnext_2026-11-30/isaac_order_prepare/REVIEW_prerun_r1.md` (CONDITIONAL_PREPARATION_REVIEW / HOLD_LAUNCH; source pins, CPU controls and development smoke; no GPU result)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,
-  `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md`, `docs/plans/prereg_vnext_b0_v1_2026-12-01.md`, `docs/plans/prereg_vnext_b0_v1_amendment1_2026-12-01.md`
+  `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md`, `docs/plans/prereg_vnext_b0_v1_2026-12-01.md`, `docs/plans/prereg_vnext_b0_v1_amendment1_2026-12-01.md`,
+  `docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md`
 
 ## Not yet in the repository
 

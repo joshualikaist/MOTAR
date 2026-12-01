@@ -1,0 +1,214 @@
+{
+  "unit": "isaac_order_prepare_2026-12-01",
+  "branch": "vnext/dev",
+  "base_sha": "8fc46b3ced601248a4386ec3a7d47da235acc188",
+  "usage": {
+    "remaining_percent": 30,
+    "source": "User explicit report: \uc9c0\uae08 30% \ub0a8\uc558\uc5b4",
+    "observed_at": "2026-12-01T01:54:08.853784+00:00",
+    "status": "LAST_OBSERVED_NOT_LIVE",
+    "fresh_allowance_inferred": false
+  },
+  "usage_source": "agent_session.py status; no Codex provider-visible remaining percentage",
+  "approved": "User current request schedule items3/4; D-2026-12-01-3 ordering GPU only. User current steering permits Codex independent review, later Opus recheck14KST, and adapting GPU guard to current baseline. C1 GPU not approved.",
+  "claude_probe": {
+    "path": "/home/fair/motar_tmp/vnext_20261201_codex/opus_probe/response.json",
+    "sha256": "7ea52bc4001ba067fbed91d2e28019f64eb1a7e0a3c2c22cac425474a102b1d7",
+    "status": "usage_limit_reached",
+    "api_error_status": 429,
+    "reported_reset": "14:00 Asia/Seoul; provider message, not Codex quota telemetry"
+  },
+  "targeted_cpu": {
+    "modules": [
+      "test_vnext_isaac_wrapper",
+      "test_vnext_c1_prereqs",
+      "test_vnext_pipeline",
+      "test_vnext_x2f",
+      "test_vnext_filter_v2",
+      "test_vnext_b0_tools"
+    ],
+    "tests": 141,
+    "result": "OK",
+    "seconds": 274.825,
+    "log": "/home/fair/motar_tmp/vnext_20261201_codex/checks/targeted.log",
+    "sha256": "70a99543af4002b32c004ffa126e0e6a6930ec17b8976d04a70ed82bf021ba28"
+  },
+  "c1_status": "DRAFT_NOT_RUN NOT_READY; seven P1 implementation gaps, see c1_readiness/audit_2026-12-01.json",
+  "ordering_status": "NOT_RUN; committed prereg/source preparation, no long GPU run started during closeout",
+  "original_c1_draft": {
+    "path": "/home/fair/motar_tmp/vnext_20261130/prereg_drafts/prereg_vnext_c1_v1_DRAFT.md",
+    "sha256": "fd0f59b413b18b0181a52900f5595cb532e5f0977e322912db442283e63d2bd4"
+  },
+  "updated_c1_working_draft": {
+    "path": "/home/fair/motar_tmp/vnext_20261201_codex/prereg_c1_updated_DRAFT.md",
+    "sha256": "85b6399f8418ac2b02befecd7604ad36b2daade9253827b1d12d5877081bb0f1"
+  },
+  "x2f_owner": "Existing Claude-owned validation PID1849094; do not interrupt or edit outputs",
+  "gpu_execution": "No GPU process started by this unit",
+  "ordering_cpu": {
+    "tests": 29,
+    "seconds": 36.338,
+    "result": "OK",
+    "log": "/home/fair/motar_tmp/vnext_20261201_codex/checks/ordering_full_r2.log",
+    "sha256": "f35e6b93eadec879f34f5a0ca656f3cf43ce877d5332d14dd304bcb4b8d521b7",
+    "initial_run": {
+      "result": "FAIL",
+      "tests": 29,
+      "failures": 1,
+      "reason": "Stale HOVER all-zero reward-input fixture omitted D scan yaw under F-only logging; test corrected with scan/non-scan positive controls; executed source unchanged",
+      "log": "/home/fair/motar_tmp/vnext_20261201_codex/checks/ordering_full.log",
+      "sha256": "0040d3bcee6f3ebd1cd8e9e39203b5ebf0654dd1980af1946c8d8922e77e7a56"
+    }
+  },
+  "bench_smoke": {
+    "run": "/home/fair/motar_tmp/vnext_20261201_codex/bench_all12_2x40_r2",
+    "backend": "bench",
+    "envs": 2,
+    "steps": 40,
+    "bars": 60,
+    "completed_batches": 12,
+    "label": "DEV_NOT_INTERPRETED",
+    "validity": {
+      "V1": true,
+      "V2": true,
+      "V3": true,
+      "V4": false,
+      "V7": true,
+      "V8": false,
+      "V5": false,
+      "V6": false
+    },
+    "summary_sha256": "33eda385617e2eb36254adfe942afceab9b585e04cece677a1486bf1d45f5b75",
+    "analysis_sha256": "663512d8427c5e447145285cee9b20a13d8064d7b79732fb95cace860be818ee",
+    "ledger_sha256": "f2ea7729366cc9861d8e2e6d95c92d131b65c15bba95d893a6a0b0bc1fd0c7e9",
+    "files_manifest_sha256": "02931ef54b5dafa737860d5ae2250bfb585eb44534431e3ef6fef4f85c4268ba",
+    "initial_attempt": {
+      "run": "/home/fair/motar_tmp/vnext_20261201_codex/bench_all12_2x40",
+      "result": "ABORTED_BEFORE_WORKER_SPAWN",
+      "reason": "Parent virtual-memory cap16000000KiB less than requested child16GiB; rerun used18000000KiB, no source change",
+      "log_sha256": "1152c94856b6d5d18fd4c79fd75daa71c5f3f384687126e5aba746b570be4e7d"
+    }
+  },
+  "prereg": {
+    "path": "docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md",
+    "sha256": "437477eb9957a2fcb21a6ffcbaa7642a40a2c84f0c53b0e993a6cf5fc2920104"
+  },
+  "source_pins": {
+    "source_base": "8fc46b3ced601248a4386ec3a7d47da235acc188",
+    "pins": {
+      "tools/vnext_entry.py": "d08de3d57cf3732c0de0c74ab64d99ab67dbf2bc8b686939cf9596b9b8fd8b76",
+      "tools/train_vnext_c.sh": "3ef89d80b8217b93b31c4dffe1eb78447cb0c84e0ace77591a97fbd0901f7328",
+      "aerial_gym/task/navrl_task/navrl_vnext.py": "fe2de4919b1a40e8eaa94a548b5809c962e28c2013285d6c0219d2e28aaa4979",
+      "aerial_gym/task/navrl_task/vnext_warp_render.py": "f7813895f9916a86dac2ef7e678437d3fdb8d33bf1b70da5a2ed3fd29e9f59a6",
+      "aerial_gym/rl_training/rl_games/vnext_network.py": "e9089ac0cddf55091699dff845eefda02a523345d7d5a333e1765e72c20c4897",
+      "aerial_gym/rl_training/rl_games/ppo_vnext_c.yaml": "d8a84c728613bbbc116a9d7050239d51f9bba7f22bdf394f80cc19028b9fcb4a",
+      "aerial_gym/rl_training/rl_games/ppo_vnext_c_mb1024.yaml": "9521f26e21be2ab614b18cd803308ee01c421d4219616c723b8d6ba245468f2a",
+      "aerial_gym/rl_training/rl_games/runner.py": "54975b442b3aeda63b7e82b8501b67697401c293c29cdc893c7e6477d8a0842a",
+      "aerial_gym/rl_training/rl_games/early_stop_a2c_agent.py": "6dcaf7017be9859bf5e8e7d1986cc8e7c3b93cecd6ab4e045e6449d66297ad00",
+      "aerial_gym/rl_training/rl_games/navrl_action_models.py": "234e13f2895c1f04e3d4266b5175ea40eab9082b73d463077206cc595ea48e1f",
+      "aerial_gym/rl_training/rl_games/ppo_update_safety.py": "e8c78d74b591dcfe0c2441f39f243cdc1ca7efd27af5ec0fd83edd425cff7556",
+      "aerial_gym/task/navrl_task/navrl_task.py": "c54616567da64cc5fa8d210ba51f4452af623c10a1a5934db58482f5d761cd0d",
+      "aerial_gym/config/task_config/navrl_task_config.py": "f35e1959cb6f7035937642c479bb073d05d8ce3796db9e7c8e9e036c992b6267",
+      "aerial_gym/config/env_config/navrl_bars_env.py": "990cc63edfd635d4b3461bebd98d9981d23b9eb6e44f027f7c295e80530848f8",
+      "aerial_gym/config/asset_config/env_object_config.py": "ec7e269548536c9781691a90ffcc92eb99905431c782eed2009f036ad17debb7",
+      "aerial_gym/config/controller_config/lee_controller_config_navrl.py": "718482296f3a72f8eccb1528a33285e2c9151697c44a38d320f798c3a0c6de36",
+      "aerial_gym/config/robot_config/navrl_quad_config.py": "a76f8a3dd1ce7a39614a989ecf3b6a493e7703f2f4cbaa7f77132a9e6322223e",
+      "tools/vnext_run_guard.py": "f73d4557329a52f79e6e7142b0cb730f69427ebf098662eae6ca1da21fbf3b9f",
+      "motar_vnext/__init__.py": "01df7848d3c3fc2068ba025ff87ff87f21f1329e1e002640c81d8eb951850b5b",
+      "motar_vnext/belief.py": "1e28de62810d7518b645a9b4c473043f1c847a4f7a91db98c9904ca3ffb4f1ad",
+      "motar_vnext/bench.py": "6de5136df44edc90e85a6806edf730db65e90518a7ae27bbe580b9fb90d94fdc",
+      "motar_vnext/detector_emulator.py": "91095fe27d9067444feaf85eccb1461fbd4bada2a28c48bb3997bb42fa72f806",
+      "motar_vnext/geometry.py": "bfdcbf0a99799903df41e5efb3ff85aace569811a019ce660d6536f178065563",
+      "motar_vnext/local_map.py": "69114c761ad78bf1e218c4bf05eb1c0e26b0d4a9f1535e90aeaf015289276439",
+      "motar_vnext/obs_builder.py": "6ecc3ff95c34c6fcfa61563301dd9f97675f402b6dda95e04db8a7c6fd6d1627",
+      "motar_vnext/outcome_reward.py": "b0a199e5bf6a67e7e1a429dfdd4f20aed2d12027fa11657d28855596906e36d6",
+      "motar_vnext/pipeline.py": "f7432c01d568090d4f3ff6068374542d825a0b2a0fb47efabe81977d8ee9c312",
+      "motar_vnext/planner_a.py": "7dc38e03aa1083e8ef914fd08a139913affdc5111b064530cfc7ef1f8fb686a2",
+      "motar_vnext/safety_filter.py": "bc8ff3c1e796e9e4724a4d958ca670315dce4ac0060ee779467b760962f8dcf1",
+      "motar_vnext/scene.py": "f3a13ae455bf28472fa36f710be479cf5dd309dc0ab17b61af644e8decb6089c",
+      "motar_vnext/warp_integrate.py": "777d84a7d59343baad63a82d05d1eb1691f22e962a2f4ee4332f17f96d075021",
+      "motar_vnext/x1_memory.py": "6d804ac9ec62829de3b0231bc7f42ed1e5e73f4c46b82568d3718109d7a05995",
+      "motar_vnext/x2f.py": "b19e8c7f7c738a6bfc2a37482141abe167548073580b29df9816c10bd0d30252",
+      "tools/vnext_order_run.py": "bccb744f885ed8924a346c7a5c1790c5700ae9ab614c745c12c7745bb6e0bbd1",
+      "tools/vnext_order_analyse.py": "ce856f34bb72c992c31737377c9ccb993084ce02c35061ec95cd225589dcf88f"
+    },
+    "b0_receipt": "/home/fair/motar_tmp/vnext_20261130/b0_run1/runs/b0-main-warp-s69601/receipt.json",
+    "b0_receipt_sha256": "f16ccfc79eb1f81bc29c0745bc66668d37f042d922738b8eece3040376217827",
+    "b0_exceptions": {
+      "navrl_vnext": {
+        "path": "aerial_gym/task/navrl_task/navrl_vnext.py",
+        "b0_sha256": "a211f61d7553dc57556f92bf4ffd665b9e41e95d56cfb96c104724305f21c169",
+        "current_sha256": "fe2de4919b1a40e8eaa94a548b5809c962e28c2013285d6c0219d2e28aaa4979",
+        "reason": "F-only reward inputs; E1 capability (off here); ray covariance default; OOB-by-bound records and test-only no-scan capability (off here)."
+      },
+      "motar_vnext/belief.py": {
+        "path": "motar_vnext/belief.py",
+        "b0_sha256": "a111d89fb4427917c8aec051817fd220a68431a5d6bb4e51f311219e0c974e34",
+        "current_sha256": "1e28de62810d7518b645a9b4c473043f1c847a4f7a91db98c9904ca3ffb4f1ad",
+        "reason": "Optional ray-aligned CVTrack covariance rather than isotropic covariance."
+      },
+      "motar_vnext/pipeline.py": {
+        "path": "motar_vnext/pipeline.py",
+        "b0_sha256": "c0a8b73d74db6d1976b9a46896de107cc85a7b5e7513dc23ba16c9fb2ad4a5c3",
+        "current_sha256": "f7432c01d568090d4f3ff6068374542d825a0b2a0fb47efabe81977d8ee9c312",
+        "reason": "Ray covariance plumbing; already-sent heading commands retained and passed to rollouts; automatic R6 scan default."
+      },
+      "motar_vnext/safety_filter.py": {
+        "path": "motar_vnext/safety_filter.py",
+        "b0_sha256": "d8cbb44c250ee2250d848bcc611c73be511e9f9264d82c2c9e1c88d363cb3b11",
+        "current_sha256": "bc8ff3c1e796e9e4724a4d958ca670315dce4ac0060ee779467b760962f8dcf1",
+        "reason": "Option A: roll out already-sent commands during delay; voxel-local free sphere at current position."
+      },
+      "motar_vnext/planner_a.py": {
+        "path": "motar_vnext/planner_a.py",
+        "b0_sha256": "3b64f7e011e57e0477e1f33cd0b2a522546624ef43c3aefd7b7100144665d7cd",
+        "current_sha256": "7dc38e03aa1083e8ef914fd08a139913affdc5111b064530cfc7ef1f8fb686a2",
+        "reason": "scan_enable None resolves to ON with R6 in pipeline; explicit per-behavior switch remains controlling."
+      },
+      "motar_vnext/bench.py": {
+        "path": "motar_vnext/bench.py",
+        "b0_sha256": "5f381cedee884648314f7809d79502ece43bbfc8746fbccd1323f04f33959a08",
+        "current_sha256": "6de5136df44edc90e85a6806edf730db65e90518a7ae27bbe580b9fb90d94fdc",
+        "reason": "Episode-end snapshots of RECOVER/SCAN counters; CPU development backend helper bytes, not Isaac dynamics."
+      },
+      "motar_vnext/x2f.py": {
+        "path": "motar_vnext/x2f.py",
+        "b0_sha256": "0502dd74a3fee917c24c26ebd246dcb468c677eebee7013d0ace15ac7d587569",
+        "current_sha256": "b19e8c7f7c738a6bfc2a37482141abe167548073580b29df9816c10bd0d30252",
+        "reason": "Validation seeds moved to 62105\u201362108; X2-F helper is hashed but not invoked by ordering."
+      }
+    },
+    "projection": {
+      "source": "/home/fair/motar_tmp/vnext_20261130/b0_run1/process_log.json and B0 summary",
+      "b0_epoch_step_s": 3.9714,
+      "steps_per_epoch": 32,
+      "step_s": 0.12410625,
+      "b0_process_s": 100.58900809288025,
+      "b0_process_residual_s": 21.16100809288025,
+      "assumed_process_overhead_s": 30,
+      "assumed_planner_multiplier": 2.5,
+      "stage1_s": 2647.753125,
+      "stage0_s": 605.730375,
+      "label": "INFERRED_NOT_MEASURED"
+    },
+    "usage": {
+      "remaining_percent": 30.0,
+      "source": "User explicit report in Codex chat on 2026-12-01: \uc9c0\uae08 30% \ub0a8\uc558\uc5b4",
+      "observed_at": "2026-12-01T01:54:08.853784+00:00",
+      "status": "LAST_OBSERVED_NOT_LIVE"
+    }
+  },
+  "open_release_conditions": [
+    "Committed clean launch clone and exact pins/preflight rechecked",
+    "Full clean-clone PUBLIC_CPU and current-byte gate evidence NOT_RUN",
+    "X2F validation must naturally end; host load<=3, no competingCUDA exceptRustDesk",
+    "Run approved Isaac stage0 then qualified stage1 from sameclone; both NOT_RUN",
+    "Independent results review; Opus recheck after14KST pendingBeads motar-5la.13, no automatic timer",
+    "C1 stays NOT_READY; implement motar-5la.12 before freezing C1 and requesting separate training approval"
+  ],
+  "host_after": {
+    "readable": true,
+    "fault_count": 0,
+    "utc": "2026-12-01T02:00:35.302603+00:00"
+  }
+}

@@ -565,11 +565,31 @@ def validity(cfg, batches, missing, ledger, wiring, R, OR, floors):
     dirty = sorted({B.id for B in batches.values() if (B.meta.get("git") or {}).get("status_lines", 1) != 0})
     sha_bad = sorted(B.id for B in batches.values()
                      if B.meta.get("log", {}).get("sha256") not in (None, B.file_sha.get(B.meta["log"].get("file"))))
+    launch_pins = cfg.get("sha256") or {}
+    live_pins_match = bool(launch_pins) and launch_pins == R.source_pins()
+    batch_pin_mismatch = sorted(B.id for B in batches.values() if B.meta.get("sha256") != launch_pins)
+    launch_prereg = cfg.get("prereg") or {}
+    prereg_mismatch = sorted(B.id for B in batches.values() if B.meta.get("prereg") != launch_prereg)
+    prereg_path = launch_prereg.get("path")
+    prereg_pin_errors = []
+    try:
+        prereg_bytes_match = bool(prereg_path) and _sha(pathlib.Path(prereg_path)) == launch_prereg.get("sha256")
+        prereg_pin_errors = R.prereg_pin_problems(prereg_path, launch_pins)
+    except (OSError, ValueError) as exc:
+        prereg_bytes_match = False
+        prereg_pin_errors = [str(exc)]
+    reward_matches = bool(launch_pins) and launch_pins.get("motar_vnext/outcome_reward.py") == _sha(
+        ROOT / "motar_vnext" / "outcome_reward.py")
     v["V8"] = {"outside_allowed": outside, "git_heads": heads, "distinct_pin_sets": len(pins),
                "distinct_prereg_records": len(prereg), "distinct_ec1_receipts": len(rec), "ec1_receipt": has_receipt,
                "prereg": has_prereg, "dirty_tree_batches": dirty, "log_sha256_mismatch": sha_bad,
+               "live_source_pins_match": live_pins_match, "batch_source_pin_mismatch": batch_pin_mismatch,
+               "prereg_record_mismatch": prereg_mismatch, "prereg_bytes_match": prereg_bytes_match,
+               "prereg_pin_errors": prereg_pin_errors, "outcome_reward_matches_run": reward_matches,
                "holds": (not outside and len(heads) == 1 and len(pins) == 1 and len(prereg) == 1 and len(rec) == 1
-                         and has_receipt and has_prereg and not dirty and not sha_bad)}
+                         and has_receipt and has_prereg and not dirty and not sha_bad and live_pins_match
+                         and not batch_pin_mismatch and not prereg_mismatch and prereg_bytes_match
+                         and not prereg_pin_errors and reward_matches)}
     return v
 
 
