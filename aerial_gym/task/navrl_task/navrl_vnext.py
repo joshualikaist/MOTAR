@@ -184,6 +184,13 @@ R6_TARGET_KEEPOUT = True       # parent decision 2026-12-01 (R5 radii: d_min_tar
 OBSERVE_BAND_M = (2.0, 3.5)    # spec 21.5 OBSERVE band
 FINAL_START_M = (1.5, 2.5)     # test-only FINAL start (FINAL entry at 2.6 m, spec 21.5)
 IN_VIEW_MARGIN_DEG = 10.0      # in-view starts: bearing within HFOV/2 - this
+# v4 (2026-12-01, Isaac ordering run3: 8/123 test FINAL starts crashed on the straight start-to-target path, whose
+# clearance was 0.021-0.204 m): the test-only FINAL start (VNEXT_TEST_START=final) also requires the straight
+# vehicle-centre path from the start to the target centre to clear every bar footprint by >= this (crash radius 0.18 m
+# + 0.12 m margin; exact xy segment-to-box distance), drawn from FINAL_START_CANDIDATES candidates (resampling, not
+# exclusion). Other starts (training, OBSERVE band) are unchanged.
+FINAL_START_SEG_CLEAR_M = 0.30
+FINAL_START_CANDIDATES = 128
 STREAMS = {"delay": 11, "stereo": 1_000_003, "det": 2_000_003, "ego": 3_000_003, "mask": 4_000_003,
            "place": 5_000_003, "scale": 6_000_003, "mount": 7_000_003, "tgt3": 8_000_003}
 WRAPPED = ("transform_action_to_command", "compute_state_reward_and_terminations", "reset_idx",
@@ -399,6 +406,43 @@ def segment_blocked(origin, pts, lo, hi, eps_m=0.05):
     miss = (par & ((o < lo_) | (o > hi_))).any(-1)
     hit = ~miss & (tmax >= tmin) & (tmax > 0) & (tmin < (L - eps_m)[..., None])
     return hit.any(-1)
+
+
+def segment_box_clearance_xy(a, b, lo, hi, chunk=16):
+    """Chunked over M (bounded temporary memory: N x chunk x K x 4 x 2 floats) of _segment_box_clearance_xy."""
+    torch = _modules().torch
+    return torch.cat([_segment_box_clearance_xy(a, b[:, i:i + chunk], lo, hi) for i in range(0, b.shape[1], chunk)],
+                     1)
+
+
+def _segment_box_clearance_xy(a, b, lo, hi):
+    """[N, M] exact xy distance from the segments a [N, 2] -> b [N, M, 2] to the nearest box footprint lo / hi
+    [N, K, 2] (0 when a segment meets a box): min of the end-point-to-box gaps and the box-corner-to-segment distances,
+    and 0 on a slab-test intersection. +inf without boxes. Exact difference arithmetic (no cdist)."""
+    torch = _modules().torch
+    N, M = b.shape[0], b.shape[1]
+    if lo.shape[1] == 0:
+        return torch.full((N, M), float("inf"), device=b.device)
+    A = a[:, None, None, :].expand(N, M, 1, 2)
+    B = b[:, :, None, :]
+    lo_, hi_ = lo[:, None, :, :], hi[:, None, :, :]
+    d_end = torch.minimum(_box_gap(A, lo_, hi_).norm(dim=-1), _box_gap(B, lo_, hi_).norm(dim=-1))   # [N, M, K]
+    ab = B - A
+    L2 = (ab * ab).sum(-1).clamp(min=1e-12)                                                        # [N, M, 1]
+    corners = torch.stack([torch.stack([lo_[..., 0], lo_[..., 1]], -1), torch.stack([lo_[..., 0], hi_[..., 1]], -1),
+                           torch.stack([hi_[..., 0], lo_[..., 1]], -1), torch.stack([hi_[..., 0], hi_[..., 1]], -1)],
+                          -2)                                                                        # [N, 1, K, 4, 2]
+    t = (((corners - A[..., None, :]) * ab[..., None, :]).sum(-1) / L2[..., None]).clamp(0.0, 1.0)  # [N, M, K, 4]
+    proj = A[..., None, :] + t[..., None] * ab[..., None, :]
+    d_cor = (corners - proj).norm(dim=-1).amin(-1)                                                  # [N, M, K]
+    # slab test: the segment meets the box
+    inv = 1.0 / torch.where(ab.abs() < 1e-12, torch.full_like(ab, 1e-12), ab)
+    t1, t2 = (lo_ - A) * inv, (hi_ - A) * inv
+    tmin = torch.minimum(t1, t2).amax(-1)
+    tmax = torch.maximum(t1, t2).amin(-1)
+    hit = (tmin <= tmax) & (tmax >= 0.0) & (tmin <= 1.0)
+    dist = torch.where(hit, torch.zeros_like(d_end), torch.minimum(d_end, d_cor))
+    return dist.amin(-1)
 
 
 def clearance(p, lo, hi, floor_z):
@@ -1191,12 +1235,17 @@ class VNextRuntime:
             want = torch.rand(n, generator=g, device=self.dev) < frac
             band, code = OBSERVE_BAND_M, 1
         if bool(want.any()):
+            final = self.s["VNEXT_TEST_START"] == "final"
+            kv = FINAL_START_CANDIDATES if final else k_cand
             half = self.cam.hfov_rad * 0.5 - math.radians(IN_VIEW_MARGIN_DEG)
-            b = (torch.rand(n, k_cand, generator=g, device=self.dev) * 2 - 1) * half + yaw0[:, None]
-            dv = band[0] + torch.rand(n, k_cand, generator=g, device=self.dev) * (band[1] - band[0])
+            b = (torch.rand(n, kv, generator=g, device=self.dev) * 2 - 1) * half + yaw0[:, None]
+            dv = band[0] + torch.rand(n, kv, generator=g, device=self.dev) * (band[1] - band[0])
             cv = torch.stack([sp[:, None, 0] + dv * torch.cos(b), sp[:, None, 1] + dv * torch.sin(b),
                               torch.full_like(dv, alt)], -1)
             okv = self._clear(cv, lo, hi, b_min, b_max) & ~segment_blocked(origin, cv, lo, hi, eps_m=0.2)
+            if final:                       # v4: straight vehicle path clear of every bar footprint (test-only start)
+                okv = okv & (segment_box_clearance_xy(sp[:, :2], cv[..., :2], lo[..., :2], hi[..., :2])
+                             >= FINAL_START_SEG_CLEAR_M)
             jv = okv.float().argmax(-1)
             got = want & okv[ar, jv]
             goal = torch.where(got[:, None], cv[ar, jv], goal)

@@ -120,7 +120,8 @@ STAGE0_V4_MIN_SHARE = 0.95
 POLL_S = 0.5
 CAP_S = {"scripted": 360, "planner": 720}         # per process (draft section 12)
 # v3: stage0 40 min (four full-length FINAL batches and the in-runner cool-down; was 30), interpreted stages 90 min
-STAGE_CAP_S = {"stage0": 40 * 60, "stage1": 90 * 60, "void_rerun": 90 * 60, "v3": 90 * 60}
+STAGE_CAP_S = {"stage0": 40 * 60, "stage1": 90 * 60, "void_rerun": 90 * 60, "v3": 90 * 60,
+               "dev_stage0": 40 * 60, "dev_full": 90 * 60}
 CRASH_RE = r"Machine check|segfault|general protection"
 
 # ---- behaviours (draft section 5) ------------------------------------------------------------------------------------
@@ -150,15 +151,25 @@ SEED_SETS = {
     "void_rerun": {"SH": (63201, 63202), "SH3": (63203,), "SF": (63211,)},
     "v3":         {"SH": (63101, 63102), "SH3": (63103,), "SF": (63111,)},       # v3 fix-and-rerun (v2 section 9)
     "stage0":     {"SH": (69721,), "SH3": (), "SF": (69731,)},                  # v3: fresh development seeds
+    # v4 Isaac DEV run (D-2026-12-01-4: development runs need GPU approval and a run plan, no preregistration; results
+    # labelled DEV): fresh development seeds, never the judgement seeds 63101-63103/63111
+    "dev_stage0": {"SH": (69741,), "SH3": (), "SF": (69751,)},
+    "dev_full":   {"SH": (69761, 69762), "SH3": (69763,), "SF": (69771,)},
     "bench_dev":  {"SH": (69801, 69802), "SH3": (69803,), "SF": (69811,)},
 }
 STAGES = {  # stage -> (seed set, default envs, default max steps, interpreted?)
     "stage1": ("stage1", 128, EPISODE_STEPS, True), "void_rerun": ("void_rerun", 128, EPISODE_STEPS, True),
     "v3": ("v3", 128, EPISODE_STEPS, True), "stage0": ("stage0", 128, 120, False),
+    "dev_stage0": ("dev_stage0", 128, 120, False), "dev_full": ("dev_full", 128, EPISODE_STEPS, False),
     "bench_dev": ("bench_dev", 4, 120, False)}
 DEV_SEED_RANGE = (69000, 69999)
 # interpreted seed sets already consumed by a measured gate run (v2 run2, ORDER_INVALID): never launched again
 SPENT_STAGES = ("stage1",)
+# Isaac DEV stages (D-2026-12-01-4; launched with --dev, no preregistration, labels DEV_NOT_INTERPRETED): dev_stage0 has the
+# Stage 0 shape, dev_full the interpreted-stage shape (20 batches x 600 steps) and qualifies on dev_stage0 (memory)
+DEV_ISAAC_STAGES = ("dev_stage0", "dev_full")
+STAGE0_LIKE = ("stage0", "dev_stage0")
+QUAL_STAGE = {"stage1": "stage0", "void_rerun": "stage0", "v3": "stage0", "dev_full": "dev_stage0"}
 # v3 Stage 0 stop rule: these S_F scripted controls play whole episodes in Stage 0 so that V4 (control realisation)
 # is evaluated before any interpreted seed; every other Stage 0 batch stays at the 120-step prefix.
 STAGE0_FULL_LENGTH = ("FINAL_030", "FINAL_060", "FINAL_075", "FINAL_CYCLE")
@@ -322,7 +333,7 @@ def plan(stage, drop_third=False, behaviours=None):
 def batch_max_steps(stage, behaviour, max_steps):
     """Steps one batch plays: Stage 0's FINAL controls (STAGE0_FULL_LENGTH) play whole episodes (the v3 Stage 0 stop
     rule evaluates V4 on them); every other batch plays the stage's --max-steps."""
-    if stage == "stage0" and behaviour in STAGE0_FULL_LENGTH:
+    if stage in STAGE0_LIKE and behaviour in STAGE0_FULL_LENGTH:
         return EPISODE_STEPS
     return int(max_steps)
 
@@ -538,16 +549,23 @@ def prereg_kind_problems(prereg, repo=None):
                                                               "'# ISAAC_ORDER' (got %r)" % title]
 
 
-def guard_problems(backend, prereg, dev_no_prereg, check_tree=True, git_fn=None, environ=None, origin=None, repo=None):
-    """Preregistration / worktree / PYTHONPATH refusals that need no torch import."""
+def guard_problems(backend, prereg, dev_no_prereg, check_tree=True, git_fn=None, environ=None, origin=None, repo=None,
+                   stage=None):
+    """Preregistration / worktree / PYTHONPATH refusals that need no torch import. Isaac without a preregistration only
+    for the DEV stages (--dev; D-2026-12-01-4), which in turn refuse to run without --dev."""
     E = entry_module()
     problems = []
     if backend not in ("isaac", "bench"):
         return ["--backend must be isaac or bench"]
-    if backend == "isaac" and dev_no_prereg:
-        problems.append("--dev-no-prereg is refused for the isaac backend (every GPU run needs the committed "
-                        "preregistration)")
-    if prereg or backend == "isaac":
+    isaac_dev = backend == "isaac" and stage in DEV_ISAAC_STAGES
+    if backend == "isaac" and dev_no_prereg and not isaac_dev:
+        problems.append("--dev / --dev-no-prereg on the isaac backend is allowed only for the DEV stages %s (judgement "
+                        "stages need the committed preregistration)" % (DEV_ISAAC_STAGES,))
+    if isaac_dev and not dev_no_prereg:
+        problems.append("isaac DEV stage %s needs --dev (development run, labels DEV)" % stage)
+    if isaac_dev and prereg:
+        problems.append("isaac DEV stage %s takes no --prereg (development run)" % stage)
+    if prereg or (backend == "isaac" and not isaac_dev):
         problems += [p.replace("--prereg is required", "--prereg is required (the ordering check)")
                      for p in E.prereg_problems(prereg, repo=repo, git_fn=git_fn)]
         problems += prereg_kind_problems(prereg, repo=repo)
@@ -934,7 +952,7 @@ def _round_bytes(x, nd):
     return np.round(np.asarray(x, dtype=np.float64), nd).tobytes()
 
 
-def layout_record(task, rt):
+def layout_record(task, rt, vn=None):
     """Per-env first-episode layout arrays and the V1 hash (positions rounded to 0.1 mm, angles / factors to 1e-6)."""
     torch = _torch()
     import numpy as np
@@ -960,6 +978,10 @@ def layout_record(task, rt):
     rel = tgt - p
     brg = torch.atan2(rel[:, 1], rel[:, 0]) - G.yaw_of(q)
     rec["bearing_off_deg"] = torch.rad2deg(torch.atan2(torch.sin(brg), torch.cos(brg))).cpu().numpy()
+    if vn is not None and hasattr(vn, "segment_box_clearance_xy"):     # v4: exact xy segment-to-box distance
+        rec["segment_clear_m"] = vn.segment_box_clearance_xy(p[:, :2], tgt[:, None, :2], lo[..., :2], hi[..., :2]
+                                                             )[:, 0].cpu().numpy()
+        return rec, hashes
     seg = torch.linspace(0.0, 1.0, 26, device=rt.dev)
     pts = p[:, None, :] + rel[:, None, :] * seg[None, :, None]
     if lo.shape[1] > 0:
@@ -978,7 +1000,7 @@ def run_episodes(task, vn, behaviour, max_steps, log=print):
     rt = task._vnext_rt
     N, dev = rt.N, rt.dev
     OR = vn._modules().OR
-    lay, hashes = layout_record(task, rt)
+    lay, hashes = layout_record(task, rt, vn)
     cap = Capture(task, rt)
     req = Requester(behaviour, task, vn, rt)
     alive = torch.ones(N, dtype=torch.bool, device=dev)
@@ -1137,16 +1159,16 @@ def worker(args):
     for f in (npz_name, json_name):
         if (out / f).exists():
             raise SystemExit("vnext order: %s exists; refusing to overwrite" % (out / f))
-    problems = guard_problems(args.backend, args.prereg, args.dev_no_prereg)
+    problems = guard_problems(args.backend, args.prereg, args.dev_no_prereg, stage=args.stage)
     problems += seed_problems([seed], args.dev_no_prereg)
     if args.backend == "isaac" and (args.bench_episode_steps != EPISODE_STEPS):
         problems.append("--bench-episode-steps applies to the bench backend only")
     if args.backend == "bench" and STAGES[args.stage][3]:
         problems.append("the bench backend never runs an interpreted stage (stage0 or bench_dev only)")
-    if args.backend == "isaac" and args.stage == "stage0" and \
-            int(args.max_steps) != batch_max_steps("stage0", behaviour, 120):
+    if args.backend == "isaac" and args.stage in STAGE0_LIKE and \
+            int(args.max_steps) != batch_max_steps(args.stage, behaviour, 120):
         problems.append("Isaac stage0 %s plays %d steps (v3 Stage 0 stop rule)" % (behaviour,
-                                                                                batch_max_steps("stage0", behaviour, 120)))
+                                                                                batch_max_steps(args.stage, behaviour, 120)))
     venv = {k: v for k, v in os.environ.items() if k.startswith(ENV_PREFIXES)}
     s, sp = settings_problems(venv, behaviour)
     problems += sp
@@ -1165,7 +1187,8 @@ def worker(args):
                         % ", ".join(diff["outside_allowed"]))
     pins = source_pins()
     if args.backend == "isaac":
-        problems += pin_problems(pins, receipt, args.prereg)
+        if args.stage not in DEV_ISAAC_STAGES:           # DEV: pin differences are recorded (meta), not refused
+            problems += pin_problems(pins, receipt, args.prereg)
         problems += entry_module().env_problems(os.environ)
         _, qp = qualification_problems(args, pins)
         problems += qp
@@ -1398,8 +1421,10 @@ def ledger_records(out):
 
 def qualification_problems(args, pins):
     """Stage 1 uses the measured incremental GPU peak of a complete, identical 128-env stage 0."""
-    if args.backend != "isaac" or not STAGES[args.stage][3]:
+    if args.backend != "isaac" or args.stage not in QUAL_STAGE:
         return None, []
+    q0 = QUAL_STAGE[args.stage]
+    dev = args.stage in DEV_ISAAC_STAGES
     qpath = getattr(args, "qualification_run", None)
     if not qpath:
         return None, ["interpreted isaac stages require --qualification-run <completed stage0 folder>"]
@@ -1407,17 +1432,17 @@ def qualification_problems(args, pins):
     try:
         cfg = json.loads((out / "run_config.json").read_text())
         summary = json.loads((out / "summary.json").read_text())
-        expected = set(batch_id(b, s) for b, s in plan("stage0"))
+        expected = set(batch_id(b, s) for b, s in plan(q0))
         if (cfg.get("backend"), cfg.get("stage"), cfg.get("envs"), args.envs, cfg.get("max_steps")) != (
-                "isaac", "stage0", 128, 128, 120):
+                "isaac", q0, 128, 128, 120):
             return None, ["qualification must be Isaac stage0 with 128 envs x 120 steps; interpreted envs must be 128"]
         if cfg.get("sha256") != pins or set(cfg.get("batches", [])) != expected:
             return None, ["qualification source pins or full 12-behaviour batch set differ"]
         if any(summary["validity_holds"][v] is not True for v in ("V1", "V2", "V3")):
             return None, ["qualification analysis must hold V1, V2 and V3"]
-        if cfg.get("batch_max_steps") != {batch_id(b, s): batch_max_steps("stage0", b, 120) for b, s in plan("stage0")}:
+        if cfg.get("batch_max_steps") != {batch_id(b, s): batch_max_steps(q0, b, 120) for b, s in plan(q0)}:
             return None, ["qualification must play the Stage 0 FINAL controls at full length (STAGE0_FULL_LENGTH)"]
-        if summary["validity_holds"].get("V4") is not True:
+        if summary["validity_holds"].get("V4") is not True and not dev:
             return None, ["Stage 0 stop rule: V4 (scripted control realisation) does not hold in Stage 0; Stage 1 is "
                           "refused"]
         sums = {}
@@ -1429,12 +1454,12 @@ def qualification_problems(args, pins):
                 return None, ["qualification %s does not match SHA256SUMS_analysis" % name]
         v4 = json.loads((out / "analysis.json").read_text())["validity"]["V4"]
         low = {b: v4.get(b, {}).get("share") for b in STAGE0_FULL_LENGTH}
-        if any(x is None or not x >= STAGE0_V4_MIN_SHARE for x in low.values()):
+        if any(x is None or not x >= STAGE0_V4_MIN_SHARE for x in low.values()) and not dev:
             return None, ["Stage 0 stop rule: a FINAL control realised below %.0f %% in Stage 0 (%s); Stage 1 is refused"
                           % (100 * STAGE0_V4_MIN_SHARE, low)]
         if args.ec1_receipt and cfg.get("ec1_receipt", {}).get("sha256") != sha256_file(args.ec1_receipt):
             return None, ["qualification EC-1 receipt differs"]
-        if (not args.prereg or cfg.get("prereg") != prereg_record(args.prereg)
+        if ((not args.prereg and not dev) or cfg.get("prereg") != prereg_record(args.prereg)
                 or cfg.get("order_env") != ORDER_ENV or cfg.get("planner_recover") != PLANNER_RECOVER):
             return None, ["qualification preregistration or fixed environment differs"]
         if args.ec1_receipt and cfg.get("ec1_env") != ec1_from_receipt(args.ec1_receipt)[0]:
@@ -1446,7 +1471,7 @@ def qualification_problems(args, pins):
             elif r.get("event") == "end":
                 ends[r["batch"]] = r
         increments = []
-        for b, seed in plan("stage0"):
+        for b, seed in plan(q0):
             bid = batch_id(b, seed)
             end = ends[bid]
             if end.get("status") != "COMPLETED":
@@ -1470,7 +1495,7 @@ def qualification_problems(args, pins):
         return None, ["qualification unreadable or incomplete: %s" % exc]
 
 
-def compute_projection(stage0_dir, stage="v3", drop_third=None):
+def compute_projection(stage0_dir, stage="v3", drop_third=None):  # noqa: C901
     """v3 compute rule (review r1 P2-1; constants above): returns the projection record from a completed Stage 0 folder.
     status COMPUTE_QUALIFIED with 'selected' (drop_63003 False first, then True) or HOLD_STAGE1. Never launches."""
     import statistics
@@ -1478,7 +1503,7 @@ def compute_projection(stage0_dir, stage="v3", drop_third=None):
     cfg = json.loads((q / "run_config.json").read_text())
     led = ledger_records(q)
     nonplanner, planner, builds, metas = [], [], [], []
-    for b, s in plan("stage0"):
+    for b, s in plan(QUAL_STAGE.get(stage, "stage0")):
         _, js = file_names(b, s)
         meta = json.loads((q / js).read_text())
         sec, build = float(meta["stats"]["step_ms_mean"]) / 1000.0, float(meta["build_s"])
@@ -1548,7 +1573,12 @@ def run_config(args, batches, base_env, receipt, ec1_kind):
             "batch_max_steps": {batch_id(b, s): batch_max_steps(args.stage, b, args.max_steps) for b, s in batches},
             "load_wait": ({"threshold": LOAD_WAIT_MAX, "poll_s": LOAD_WAIT_POLL_S, "guard_max": LOAD_MAX}
                           if args.backend == "isaac" else None),
-            "final_law": dict(FINAL_LAW), "final_hold_m": dict(FINAL_HOLD_M)}
+            "final_law": dict(FINAL_LAW), "final_hold_m": dict(FINAL_HOLD_M),
+            "isaac_dev": bool(args.backend == "isaac" and args.stage in DEV_ISAAC_STAGES),
+            "label_policy": ("DEV (D-2026-12-01-4): development run, no preregistration, never an ORDER_* result"
+                             if (bool(args.dev_no_prereg) or args.backend == "bench" or not STAGES[args.stage][3])
+                             else "judgement run under the committed preregistration"),
+            "pin_differences_vs_b0_dev": getattr(args, "_pin_differences_dev", None)}
 
 
 def launch(args):
@@ -1564,25 +1594,28 @@ def launch(args):
     args.max_steps = args.max_steps or d_steps
     batches = plan(args.stage, drop_third=args.drop_63003,
                    behaviours=args.behaviours.split(",") if args.behaviours else None)
-    problems = guard_problems(args.backend, args.prereg, args.dev_no_prereg)
+    problems = guard_problems(args.backend, args.prereg, args.dev_no_prereg, stage=args.stage)
     problems += seed_problems([s for _, s in batches], args.dev_no_prereg)
     if args.backend == "isaac":
         if args.stage == "bench_dev":
             problems.append("stage bench_dev is for the bench backend")
+        isaac_dev = args.stage in DEV_ISAAC_STAGES
         if args.stage in SPENT_STAGES:
             problems.append("stage %s: its interpreted seeds were consumed by a measured run; never reused" % args.stage)
-        if args.max_steps > EPISODE_STEPS or (interpreted and args.max_steps != EPISODE_STEPS):
+        if args.max_steps > EPISODE_STEPS or ((interpreted or args.stage == "dev_full")
+                                             and args.max_steps != EPISODE_STEPS):
             problems.append("an interpreted stage plays whole episodes: --max-steps %d" % EPISODE_STEPS)
-        if args.envs not in (128, 96) and interpreted:
+        if args.envs not in (128, 96) and (interpreted or isaac_dev):
             problems.append("--envs must be 128 or B0's fallback 96 in an interpreted stage")
         if args.bench_episode_steps != EPISODE_STEPS:
             problems.append("--bench-episode-steps applies to the bench backend only")
-        if args.stage == "stage0" and (args.envs != 128 or args.max_steps != 120 or len(batches) != 12):
+        if args.stage in STAGE0_LIKE and (args.envs != 128 or args.max_steps != 120 or len(batches) != 12):
             problems.append("Isaac stage0 qualification requires all 12 behaviours at 128 envs x 120 steps")
         args._qualification_increment, qp = qualification_problems(args, source_pins())
         problems += qp
         args._projection = None
-        if interpreted and not qp:
+        gated = interpreted or args.stage == "dev_full"
+        if gated and not qp:
             try:
                 args._projection = compute_projection(args.qualification_run, args.stage, args.drop_63003)
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -1593,7 +1626,7 @@ def launch(args):
                                     "%s: %s" % (PROJECTION_LIMIT_S, bool(args.drop_63003),
                                                [(p["drop_63003"], round(p["total_s"])) for p in
                                                 args._projection["projections"]]))
-        if interpreted and not args.resume and os.getloadavg()[0] > IDLE_LOAD_START_MAX:
+        if gated and not args.resume and os.getloadavg()[0] > IDLE_LOAD_START_MAX:
             problems.append("an interpreted stage starts only on an idle host: 1-min load %.2f > %.1f"
                             % (os.getloadavg()[0], IDLE_LOAD_START_MAX))
     elif interpreted:
@@ -1601,7 +1634,10 @@ def launch(args):
     if args.ec1_receipt:
         base_env, receipt = ec1_from_receipt(args.ec1_receipt)
         ec1_kind = "receipt"
-        if args.backend == "isaac":
+        args._pin_differences_dev = None
+        if args.backend == "isaac" and args.stage in DEV_ISAAC_STAGES:   # DEV: recorded in run_config, not refused
+            args._pin_differences_dev = pin_problems(source_pins(), receipt, None)
+        elif args.backend == "isaac":
             problems += pin_problems(source_pins(), receipt, args.prereg)
             if base_env.get("VNEXT_WARP", "0") != REQUIRED_WARP:
                 problems.append("the EC-1 receipt has VNEXT_WARP=%r; B0 chose the Warp path (VNEXT_WARP=%s): use the "
@@ -1873,14 +1909,15 @@ def parse(argv=None):
     p_plan.add_argument("--drop-63003", action="store_true")
     p_proj = sub.add_parser("project")
     p_proj.add_argument("--qualification-run", required=True)
-    p_proj.add_argument("--stage", default="v3", choices=sorted(k for k, v in STAGES.items() if v[3]))
+    p_proj.add_argument("--stage", default="v3", choices=sorted(QUAL_STAGE))
     for name in ("launch", "worker"):
         p = sub.add_parser(name)
         p.add_argument("--backend", required=True, choices=("isaac", "bench"))
         p.add_argument("--stage", required=True, choices=sorted(STAGES))
         p.add_argument("--out", required=True)
         p.add_argument("--prereg", default=None)
-        p.add_argument("--dev-no-prereg", action="store_true")
+        p.add_argument("--dev-no-prereg", "--dev", dest="dev_no_prereg", action="store_true",
+                       help="development run without a preregistration (bench; isaac DEV stages only)")
         p.add_argument("--ec1-receipt", default=None)
         p.add_argument("--qualification-run", default=None)
         p.add_argument("--envs", type=int, default=None)

@@ -29046,3 +29046,40 @@ the authorized remote push.
   0.12 m, geometric, resampled so the floors hold) and (2) the approved planner-A / runtime FINAL stop-law correction.
   Then CPU checks, independent review, renewed user approval and seeds 63101–63103/63111.
 - Evidence: `docs/evidence/vnext_2026-11-30/isaac_order_run3/`.
+
+## 2026-12-01 — Ordering v4 DEV preparation: planner-A/runtime FINAL stop fix, S_F straight-path clearance, Isaac DEV stages (CPU only)
+- Context: run3 (v3) Stage 0 refused the interpreted stage (C3a): FINAL_030/060/075 115/123 each; the 8 failures were
+  the same envs crashing on straight start-to-target paths with 0.021-0.204 m clearance; every non-crash episode realised
+  its control. The user approved fixing planner A's / the runtime FINAL stop law before C1, and D-2026-12-01-4 makes this
+  a development run (GPU approval + run plan, no preregistration, results DEV).
+- **Runtime fix (commit 1ca6774):** `planner_a` `final_law='hold'` (measured closing speed, look-ahead 0.5 s, k_p 1.2,
+  braking 0.4, back-off 0.3) and STOP-HOLD `stop_hold_rule='response'` (r_now − v(0.4 + v/3) ≤ 0.60 m; detection this
+  frame + unclipped box unchanged; `latency_s` = actor t_lat unchanged). Legacy options kept for replays.
+
+  | Planner-A FINAL chain (development) | CONTACT | min / terminal d p0 / p5 / p50 / p95 |
+  |---|---|---|
+  | fitted Isaac model ±30 %, legacy | 7.7 % | 0.391 / 0.399 / 0.456 / 0.519 |
+  | fitted Isaac model ±30 %, v4 | 0 % | 0.607 / 0.611 / 0.618 / 0.623 |
+  | model stress (±50 %, +1 dead step), legacy / v4 | 50.8 % / 0 % | p50 0.400 / 0.614 |
+  | model, fixed 0.5 m/s requester + latch only, legacy / v4 | 50.3 % / 0 % | p50 0.400 / 0.583 |
+  | CPU bench A_FINAL, 32 envs, seed 69811, legacy | 0 % (32 SUCCESS) | 0.481 / 0.489 / 0.580 / 0.672 |
+  | CPU bench A_FINAL, same layouts, v4 | 0 % (26 SUCCESS, 6 SAFE_MISS) | 0.558 / 0.571 / 0.644 / 0.745 |
+
+  The bench's faster first-order dynamics make the response trigger stop early (SAFE_MISS 6/32); Isaac realisation is the
+  point of the DEV run. Run2 Isaac A_FINAL (legacy) min d p0/p5/p50 0.417/0.439/0.520.
+- **Ordering change (this commit):** wrapper test-only FINAL start (`VNEXT_TEST_START=final`) now also requires the
+  straight vehicle path start→target to clear every bar footprint by ≥ 0.30 m (exact xy segment-to-box distance,
+  `segment_box_clearance_xy`, verified against dense sampling to 6e-7 m), drawn from 128 candidates (resampling, not
+  exclusion); bench placement 128/128, 126/128, 127/128 valid at 128 envs (seeds 69751/69771/69811), min clearance ≥ 0.301.
+  Runner: Isaac DEV stages `dev_stage0` (seeds 69741/69751) and `dev_full` (69761-69763/69771; 20 × 600) with `--dev`,
+  no preregistration, DEV labels, pin differences vs B0 recorded not refused, V4/95 % recorded not refused for `dev_full`;
+  clean tree, PYTHONPATH, caps, host faults, GPU/VRAM guard, cool-down, idle start and compute projection kept. Exact
+  segment clearance recorded per episode; analysis reports S_F segment-clearance minimum.
+- CPU evidence (`~/motar_tmp/vnext_20261201_codex/v4_prep/`, DEV): all-12 bench 2×40 20/20 COMPLETED, V1-V3 true;
+  S_F bench 16×600 (69811): CONTACT 16/16 (p50 0.388), SUCCESS 16/16 (0.602-0.628), SAFE_MISS 16/16 (0.771-0.783),
+  CYCLE 16/16, V4 true; KB1/KB4/KB7 fail their items; A_FINAL 14 SUCCESS / 2 SAFE_MISS, min p50 0.629.
+- Tests: ordering tools 41 OK; pipeline 36 OK; isaac wrapper 26; c1 prereqs 27; x2f 27; filter v2 19; modules 13; x1 35;
+  outcome/reward 13; experiment index 9 — each file in isolation (full PUBLIC_CPU not rerun; its recorded FAIL stands).
+  Kernel faults 0.
+- Run plan: `~/motar_tmp/vnext_20261201_codex/v4_prep/RUN_PLAN.md` (dev_stage0 ≈ 9-12 min, dev_full ≈ 67 min projected,
+  disk minimum 1.548 GB before the clone; free 2.32 GB). Next: the user's GPU approval for the DEV run.

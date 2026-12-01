@@ -118,6 +118,14 @@ class Plan(unittest.TestCase):
                          sorted(RUN.STAGE0_FULL_LENGTH))
         self.assertEqual(sum(1 for n in steps.values() if n == 120), 8)
         self.assertEqual(RUN.batch_max_steps("v3", "FINAL_060", 600), 600)
+        # v4 Isaac DEV run seeds: fresh, disjoint from the judgement seeds 63101-63103/63111 and from v3's
+        self.assertEqual({s for _, s in RUN.plan("dev_stage0")}, {69741, 69751})
+        self.assertEqual({s for _, s in RUN.plan("dev_full")}, {69761, 69762, 69763, 69771})
+        self.assertEqual(len(RUN.plan("dev_full")), 20)
+        self.assertEqual(RUN.batch_max_steps("dev_stage0", "FINAL_060", 120), 600)
+        self.assertEqual(RUN.batch_max_steps("dev_stage0", "HOVER", 120), 120)
+        self.assertFalse(any(STG[3] for STG in (RUN.STAGES["dev_stage0"], RUN.STAGES["dev_full"])))
+        self.assertEqual(RUN.QUAL_STAGE["dev_full"], "dev_stage0")
         self.assertEqual(RUN.batch_max_steps("bench_dev", "FINAL_060", 40), 40)
         with self.assertRaises(ValueError):
             RUN.plan("stage9")
@@ -174,6 +182,22 @@ class Refusals(unittest.TestCase):
             "isaac", str(self.prereg), True, git_fn=self.git_fn(), environ=self.env_ok, origin=origin)))
         self.assertTrue(self.guard("isaac", str(self.prereg), False, git_fn=self.git_fn(),
                                            environ={"PYTHONPATH": "/elsewhere"}, origin=origin))
+        # Isaac DEV stages (D-2026-12-01-4): --dev without a preregistration, still clean tree and PYTHONPATH
+        for st in RUN.DEV_ISAAC_STAGES:
+            with self.subTest(dev_stage=st):
+                self.assertEqual(self.guard("isaac", None, True, git_fn=self.git_fn(), environ=self.env_ok,
+                                            origin=origin, stage=st), [])                     # positive control
+                self.assertTrue(self.guard("isaac", None, False, git_fn=self.git_fn(), environ=self.env_ok,
+                                           origin=origin, stage=st))                         # needs --dev
+                self.assertTrue(self.guard("isaac", None, True, git_fn=self.git_fn(dirty=True), environ=self.env_ok,
+                                           origin=origin, stage=st))                         # clean tree kept
+                self.assertTrue(self.guard("isaac", None, True, git_fn=self.git_fn(), origin=origin, stage=st,
+                                           environ={"PYTHONPATH": "/elsewhere"}))             # import origin kept
+                self.assertTrue(self.guard("isaac", str(self.prereg), True, git_fn=self.git_fn(),
+                                           environ=self.env_ok, origin=origin, stage=st))    # no prereg in DEV
+        for st in ("v3", "stage0"):                                                  # judgement stages: never --dev
+            self.assertTrue(self.guard("isaac", None, True, git_fn=self.git_fn(), environ=self.env_ok,
+                                   origin=origin, stage=st))
         outside = pathlib.Path(self.tmp.name) / "prereg.md"
         outside.write_text("x")
         self.assertTrue(self.guard("isaac", str(outside), False, git_fn=self.git_fn(), environ=self.env_ok,
@@ -751,6 +775,9 @@ class BenchBackend(unittest.TestCase):
         self.assertNotEqual(hashes("HOVER"), hashes("FINAL_060"))
         self.assertNotEqual([e["layout_hash"] for e in self.other_seed[1]], hashes("HOVER"))   # positive control
         self.assertTrue(all(e["start_kind"] == 2 for e in self.res["FINAL_060"][1]))
+        # v4: the S_F start's straight path clears every bar footprint by >= 0.30 m (exact xy distance, recorded)
+        self.assertTrue(all(e["segment_clear_m"] >= 0.30 for e in self.res["FINAL_060"][1]),
+                        [e["segment_clear_m"] for e in self.res["FINAL_060"][1]])
         self.assertTrue(all(e["start_kind"] in (0,) for e in self.res["HOVER"][1]))
 
     def test_modes_scan_and_requests(self):

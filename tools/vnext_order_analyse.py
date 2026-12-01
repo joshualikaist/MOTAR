@@ -573,8 +573,13 @@ def validity(cfg, batches, missing, ledger, wiring, R, OR, floors):
     for s in sf:
         for B in batches.values():
             if B.seed == s and B.spec["start"] == "S_F":
+                seg = np.array([e.get("segment_clear_m", np.nan) for e in B.meta["episodes"]], dtype=float)
+                inc = B.start_kind == 2
                 pl[s] = {"valid": int(np.sum(B.start_kind == 2)), "envs": B.N,
-                         "ok": int(np.sum(B.start_kind == 2)) >= floors["V4_placement"]}
+                         "ok": int(np.sum(B.start_kind == 2)) >= floors["V4_placement"],
+                         # v4 (descriptive): the wrapper requires >= 0.30 m straight-path clearance for S_F starts
+                         "segment_clear_min_m": float(np.nanmin(seg[inc])) if np.isfinite(seg[inc]).any() else None,
+                         "segment_clear_below_0_30": int(np.sum(seg[inc] < 0.30))}
                 break
     v4["placement"] = pl
     v["V4"] = dict(v4, holds=bool(pl) and all(x["ok"] for x in v4.values() if isinstance(x, dict) and "ok" in x)
