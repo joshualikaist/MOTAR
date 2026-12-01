@@ -72,6 +72,18 @@ Time: one global clock t (step count x dt) for all envs; the pipeline only uses 
 per-env episode start needs no clock reset. Float32 time stamps lose resolution as t grows (about 1 ms at 1e4 s, i.e.
 ~3,100 epochs at horizon 32): mode timeouts compared with TIME_EPS = 1e-4 s may then flip by one 0.1 s step (open item).
 
+Moving target (2026-12-02, D-2026-12-01-5): the target is a cooperative quadrotor at a speed U[1.0, 1.5] m/s per episode
+flying collision-free routes of the NavRL GT route planner (motar_vnext.moving_target.GTRouteTarget on the bars' exact
+AABBs, the same code the CPU bench runs). The wrapper owns the target motion: NavRLTask's own target motion stays off
+(NAVRL_TARGET_SPEED_FINAL=0, NAVRL_TARGET_ROUTE_MODE off; its route mode needs the physical 6-DoF target and a ref5in
+pursuer), and `command()` advances the target one control step and writes task.target_position / target_vel_w BEFORE the
+physics step, as the task's own _advance_target does (both agents move in the same interval; the task's swept capture
+test, i.e. the CONTACT test, is in the target's frame). Placements also require a route-safe start (_clear). The outcome
+stop test uses the relative speed |v - v_target| and the critic the true target velocity. GT obstacles and the target
+state are simulation side only (they move the target); nothing reaches the actor. Our horizontal maximum is 2.0 m/s
+(NAVRL_MAX_VELOCITY: action scale and command cap). VNEXT_TEST_STATIC_TARGET=1 (test only) keeps the pre-2026-12-02
+hovering target for replays.
+
 Test-only switches (VNEXT_TEST=1 required; tools/vnext_entry.py refuses them in a training run, kind c1): T-GT3
 perturbations (VNEXT_TEST_TGT3: 'gt' moves the GT copies and the private hit bit after the emulator, 'det' perturbs the
 DetectorOutput (positive control), 'move' moves the hidden target to another occluded candidate and shifts the bars
@@ -139,6 +151,7 @@ PARAMETERS = {
     "VNEXT_TEST_GT_STOP_S": ("float", "0.0", (0.0, 3.0)),      # > 0: zero the command if GT clearance ahead is too small
     "VNEXT_TEST_D_STAR_M": ("float", "0.0", (0.0, 1.5)),       # > 0: planner stop target (and latch) override
     "VNEXT_TEST_NOSCAN": ("bool", "0", None),                  # T-GT3 over non-scan modes: D's start-up scan forced off
+    "VNEXT_TEST_STATIC_TARGET": ("bool", "0", None),           # pre-2026-12-02 hovering target (replays / tests only)
 }
 EVAL_ONLY = ("VNEXT_PROFILE", "VNEXT_OBS_DIGEST")
 # Launcher / entry names (tools/train_vnext_c.sh, tools/vnext_entry.py): not module settings, recorded in the receipt.
@@ -152,11 +165,13 @@ TASK_ENV_EXACT = {
     "NAVRL_PERCEPTION": ("", "0"),
     "NAVRL_SPEED_GOVERNOR": ("", "off"),
     "NAVRL_TARGET_DYNAMICS": ("", "legacy"),
-    "NAVRL_TARGET_SPEED_FINAL": ("", "0", "0.0"),
+    "NAVRL_TARGET_SPEED_FINAL": ("", "0", "0.0"),   # task-side target motion off: the wrapper moves the target
     "NAVRL_TARGET_SPEED": ("",),
+    "NAVRL_TARGET_SPEED_MIN": ("", "0", "0.0"),
+    "NAVRL_TARGET_ROUTE_MODE": ("", "off"),
     "NAVRL_DENSITY_CURRICULUM": ("", "0"),
     "NAVRL_EPISODE_LEN_STEPS": ("600",),
-    "NAVRL_MAX_VELOCITY": ("1.5",),
+    "NAVRL_MAX_VELOCITY": ("2.0",),                 # D-2026-12-01-5 (was 1.5): action scale and horizontal cap
     "NAVRL_YAW_RATE_MAX": ("1.5708",),
     "NAVRL_GENERAL_TRAIN": ("1",),
     "NAVRL_FOV_CURRICULUM_EPOCHS": ("0",),
@@ -192,7 +207,8 @@ IN_VIEW_MARGIN_DEG = 10.0      # in-view starts: bearing within HFOV/2 - this
 FINAL_START_SEG_CLEAR_M = 0.30
 FINAL_START_CANDIDATES = 128
 STREAMS = {"delay": 11, "stereo": 1_000_003, "det": 2_000_003, "ego": 3_000_003, "mask": 4_000_003,
-           "place": 5_000_003, "scale": 6_000_003, "mount": 7_000_003, "tgt3": 8_000_003}
+           "place": 5_000_003, "scale": 6_000_003, "mount": 7_000_003, "tgt3": 8_000_003, "tmotion": 9_000_003}
+MAX_VELOCITY_MPS = 2.0         # D-2026-12-01-5: our horizontal maximum (NAVRL_MAX_VELOCITY, task_config.max_velocity)
 WRAPPED = ("transform_action_to_command", "compute_state_reward_and_terminations", "reset_idx",
            "_sample_general_target")
 REPLACED = ("process_obs_for_task", "add_static_safety_reward")
@@ -359,8 +375,9 @@ def _modules():
         return _MOD["m"]
     import torch
     from motar_vnext import belief, detector_emulator, geometry, local_map, obs_builder, outcome_reward, pipeline
-    from motar_vnext import planner_a, safety_filter, warp_integrate, x1_memory
+    from motar_vnext import planner_a, safety_filter, warp_integrate, x1_memory, moving_target
     m = _Mods()
+    m.MT = moving_target
     m.torch, m.B, m.DE, m.G, m.LM, m.OB, m.OR, m.PL = (torch, belief, detector_emulator, geometry, local_map,
                                                        obs_builder, outcome_reward, pipeline)
     m.PA, m.SF, m.WI, m.X1 = planner_a, safety_filter, warp_integrate, x1_memory
@@ -718,6 +735,16 @@ class VNextRuntime:
         self.masks = None
         if s["VNEXT_MASK_LIBRARY"]:
             self.masks = self._load_masks(s)
+        self.moving = not bool(s["VNEXT_TEST_STATIC_TARGET"])
+        self.tgt_v = torch.zeros(N, 3, device=dev)                         # true target velocity (simulation side)
+        self.mt = None
+        if self.moving:                                                    # GT-routed moving target (module docstring)
+            MT = _modules().MT
+            self.mt_cfg = MT.MovingTargetConfig()
+            self.mt_cfg.validate(self.dt)
+            self.mt_support = MT.xy_support_from_half(tuple(s["VNEXT_TARGET_HALF_M"]))
+            self.mt = MT.GTRouteTarget(N, self.mt_cfg, device=dev, seed=int(s["VNEXT_SEED"]) + STREAMS["tmotion"])
+        self.mt_init = torch.zeros(N, dtype=torch.bool, device=dev)       # route initialised for the current episode
         self.outc = OR.OutcomeTracker(N, replace(OR.OutcomeConfig(), dt=self.dt, contact_r_m=CONTACT_RADIUS_M),
                                       device=dev)
         self.rew = OR.RewardComputer(N, OR.RewardConfig(), device=dev)
@@ -750,6 +777,8 @@ class VNextRuntime:
                       "place": torch.zeros(6, dtype=torch.long, device=dev),
                       # OUT_OF_BOUNDS episodes per violated bound: arena x/y edge, z below Z_MIN, z above Z_MAX
                       "oob_bound": torch.zeros(3, dtype=torch.long, device=dev),
+                      # moving target: episodes whose start was not route-safe (target held still), failed goal draws
+                      "target_static_fallback": 0, "target_plan_fail": 0,
                       "terms": {}, "timing": {}}
 
     # ---- helpers ----------------------------------------------------------------------------------------------------
@@ -866,7 +895,7 @@ class VNextRuntime:
             # ---- critic (GT allowed) --------------------------------------------------------------------------------
             clr = clearance(p, sim.lo, sim.hi, self.floor_z)
             inside = boxes_inside_fn(sim.lo, sim.hi, p[:, 2])
-            states = self.pipe.critic_state(out, target_p=sim.tgt, target_v=torch.zeros_like(sim.tgt), p_true=p,
+            states = self.pipe.critic_state(out, target_p=sim.tgt, target_v=self.tgt_v, p_true=p,
                                             yaw_true=G.yaw_of(q), min_clear_m=clr - self.crash_r,
                                             occ_inside_fn=inside)
             t0 = self._tick("critic", t0)
@@ -971,6 +1000,8 @@ class VNextRuntime:
         out = self.out
         if out is None:
             raise RuntimeError("vnext: a command before the first observation")
+        if self.mt is not None:                  # simulation side: the target moves during this control interval
+            self.advance_target(task)
         a = actions.to(self.dev, torch.float32)
         v_des, yr, _ = actions_to_request(a, out.yaw, self.vmax, self.yaw_rate_max)
         v_cmd, yaw_cmd, finfo = self.pipe.command(out, v_des, yr, allow_latch=bool(self.s["VNEXT_STOP_HOLD_LATCH"]),
@@ -1006,6 +1037,21 @@ class VNextRuntime:
         self.stats["latched"] += self.pipe.modes.latched.sum()
         return applied.to(actions.dtype)
 
+    def advance_target(self, task):
+        """Move the GT-routed target one control step and write it into the task (world frame), before the physics
+        step (the task's own _advance_target is a no-op with NAVRL_TARGET_SPEED_FINAL=0)."""
+        torch = _modules().torch
+        if not bool(self.mt_init.all()):          # episodes started before the runtime existed: route from here
+            self._init_routes(task, (~self.mt_init).nonzero().flatten())
+        before = int(self.mt.plan_fail.sum())
+        tp, tv = self.mt.step(self.dt)
+        self.stats["target_plan_fail"] += int(self.mt.plan_fail.sum()) - before
+        task.target_position[:] = tp.to(task.target_position.device, task.target_position.dtype)
+        tvw = getattr(task, "target_vel_w", None)
+        if tvw is not None:
+            tvw[:] = tv.to(tvw.device, tvw.dtype)
+        self.tgt_v = tv.to(self.dev, torch.float32).clone()
+
     # ---- compute_state_reward_and_terminations -----------------------------------------------------------------------
     def judge(self, task, crash_phys):
         m = _modules()
@@ -1028,7 +1074,7 @@ class VNextRuntime:
             fin = mode == PA.FINAL
             origin_j, R_j = R.camera_pose(p, q, self.rcfg.mount_B, self.mount_pitch)
             tvis = gt_target_visible(self.cam_full, origin_j, R_j, tgt, lo, hi, self.det_cfg.los_eps_m)
-            oc = self.outc.step(crash, contact, oob, fin, tdist, v.norm(dim=-1), out.det_valid, timeout,
+            oc = self.outc.step(crash, contact, oob, fin, tdist, (v - self.tgt_v).norm(dim=-1), out.det_valid, timeout,
                                 target_visible=tvis)
             v_map = v if self.ego is None else self.ego.vec(v)     # the map is in the estimated frame
             ahead = out.p_est[:, None, :] + v_map[:, None, :] * (self.dt * torch.linspace(0.2, 1.0, 5,
@@ -1094,6 +1140,9 @@ class VNextRuntime:
                    float(st["latched"]) / steps, pl[0], pl[1], pl[2], pl[3], pl[4], pl[5], terms))
         ob = st["oob_bound"].tolist()                             # OUT_OF_BOUNDS episodes per violated bound
         line += " | oob_bound xy=%d z_low=%d z_high=%d" % (ob[0], ob[1], ob[2])
+        if self.mt is not None:
+            line += " | target static_fallback=%d plan_fail=%d plan_wall_s=%.1f" % (
+                st["target_static_fallback"], st["target_plan_fail"], self.mt.plan_wall_s)
         if self.ego is not None:                                  # current E1 error over the envs (not a GT input)
             line += " | ego_e1 mean_err_m=%.4f max_err_m=%.4f mean_abs_psi_deg=%.4f" % (
                 float(self.ego.delta().norm(dim=-1).mean()), float(self.ego.delta().norm(dim=-1).max()),
@@ -1142,12 +1191,24 @@ class VNextRuntime:
         self.uf_in[ids] = 0.0
         self.uf_out[ids] = 0.0
         self.tdist_prev[ids] = (p - task.target_position[ids].to(self.dev, torch.float32)).norm(dim=-1)
+        self.tgt_v[ids] = 0.0
+        if self.mt is not None:                  # a new route from the placed target (GT bar AABBs, simulation side)
+            self._init_routes(task, ids)
         if self.digest_path:
             lo, hi = self.boxes(task)
             if self.far_bars is None or self.far_bars.shape[1] != lo.shape[1]:
                 self.far_bars = torch.zeros(self.N, lo.shape[1], dtype=torch.bool, device=self.dev)
             d = _box_gap(p[:, None, :2], lo[ids, :, :2], hi[ids, :, :2]).norm(dim=-1)
             self.far_bars[ids] = d > float(self.s["VNEXT_TEST_FAR_M"])
+
+    def _init_routes(self, task, ids):
+        torch = _modules().torch
+        lo, hi = self.boxes(task)
+        ctr, half = 0.5 * (lo[ids, :, :2] + hi[ids, :, :2]), 0.5 * (hi[ids, :, :2] - lo[ids, :, :2])
+        self.mt.reset(ids, task.target_position[ids].to(self.dev, torch.float32), ctr, half, self.b_min[ids, :2],
+                      self.b_max[ids, :2], self.mt_support, generator=self.g["tmotion"])
+        self.mt_init[ids] = True
+        self.stats["target_static_fallback"] += int(self.mt.start_fallback[ids].sum())
 
     def _move_far_bars(self, task, ids):
         """T-GT3 'move' (test only): shift every bar farther than VNEXT_TEST_FAR_M (xy) from the new start by +1 m in x
@@ -1183,8 +1244,14 @@ class VNextRuntime:
         bmax = b_max.to(self.dev, torch.float32)[:, None, :2]
         ok = ((cand[..., :2] >= bmin + 1.0) & (cand[..., :2] <= bmax - 1.0)).all(-1)
         if lo.shape[1] > 0:
-            gap = _box_gap(cand[:, :, None, :2], lo[:, None, :, :2], hi[:, None, :, :2]).norm(dim=-1)
-            ok = ok & (gap > 0.6).all(-1)
+            gap3 = _box_gap(cand[:, :, None, :2], lo[:, None, :, :2], hi[:, None, :, :2])
+            ok = ok & (gap3.norm(dim=-1) > 0.6).all(-1)
+            if self.mt is not None:              # route-safe start: outside every AABB inflated by support + margin
+                e = self.mt_support + self.mt_cfg.tracking_margin_m
+                ok = ok & (gap3.max(-1).values > e).all(-1)
+        if self.mt is not None:
+            m_ = self.mt_cfg.boundary_margin_m + self.mt_support
+            ok = ok & ((cand[..., :2] > bmin + m_) & (cand[..., :2] < bmax - m_)).all(-1)
         return ok
 
     def place(self, task, env_ids, start_pos, b_min, b_max, k_cand=32):
@@ -1316,8 +1383,8 @@ def contract_problems(task_config):
         problems.append("perception.enable must be False")
     if int(getattr(task_config, "episode_len_steps", -1)) != 600:
         problems.append("episode_len_steps must be 600")
-    if abs(float(getattr(task_config, "max_velocity", -1)) - 1.5) > 1e-9:
-        problems.append("max_velocity must be 1.5")
+    if abs(float(getattr(task_config, "max_velocity", -1)) - MAX_VELOCITY_MPS) > 1e-9:
+        problems.append("max_velocity must be %.1f (D-2026-12-01-5)" % MAX_VELOCITY_MPS)
     if abs(float(getattr(task_config, "yaw_rate_max", -1)) - 1.5708) > 1e-9:
         problems.append("yaw_rate_max must be 1.5708 (90 deg/s, D-2026-11-30-6)")
     if int(getattr(task_config, "action_space_dim", -1)) != 4:
@@ -1326,7 +1393,10 @@ def contract_problems(task_config):
         if str(getattr(tm, "dynamics", "legacy")) != "legacy":
             problems.append("target_motion.dynamics must be legacy")
         if float(getattr(tm, "speed_final", 0.0)) != 0.0 or float(getattr(tm, "speed_fixed", -1.0)) >= 0.0:
-            problems.append("the target must be static (speed_final 0, no fixed speed)")
+            problems.append("task-side target motion must be off (speed_final 0, no fixed speed): the vNext wrapper "
+                            "moves the target (moving_target.GTRouteTarget)")
+        if str(getattr(tm, "route_mode", "off")).strip().lower() not in ("", "off"):
+            problems.append("target_motion.route_mode must be off (the wrapper runs the GT route planner itself)")
     if den is not None and bool(getattr(den, "use_density_curriculum", False)):
         problems.append("density curriculum must be off (fixed bar count)")
     if vis is not None and float(getattr(vis, "fov_curriculum_epochs", 0.0)) > 0.0:
@@ -1418,6 +1488,9 @@ def install_task(task_cls, s, task_config=None):
     return {"wrapped": list(WRAPPED), "replaced": list(REPLACED), "map_preset": MAP_PRESET,
             "r6_free_sphere_m": R6_FREE_SPHERE_M, "reach_free_sphere_m": REACH_FREE_SPHERE_M,
             "r6_target_keepout": R6_TARGET_KEEPOUT, "command_order": "decision-time D/F, then delay (C-H)",
+            "target_motion": ("static (test only)" if s.get("VNEXT_TEST_STATIC_TARGET") else
+                              "GT-routed moving target U[1.0, 1.5] m/s (motar_vnext.moving_target, D-2026-12-01-5)"),
+            "max_velocity_mps": MAX_VELOCITY_MPS,
             "reward_filter_term": "F only: |u_f_in - u_f_out| (pipeline.command), not D's overrides",
             "ego_error_model": _ego_record(s), "track_meas_model": str(s["VNEXT_TRACK_MEAS"]),
             "scan_effective": bool(s["VNEXT_SCAN"]) and not bool(s["VNEXT_TEST_NOSCAN"]),

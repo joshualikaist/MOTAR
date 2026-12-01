@@ -701,11 +701,21 @@ class TGT3NoScan(unittest.TestCase):
         self.assertEqual(C.MODE_NAMES, PA.MODE_NAMES)
         need = {"SEARCH": 1, "CONFIRM": 6, "OBSERVE": 60, "FINAL": 1}
         with tempfile.TemporaryDirectory() as d:
-            noscan = dict(VNEXT_TEST=1, VNEXT_TEST_NOSCAN=1)
+            # FINAL coverage in a 3.3 s window needs the hovering target (pre-2026-12-02; test-only switch); the moving
+            # target (default) is compared below over SEARCH / CONFIRM / OBSERVE
+            noscan = dict(VNEXT_TEST=1, VNEXT_TEST_NOSCAN=1, VNEXT_TEST_STATIC_TARGET=1)
             A = self._digest(d, "A", **noscan)
             Bg = self._digest(d, "gt", VNEXT_TEST_TGT3="gt", **noscan)
             Bd = self._digest(d, "det", VNEXT_TEST_TGT3="det", **noscan)
             S = self._digest(d, "scan", VNEXT_TEST=1)                                  # negative control: scan ON
+            mv = dict(VNEXT_TEST=1, VNEXT_TEST_NOSCAN=1)
+            Am = self._digest(d, "Am", **mv)
+            Bgm = self._digest(d, "gtm", VNEXT_TEST_TGT3="gt", **mv)
+            Bdm = self._digest(d, "detm", VNEXT_TEST_TGT3="det", **mv)
+        need_mv = {"SEARCH": 1, "CONFIRM": 6, "OBSERVE": 60}
+        gtm = C.compare(Am, Bgm, "gt", require_modes=need_mv)                         # moving target: GT isolation
+        self.assertEqual(gtm["verdict"], "PASS", gtm)
+        self.assertGreater(C.compare(Am, Bdm, "det")["envs_differing"], 0)             # positive control
         gt = C.compare(A, Bg, "gt", require_modes=need)
         self.assertEqual(gt["verdict"], "PASS", gt)
         mc = gt["modes_compared"]

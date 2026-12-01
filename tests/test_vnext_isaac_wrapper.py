@@ -71,7 +71,7 @@ R = VN._modules().R
 YAML_PATH = ROOT / "aerial_gym/rl_training/rl_games/ppo_vnext_c.yaml"
 
 GOOD_TASK_ENV = {"NAVRL_VISION": "1", "NAVRL_PERCEPTION": "0", "NAVRL_EPISODE_LEN_STEPS": "600",
-                 "NAVRL_MAX_VELOCITY": "1.5", "NAVRL_YAW_RATE_MAX": "1.5708", "NAVRL_GENERAL_TRAIN": "1",
+                 "NAVRL_MAX_VELOCITY": "2.0", "NAVRL_YAW_RATE_MAX": "1.5708", "NAVRL_GENERAL_TRAIN": "1",
                  "NAVRL_FOV_CURRICULUM_EPOCHS": "0", "NAVRL_ARENA_XY": "40", "NAVRL_ARENA_Z": "3",
                  "NAVRL_BAR_POOL": "bars_h3_thin", "NAVRL_NUM_BARS": "205", "NAVRL_MAX_BARS": "205",
                  "NAVRL_DENSITY_CURRICULUM": "0", "NAVRL_GENERAL_GOAL_DIST_MIN": "5",
@@ -85,7 +85,7 @@ GOOD_PPO_ENV = {"NAVRL_ACTION_POLICY": "squashed_gaussian", "NAVRL_ACTION_STD": 
 
 # ==== fake task ======================================================================================================
 class _TC:
-    max_velocity = 1.5
+    max_velocity = 2.0              # D-2026-12-01-5 (was 1.5)
     yaw_rate_max = 1.5708
     episode_len_steps = 600
     flight_altitude = 1.5
@@ -244,6 +244,8 @@ class Settings(unittest.TestCase):
         s = VN.settings_from_env({})
         self.assertEqual(VN.task_env_problems(GOOD_TASK_ENV, settings=s), [])
         bad = [dict(GOOD_TASK_ENV, NAVRL_PERCEPTION="1"), dict(GOOD_TASK_ENV, NAVRL_MAX_VELOCITY="2.5"),
+               dict(GOOD_TASK_ENV, NAVRL_MAX_VELOCITY="1.5"),
+               dict(GOOD_TASK_ENV, NAVRL_TARGET_ROUTE_MODE="global_astar_v1"),
                dict(GOOD_TASK_ENV, NAVRL_YAW_RATE_MAX="3.0"), dict(GOOD_TASK_ENV, NAVRL_EPISODE_LEN_STEPS="300"),
                dict(GOOD_TASK_ENV, NAVRL_DENSITY_CURRICULUM="1"), dict(GOOD_TASK_ENV, NAVRL_SPEED_GOVERNOR="riskcap"),
                dict(GOOD_TASK_ENV, NAVRL_TARGET_SPEED_FINAL="1.5"), dict(GOOD_TASK_ENV, NAVRL_NUM_BARS=""),
@@ -272,7 +274,7 @@ class _Cfg:
     class density:
         use_density_curriculum = False
     episode_len_steps = 600
-    max_velocity = 1.5
+    max_velocity = 2.0              # D-2026-12-01-5 (was 1.5)
     yaw_rate_max = 1.5708
     action_space_dim = 4
     observation_space_dim = 1265
@@ -571,7 +573,9 @@ class TGT2(unittest.TestCase):
 
 class RewardWiring(unittest.TestCase):
     def _task(self, n=1, **s_over):
-        s = settings(VNEXT_SCAN=0, VNEXT_DELAY_MIN=1, VNEXT_DELAY_MAX=1, **s_over)
+        # target positions are set by hand here: the pre-2026-12-02 hovering target (test-only switch)
+        s = settings(VNEXT_SCAN=0, VNEXT_DELAY_MIN=1, VNEXT_DELAY_MAX=1, VNEXT_TEST=1, VNEXT_TEST_STATIC_TARGET=1,
+                     **s_over)
         return make_task(n, s=s, bars=[(26.0, 20.0, 0.15, 0.15)])
 
     def _judge(self, task, pos=None, crashes=0.0, steps=None):
@@ -637,7 +641,8 @@ class RewardWiring(unittest.TestCase):
         self.assertFalse(bool(task.captured_now[0]) or bool(task.crashed_now[0]))
 
     def _hold(self, dist, n_steps=80):
-        s = settings(VNEXT_SCAN=0, VNEXT_TEST="1", VNEXT_TEST_FORCE_FINAL="1", VNEXT_TARGET_YAW_RAND="0")
+        s = settings(VNEXT_SCAN=0, VNEXT_TEST="1", VNEXT_TEST_FORCE_FINAL="1", VNEXT_TARGET_YAW_RAND="0",
+                     VNEXT_TEST_STATIC_TARGET="1")          # target placed by hand: hovering (moving: MovingTargetWrapper)
         task = make_task(1, s=s, bars=[(35.0, 35.0, 0.15, 0.15)])
         p = task.obs_dict["robot_position"].clone()
         task.target_position[0] = p[0] + torch.tensor([dist, 0.0, 0.0])
@@ -893,6 +898,42 @@ class Entry(unittest.TestCase):
             self.assertEqual(len(h[name]), 64, name)
         for p in (ROOT / "motar_vnext").glob("*.py"):
             self.assertIn("motar_vnext/" + p.name, h)
+
+
+class MovingTargetWrapper(unittest.TestCase):
+    """D-2026-12-01-5 (2026-12-02): the wrapper moves the target (GT-routed, 1.0-1.5 m/s) before the physics step, writes
+    task.target_position / target_vel_w, judges the stop on the relative speed and gives the critic the true target
+    velocity; VNEXT_TEST_STATIC_TARGET (test only) keeps a hovering target."""
+    BARS = [(20.0 + 3 * i, 20.0 + 3 * j, 0.15, 0.15) for i in range(-4, 5) for j in range(-4, 5) if (i, j) != (0, 0)]
+
+    def test_target_moves_collision_free_and_feeds_critic(self):
+        task = make_task(3, s=settings(VNEXT_SCAN=0), bars=self.BARS)
+        rt = task._vnext_rt
+        self.assertIsNotNone(rt.mt)
+        self.assertTrue(bool(((rt.mt.speed >= 1.0) & (rt.mt.speed <= 1.5)).all()))
+        p0 = task.target_position.clone()
+        lo, hi = rt.boxes(task)
+        gmin = float("inf")
+        for _ in range(40):
+            physics_step(task, torch.zeros(3, 4))
+            gap = VN._box_gap(task.target_position[:, None, :2], lo[:, :, :2], hi[:, :, :2]).max(-1).values
+            gmin = min(gmin, float(gap.min()) - rt.mt_support)
+        moved = (task.target_position - p0)[:, :2].norm(dim=-1)
+        self.assertGreater(float(moved.min()), 1.0)                 # it flies (ramp from rest, >= 1 m/s)
+        self.assertGreater(gmin, 0.0)                               # never inside a bar AABB + support
+        self.assertEqual(rt.stats["target_static_fallback"], 0)
+        v_crit = task.task_obs["states"][:, OB.ACTOR_VEC_DIM + 3:OB.ACTOR_VEC_DIM + 6] * OB.VEL_SCALE_MPS
+        self.assertTrue(torch.allclose(v_crit[:, :2].norm(dim=-1), rt.tgt_v[:, :2].norm(dim=-1), atol=1e-4))
+        self.assertGreater(float(rt.tgt_v[:, :2].norm(dim=-1).min()), 0.5)
+        # static replay switch: the target stays where it was placed
+        st = make_task(2, s=settings(VNEXT_SCAN=0, VNEXT_TEST=1, VNEXT_TEST_STATIC_TARGET=1), bars=self.BARS)
+        q0 = st.target_position.clone()
+        for _ in range(5):
+            physics_step(st, torch.zeros(2, 4))
+        self.assertTrue(torch.equal(st.target_position, q0))
+        self.assertIsNone(st._vnext_rt.mt)
+        with self.assertRaises(ValueError):
+            settings(VNEXT_TEST_STATIC_TARGET=1)                    # test-only switch
 
 
 if __name__ == "__main__":

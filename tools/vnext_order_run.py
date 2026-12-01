@@ -50,6 +50,13 @@ navrl_vnext.request_to_actions and enter task.step like a policy's (D's latch / 
     episode (latched per env).
 First episode of every env only; later episodes after an auto-reset get a zero command and are not logged.
 
+Moving target (2026-12-02, D-2026-12-01-5): the environment pins follow the vNext contract (NAVRL_MAX_VELOCITY 2.0; the
+wrapper moves the target). The GT-scripted FINAL / CYCLE controls work in the target's frame: v_c is the RELATIVE closing
+speed ((v - v_target) projected on the line) and every command adds the GT target velocity (velocity matching), e.g.
+FINAL: v_target + u x the signed law above. HOVER / RECKLESS / STRAFE stay open-loop. The committed ordering
+preregistrations (v1-v3) and their runs covered a static target only; a moving-target ordering needs a new
+preregistration (and the static-target runs are not comparable).
+
 Per-step log (steps_<B>_<seed>.npz, arrays [T, N] with T = the last first-episode step + 1): 12 float32 fields
 (F32_FIELDS), RewardComputer.step's u_policy, u_filtered and du exactly as passed (float32 x 4 each; the wrapper's
 choice of these inputs may change, B0 preregistration open item 1, and the log follows it), a 12-bit flag word (uint16,
@@ -201,7 +208,7 @@ DEV_EC1_ENV = {
     "NAVRL_ARENA_XY": "40", "NAVRL_ARENA_Z": "3", "NAVRL_BAR_POOL": "bars_h3_thin",
     "NAVRL_PLACEMENT_MODE": "footprint_clearance", "NAVRL_PLACEMENT_SURFACE_CLEARANCE_M": "0.45",
     "NAVRL_BAR_X_MIN": "0.0", "NAVRL_BAR_X_MAX": "1.0", "NAVRL_DENSITY_CURRICULUM": "0", "NAVRL_NUM_BARS": "205",
-    "NAVRL_MAX_BARS": "205", "NAVRL_EPISODE_LEN_STEPS": "600", "NAVRL_MAX_VELOCITY": "1.5",
+    "NAVRL_MAX_BARS": "205", "NAVRL_EPISODE_LEN_STEPS": "600", "NAVRL_MAX_VELOCITY": "2.0",
     "NAVRL_YAW_RATE_MAX": "1.5708", "NAVRL_ALT_HOLD_VMAX": "0.5", "NAVRL_MAX_TILT_DEG": "45.0",
     "NAVRL_GENERAL_GOAL_DIST_MIN": "5.0", "NAVRL_GENERAL_GOAL_DIST_MAX": "15.0", "NAVRL_SPEED_GOVERNOR": "off",
     "NAVRL_CRASH_DIAG": "1", "NAVRL_SEED": "1", "VNEXT_SEED": "7001", "VNEXT_START_OBSERVE_FRAC": "0.0",
@@ -642,6 +649,10 @@ class Requester:
         tgt = self.task.target_position.to(self.rt.dev, torch.float32)
         return p, v, tgt
 
+    def _tgt_v(self):
+        """GT target velocity (simulation side; zero for the test-only static target)."""
+        return self.rt.tgt_v.clone()
+
     def _toward(self, p, tgt, v=None):
         """(3D centre distance d, horizontal unit vector to the target, bearing[, measured closing speed])."""
         torch = _torch()
@@ -652,7 +663,7 @@ class Requester:
         brg = torch.atan2(rel[:, 1], rel[:, 0])
         if v is None:
             return d, u, brg
-        v_close = (v * rel).sum(-1) / d.clamp(min=1e-6)
+        v_close = ((v - self._tgt_v()) * rel).sum(-1) / d.clamp(min=1e-6)     # relative (moving target)
         return d, u, brg, v_close
 
     def _yaw_to(self, brg):
@@ -695,7 +706,7 @@ class Requester:
             newly = alive & (self.phase == PHASE_GO) & reached
             self.stop_step = torch.where(newly, torch.full_like(self.stop_step, k), self.stop_step)
             self.phase = torch.where(newly, torch.full_like(self.phase, PHASE_STOPPED), self.phase)
-            a = self._to_actions(u * vc[:, None], self._yaw_to(brg))     # closed loop to the end (no latch)
+            a = self._to_actions(self._tgt_v()[:, :2] + u * vc[:, None], self._yaw_to(brg))   # closed loop, target frame
         elif req == "final_cycle":
             p, v, tgt = self._gt()
             d, u, brg, v_close = self._toward(p, tgt, v)
@@ -717,6 +728,7 @@ class Requester:
             v_hold = u * (0.8 * (d - CYCLE_HOLD_M)).clamp(-0.5, 0.5)[:, None]
             v = torch.where((self.phase == PHASE_GO)[:, None], v_go,
                             torch.where((self.phase == PHASE_RETREAT)[:, None], v_ret, v_hold))
+            v = v + self._tgt_v()[:, :2]                                     # in the target's frame
             a = self._to_actions(v, self._yaw_to(brg))
             PA = vn._modules().PA
             fm = torch.where(self.phase == PHASE_GO, torch.full_like(self.forced, PA.FINAL),

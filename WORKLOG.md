@@ -29175,3 +29175,52 @@ the authorized remote push.
 - Handoff to Codex: `~/motar_tmp/vnext_20261201_codex/CODEX_HANDOFF_PROMPT_20261202.md` (ordered task list P1/P2 and
   rules). The moving-target rework by a Claude agent was still running at this entry; check `git status` and `git log`
   for its commit.
+
+## 2026-12-02 — vNext moving target (D-2026-12-01-5): GT-routed target, 2.0 m/s, relative-frame FINAL / STOP-HOLD, keep-out 'either'; planner A does not yet hold the band (CPU bench, DEV)
+- Audit of every static-target assumption, with file:line at 7d0645e and the change made:
+  `~/motar_tmp/vnext_20261201_codex/moving_target/AUDIT.md` (sha256 8ec894ec4d89c51eb4ded792ac1fb41c18ca19da35d6a23fb9b181a0023537e9).
+- Changes (CPU only, no GPU):
+  - New `motar_vnext/moving_target.py` (`GTRouteTarget`): cooperative target, speed U[1.0, 1.5] m/s per episode, routes
+    from the existing NavRL GT route planner (`target_route_planner.DeterministicAStarRoutePlanner`, loaded by path; the
+    file is unchanged) on exact obstacle AABBs; carrot pursuit with a proven invariant (target within 0.5 m of the
+    certified polyline, inflation support + 0.5 m) so it is collision-free by construction; a_max 1.0 m/s^2 ramp /
+    turn slow-down / route-end stop and next goal within 90 deg of the arrival heading [DESIGN CHOICES, user to confirm].
+  - `planner_a.py`: `final_target_vmax` default None (spec 20.1 gate withdrawn; 0.2 = replays); latch on the RELATIVE
+    closing speed (`latch_frame`), held command = velocity matching + hold correction (`latch_hold` 'match'); OBSERVE
+    adds the track velocity (`observe_track_ff`); RE_SEARCH sigma rate 1.5 m/s. Old rules kept as options for replays.
+  - `pipeline.py`: `v_xy_cap_mps` 2.0, `track_q_acc` 2.0 [PRIOR], track velocity passed to the latch.
+    `belief.py`: `drone_speed_bound_mps` 1.5 (diffusive blur; not a reachable-set bound — limit).
+  - `safety_filter.py`: target keep-out on the CV-predicted target (verified moving frame) now `target_keepout_rollout
+    = 'either'` (blocked only if both the brake rollout and a candidate-hold rollout violate); obstacle checks unchanged.
+  - `obs_builder.py`: schema `vnext-obs-v2`: velocity scale 2.0, `track_vel_H` (deployable KF velocity) appended
+    (ACTOR_VEC_DIM 37 -> 40), r_low on the relative closing speed.
+  - `bench.py`: `target_motion='route'` default ('static' = replays), route-safe placement, relative stop speed, swept
+    CONTACT in the target frame, true target velocity to the critic, target clearance / collision records.
+  - `navrl_vnext.py`: the wrapper moves the target (same GTRouteTarget) before physics and writes
+    `task.target_position` / `target_vel_w`; NavRL's own route mode stays off (it needs the physical target and a ref5in
+    pursuer); `NAVRL_MAX_VELOCITY` 2.0; relative outcome speed; critic target velocity; route-safe placements; test-only
+    `VNEXT_TEST_STATIC_TARGET`. Isaac behaviour NOT_TESTED (GPU).
+  - `train_vnext_c.sh` NAVRL_MAX_VELOCITY 2.0 (+ ROUTE_MODE off, comment); `vnext_order_run.py` env pin 2.0 and
+    FINAL / CYCLE controls in the target frame (the ordering design itself is static; a moving ordering needs a new prereg).
+- Tests: new `tests/test_vnext_moving_target.py` (8: route target 24 x 600 steps no bar contact + straight-line negative
+  control; gate withdrawn + replay control; relative latch + old-rule control; 1D fitted-response moving-target FINAL
+  holds (0.40, 0.70] with rel speed < 0.15 in 400/400 + old-rule negative control; keep-out head-on / follow; schema v2;
+  bench integration). Updated pipeline / isaac wrapper / c1 prereqs / order tools tests (static-design checks pinned to
+  the replay options; T-GT3 also on the moving target). Results: see the commit message / handoff (all listed suites OK
+  except the pre-existing `test_vnext_order_tools.LaunchResume.test_resume_and_no_overwrite`, failing at 7d0645e too).
+- CPU bench smoke (planner A, R6 + keep-out, DEV, records in the same folder, sha256 in AUDIT.md section 3):
+
+  | run | N | success | contact | timeout | NO_FEASIBLE episodes | target-bar collisions |
+  |---|---|---|---|---|---|---|
+  | 205 bars seed 101 | 32 | 0 | 6 | 26 | 84 % | 0 |
+  | 20 bars seed 102 | 32 | 0 | 16 | 16 | 94 % | 0 |
+
+  Keep-out variants (20 bars, 16 envs): off 2 success / 6 contact; 'brake' 0 / 9; 'either' 0 / 5.
+  Hypothesis "NO_FEASIBLE comes only from the target keep-out" rejected: it stays in every episode with the keep-out off.
+- Not done / next (Codex):
+  1. D-2026-12-02-2 success rule (within 0.60 m visible, follow 1 s without contact) is NOT implemented:
+     `motar_vnext/outcome_reward.py` OutcomeTracker (hold_s 2.0, stop_speed_mps, band) and its tests.
+  2. Planner A 2-D following of a turning / stopping target (contacts, filter stalls at 1.5-2.0 m/s, KF lag).
+  3. Moving-target belief motion model; untracked target trail in the map (occ hold).
+  4. Isaac GPU DEV smoke of the wrapper target motion (A* planning cost, placements); B0 re-run (schema v2).
+  5. Action std in m/s (0.30 normalised now = 0.60 m/s); reward-ordering redesign + new prereg; C1' contract.

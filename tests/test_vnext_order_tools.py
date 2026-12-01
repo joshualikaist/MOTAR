@@ -813,7 +813,8 @@ class BenchBackend(unittest.TestCase):
                 self.assertTrue((np.abs(arrays["u_policy"][..., :2]).sum(-1) > 1.0).all())
         self.assertTrue(np.isin(self.res["RECKLESS_GTSTOP"][0]["phase"], (RUN.PHASE_GO, RUN.PHASE_STOPPED)).all())
         fin = self.res["FINAL_060"][0]
-        self.assertTrue((np.linalg.norm(fin["u_policy"][..., :2], axis=-1) <= 0.5 + 1e-5).all())
+        # moving target (2026-12-02): the FINAL request is v_target + u x (closing law <= 0.5), within our 2.0 m/s cap
+        self.assertTrue((np.linalg.norm(fin["u_policy"][..., :2], axis=-1) <= 2.0 + 1e-5).all())
 
     def test_final_controls_realise_on_bench(self):
         """v3 closed-loop FINAL hold through the real runtime on the CPU bench (development dynamics, not Isaac): each
@@ -825,6 +826,9 @@ class BenchBackend(unittest.TestCase):
                 venv, _ = RUN.child_vnext_env(dev_env(), b, 69811)
                 s, problems = RUN.settings_problems(venv, b)
                 self.assertEqual(problems, [])
+                # the static-target ordering design (v1-v3 preregistrations) on its own premise: the test-only hovering
+                # target (D-2026-12-01-5 withdrew it for training; a moving-target ordering needs a new preregistration)
+                s = dict(s, VNEXT_TEST=True, VNEXT_TEST_STATIC_TARGET=True)
                 task, vn, _ = RUN.build_task("bench", b, 69811, 2, s, ns(bench_bars=30))
                 arrays, episodes, _ = RUN.run_episodes(task, vn, b, 250)
                 for e in episodes:
