@@ -29147,3 +29147,31 @@ the authorized remote push.
      outside FINAL or unknown-space blocking.
   3. The I4 reward term.
   4. The S_F placement floor.
+
+## 2026-12-02 — Gap audit, decisions D-2026-12-01-5 … D-2026-12-02-2, and the handoff prompt for Codex
+- Full gap audit of the user's own messages (423 from Claude transcripts and 110 from Codex sessions) against the
+  decisions, spec and code: 59 requirements; 25 reflected, 20 partial, 4 contradicted, 3 missing, 4 superseded,
+  3 unclear (`~/motar_tmp/vnext_20261201_codex/gap_audit/GAP_AUDIT.md`).
+- P1 findings:
+  - the C1 draft is static-target;
+  - vehicle and gain randomisation are forbidden in the vNext path;
+  - the C1 launcher display cap is 350 MiB against a ~590 MiB baseline;
+  - imitation is absent from the plan and code;
+  - the differentiator was not recorded;
+  - the success hold is 2 s, against the user's "stop then judge".
+- Decisions recorded:
+  - D-2026-12-01-5: moving target 1.0–1.5 m/s, GT-planned collision-free; our maximum 2.0 m/s.
+  - D-2026-12-02-1: imitation: ETH ds5 real-drone motion plus the GT-expert teacher-student.
+  - D-2026-12-02-2:
+    - claim W (M1 search, M2 re-acquisition);
+    - C1′ = expert imitation → PPO;
+    - 1 s success hold;
+    - acceptance: success ≥ 70 %, collision ≤ 5 %, contact ≤ 2 %, filter-OFF collision ≤ 10 %, intervention ≤ 10 %;
+    - quadrotor-shaped target, sky false depth and dynamic obstacles before C1′.
+- Claim and world-model drafts v2 are at `~/motar_tmp/vnext_20261201_codex/claim_wm/` (not reviewed). ETH drone0
+  statistics are DEV: median horizontal speed 2.97 m/s, and only 4.1 % of samples fall in 1.0–1.5 m/s, so ETH is for
+  path-shape calibration and validation, not training.
+- Disk: three vNext clones deleted with approval (record `deletion_record_vnext_clones_20261202.json`); 2.7 GB free.
+- Handoff to Codex: `~/motar_tmp/vnext_20261201_codex/CODEX_HANDOFF_PROMPT_20261202.md` (ordered task list P1/P2 and
+  rules). The moving-target rework by a Claude agent was still running at this entry; check `git status` and `git log`
+  for its commit.
