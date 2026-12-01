@@ -28760,3 +28760,15 @@ the authorized remote push.
   reach) and R6 (extended disparity first) are first in ground session 1; R2/R4 after maintenance with parameters, ULog
   and VIO bag.
 
+## 2026-12-01 — Correction (user): adapt the vNext runtime to the simulator, not the simulator to the runtime
+
+- **User:** "실기가 더 많은거를 변경할 수 있는데 왜 시뮬을 실기에 맞춰. 반대로 해야지." The parent decision in the previous
+  entry (render 312x234 and min-pool to 78x58 in simulation) is withdrawn; nothing was implemented under it.
+- **Decision:** the simulator stays as B0 validated it (78x58, one centre ray per cell, mask pooling `centre`). The vNext
+  runtime on the Jetson (not yet built) must produce the same input: split the 624x468 RGB-aligned depth frame into 8x8
+  blocks and take each block's centre pixel for both depth and validity (equivalent to the simulator's centre ray), with
+  the same roll/pitch handling as the simulator's body-fixed camera (no re-projection to a level camera). The existing
+  312x234 min-valid projection belongs to the S3-W runtime and is not used by vNext.
+- **Request to the Jetson team:** 78x58 shadow-test records with exactly this rule (centre pixel of each 8x8 block of the
+  624x468 aligned frame), so the simulator's invalid share (14.52 % with `centre`) can be compared with the vehicle's.
+
