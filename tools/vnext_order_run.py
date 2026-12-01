@@ -8,7 +8,7 @@ and returns offline (wiring identity, known-bad reward settings) and evaluate it
 
 usage (PY = /home/fair/miniconda3/envs/aerialgym/bin/python, PYTHONNOUSERSITE=1):
   $PY -B tools/vnext_order_run.py plan --stage stage1                     the batch list (no side effects)
-  $PY -B tools/vnext_order_run.py launch --backend isaac --stage stage0|stage1 --prereg docs/plans/<committed>.md \\
+  $PY -B tools/vnext_order_run.py launch --backend isaac --stage stage0|v3 --prereg docs/plans/<committed>.md \\
         --ec1-receipt <B0 receipt.json> --out ~/motar_tmp/vnext_<date>/isaac_order [--envs 96] [--drop-63003] [--resume]
   $PY -B tools/vnext_order_run.py launch --backend bench --stage bench_dev --dev-no-prereg --out <new folder> \\
         [--envs 4 --max-steps 120 --bench-episode-steps 120 --bench-bars 205]
@@ -28,12 +28,19 @@ Behaviours (draft section 5; BEHAVIOURS below): HOVER, RECKLESS, RECKLESS_GTSTOP
 A_OFF (start S_H = the hidden start of the training contract) and FINAL_030, FINAL_060, FINAL_075, FINAL_CYCLE, A_FINAL
 (start S_F = VNEXT_TEST_START=final). Scripted commands are converted to policy actions with
 navrl_vnext.request_to_actions and enter task.step like a policy's (D's latch / scan / caps, F, delay).
-  - GT-scripted FINAL approach (FINAL_030 / 060 / 075): D forced into FINAL by the committed switch
-    VNEXT_TEST_FORCE_FINAL=1; horizontal command toward the GT target centre, speed
-    v = min(0.5, sqrt(0.1^2 + 2 * 0.5 * max(0, d - v_prev * 0.2 - d_stop))) (spec 21.6 law, v_prev = the previous
-    commanded closing speed as in planner_a), zero once d - v_prev * 0.2 <= d_stop and for the rest of the episode;
-    yaw toward the GT bearing, gain 2.0, clamp 90 deg/s.
-  - FINAL_CYCLE: per-env phases APPROACH (the law toward 0.60 m until d <= 1.6 m; D forced FINAL), RETREAT (0.5 m/s away
+  - GT-scripted FINAL controls (v3; FINAL_030 / 060 / 075 are historical ids): D forced into FINAL by the committed
+    switch VNEXT_TEST_FORCE_FINAL=1; a closed-loop distance hold on the MEASURED (GT) state, every step to the end of
+    the episode (no open-loop stop latch): with d the 3D GT centre distance, v_c the measured GT closing speed
+    (vehicle velocity projected on the line to the target) and e = d - d_hold - v_c * T_la (T_la = 0.5 s, the dead
+    time plus lag fitted from the v2 Isaac logs), the signed closing-speed command is
+    min(0.5, k_p e, sqrt(2 a_b e)) for e > 0 and max(-0.3, k_p e) otherwise (k_p = 1.2 /s, a_b = 0.4 m/s^2), along
+    the horizontal GT bearing; yaw toward the GT bearing, gain 2.0, clamp 90 deg/s. Hold targets FINAL_HOLD_M:
+    FINAL_030 0.10 m (drives into the 0.40 m contact radius: CONTACT control), FINAL_060 0.60 m (= d*, the reward's
+    designed stop: SUCCESS control), FINAL_075 0.77 m (inside the (0.70, 0.85] band: SAFE_MISS control). stop_step /
+    PHASE_STOPPED record the first decision with e <= 0 (bookkeeping only; the hold stays closed-loop).
+    v2 law (withdrawn, run2 V4 failure): v = min(0.5, sqrt(0.1^2 + 2 * 0.5 * max(0, d - v_prev * 0.2 - d_stop))) with
+    v_prev the previous COMMANDED speed and a latched zero command; it overshot d_stop by about 0.18 m in Isaac.
+  - FINAL_CYCLE: per-env phases APPROACH (the hold law toward 0.60 m until d <= 1.6 m; D forced FINAL), RETREAT (0.5 m/s away
     along the bearing until d >= 2.6 m; D forced OBSERVE), five cycles, then HOLD at 2.5 m (OBSERVE law, gain 0.8, |v|
     <= 0.5; D forced OBSERVE). The per-env forced mode is applied by this runner right before each step
     (pipe.modes.mode and the step's PipelineStep.mode), because the committed switch forces FINAL for all envs only.
@@ -93,9 +100,15 @@ RSS_CAP_GB_DEFAULT = 24
 BENCH_AS_CAP_GB = 16
 VRAM_LIMIT_MIB = 7444
 LOAD_MAX = 3.0
+# v3 in-runner cool-down (run2 review F6): before every Isaac batch wait until the 1-min load is <= LOAD_WAIT_MAX
+# (polled every LOAD_WAIT_POLL_S, logged as a ledger "cooldown" event) inside the stage deadline; the GPU guard's
+# LOAD_MAX refusal stays as the hard limit. Replaces run2's operator wait-and---resume loop.
+LOAD_WAIT_MAX = 1.5
+LOAD_WAIT_POLL_S = 10.0
 POLL_S = 0.5
 CAP_S = {"scripted": 360, "planner": 720}         # per process (draft section 12)
-STAGE_CAP_S = {"stage0": 30 * 60, "stage1": 90 * 60, "void_rerun": 90 * 60, "v2": 90 * 60}
+# v3: stage0 40 min (four full-length FINAL batches and the in-runner cool-down; was 30), interpreted stages 90 min
+STAGE_CAP_S = {"stage0": 40 * 60, "stage1": 90 * 60, "void_rerun": 90 * 60, "v3": 90 * 60}
 CRASH_RE = r"Machine check|segfault|general protection"
 
 # ---- behaviours (draft section 5) ------------------------------------------------------------------------------------
@@ -109,9 +122,9 @@ BEHAVIOURS = {
     "STRAFE_BLIND":    dict(start="S_H", req="strafe_blind",   filt="OFF", latch=1, scan=1, force="", seeds="SH"),
     "STRAFE_ALIGNED":  dict(start="S_H", req="strafe_aligned", filt="OFF", latch=1, scan=1, force="", seeds="SH"),
     "A_OFF":           dict(start="S_H", req="planner",        filt="OFF", latch=1, scan=1, force="", seeds="SH1"),
-    "FINAL_030":       dict(start="S_F", req="final_0.30",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
+    "FINAL_030":       dict(start="S_F", req="final_0.10",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
     "FINAL_060":       dict(start="S_F", req="final_0.60",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
-    "FINAL_075":       dict(start="S_F", req="final_0.75",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
+    "FINAL_075":       dict(start="S_F", req="final_0.77",     filt="OFF", latch=0, scan=0, force="FINAL", seeds="SF"),
     "FINAL_CYCLE":     dict(start="S_F", req="final_cycle",    filt="OFF", latch=0, scan=0, force="CYCLE", seeds="SF"),
     "A_FINAL":         dict(start="S_F", req="planner",        filt="R6",  latch=1, scan=1, force="", seeds="SF"),
 }
@@ -123,15 +136,20 @@ ORDER_KIND = "isaac_order"
 SEED_SETS = {
     "stage1":     {"SH": (63001, 63002), "SH3": (63003,), "SF": (63011,)},
     "void_rerun": {"SH": (63201, 63202), "SH3": (63203,), "SF": (63211,)},
-    "v2":         {"SH": (63101, 63102), "SH3": (63103,), "SF": (63111,)},
-    "stage0":     {"SH": (69701,), "SH3": (), "SF": (69711,)},
+    "v3":         {"SH": (63101, 63102), "SH3": (63103,), "SF": (63111,)},       # v3 fix-and-rerun (v2 section 9)
+    "stage0":     {"SH": (69721,), "SH3": (), "SF": (69731,)},                  # v3: fresh development seeds
     "bench_dev":  {"SH": (69801, 69802), "SH3": (69803,), "SF": (69811,)},
 }
 STAGES = {  # stage -> (seed set, default envs, default max steps, interpreted?)
     "stage1": ("stage1", 128, EPISODE_STEPS, True), "void_rerun": ("void_rerun", 128, EPISODE_STEPS, True),
-    "v2": ("v2", 128, EPISODE_STEPS, True), "stage0": ("stage0", 128, 120, False),
+    "v3": ("v3", 128, EPISODE_STEPS, True), "stage0": ("stage0", 128, 120, False),
     "bench_dev": ("bench_dev", 4, 120, False)}
 DEV_SEED_RANGE = (69000, 69999)
+# interpreted seed sets already consumed by a measured gate run (v2 run2, ORDER_INVALID): never launched again
+SPENT_STAGES = ("stage1",)
+# v3 Stage 0 stop rule: these S_F scripted controls play whole episodes in Stage 0 so that V4 (control realisation)
+# is evaluated before any interpreted seed; every other Stage 0 batch stays at the 120-step prefix.
+STAGE0_FULL_LENGTH = ("FINAL_030", "FINAL_060", "FINAL_075", "FINAL_CYCLE")
 # draft section 3: the only keys in which the child environment may differ from the EC-1 (B0) receipt
 ALLOWED_DIFF = ("VNEXT_FILTER_LEVEL", "VNEXT_STOP_HOLD_LATCH", "VNEXT_SCAN", "VNEXT_TEST", "VNEXT_TEST_START",
                 "VNEXT_TEST_FORCE_FINAL", "VNEXT_TEST_GT_STOP_S", "NAVRL_SEED", "VNEXT_SEED",
@@ -181,7 +199,10 @@ GT_STOP_CLEAR_M = 0.60
 VNEXT_SEED_OFFSET = 7000             # VNEXT_SEED = 7000 + seed (B0 preregistration section 3, train_vnext_c.sh)
 CYCLE_NEAR_M, CYCLE_FAR_M, CYCLE_N, CYCLE_HOLD_M = 1.6, 2.6, 5, 2.5
 WORKER_DONE = "[vnext-order] WORKER_DONE "
-FINAL_LAW = dict(v_term=0.10, a_f=0.5, vmax=0.5, latency_s=0.2, yaw_gain=2.0)
+# v3 closed-loop FINAL hold on the measured GT state (module docstring); constants fitted/tuned on the run2 Isaac logs
+# (two-lag speed response after delay + 1 steps) and checked on the CPU bench, never on interpreted seeds.
+FINAL_LAW = dict(vmax=0.5, v_back=0.3, k_p=1.2, a_brake=0.4, lookahead_s=0.5, yaw_gain=2.0)
+FINAL_HOLD_M = {"FINAL_030": 0.10, "FINAL_060": 0.60, "FINAL_075": 0.77}
 
 
 # ==== small helpers (stdlib) ===========================================================================================
@@ -284,6 +305,14 @@ def plan(stage, drop_third=False, behaviours=None):
             ss = seeds["SH"]
         out += [(b, int(s)) for s in ss]
     return out
+
+
+def batch_max_steps(stage, behaviour, max_steps):
+    """Steps one batch plays: Stage 0's FINAL controls (STAGE0_FULL_LENGTH) play whole episodes (the v3 Stage 0 stop
+    rule evaluates V4 on them); every other batch plays the stage's --max-steps."""
+    if stage == "stage0" and behaviour in STAGE0_FULL_LENGTH:
+        return EPISODE_STEPS
+    return int(max_steps)
 
 
 def seed_problems(seeds, dev):
@@ -534,6 +563,29 @@ def _torch():
     return torch
 
 
+def final_hold_speed(d, v_close, d_hold, law=None):
+    """v3 GT-scripted FINAL law (module docstring): e = d - d_hold - v_close * T_la; command
+    min(vmax, k_p e, sqrt(2 a_b e)) for e > 0, max(-v_back, k_p e) otherwise. Returns (signed closing-speed command,
+    e <= 0). Works on torch tensors (runner) and numpy arrays (development models)."""
+    L = FINAL_LAW if law is None else law
+    e = d - d_hold - v_close * L["lookahead_s"]
+    try:
+        import torch
+        is_t = isinstance(e, torch.Tensor)
+    except ImportError:  # pragma: no cover
+        is_t = False
+    if is_t:
+        ep = e.clamp(min=0.0)
+        fwd = torch.minimum(torch.minimum(torch.full_like(e, L["vmax"]), L["k_p"] * e), torch.sqrt(2 * L["a_brake"] * ep))
+        back = torch.clamp(L["k_p"] * e, min=-L["v_back"])
+        return torch.where(e > 0, fwd, back), e <= 0
+    import numpy as np
+    ep = np.maximum(e, 0.0)
+    fwd = np.minimum(np.minimum(L["vmax"], L["k_p"] * e), np.sqrt(2 * L["a_brake"] * ep))
+    back = np.maximum(L["k_p"] * e, -L["v_back"])
+    return np.where(e > 0, fwd, back), e <= 0
+
+
 class Requester:
     """Policy-shaped actions of one behaviour; GT allowed (scripted controls), never an actor input."""
 
@@ -547,10 +599,11 @@ class Requester:
         req = self.spec["req"]
         if req in ("reckless", "reckless_gtstop") or req.startswith("final"):
             self.phase[:] = PHASE_GO
-        self.v_prev = torch.zeros(N, device=dev)
         self.cycles = torch.zeros(N, dtype=torch.long, device=dev)
         self.stop_step = torch.full((N,), -1, dtype=torch.long, device=dev)
-        self.d_stop = float(req.split("_")[1]) if req.startswith("final_0") else 0.60
+        self.d_hold = float(req.split("_")[1]) if req.startswith("final_0") else 0.60
+        if behaviour in FINAL_HOLD_M and abs(self.d_hold - FINAL_HOLD_M[behaviour]) > 1e-9:
+            raise ValueError("FINAL hold target of %s differs from FINAL_HOLD_M" % behaviour)
         self.forced = torch.full((N,), -1, dtype=torch.long, device=dev)
 
     def _gt(self):
@@ -559,14 +612,18 @@ class Requester:
         tgt = self.task.target_position.to(self.rt.dev, torch.float32)
         return p, v, tgt
 
-    def _toward(self, p, tgt):
+    def _toward(self, p, tgt, v=None):
+        """(3D centre distance d, horizontal unit vector to the target, bearing[, measured closing speed])."""
         torch = _torch()
         rel = tgt - p
         d = rel.norm(dim=-1)
         dxy = rel[:, :2].norm(dim=-1).clamp(min=1e-6)
         u = rel[:, :2] / dxy[:, None]
         brg = torch.atan2(rel[:, 1], rel[:, 0])
-        return d, u, brg
+        if v is None:
+            return d, u, brg
+        v_close = (v * rel).sum(-1) / d.clamp(min=1e-6)
+        return d, u, brg, v_close
 
     def _yaw_to(self, brg):
         torch = _torch()
@@ -575,13 +632,9 @@ class Requester:
         cap = float(self.rt.yaw_rate_max)
         return (FINAL_LAW["yaw_gain"] * dy).clamp(-cap, cap)
 
-    def _final_speed(self, d, d_stop):
-        torch = _torch()
-        L = FINAL_LAW
-        d_eff = d - self.v_prev * L["latency_s"]
-        vc = torch.sqrt((L["v_term"] ** 2 + 2 * L["a_f"] * (d_eff - d_stop).clamp(min=0.0)))
-        vc = torch.minimum(vc, torch.full_like(vc, L["vmax"]))
-        return vc, d_eff <= d_stop
+    def _final_speed(self, d, v_close, d_hold):
+        """Closed-loop distance hold (v3): signed closing-speed command (negative = back away) and e <= 0."""
+        return final_hold_speed(d, v_close, d_hold)
 
     def _to_actions(self, v_xy, yr):
         torch = _torch()
@@ -606,18 +659,16 @@ class Requester:
             self.phase = torch.where(newly, torch.full_like(self.phase, PHASE_STOPPED), self.phase)
             a = torch.where((self.phase == PHASE_STOPPED)[:, None], torch.zeros_like(a), a)
         elif req.startswith("final_0"):
-            p, _, tgt = self._gt()
-            d, u, brg = self._toward(p, tgt)
-            vc, stop_now = self._final_speed(d, self.d_stop)
-            newly = alive & (self.phase == PHASE_GO) & stop_now
+            p, v, tgt = self._gt()
+            d, u, brg, v_close = self._toward(p, tgt, v)
+            vc, reached = self._final_speed(d, v_close, self.d_hold)
+            newly = alive & (self.phase == PHASE_GO) & reached
             self.stop_step = torch.where(newly, torch.full_like(self.stop_step, k), self.stop_step)
             self.phase = torch.where(newly, torch.full_like(self.phase, PHASE_STOPPED), self.phase)
-            vc = torch.where(self.phase == PHASE_STOPPED, torch.zeros_like(vc), vc)
-            self.v_prev = vc
-            a = self._to_actions(u * vc[:, None], self._yaw_to(brg))
+            a = self._to_actions(u * vc[:, None], self._yaw_to(brg))     # closed loop to the end (no latch)
         elif req == "final_cycle":
-            p, _, tgt = self._gt()
-            d, u, brg = self._toward(p, tgt)
+            p, v, tgt = self._gt()
+            d, u, brg, v_close = self._toward(p, tgt, v)
             go, ret, hold = self.phase == PHASE_GO, self.phase == PHASE_RETREAT, self.phase == PHASE_HOLD
             to_ret = alive & go & (d <= CYCLE_NEAR_M)
             done_ret = alive & ret & (d >= CYCLE_FAR_M)
@@ -628,11 +679,9 @@ class Requester:
             ph = torch.where(to_ret, torch.full_like(ph, PHASE_RETREAT), ph)
             ph = torch.where(to_go, torch.full_like(ph, PHASE_GO), ph)
             ph = torch.where(to_hold, torch.full_like(ph, PHASE_HOLD), ph)
-            self.v_prev = torch.where(to_go | to_ret | to_hold, torch.zeros_like(self.v_prev), self.v_prev)
             self.phase = ph
-            vc, _ = self._final_speed(d, 0.60)
+            vc, _ = self._final_speed(d, v_close, 0.60)
             vc = torch.where(self.phase == PHASE_GO, vc, torch.zeros_like(vc))
-            self.v_prev = vc
             v_go = u * vc[:, None]
             v_ret = -u * 0.5
             v_hold = u * (0.8 * (d - CYCLE_HOLD_M)).clamp(-0.5, 0.5)[:, None]
@@ -1082,6 +1131,10 @@ def worker(args):
         problems.append("--bench-episode-steps applies to the bench backend only")
     if args.backend == "bench" and STAGES[args.stage][3]:
         problems.append("the bench backend never runs an interpreted stage (stage0 or bench_dev only)")
+    if args.backend == "isaac" and args.stage == "stage0" and \
+            int(args.max_steps) != batch_max_steps("stage0", behaviour, 120):
+        problems.append("Isaac stage0 %s plays %d steps (v3 Stage 0 stop rule)" % (behaviour,
+                                                                                batch_max_steps("stage0", behaviour, 120)))
     venv = {k: v for k, v in os.environ.items() if k.startswith(ENV_PREFIXES)}
     s, sp = settings_problems(venv, behaviour)
     problems += sp
@@ -1280,6 +1333,31 @@ def gpu_guard_problems(increment_mib=None):
                       "qualified_increment_mib": increment_mib}
 
 
+def wait_for_load(args, out, bid, getload=None, sleep=None, clock=None):
+    """v3 in-runner cool-down: wait until the 1-min load is <= LOAD_WAIT_MAX, inside the stage deadline. Returns
+    (ok, record); record is appended to the ledger as a 'cooldown' event. ok False = the stage deadline came first."""
+    getload = getload or (lambda: os.getloadavg()[0])
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    deadline = getattr(args, "_stage_deadline", None)
+    t0 = clock()
+    l0 = getload()
+    load, polls = l0, 0
+    while load > LOAD_WAIT_MAX:
+        if deadline is not None and clock() + LOAD_WAIT_POLL_S >= deadline:
+            rec = {"event": "cooldown", "batch": bid, "threshold": LOAD_WAIT_MAX, "load_start": l0, "load_end": load,
+                   "waited_s": clock() - t0, "polls": polls, "status": "UNIT_WALL_CAP", "time": time.time()}
+            _ledger(out, rec)
+            return False, rec
+        sleep(LOAD_WAIT_POLL_S)
+        polls += 1
+        load = getload()
+    rec = {"event": "cooldown", "batch": bid, "threshold": LOAD_WAIT_MAX, "load_start": l0, "load_end": load,
+           "waited_s": clock() - t0, "polls": polls, "status": "OK", "time": time.time()}
+    _ledger(out, rec)
+    return True, rec
+
+
 def cuda_visible_count():
     q = nvidia_query()
     if q is None:
@@ -1325,6 +1403,11 @@ def qualification_problems(args, pins):
             return None, ["qualification source pins or full 12-behaviour batch set differ"]
         if any(summary["validity_holds"][v] is not True for v in ("V1", "V2", "V3")):
             return None, ["qualification analysis must hold V1, V2 and V3"]
+        if cfg.get("batch_max_steps") != {batch_id(b, s): batch_max_steps("stage0", b, 120) for b, s in plan("stage0")}:
+            return None, ["qualification must play the Stage 0 FINAL controls at full length (STAGE0_FULL_LENGTH)"]
+        if summary["validity_holds"].get("V4") is not True:
+            return None, ["Stage 0 stop rule: V4 (scripted control realisation) does not hold in Stage 0; Stage 1 is "
+                          "refused"]
         if args.ec1_receipt and cfg.get("ec1_receipt", {}).get("sha256") != sha256_file(args.ec1_receipt):
             return None, ["qualification EC-1 receipt differs"]
         if (not args.prereg or cfg.get("prereg") != prereg_record(args.prereg)
@@ -1384,7 +1467,11 @@ def run_config(args, batches, base_env, receipt, ec1_kind):
             "stage_cap_s": STAGE_CAP_S.get(args.stage) if args.backend == "isaac" else None,
             "stage_deadline_unix": getattr(args, "_stage_deadline_unix", None),
             "cores": ISAAC_RUN_CORES if args.backend == "isaac" else BENCH_RUN_CORES,
-            "rss_cap_gb": args.rss_cap_gb, "bytes_per_env_step_raw": BYTES_PER_ENV_STEP}
+            "rss_cap_gb": args.rss_cap_gb, "bytes_per_env_step_raw": BYTES_PER_ENV_STEP,
+            "batch_max_steps": {batch_id(b, s): batch_max_steps(args.stage, b, args.max_steps) for b, s in batches},
+            "load_wait": ({"threshold": LOAD_WAIT_MAX, "poll_s": LOAD_WAIT_POLL_S, "guard_max": LOAD_MAX}
+                          if args.backend == "isaac" else None),
+            "final_law": dict(FINAL_LAW), "final_hold_m": dict(FINAL_HOLD_M)}
 
 
 def launch(args):
@@ -1405,6 +1492,8 @@ def launch(args):
     if args.backend == "isaac":
         if args.stage == "bench_dev":
             problems.append("stage bench_dev is for the bench backend")
+        if args.stage in SPENT_STAGES:
+            problems.append("stage %s: its interpreted seeds were consumed by a measured run; never reused" % args.stage)
         if args.max_steps > EPISODE_STEPS or (interpreted and args.max_steps != EPISODE_STEPS):
             problems.append("an interpreted stage plays whole episodes: --max-steps %d" % EPISODE_STEPS)
         if args.envs not in (128, 96) and interpreted:
@@ -1450,7 +1539,7 @@ def launch(args):
         elif (out / "run_config.json").is_file() and cfg is not None:
             old = json.loads((out / "run_config.json").read_text())
             keep = ("prereg", "ec1_receipt", "stage", "backend", "envs", "max_steps", "plan", "bench", "ec1_env",
-                    "qualification_run", "stage_cap_s")
+                    "qualification_run", "stage_cap_s", "batch_max_steps", "final_law", "final_hold_m")
             changed = [k for k in keep if json.dumps(old.get(k), sort_keys=True, default=_json_default)
                        != json.dumps(cfg.get(k), sort_keys=True, default=_json_default)]
             if changed:
@@ -1467,7 +1556,8 @@ def launch(args):
     if problems:
         raise SystemExit("vnext order: refused:\n  - " + "\n  - ".join(problems))
     # disk preflight: projected raw log size + 1.0 GB
-    need = len(batches) * args.envs * args.max_steps * BYTES_PER_ENV_STEP + (1 << 30)
+    need = sum(batch_max_steps(args.stage, b, args.max_steps) for b, _ in batches) * args.envs * BYTES_PER_ENV_STEP \
+        + (1 << 30)
     out.mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(str(out)).free
     if free < need:
@@ -1513,6 +1603,11 @@ def launch(args):
             status_all = "UNIT_WALL_CAP"
             _ledger(out, {"event": "refused", "batch": bid, "status": status_all, "time": time.time()})
             break
+        if args.backend == "isaac":
+            ok, _ = wait_for_load(args, out, bid)
+            if not ok:
+                status_all = "UNIT_WALL_CAP"
+                break
         rc, status = run_one(args, out, b, s, base_env, receipt)
         if status != "COMPLETED":
             status_all = status
@@ -1555,7 +1650,7 @@ def run_one(args, out, behaviour, seed, base_env, receipt):
     cap = CAP_S[kind] if args.backend == "isaac" else int(args.bench_cap_s)
     cmd = [PYTHON if os.path.exists(PYTHON) else sys.executable, "-B", str(THIS), "worker", "--backend",
            args.backend, "--stage", args.stage, "--out", str(out), "--behaviour", behaviour, "--seed", str(seed),
-           "--envs", str(args.envs), "--max-steps", str(args.max_steps)]
+           "--envs", str(args.envs), "--max-steps", str(batch_max_steps(args.stage, behaviour, args.max_steps))]
     if args.prereg:
         cmd += ["--prereg", str(pathlib.Path(args.prereg).resolve())]
     if args.dev_no_prereg:
@@ -1651,7 +1746,15 @@ def run_one(args, out, behaviour, seed, base_env, receipt):
         status = "TIMEOUT"
     else:
         status = "EXITED_%d" % rc
+    guard_after = {"load1": os.getloadavg()[0]}
+    if args.backend == "isaac":                  # post-process guard reading (run2 review F9a); never fatal here
+        try:
+            q = nvidia_query()
+        except Exception:                          # noqa: BLE001
+            q = None
+        guard_after["gpu_used_mib"] = q[0] if q is not None else None
     rec = {"event": "end", "batch": bid, "status": status, "rc": rc, "worker_done_line": done_line,
+           "guard_after": guard_after,
            "nonzero_exit_after_write": bool(status == "COMPLETED" and rc != 0), "wall_s": time.time() - t0,
            "crash_before": cb, "crash_after": ca, "peak": peak, "log": log_path.name, "time": time.time()}
     if complete:

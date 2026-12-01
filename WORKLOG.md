@@ -28950,3 +28950,42 @@ the authorized remote push.
   planner A's `v_close_prev` latency term. Check planner A and the runtime FINAL law before C1 (not yet verified).
 - Evidence: `docs/evidence/vnext_2026-11-30/isaac_order_run2/` (RESULT.md, REVIEW_results_r1.md, summaries, ledgers,
   raw SHA-256 binding); raw `~/motar_tmp/vnext_20261201_codex/isaac_order_run2/`.
+
+## 2026-12-01 — Isaac reward-ordering v3 preparation: closed-loop FINAL controls, Stage 0 V4 stop rule, I6 max(0,·), cool-down, analysis hashes (CPU only; v3 prereg is an external DRAFT)
+- Scope: implementation + CPU evidence for the v2 §9 fix-and-rerun after run2 `ORDER_INVALID` (V4). No GPU process, no
+  push. The v3 preregistration is **not** in the repo: draft at
+  `~/motar_tmp/vnext_20261201_codex/v3_prep/prereg_vnext_isaac_order_v3_DRAFT.md`, pending independent review and the
+  user's renewed approval. Committed v2 prereg / run2 evidence unchanged.
+- **Index alignment resolved:** replaying the v2 law with d = `target_dist_prev[k]` (= `target_dist[k-1]` exactly in every
+  alive step) and v_prev = ‖`u_policy[k-1,:2]`‖ reproduces ‖`u_policy[k,:2]`‖ to 1.9e-7 over 4,166 / 3,810 decision steps
+  (FINAL_060 / FINAL_075). `u_policy` is the wrapper's F input in **m/s** (O-frame `v_des` after caps), not the normalised
+  action: the review's 0.154 m/s commanded at stop−1 is right; ×1.5 (0.230) was the units error, and with an inflated
+  v_prev the recomputed law hits its 0.10 m/s floor (the earlier 0.10-vs-0.23 mismatch). Measured speed at stop−1 0.437.
+- Isaac speed response fitted on run2's spent FINAL logs (development model): dead time delay+1 steps, two lags α 0.35 /
+  0.5 per 0.1 s, RMSE 0.0176 / 0.0171 m/s (delay 1 / 2). Hypothesis "a 0.2 s commanded-speed latency term suffices"
+  rejected: effective response ≈ 0.6-0.7 s.
+- **Runner (`tools/vnext_order_run.py`):** FINAL controls = closed-loop hold on measured GT state, e = d − d_hold −
+  v_close·0.5 s, command min(0.5, 1.2e, sqrt(0.8e)) / max(−0.3, 1.2e), no latch; hold targets FINAL_030 0.10 (CONTACT),
+  FINAL_060 0.60 = d* (SUCCESS), FINAL_075 0.77 (SAFE_MISS); FINAL_CYCLE GO uses the same law. Stage 0 plays the 4 FINAL
+  controls at 600 steps; Stage 1 (`v3`, seeds 63101-63103/63111) refused unless Stage 0 V1-V4 hold; Stage 0 seeds
+  69721/69731 (fresh), cap 40 min; `stage1` refused (spent); in-runner cool-down to load ≤ 1.5 (10 s polls, ledger
+  `cooldown`, inside the deadline); `guard_after` in ledger end records.
+- **Analysis (`tools/vnext_order_analyse.py`):** I6 B = k_a·max(0,·); V2 per batch; V4 adds realised-distance percentiles
+  and a 0.03 m band margin on the median (FINAL_060 [0.43, 0.67], FINAL_075 [0.73, 0.82]); `SHA256SUMS_analysis` + invocation.
+- CPU evidence (`~/motar_tmp/vnext_20261201_codex/v3_prep/`, all DEV_NOT_INTERPRETED):
+
+  | Check | Result |
+  |---|---|
+  | ordering-tool tests | 39 OK, 351.5 s (r1: LaunchResume failed only from a 16 000 000 KB parent cap < child 16 GiB) |
+  | test_experiment_index | 9 OK |
+  | all-12 bench 2×40, dev 69801-69811 | 20/20 COMPLETED; V1-V3 true (V4/V8 false as expected) |
+  | S_F bench 16×600, 69811 | FINAL_030 CONTACT 16/16 (p50 0.389); FINAL_060 SUCCESS 16/16 (0.602-0.626); FINAL_075 SAFE_MISS 16/16 (0.771-0.783); CYCLE ≥3 16/16; V4 true |
+  | known-bads on that bench run | KB4 → I2b −1.84, KB7 → I2a −4.52, KB1 → I6: all fail their items (base I2a +22.5, I2b +6.16) |
+  | fitted Isaac model ±30 % (v3 targets) | 96/96 each outcome; v2 law reproduces run2 (SAFE_MISS 0, overshoot > 0.13 m) |
+
+- **Planner A / runtime (report only, C1 scope):** `planner_a.LocalMotionA` uses the same commanded-speed 0.2 s law; the
+  STOP-HOLD latch uses measured closing speed but the same 0.2 s and no braking term. Run2 Isaac A_FINAL (descriptive):
+  min d p0/p5/p50 0.417/0.439/0.520 m, 38.5 % < 0.50 m; fitted model latch ON terminal p50 0.459, CONTACT 9.5 %; bench
+  min d p50 0.564. Not changed (needs the user).
+- Next: independent pre-run review (Opus) of the draft + diff; then the user decides on committing the v3 prereg (pins:
+  runner `ac9ef9c4…`, analysis `0add5d49…`) and on renewed GPU approval for Stage 0 → `v3`.

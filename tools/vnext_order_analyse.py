@@ -27,6 +27,10 @@ What it computes (all fixed before measurement by the draft; numbers in brackets
   VOID_HOST_FAULT), reported as CONDITIONAL until the independent results review; a development run (stage0, bench)
   is labelled DEV_NOT_INTERPRETED with the label it would have had.
 - Planner-A baseline of section 10 (descriptive) for A_R6, A_OFF and A_FINAL.
+- v3 (preregistration v3 draft): I6's B = k_a max(0, .); V2 per batch (Stage 0 plays its FINAL controls at full
+  length); V4 also reports realised terminal / minimum distances and requires the median realised terminal distance
+  of FINAL_060 / FINAL_075 to lie V4_MARGIN_M inside its outcome band; SHA256SUMS_analysis binds the outputs and the
+  invocation is recorded in analysis.json.
 """
 from __future__ import annotations
 
@@ -59,7 +63,12 @@ DEADLOCK_STEPS = 50
 REDETECT_MIN_LOSSES = 20
 INTERVENTION_EPS = 1e-3
 BOUND_FAIL = 20.0                 # the crash penalty magnitude (I5: max positive step sum < 20)
-OUTPUTS = ("analysis.json", "summary.json", "summary.txt")
+OUTPUTS = ("analysis.json", "summary.json", "summary.txt", "SHA256SUMS_analysis")
+# v3 V4 realised-distance margin: the median terminal centre distance of the episodes that realised the intended
+# outcome must lie at least 0.03 m inside that outcome's band (SUCCESS (0.40, 0.70], SAFE_MISS (0.70, 0.85]), so that a
+# control resting on a band edge (run2: FINAL_060 at 0.42 m, FINAL_075 at 0.57 m) cannot pass V4.
+V4_MARGIN_M = 0.03
+V4_BANDS = {"FINAL_060": (0.40, 0.70), "FINAL_075": (0.70, 0.85)}
 
 
 def _runner():
@@ -310,7 +319,7 @@ def i6_bound(B, approach_sum, d_star, k_a):
         f0 = int(np.argmax(fin))
         d_best0 = max(float(B.a["target_dist_prev"][f0, i]), d_star)
         dmin = float(np.maximum(B.a["target_dist"][:e + 1, i][fin], d_star).min())
-        bound = k_a * (d_best0 - dmin)
+        bound = k_a * max(0.0, d_best0 - dmin)      # v3: max(0, .) (run2 review F4: moving away gave B < 0)
         rows.append({"approach_sum": float(approach_sum[i]), "B": bound,
                      "holds": float(approach_sum[i]) <= bound + I6_TOL, "final_steps": int(fin.sum())})
     return rows
@@ -502,9 +511,15 @@ def validity(cfg, batches, missing, ledger, wiring, R, OR, floors):
     anomalies = {k: x for k, x in anomalies.items() if x}
     ep_len = int((cfg.get("bench") or {}).get("episode_steps") or R.EPISODE_STEPS)
     full = int(cfg["max_steps"]) >= ep_len
+    # v3: per batch (Stage 0 plays its FINAL controls at full length): unfinished envs are allowed only in a batch cut
+    # by a step cap below the episode length
+    full_b = {B.id: int(B.meta.get("max_steps", cfg["max_steps"])) >= ep_len for B in batches.values()}
+    unfinished_full = {k: x for k, x in unfinished.items() if full_b.get(k, full)}
     v["V2"] = {"missing_batches": missing, "unfinished_envs": unfinished, "invalid_end_codes": bad_codes,
                "done_vs_outcome_anomalies": anomalies, "full_length_run": full,
-               "holds": not missing and not bad_codes and not anomalies and (not unfinished or not full)}
+               "full_length_batches": sorted(k for k, f in full_b.items() if f),
+               "unfinished_in_full_length_batches": unfinished_full,
+               "holds": not missing and not bad_codes and not anomalies and not unfinished_full}
     # V3 wiring identity
     v["V3"] = {"batches": {k: w for k, w in wiring.items()},
                "holds": bool(wiring) and all(w["holds"] for w in wiring.values())}
@@ -519,7 +534,31 @@ def validity(cfg, batches, missing, ledger, wiring, R, OR, floors):
                 continue
             n += int(B.included.sum())
             k += int(np.sum(B.included & (B.outcome == code)))
-        v4[beh] = {"realised": k, "n": n, "share": k / n if n else None, "ok": bool(n and k >= 0.9 * n)}
+        term_d, min_d, real_d = [], [], []
+        for s in sf:
+            B = batches.get(R.batch_id(beh, s))
+            if B is None:
+                continue
+            for i in range(B.N):
+                if not B.included[i]:
+                    continue
+                e = int(B.end[i])
+                td = B.a["target_dist"][:e + 1, i].astype(float)
+                term_d.append(td[-1])
+                min_d.append(td.min())
+                if B.outcome[i] == code:
+                    real_d.append(td[-1])
+        rec = {"realised": k, "n": n, "share": k / n if n else None, "ok": bool(n and k >= 0.9 * n),
+               "terminal_dist_m": _q(term_d, (0, 5, 50, 95, 100)), "min_dist_m": _q(min_d, (0, 5, 50, 95, 100)),
+               "realised_terminal_dist_m": _q(real_d, (0, 5, 50, 95, 100))}
+        if beh in V4_BANDS:
+            lo, hi = V4_BANDS[beh]
+            med = rec["realised_terminal_dist_m"]["p50"]
+            band = [round(lo + V4_MARGIN_M, 6), round(hi - V4_MARGIN_M, 6)]
+            rec["margin_band_m"] = band
+            rec["margin_ok"] = med is not None and band[0] <= med <= band[1]
+            rec["ok"] = rec["ok"] and rec["margin_ok"]
+        v4[beh] = rec
     k = n = 0
     for s in sf:
         B = batches.get(R.batch_id("FINAL_CYCLE", s))
@@ -906,6 +945,7 @@ def main(argv=None):
     if a.dev_floors and not cfg.get("dev"):
         raise SystemExit("vnext order analysis: --dev-floors is refused for an interpreted run")
     res = analyse(run, dev_floors=a.dev_floors)
+    res["invocation"] = invocation_record(argv)
     out.mkdir(parents=True, exist_ok=True)
     full = json.dumps(res, indent=1, default=_jd) + "\n"
     summ = {k: res[k] for k in ("format", "run", "stage", "backend", "dev", "envs", "floors", "decision")}
@@ -919,8 +959,37 @@ def main(argv=None):
     txt = summary_text(res)
     with open(out / "summary.txt", "x") as fh:
         fh.write(txt)
+    write_analysis_sums(run, out)
     print(txt, end="")
     return 0
+
+
+def invocation_record(argv):
+    """How the analysis ran (run2 review F9b): argv, CUDA visibility, address-space cap, interpreter, time."""
+    try:
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        rl = {"soft": None if soft == resource.RLIM_INFINITY else soft,
+              "hard": None if hard == resource.RLIM_INFINITY else hard}
+    except (ImportError, ValueError, OSError):  # pragma: no cover
+        rl = None
+    return {"argv": list(sys.argv if argv is None else argv), "python": sys.executable,
+            "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"), "rlimit_as_bytes": rl,
+            "pythonnousersite": os.environ.get("PYTHONNOUSERSITE"), "time": __import__("time").strftime(
+                "%Y-%m-%dT%H:%M:%S%z")}
+
+
+def write_analysis_sums(run, out):
+    """v3 (run2 review F9b): SHA256SUMS_analysis (exclusive create) binds the analysis outputs and chains every
+    SHA256SUMS_<stage> of the run folder, which the runner wrote before the analysis existed."""
+    names = [n for n in OUTPUTS if n != "SHA256SUMS_analysis"]
+    lines = ["%s  %s" % (_sha(out / n), n) for n in names]
+    for f in sorted(pathlib.Path(run).glob("SHA256SUMS_*")):
+        if f.name != "SHA256SUMS_analysis":
+            rel = f.name if pathlib.Path(run).resolve() == out.resolve() else str(f.resolve())
+            lines.append("%s  %s" % (_sha(f), rel))
+    with open(out / "SHA256SUMS_analysis", "x") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def _jd(o):

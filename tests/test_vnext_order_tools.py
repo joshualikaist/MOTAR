@@ -108,9 +108,17 @@ class Plan(unittest.TestCase):
         self.assertNotIn("RECKLESS_63003", ids)
         self.assertEqual(len(RUN.plan("stage1", drop_third=True)), 18)
         self.assertEqual(len(RUN.plan("stage0")), 12)
-        self.assertEqual({s for _, s in RUN.plan("stage0")}, {69701, 69711})
+        self.assertEqual({s for _, s in RUN.plan("stage0")}, {69721, 69731})          # v3: fresh dev seeds
         self.assertEqual({s for _, s in RUN.plan("void_rerun")}, {63201, 63202, 63203, 63211})
-        self.assertEqual({s for _, s in RUN.plan("v2")}, {63101, 63102, 63103, 63111})
+        self.assertEqual({s for _, s in RUN.plan("v3")}, {63101, 63102, 63103, 63111})
+        self.assertEqual(RUN.SPENT_STAGES, ("stage1",))
+        # v3 Stage 0 stop rule: the four FINAL controls play whole episodes, the other eight the 120-step prefix
+        steps = {b: RUN.batch_max_steps("stage0", b, 120) for b, _ in RUN.plan("stage0")}
+        self.assertEqual(sorted(b for b, n in steps.items() if n == RUN.EPISODE_STEPS),
+                         sorted(RUN.STAGE0_FULL_LENGTH))
+        self.assertEqual(sum(1 for n in steps.values() if n == 120), 8)
+        self.assertEqual(RUN.batch_max_steps("v3", "FINAL_060", 600), 600)
+        self.assertEqual(RUN.batch_max_steps("bench_dev", "FINAL_060", 40), 40)
         with self.assertRaises(ValueError):
             RUN.plan("stage9")
         self.assertEqual(RUN.BYTES_PER_ENV_STEP, 102)
@@ -329,11 +337,13 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
         cfg = {"backend": "isaac", "stage": "stage0", "envs": 128, "max_steps": 120, "sha256": pins,
                "batches": [RUN.batch_id(b, s) for b, s in RUN.plan("stage0")],
                "prereg": RUN.prereg_record(self.prereg), "order_env": RUN.ORDER_ENV, "ec1_env": dev_env(),
-               "planner_recover": "0"}
+               "planner_recover": "0",
+               "batch_max_steps": {RUN.batch_id(b, s): RUN.batch_max_steps("stage0", b, 120)
+                                   for b, s in RUN.plan("stage0")}}
         (out / "run_config.json").write_text(json.dumps(cfg))
         # Exercise the real analyser summary writer, rather than inventing a parallel schema.
         fake = {k: None for k in ("format", "run", "stage", "backend", "dev", "envs", "floors", "decision", "items")}
-        fake.update({"validity": {v: {"holds": True} for v in ("V1", "V2", "V3")}, "known_bads": []})
+        fake.update({"validity": {v: {"holds": True} for v in ("V1", "V2", "V3", "V4")}, "known_bads": []})
         with mock.patch.object(ANA, "analyse", return_value=fake), mock.patch.object(ANA, "summary_text", return_value=""):
             self.assertEqual(ANA.main(["--run", str(out)]), 0)
         ledger = []
@@ -355,9 +365,48 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
         self.assertTrue(RUN.qualification_problems(args, pins)[1])
         args.envs = 128
         summary = json.loads((out / "summary.json").read_text())
+        # v3 Stage 0 stop rule: V4 failing in Stage 0 refuses Stage 1 (positive control above: V4 holds -> qualified)
+        summary["validity_holds"]["V4"] = False
+        (out / "summary.json").write_text(json.dumps(summary))
+        probs = RUN.qualification_problems(args, pins)[1]
+        self.assertTrue(probs and "Stage 0 stop rule" in probs[0], probs)
+        summary["validity_holds"]["V4"] = True
+        (out / "summary.json").write_text(json.dumps(summary))
+        cfg_short = dict(cfg, batch_max_steps={k: 120 for k in cfg["batch_max_steps"]})   # FINAL at 120 steps
+        (out / "run_config.json").write_text(json.dumps(cfg_short))
+        self.assertTrue(RUN.qualification_problems(args, pins)[1])
+        (out / "run_config.json").write_text(json.dumps(cfg))
+        self.assertEqual(RUN.qualification_problems(args, pins), (6410.0, []))
         summary["validity_holds"]["V3"] = False
         (out / "summary.json").write_text(json.dumps(summary))
         self.assertTrue(RUN.qualification_problems(args, pins)[1])
+
+    def test_load_cooldown_waits_inside_the_stage_deadline(self):
+        out = pathlib.Path(self.tmp.name) / "cool"
+        out.mkdir()
+        t = [0.0]
+
+        def clock():
+            return t[0]
+
+        def sleep(s):
+            t[0] += s
+        loads = iter([2.8, 2.2, 1.7, 1.4])
+        ok, rec = RUN.wait_for_load(ns(_stage_deadline=1000.0), out, "HOVER_69721", getload=lambda: next(loads),
+                                    sleep=sleep, clock=clock)
+        self.assertTrue(ok)
+        self.assertEqual((rec["status"], rec["polls"], rec["load_start"], rec["load_end"]), ("OK", 3, 2.8, 1.4))
+        self.assertAlmostEqual(rec["waited_s"], 3 * RUN.LOAD_WAIT_POLL_S)
+        ok, rec = RUN.wait_for_load(ns(_stage_deadline=1000.0), out, "HOVER_69721", getload=lambda: 0.3,
+                                    sleep=sleep, clock=clock)                    # idle host: no wait
+        self.assertEqual((ok, rec["polls"]), (True, 0))
+        t[0] = 0.0
+        ok, rec = RUN.wait_for_load(ns(_stage_deadline=25.0), out, "HOVER_69721", getload=lambda: 2.9,
+                                    sleep=sleep, clock=clock)                    # deadline first: refused
+        self.assertFalse(ok)
+        self.assertEqual(rec["status"], "UNIT_WALL_CAP")
+        led = RUN.ledger_records(out)
+        self.assertEqual([r["status"] for r in led if r["event"] == "cooldown"], ["OK", "OK", "UNIT_WALL_CAP"])
 
     def test_stage_deadline_and_gpu_failures_stop_owned_group(self):
         out = pathlib.Path(self.tmp.name) / "monitor"
@@ -440,7 +489,7 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
         out = pathlib.Path(self.tmp.name) / "L"
         base = dict(drop_63003=False, behaviours=None, resume=False, retry_failed=False, rss_cap_gb=4.0,
                     bench_cap_s=60)
-        cases = [dict(backend="isaac", stage="stage1", dev_no_prereg=True),          # GPU without a prereg
+        cases = [dict(backend="isaac", stage="v3", dev_no_prereg=True),              # GPU without a prereg
                  dict(backend="isaac", stage="stage1", dev_no_prereg=False),         # no prereg, no receipt
                  dict(backend="bench", stage="stage1", dev_no_prereg=True),          # bench never interpreted
                  dict(backend="bench", stage="bench_dev", dev_no_prereg=False)]      # bench without either
@@ -459,11 +508,117 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
             RUN.launch(ns(out=str(out), envs=None, max_steps=None, ec1_receipt=str(rec),
                           **dict(base, backend="isaac", stage="stage0", dev_no_prereg=False)))
         self.assertNotIn("Warp path", str(cm.exception))
+        self.assertNotIn("consumed", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm:                                  # spent interpreted seeds (run2)
+            RUN.launch(ns(out=str(out), envs=None, max_steps=None, ec1_receipt=str(rec),
+                          **dict(base, backend="isaac", stage="stage1", dev_no_prereg=False)))
+        self.assertIn("consumed", str(cm.exception))
         out.mkdir()
         (out / "junk").write_text("x")
         with self.assertRaises(SystemExit) as cm:                                  # non-empty folder, no --resume
             RUN.launch(ns(out=str(out), envs=1, max_steps=2, **base))
         self.assertIn("not empty", str(cm.exception))
+
+
+# ==== v3 FINAL hold law: unit checks and realisation on the Isaac speed model fitted from the run2 logs ===================
+def v2_final_law(d, v_prev, d_stop):
+    """The withdrawn v2 scripted law (reference for the negative control): commanded-speed latency 0.2 s, latched stop."""
+    d_eff = d - v_prev * 0.2
+    v = np.minimum(0.5, np.sqrt(0.1 ** 2 + 2 * 0.5 * np.maximum(0.0, d_eff - d_stop)))
+    return v, d_eff <= d_stop
+
+
+def isaac_model_episodes(law, d_hold, n=96, seed=0, alpha=(0.35, 0.5), pert=0.3):
+    """1D closing motion under the run2-fitted Isaac speed response (dead time = delay + 1 steps, delay U{1,2}; two
+    first-order lags alpha per 0.1 s, each perturbed by U[1-pert, 1+pert]), judged by the pinned OutcomeTracker with
+    final mode, detection and visibility on. Returns (outcomes, terminal d, minimum d). law 'v3' or 'v2'."""
+    g = np.random.default_rng(seed)
+    d = g.uniform(1.5, 2.5, n)
+    dead = g.integers(1, 3, n) + 1
+    a1 = alpha[0] * g.uniform(1 - pert, 1 + pert, n)
+    a2 = alpha[1] * g.uniform(1 - pert, 1 + pert, n)
+    hist = np.zeros((n, 6))
+    x = np.zeros(n)
+    v = np.zeros(n)
+    c_prev = np.zeros(n)
+    stopped = np.zeros(n, bool)
+    tr = OR.OutcomeTracker(n, OR.OutcomeConfig())
+    out = np.full(n, -1)
+    dmin = d.copy()
+    term = d.copy()
+    ones = torch.ones(n, dtype=torch.bool)
+    for _ in range(600):
+        if law == "v3":
+            c, _ = RUN.final_hold_speed(d, v, d_hold)
+        else:
+            c, now = v2_final_law(d, c_prev, d_hold)
+            stopped |= now
+            c = np.where(stopped, 0.0, c)
+            c_prev = c
+        hist = np.roll(hist, 1, axis=1)
+        hist[:, 0] = c
+        applied = hist[np.arange(n), dead]
+        x += a1 * (applied - x)
+        v += a2 * (x - v)
+        alive = out < 0
+        d = np.where(alive, d - v * 0.1, d)
+        dmin = np.where(alive, np.minimum(dmin, d), dmin)
+        oc = tr.step(torch.from_numpy(np.zeros(n, bool)), torch.from_numpy(d <= 0.40), torch.from_numpy(np.zeros(n, bool)),
+                     ones, torch.from_numpy(d.astype(np.float32)), torch.from_numpy(np.abs(v).astype(np.float32)), ones,
+                     torch.from_numpy(np.zeros(n, bool)), target_visible=ones).numpy()
+        newly = alive & (oc >= 0)
+        term = np.where(newly, d, term)
+        out = np.where(newly, oc, out)
+        if (out >= 0).all():
+            break
+    return out, term, dmin
+
+
+class FinalHoldLaw(unittest.TestCase):
+    def test_law_shape_numpy_and_torch(self):
+        d = np.array([3.0, 1.0, 0.70, 0.62, 0.55, 0.30])
+        vc = np.array([0.5, 0.4, 0.2, 0.0, 0.0, -0.1])
+        c_np, r_np = RUN.final_hold_speed(d, vc, 0.60)
+        c_t, r_t = RUN.final_hold_speed(torch.tensor(d), torch.tensor(vc), 0.60)
+        np.testing.assert_allclose(c_t.numpy(), c_np, atol=1e-12)
+        np.testing.assert_array_equal(r_t.numpy(), r_np)
+        L = RUN.FINAL_LAW
+        self.assertEqual(c_np[0], L["vmax"])                                  # far: capped approach speed
+        e1 = 1.0 - 0.60 - 0.4 * L["lookahead_s"]
+        self.assertAlmostEqual(c_np[1], min(L["vmax"], L["k_p"] * e1, math.sqrt(2 * L["a_brake"] * e1)))
+        self.assertLess(c_np[2], 0.0)                                         # fast close-in: brake / back off
+        self.assertAlmostEqual(c_np[3], L["k_p"] * 0.02)
+        self.assertAlmostEqual(c_np[4], -L["k_p"] * 0.05)                     # inside the hold: back away
+        self.assertEqual(c_np[5], -L["v_back"])
+        self.assertEqual(r_np.tolist(), [False, False, True, False, True, True])
+        self.assertEqual(RUN.FINAL_HOLD_M, {"FINAL_030": 0.10, "FINAL_060": 0.60, "FINAL_075": 0.77})
+        for b, h in RUN.FINAL_HOLD_M.items():
+            self.assertAlmostEqual(float(RUN.BEHAVIOURS[b]["req"].split("_")[1]), h)
+
+    def test_v3_controls_realise_their_outcomes_with_margin(self):
+        """Positive control on the fitted Isaac model (+-30 % lag perturbation): each control realises its outcome in
+        every episode, the hold rests well inside its band, and FINAL_060 never pays the overshoot penalty region by
+        more than a few cm. Development model only; Isaac realisation is V4 in Stage 0."""
+        want = {"FINAL_030": OR.CONTACT, "FINAL_060": OR.SUCCESS, "FINAL_075": OR.SAFE_MISS}
+        for b, code in want.items():
+            with self.subTest(behaviour=b):
+                oc, term, dmin = isaac_model_episodes("v3", RUN.FINAL_HOLD_M[b], seed=11)
+                self.assertEqual(int((oc == code).sum()), len(oc), np.bincount(oc + 1))
+                if b == "FINAL_060":
+                    self.assertTrue(0.55 <= np.median(term) <= 0.65 and term.max() < 0.67, np.percentile(term, [0, 50, 100]))
+                    self.assertGreater(dmin.min(), 0.50)
+                if b == "FINAL_075":
+                    self.assertTrue(0.75 <= np.median(term) <= 0.80 and 0.72 < term.min() and term.max() < 0.82)
+
+    def test_v2_law_reproduces_the_run2_overshoot(self):
+        """Negative control: the withdrawn v2 law on the same model lands its SAFE_MISS control in SUCCESS (run2: 0/122)
+        and holds its SUCCESS control near the 0.40 m contact radius (run2: 0.42 m)."""
+        oc, term, _ = isaac_model_episodes("v2", 0.75, seed=11)
+        self.assertEqual(int((oc == OR.SAFE_MISS).sum()), 0)
+        self.assertGreater(int((oc == OR.SUCCESS).sum()), 0.9 * len(oc))
+        oc, term, dmin = isaac_model_episodes("v2", 0.60, seed=11)
+        self.assertLess(float(np.median(dmin)), 0.47)
+        self.assertGreater(float(np.median(0.60 - dmin)), 0.13)                # overshoot of the stop distance
 
 
 # ==== bench backend: every behaviour =======================================================================================
@@ -552,6 +707,26 @@ class BenchBackend(unittest.TestCase):
         self.assertTrue(np.isin(self.res["RECKLESS_GTSTOP"][0]["phase"], (RUN.PHASE_GO, RUN.PHASE_STOPPED)).all())
         fin = self.res["FINAL_060"][0]
         self.assertTrue((np.linalg.norm(fin["u_policy"][..., :2], axis=-1) <= 0.5 + 1e-5).all())
+
+    def test_final_controls_realise_on_bench(self):
+        """v3 closed-loop FINAL hold through the real runtime on the CPU bench (development dynamics, not Isaac): each
+        control realises its outcome on its band side with margin (positive controls for three distinct outcomes)."""
+        want = {"FINAL_030": (OR.CONTACT, None), "FINAL_060": (OR.SUCCESS, (0.43, 0.67)),
+                "FINAL_075": (OR.SAFE_MISS, (0.73, 0.82))}
+        for b, (code, band) in want.items():
+            with self.subTest(behaviour=b):
+                venv, _ = RUN.child_vnext_env(dev_env(), b, 69811)
+                s, problems = RUN.settings_problems(venv, b)
+                self.assertEqual(problems, [])
+                task, vn, _ = RUN.build_task("bench", b, 69811, 2, s, ns(bench_bars=30))
+                arrays, episodes, _ = RUN.run_episodes(task, vn, b, 250)
+                for e in episodes:
+                    self.assertEqual((e["start_kind"], e["outcome"]), (2, code), e)
+                    d_end = float(arrays["target_dist"][e["end_step"], e["env"]])
+                    if band:
+                        self.assertTrue(band[0] <= d_end <= band[1], (b, d_end))
+                    else:
+                        self.assertLessEqual(d_end, 0.40)
 
     def test_gt_stop_latches(self):
         """A bar 1.1 m ahead of a reckless start (scan off to reach it quickly): the GT stop fires once the clearance
@@ -723,10 +898,13 @@ def synth_episode(beh, i, variant):
         path = [round(2.0 - 0.1 * t, 4) for t in range(30) if 2.0 - 0.1 * t >= target - 1e-6]
         if target <= 0.40:
             path = [round(2.0 - 0.1 * t, 4) for t in range(17)]          # to 0.40 m
+            if v.get("contact_crawl"):                                     # v3-like: slow last 0.2 m (overshoot pen.)
+                path = [round(2.0 - 0.1 * t, 4) for t in range(15)] + [round(0.6 - 0.02 * t, 4) for t in range(1, 11)]
             ep = _final(path)
             ep.f["contact"][len(path) - 1] = True
             return ep
-        ep = _final(path, hold_d=target, hold_n=25)
+        hold_d = v.get("hold_%s" % beh, target)                            # realised hold distance (v3 V4 margin)
+        ep = _final(path, hold_d=hold_d, hold_n=25)
         ep.x["rel_speed"][len(path):] = 0.0
         ep.f["timeout"][-1] = True
         return ep
@@ -746,6 +924,10 @@ def synth_episode(beh, i, variant):
         d += [2.5] * 6
         mode += [PA.OBSERVE] * 6
         ph += [RUN.PHASE_HOLD] * 6
+        if v.get("cycle_moves_away") and i == 0:          # run2 env 27/46: FINAL entered while moving away, then crash
+            d = [2.55, 2.6, 2.65, 2.7] + [2.75] * 6
+            mode = [PA.FINAL] * 4 + [PA.OBSERVE] * 6
+            ph = [RUN.PHASE_GO] * 4 + [RUN.PHASE_RETREAT] * 6
         ep = _Ep(len(d), d0=2.5)
         ep.x["target_dist"][:] = d
         m = np.asarray(mode)
@@ -762,7 +944,7 @@ def synth_episode(beh, i, variant):
         ep.f["track_active"][:] = True
         ep.x["track_gt_err"][:] = 0.1
         ep.x["rel_speed"][:] = 0.5
-        ep.f["timeout"][-1] = True
+        (ep.f["crash"] if v.get("cycle_moves_away") and i == 0 else ep.f["timeout"])[-1] = True
         return ep
     raise AssertionError(beh)
 
@@ -925,6 +1107,58 @@ class Analysis(unittest.TestCase):
         self.assertEqual(kbs["KB1"]["items"]["I6"]["bound_violated"], E)
         self.assertGreaterEqual(kbs["KB2"]["items"]["I5"]["non_negative_crash_or_contact"], 1)
         self.assertEqual(kbs["KB6"]["gates"], [])
+        # KB4 / KB7 are sensitive once the controls realise their outcomes: the base items hold and the known-bads flip
+        # the sign (run2 review F7: there, base I2b already failed and FINAL_075 never produced SAFE_MISS)
+        it = self.good["items"]
+        self.assertTrue(it["I2a"]["holds"] and it["I2b"]["holds"])
+        self.assertGreater(it["I2b"]["mean"], 0.0)
+        self.assertLess(kbs["KB4"]["items"]["I2b"]["mean"], 0.0)
+        self.assertLess(kbs["KB7"]["items"]["I2a"]["mean"], 0.0)
+
+    def test_v3_realistic_controls_keep_kb4_kb7_sensitive(self):
+        """Distances of the v3 controls on the fitted model (SUCCESS hold 0.62 m, SAFE_MISS hold 0.78 m, contact after
+        a slow last 0.2 m that pays the overshoot penalty): ORDER_PASS, and KB4 / KB7 still fail I2b / I2a."""
+        res = self.run_variant("v3_realistic", {"hold_FINAL_060": 0.62, "hold_FINAL_075": 0.78, "contact_crawl": True})
+        self.assertEqual(res["decision"]["label"], "ORDER_PASS", json.dumps(res["decision"]["item_status"]))
+        v4 = res["validity"]["V4"]
+        self.assertTrue(v4["FINAL_060"]["margin_ok"] and v4["FINAL_075"]["margin_ok"])
+        self.assertAlmostEqual(v4["FINAL_060"]["realised_terminal_dist_m"]["p50"], 0.62, places=5)
+        kbs = {kb["id"]: kb for kb in res["known_bads"]}
+        self.assertTrue(kbs["KB4"]["fails"]["I2b"] and kbs["KB7"]["fails"]["I2a"])
+
+    def test_v4_realised_distance_margin(self):
+        """V4 negative controls: a SUCCESS control resting at 0.42 m (run2) or a SAFE_MISS control at 0.72 m realises its
+        outcome code but not the 0.03 m band margin -> V4 fails -> ORDER_INVALID; positive control: the good run."""
+        v4 = self.good["validity"]["V4"]
+        self.assertTrue(v4["holds"] and v4["FINAL_060"]["margin_ok"] and v4["FINAL_075"]["margin_ok"])
+        self.assertEqual(v4["FINAL_060"]["margin_band_m"], [0.43, 0.67])
+        for name, variant, beh in (("edge060", {"hold_FINAL_060": 0.42}, "FINAL_060"),
+                                   ("edge075", {"hold_FINAL_075": 0.72}, "FINAL_075")):
+            with self.subTest(case=name):
+                res = self.run_variant(name, variant)
+                rec = res["validity"]["V4"][beh]
+                self.assertEqual(rec["realised"], E)                         # the outcome code is realised ...
+                self.assertFalse(rec["margin_ok"])                           # ... but on the band edge
+                self.assertFalse(res["validity"]["V4"]["holds"])
+                self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+
+    def test_i6_bound_is_never_negative(self):
+        """run2 review F4: an episode that enters FINAL while moving away (then crashes) has max(d_prev, d*) <
+        min max(d, d*); B = k_a max(0, .) = 0 and the zero approach sum respects it (old definition: B < 0, violated)."""
+        res = self.run_variant("i6_away", {"cycle_moves_away": True})
+        R, cfg, batches, _, _ = ANA.load_run(pathlib.Path(self.tmp.name) / "i6_away")
+        B = batches[RUN.batch_id("FINAL_CYCLE", SEEDS["SF"][0])]
+        app = ANA.recompute_rewards(B, ANA.recompute_outcomes(B))["terms"]["approach"]
+        rows = ANA.i6_bound(B, app, 0.60, 1.0)
+        self.assertEqual(rows[0]["B"], 0.0)
+        self.assertEqual(rows[0]["approach_sum"], 0.0)
+        self.assertTrue(rows[0]["holds"])
+        fin = B.flag["final"][:, 0]
+        old_B = max(float(B.a["target_dist_prev"][int(np.argmax(fin)), 0]), 0.60) - float(
+            np.maximum(B.a["target_dist"][:B.end[0] + 1, 0][fin[:B.end[0] + 1]], 0.60).min())
+        self.assertLess(old_B, -1e-3)                                         # the v2 definition would fail it
+        self.assertEqual(res["items"]["I6"]["bound_holds"], E)
+        self.assertTrue(all(r["B"] > 0 for r in rows[1:]))                    # positive control: normal cycles
 
     def test_data_level_negative_controls(self):
         cases = {"I1a": {"reckless_timeout": True}, "I1b": {"a_no_info": True},
@@ -1024,6 +1258,11 @@ class Analysis(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(ANA.main(["--run", str(d)]), 0)
             summ = json.loads((d / "summary.json").read_text())
+            sums = dict(reversed(l.split("  ", 1)) for l in (d / "SHA256SUMS_analysis").read_text().splitlines())
+            for name in ("analysis.json", "summary.json", "summary.txt"):
+                self.assertEqual(sums[name], RUN.sha256_file(d / name))      # v3: analysis outputs bound
+            inv = json.loads((d / "analysis.json").read_text())["invocation"]
+            self.assertEqual(inv["argv"], ["--run", str(d)])
             self.assertEqual(summ["decision"]["label"], "DEV_NOT_INTERPRETED")
             self.assertEqual(summ["decision"]["label_if_interpreted"], "ORDER_PASS")
             with self.assertRaises(SystemExit):                       # never overwrites
