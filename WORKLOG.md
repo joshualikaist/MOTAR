@@ -29224,3 +29224,23 @@ the authorized remote push.
   3. Moving-target belief motion model; untracked target trail in the map (occ hold).
   4. Isaac GPU DEV smoke of the wrapper target motion (A* planning cost, placements); B0 re-run (schema v2).
   5. Action std in m/s (0.30 normalised now = 0.60 m/s); reward-ordering redesign + new prereg; C1' contract.
+
+## 2026-12-02 — Codex moving-target CPU contract repairs verified and committed by Claude Code; D-2026-12-02-3 (target tilt/wobble)
+- The Codex session ended with 18 uncommitted files.
+- Claude Code verified them on the current tree: 13 suites, all OK (outcome 18, belief 9, display 12, route-failure 4,
+  moving 8, wrapper 28, pipeline 38, c1 prereqs 27, filter 19, modules 13, order tools 44, x2f 27, index 9). Kernel
+  0 → 0.
+- Repairs:
+  - the 1 s follow success rule;
+  - obstacle-bounded presence transport;
+  - route failure that errors instead of falling back to a static target;
+  - the measured GPU display budget;
+  - legacy-rule replay for the historical ordering logs;
+  - the spec update.
+- Moving review HOLD remains: F2/F3 target keep-out trajectory mismatch; planner A 0/64 on the moving target.
+  Randomisation, target shape/tilt/wobble, sky depth, dynamic obstacles, I4 and placement are still open.
+- D-2026-12-02-3:
+  - virtual target with atan(a/g) tilt and about 5° wobble, with corner smoothing;
+  - keep-out 2.0 m vs 1.2 m to be compared on the CPU bench;
+  - PPO action std 0.225 normalised (0.45 m/s).
+- Evidence: `docs/evidence/vnext_2026-11-30/moving_contracts/`.

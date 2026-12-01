@@ -18,7 +18,7 @@ Checks (each negative check has a positive control, AGENTS.md "Checks must be no
   bar tensors leaves the actor observation byte-identical (while the critic state changes); mutating the
   DetectorOutput changes the actor observation (positive control);
 - reward / termination wiring on fake steps: CRASH (geometry and the PhysX flag) > CONTACT > OUT_OF_BOUNDS, SUCCESS
-  and SAFE_MISS after a 2 s visible hold in (forced) FINAL, TIMEOUT stays a truncation (no termination, no terminal
+  and SAFE_MISS after a 1 s visible hold in (forced) FINAL, TIMEOUT stays a truncation (no termination, no terminal
   reward);
 - placement: hidden targets are occluded from the start camera; OBSERVE-band starts are in view with a clear line of
   sight;
@@ -659,15 +659,48 @@ class RewardWiring(unittest.TestCase):
         return OR.NONE, 0.0, n_steps, task
 
     def test_success_and_safe_miss_after_visible_hold(self):
-        oc, term, k, task = self._hold(0.60)
+        oc, term, k, task = self._hold(0.50)   # valid entry despite the emulator's per-episode range bias
         self.assertEqual((oc, term), (OR.SUCCESS, 10.0))
-        self.assertGreaterEqual(k, 20)
+        self.assertGreaterEqual(k, 10)
         self.assertTrue(bool(task.captured_now[0]))
+        self.assertTrue(bool(task._vnext_rt.pipe.modes.latched[0]))
         oc, term, k, _ = self._hold(0.78)
         self.assertEqual((oc, term), (OR.SAFE_MISS, 4.0))
-        self.assertGreaterEqual(k, 20)
+        self.assertGreaterEqual(k, 10)
+        oc, _, _, _ = self._hold(0.65, n_steps=40)  # in maintenance band, but no true <=0.60 entry
+        self.assertEqual(oc, OR.NONE)
         oc, _, _, _ = self._hold(1.2, n_steps=40)                               # negative control: outside the band
         self.assertEqual(oc, OR.NONE)
+
+    def test_scripted_moving_frame_follow_uses_relative_speed(self):
+        """Fake-task judgement wiring, not a route/dynamics qualification: both bodies translate at 1.2 m/s."""
+        s = settings(VNEXT_SCAN=0, VNEXT_TEST=1, VNEXT_TEST_FORCE_FINAL=1, VNEXT_TEST_STATIC_TARGET=1,
+                     VNEXT_TARGET_YAW_RAND=0)
+        task = make_task(1, s=s, bars=[(35.0, 35.0, 0.15, 0.15)])
+        rt = task._vnext_rt
+        task.target_position[:] = task.obs_dict["robot_position"] + torch.tensor([[0.50, 0.0, 0.0]])
+        rt.tdist_prev[:] = 0.50
+        rt.range_scale[:] = 1.0
+        velocity = torch.tensor([[1.2, 0.0, 0.0]])
+        task.obs_dict["robot_linvel"][:] = velocity
+        rt.tgt_v[:] = velocity
+        task.process_obs_for_task()
+        got = OR.NONE
+        for k in range(60):
+            task.transform_action_to_command(torch.zeros(1, 4))
+            task.obs_dict["robot_position"] += velocity * rt.dt
+            task.target_position += velocity * rt.dt
+            rt.tgt_v[:] = velocity
+            task.sim_env.sim_steps += 1
+            task.compute_state_reward_and_terminations()
+            got = int(task._vnext_outcome[0])
+            if got != OR.NONE:
+                break
+            task.process_obs_for_task()
+        self.assertEqual(got, OR.SUCCESS)
+        self.assertGreaterEqual(k + 1, 10)
+        self.assertTrue(bool(rt.pipe.modes.latched[0]))
+        self.assertGreater(float(task.obs_dict["robot_linvel"].norm()), OR.OutcomeConfig().stop_speed_mps)
 
 
 class Placement(unittest.TestCase):

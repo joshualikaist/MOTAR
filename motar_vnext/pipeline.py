@@ -372,7 +372,7 @@ class VNextPipeline:
         self.occl.update(origin_est, dirs, rng, valid & ~dyn)
         seen = self.belief.seen_cells(self.cam, origin_est, R_est, depth_z, depth_valid, occluder=self.occl)
         mass_out = cfg.belief_cfg.p_detect * (self.belief.prob() * (seen & ~det_valid[:, None]).float()).sum(-1)
-        self.belief.update(seen, det_valid, cfg.dt)
+        self.belief.update(seen, det_valid, cfg.dt, occluder=self.occl)
         # ---- classes and the inflated grid, once ----------------------------------------------------------------
         cls = self.lmap.classes(t)
         fc = cfg.filter_cfg

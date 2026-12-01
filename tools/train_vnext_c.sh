@@ -30,8 +30,16 @@
 # VRAM_ABORT above VNEXT_VRAM_LIMIT_MIB, default 7,444 MiB, for > 5 s after epoch 1 or on a CUDA OOM; alarm when the
 # settled memory exceeds B0's steady 6,672 MiB by > 400 MiB).
 # Preflight: free disk >= projected run size + 1 GB (both the repository filesystem and the output folder), no other
-# NavRL training, no other CUDA compute process (RustDesk excepted), kind c1: whole-GPU memory <= 350 MiB before launch
-# (display), host crash count before and after (a rise voids the run: VOID_HOST_FAULT in report.json).
+# NavRL training, no other CUDA compute process (RustDesk excepted), kind c1: measured display baseline + planned
+# incremental allocation <= 7,444 MiB (or a stricter VNEXT_VRAM_LIMIT_MIB). VNEXT_VRAM_PLAN is a required JSON planning
+# record: planned_increment_mib (including first PPO update), basis, scope {target_motion: route, observation_schema:
+# vnext-obs-v2, actor_vec_dim: 40, num_envs: 128, use_warp: true, minibatch_size: 2048 or 1024, vnext_warp: 0 or 1},
+# evidence {path, sha256}. vnext_warp binds VNEXT_WARP (renderer/integrator), separate from runner --use_warp True.
+# The evidence JSON repeats scope and gives measured_display_baseline_mib, measured_whole_gpu_peak_mib and
+# first_ppo_update_included: true; the plan's increment cannot be smaller than measured peak minus baseline.
+# Missing/unreadable plans or wrong scopes fail closed. Static B0's 7244 peak - 324 baseline = 6920 MiB is historical,
+# not a moving/schema-v2 allocation qualification; a new B0 is needed. This check grants no run approval.
+# Host crash count before and after (a rise voids the run: VOID_HOST_FAULT in report.json).
 # Writes: the rl_games run folder under aerial_gym/rl_training/rl_games/runs/ (git-ignored) and, outside the repository,
 # OUT=${VNEXT_OUT_ROOT:-$HOME/motar_tmp/vnext_20261130/runs}/<tag>/ (receipt.json, train.log, crash counts, digests,
 # env_stripped.txt, guard.json / guard.log / vram_poll.csv / watchdog.log / vram_guard.log, report.json). Nothing else.
@@ -40,11 +48,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RL="${ROOT}/aerial_gym/rl_training/rl_games"
 REAL_PYTHON="${VNEXT_PYTHON:-/home/fair/miniconda3/envs/aerialgym/bin/python}"
+# Launcher-only input: preserve it through sanitisation without leaking an unknown VNEXT_* setting to the task.
+VRAM_PLAN_PATH="${VNEXT_VRAM_PLAN:-}"
+unset VNEXT_VRAM_PLAN
 RUN_CORES="0-3,8-11,14-23"
 GUARD_CORES="6,7,12,13"
 CKPT_MB=15             # actor ~0.45 M + critic ~0.71 M parameters with Adam moments, rounded up (INFERRED)
 EXTRA_MB=150           # TensorBoard events, logs, digests
-DISPLAY_MAX_MIB=350    # c1: whole-GPU memory before launch (B0 results review r1)
 OOM_RE='(CUDA|cuda|Warp).{0,80}out of memory|OutOfMemoryError|CUBLAS_STATUS_ALLOC_FAILED'
 
 KIND="" PREREG="" SEED=1 MAX_EPOCHS="" TAG="" WALL_H="" PREFLIGHT_ONLY=0 MB_FALLBACK=0
@@ -120,6 +130,9 @@ VRAM_LIMIT_MIB=0
 if [[ "${KIND}" == "c1" ]]; then
     VRAM_LIMIT_MIB="${VNEXT_VRAM_LIMIT_MIB:-7444}"
     [[ "${VRAM_LIMIT_MIB}" =~ ^[0-9]+$ ]] || { echo "[vnext-train] VNEXT_VRAM_LIMIT_MIB must be an integer" >&2; exit 2; }
+    (( VRAM_LIMIT_MIB > 0 && VRAM_LIMIT_MIB <= 7444 )) || {
+        echo "[vnext-train] VNEXT_VRAM_LIMIT_MIB must be in 1..7444 MiB" >&2; exit 2;
+    }
 fi
 
 OUT_ROOT="${VNEXT_OUT_ROOT:-${HOME}/motar_tmp/vnext_20261130/runs}"
@@ -190,6 +203,7 @@ fi
 echo "[vnext-train] kind=${KIND} tag=${TAG} seed=${SEED} epochs=${MAX_EPOCHS} wall=${WALL_H}h warp=${VNEXT_WARP:-0}" \
      "yaml=$(basename "${YAML}") vz_cap=${NAVRL_ALT_HOLD_VMAX} drift=${VNEXT_DRIFT:-off}"
 echo "[vnext-train] prereg=${PREREG} out=${OUT} aerial_gym=${ORIGIN}"
+echo "[vnext-train] vram_plan=${VRAM_PLAN_PATH:-NOT_SUPPLIED}"
 if (( PREFLIGHT_ONLY )); then
     echo "[vnext-train] stripped: $(echo ${STRIPPED})"
     echo "[vnext-train] guard: ${GUARD[*]} --pid <run>"
@@ -210,20 +224,22 @@ for fs in "${RL}" "${OUT_ROOT}"; do
 done
 ACTIVE="$(pgrep -f '[r]unner.py .*--task navrl_task .*--train' | tr '\n' ' ' || true)"
 [[ -z "${ACTIVE// }" ]] || { echo "[vnext-train] another NavRL training is running: ${ACTIVE}" >&2; exit 3; }
-DISPLAY_MIB=""
+DISPLAY_MIB="" DISPLAY_BUDGET=""
 if command -v nvidia-smi >/dev/null; then
-    OTHERS="$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2>/dev/null \
-        | grep -v -i rustdesk || true)"
+    OTHERS="$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2>/dev/null)" \
+        || { echo "[vnext-train] CUDA compute process query failed (nvidia-smi)" >&2; exit 3; }
+    OTHERS="$(printf '%s\n' "${OTHERS}" | grep -v -i rustdesk || true)"
     [[ -z "${OTHERS// }" ]] || { echo "[vnext-train] other CUDA compute processes: ${OTHERS}" >&2; exit 3; }
-    DISPLAY_MIB="$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -n 1 \
-        | tr -d ' ' || true)"
+    DISPLAY_MIB="$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null \
+        | tr -d ' ')" || { echo "[vnext-train] whole-GPU memory.used query failed (nvidia-smi)" >&2; exit 3; }
 fi
 if [[ "${KIND}" == "c1" ]]; then
     [[ "${DISPLAY_MIB}" =~ ^[0-9]+$ ]] || { echo "[vnext-train] whole-GPU memory.used unreadable (nvidia-smi)" >&2; exit 3; }
-    if (( DISPLAY_MIB > DISPLAY_MAX_MIB )); then
-        echo "[vnext-train] whole-GPU memory ${DISPLAY_MIB} MiB before launch > ${DISPLAY_MAX_MIB} MiB; minimise the" \
-             "display's GPU clients first" >&2; exit 3
-    fi
+    PLAN_MINIBATCH=2048
+    (( MB_FALLBACK )) && PLAN_MINIBATCH=1024
+    DISPLAY_BUDGET="$("${REAL_PYTHON}" -I -B "${ROOT}/tools/vnext_display_budget.py" \
+        --plan "${VRAM_PLAN_PATH}" --baseline-mib "${DISPLAY_MIB}" --limit-mib "${VRAM_LIMIT_MIB}" \
+        --minibatch-size "${PLAN_MINIBATCH}" --vnext-warp "${VNEXT_WARP:-0}")" || exit 3
 fi
 crash_count() { journalctl -k -b 0 --no-pager 2>/dev/null | grep -cE "Machine check|segfault|general protection" || true; }
 
@@ -231,6 +247,10 @@ mkdir -p "${OUT}"
 CRASH_BEFORE="$(crash_count)"
 echo "${CRASH_BEFORE}" > "${OUT}/crash_count_before.txt"
 echo "${DISPLAY_MIB}" > "${OUT}/display_mib_before.txt"
+if [[ -n "${DISPLAY_BUDGET}" ]]; then
+    echo "${DISPLAY_BUDGET}" > "${OUT}/display_budget.json"
+    echo "[vnext-train] display budget: ${DISPLAY_BUDGET}"
+fi
 echo ${STRIPPED} | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort -u > "${OUT}/env_stripped.txt"
 echo "[vnext-train] crash_before=${CRASH_BEFORE} display_mib=${DISPLAY_MIB:-NOT_RECORDED}"
 

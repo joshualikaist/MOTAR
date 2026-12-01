@@ -886,3 +886,23 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - the public site's target and speed text.
 - **Open, for the user or the vehicle team:** RC-loss action (the user suggested landing; the vehicle team kept RTL with a
   30 m climb); a camera+LiDAR comparison arm; daily publish deferred for disk.
+
+## D-2026-12-02-3 — Target appearance motion: virtual (kinematic) target with computed tilt and about 5° wobble
+
+- **Source (user, 2026-12-02).** The options explained to the user:
+  - **Virtual target.** The wrapper moves the target along its GT route. Its tilt is computed from its acceleration as
+    θ = atan(a/g): about 5.8° at the 1.0 m/s² acceleration limit and 6–13° in turns at 1.5 m/s. A small wobble is added.
+  - **Physical target.** This needs the pursuer switched to ref5in in the existing code.
+
+  The user first leaned towards the physical target ("4번은 B로 하는데 맞지 않나? 실제처럼 기울고 흔들려야되는데"; "for
+  item 4 we pick B, right? It should tilt and wobble like the real thing"). After the numbers, the user said: "1~2도는 너무
+  짧은거 같은데? 5도 정도로 해놓는게 어때?" ("1–2° seems too little. How about about 5°?")
+- **Decision (interpreted; the user may revise).** Keep the virtual target. Render it with the acceleration tilt
+  atan(a/g), and add random attitude wobble of about 5° amplitude, the user's value, replacing the assistant's 1–2°
+  guess. Smooth the route corners that produced 7.9 m/s² spikes (about 39°). Keep the acceleration limit at 1.0 m/s²: the
+  ETH ds5 drone0 median acceleration is 0.77 m/s² at a 2.97 m/s median speed (DEV statistics).
+- **Also decided (same exchange):**
+  - Target keep-out radius outside FINAL: compare 2.0 m against 1.2 m on the CPU bench before choosing ("2번은
+    cpu벤치로 검증"; "verify item 2 on the CPU bench").
+  - PPO action std: keep the real-unit exploration at 0.45 m/s, i.e. normalised 0.225 at 2.0 m/s ("3번은 권장대로";
+    "item 3 as recommended").

@@ -1138,11 +1138,16 @@ family that is in the test's scope.
 
 - **Period:** 2026-11-30 –.
 - **Question:** With an OAK-D RGB-D camera and VIO only, can a drone hidden behind obstacles be found, observed at a
-  standoff without contact, and finally approached to a stop within 0.70 m centre distance without coming closer than 0.40 m (D-2026-11-30-2..4; obstacles always avoided)? Does an interpretable local 3D memory with a
-  predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
+  standoff without contact, and finally followed for one second after rule-stop entry within 0.60 m, maintaining
+  (0.40,0.70] m (D-2026-12-01-5, D-2026-12-02-2; obstacles always avoided)? Can joint hidden occupancy/target-motion
+  prediction improve first acquisition and re-acquisition, with safety decisions restricted to the measured map?
 - **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
 - **Status:** X1 sealed run 2026-11-30: **PASS_WITH_LIMITS** (results review r1; read 08 with addendum 09); Stage B NOT_INFORMATIVE (LOW_POWER). B0 GPU smoke: **B0_PASS_O_REVIEW** on the Warp path, results review **PASS_WITH_LIMITS** (read `REVIEW_b0_results_r1.md` and `b0_run1/summary.json`). Option-A filter correction committed; X2-F descriptive CPU validation completed (68 cells, no adoption GO). Isaac ordering v1 Stage0 **EXITED_1** on post-simulation kernel-log decoding before serialization; interpreted Stage1 gate **NOT_RUN**. Isaac ordering v2 (run2, seeds 63001-63003/63011) executed 2026-12-01: **ORDER_INVALID** (V4: FINAL_075 0/122 SAFE_MISS, braking overshoot), CONDITIONAL label confirmed by results review r1 **PASS_WITH_LIMITS**; no item interpreted; C1 **NO-GO** with this reward until a v3 fix-and-rerun (seeds 63101-63103/63111, new approval). v3 run3 Stage 0 (2026-12-01): **STAGE0_STOP_RULE_REFUSED**, interpreted stage NOT_RUN (8 S_F envs with obstructed straight paths crashed); v4 DEV run (D-2026-12-01-4) executed: controls realised, planner-A fix too conservative, I4 reward issue open (DEV only). Full PUBLIC_CPU **FAIL** remains classified; new C1 fixture failures repaired. C1 is **DRAFT_NOT_RUN / NOT_READY** and GPU unapproved.
 - **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
+- **Current moving-task scope (2026-12-02):** schema-v2, target cruise 1.0–1.5 m/s, ego 2.0 m/s, C1′ BC→DAgger→PPO.
+  Historical B0/ordering/X2 target-dependent results are static-only. Moving teacher qualification, common obstacle/
+  target keep-out trajectories and additional realism remain open; C1′ **NOT_READY / NOT_RUN**, GPU unapproved.
+  CPU contract repair and fresh reviews: `docs/evidence/vnext_2026-11-30/moving_contracts/RESULT.md`.
 - **Lineage:**
   - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,
     memory literature)
@@ -1166,6 +1171,7 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_2026-11-30/isaac_order_v3_prep/REVIEW_prerun_r2.md` (independent pre-run review: r1 GO_WITH_FIXES, r2 GO; no GPU result)
   - → `docs/evidence/vnext_2026-11-30/isaac_order_run3/RESULT.md` (v3 Stage 0: stop rule refused the interpreted stage, 93.5 % < 95 % from 8 obstructed-path S_F crashes; hold law realised 115/115 non-crash; seeds 63101-63103/63111 unspent)
   - → `docs/evidence/vnext_2026-11-30/isaac_order_dev4/RESULT.md` (v4 DEV run under D-2026-12-01-4: FINAL controls 116/116 realised; planner-A fix removes <0.50 m holds but stops early (SAFE_MISS 14.9 %); I4 fails; placement 114-116/128 < 120; DEV_NOT_INTERPRETED)
+  - → `docs/evidence/vnext_2026-11-30/moving_contracts/RESULT.md` (Dec2 moving success/belief/route-abort and measured-display projection CPU repairs; fresh source reviews and validation; no moving-task GPU qualification)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,

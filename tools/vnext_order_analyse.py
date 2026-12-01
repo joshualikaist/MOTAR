@@ -42,7 +42,7 @@ import math
 import os
 import pathlib
 import sys
-from dataclasses import replace
+from dataclasses import fields, replace
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -158,6 +158,10 @@ class Batch:
         npz, js = R.file_names(behaviour, seed)
         self.behaviour, self.seed, self.id = behaviour, int(seed), R.batch_id(behaviour, seed)
         self.meta = json.loads((run_dir / js).read_text())
+        self.outcome_config = outcome_config(self.meta)
+        if self.meta["format"] == "vnext-order-log-v2" and \
+                self.meta["log"]["fields"]["bits"] != list(R.BITS):
+            raise ValueError("v2 log bit schema differs from the recorded judgement inputs")
         self.file_sha = {npz: _sha(run_dir / npz), js: _sha(run_dir / js)}
         with np.load(run_dir / npz) as z:
             self.a = {k: z[k] for k in z.files}
@@ -194,10 +198,16 @@ def load_run(run_dir):
     run_dir = pathlib.Path(run_dir)
     R = _runner()
     cfg = json.loads((run_dir / "run_config.json").read_text())
+    if cfg.get("format") not in ("vnext-order-log-v1", "vnext-order-log-v2"):
+        raise ValueError("unknown or missing ordering run format: %r" % cfg.get("format"))
     batches, missing = {}, []
     for b, s in cfg["plan"]:
         npz, js = R.file_names(b, s)
         if (run_dir / npz).is_file() and (run_dir / js).is_file():
+            batch_format = json.loads((run_dir / js).read_text()).get("format")
+            if batch_format != cfg["format"]:
+                raise ValueError("ordering batch format %r differs from run format %r: %s" %
+                                 (batch_format, cfg["format"], js))
             batches[R.batch_id(b, s)] = Batch(run_dir, b, s, R)
         else:
             missing.append(R.batch_id(b, s))
@@ -208,6 +218,27 @@ def load_run(run_dir):
 
 
 # ==== recomputation (W and known-bads) =================================================================================
+def outcome_config(meta):
+    """Versioned judgement contract. Never reclassify old logs with new runtime defaults."""
+    _, OR, _, _ = _torch_modules()
+    version = meta.get("format")
+    if version not in ("vnext-order-log-v1", "vnext-order-log-v2"):
+        raise ValueError("unknown or missing ordering log format: %r" % version)
+    recorded = meta.get("outcome_config")
+    if recorded is None and version == "vnext-order-log-v1":
+        return OR.OutcomeConfig(contact_r_m=0.40, success_r_m=0.70, safe_miss_r_m=0.85,
+                                stop_speed_mps=0.15, hold_s=2.0, hold_entry_r_m=None,
+                                det_frac_min=0.80, zone_window_s=1.0, dt=0.1)
+    names = {f.name for f in fields(OR.OutcomeConfig)}
+    if not isinstance(recorded, dict) or set(recorded) != names:
+        raise ValueError("%s requires the complete recorded outcome_config" % version)
+    if version == "vnext-order-log-v2":
+        logged_bits = meta.get("log", {}).get("fields", {}).get("bits", [])
+        if not {"latched", "box_clipped"}.issubset(logged_bits):
+            raise ValueError("v2 log requires recorded latch and box_clipped bits")
+    return OR.OutcomeConfig(**recorded)
+
+
 def _legacy_class(OR, torch):
     class LegacyApproach(OR.RewardComputer):
         """KB1: the legacy approach rule, k_a (d_prev - max(d, d*)) on every FINAL step (no best-distance memory)."""
@@ -227,14 +258,17 @@ def recompute_outcomes(B):
     """Per-step outcome codes [T, N] from the logged OutcomeTracker inputs (fresh tracker = the first episode)."""
     torch, OR, _, _ = _torch_modules()
     f = B.flag
-    tr = OR.OutcomeTracker(B.N, replace(OR.OutcomeConfig(), dt=DT, contact_r_m=0.40))
+    cfg = B.outcome_config if hasattr(B, "outcome_config") else outcome_config(B.meta)
+    tr = OR.OutcomeTracker(B.N, cfg)
     out = np.empty((B.T, B.N), dtype=np.int64)
     a = B.a
     for t in range(B.T):
         oc = tr.step(torch.from_numpy(f["crash"][t]), torch.from_numpy(f["contact"][t]), torch.from_numpy(f["oob"][t]),
                      torch.from_numpy(f["final"][t]), torch.from_numpy(a["target_dist"][t]),
                      torch.from_numpy(a["rel_speed"][t]), torch.from_numpy(f["detected"][t]),
-                     torch.from_numpy(f["timeout"][t]), target_visible=torch.from_numpy(f["tvis"][t]))
+                     torch.from_numpy(f["timeout"][t]), target_visible=torch.from_numpy(f["tvis"][t]),
+                     stop_latched=torch.from_numpy(f["latched"][t]),
+                     box_clipped=torch.from_numpy(f["box_clipped"][t]))
         out[t] = oc.numpy()
     return out
 

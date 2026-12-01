@@ -78,7 +78,7 @@ class MovingTargetConfig:
     lead_gain: float = 2.0                # carrot may advance up to step + this x v dt while the gap stays <= carrot_m
     boundary_margin_m: float = 1.25       # arena shrink (RoutePlannerConfig default)
     min_goal_dist_m: float = 6.0          # NAVRL_TARGET_ROUTE_MIN_GOAL_DISTANCE_M
-    goal_tries: int = 32                  # goal candidates per replanning before the target holds (counted)
+    goal_tries: int = 32                  # goal candidates per replanning before an explicit route-failure abort
     max_turn_deg: float | None = 90.0     # preferred next-goal bearing change from the arrival heading (None = any)
     max_expansions: int = 50000
     max_waypoints: int = 128
@@ -98,8 +98,9 @@ class GTRouteTarget:
     """Batched moving target (N envs). reset() per env subset with the obstacle AABBs; step(dt) moves every active env.
 
     Positions are xy in the frame of the given obstacles / arena (the caller's frame); altitude is held at reset's z.
-    Records per env: plan_fail (goal draws without a plan), routes (planned routes), start_fallback (start not route-safe,
-    held still). Velocities are the realised displacement / dt."""
+    Records per env: plan_fail (goal draws without a plan), routes (planned routes), start_fallback (legacy field name:
+    rejected route initialization). Invalid starts and exhausted planning attempts abort explicitly, never return a
+    stationary fallback for normal episode scoring. Velocities are the realised displacement / dt."""
 
     def __init__(self, num_envs: int, cfg: MovingTargetConfig = MovingTargetConfig(), device=None, seed: int = 0):
         self.cfg, self.N = cfg, int(num_envs)
@@ -116,6 +117,7 @@ class GTRouteTarget:
         self.plan_fail = torch.zeros(self.N, dtype=torch.long, device=dev)
         self.routes = torch.zeros(self.N, dtype=torch.long, device=dev)
         self.start_fallback = torch.zeros(self.N, dtype=torch.long, device=dev)
+        self._route_failures = {}  # sticky until the affected envs are successfully reset
         self.plan_wall_s = 0.0
         self.plan_calls = 0
         self._rng = np.random.default_rng(int(seed))
@@ -190,10 +192,18 @@ class GTRouteTarget:
         self.routes[e] += 1
 
     # ---- API -------------------------------------------------------------------------------------------------------
+    def _raise_if_route_failed(self):
+        if self._route_failures:
+            ids = sorted(self._route_failures)
+            reasons = "; ".join("env %d: %s" % (e, self._route_failures[e]) for e in ids)
+            raise RuntimeError("moving target route failure (env IDs %s): %s; stationary fallback forbidden" %
+                               (ids, reasons))
+
     def reset(self, env_ids, p0, bars_xy, bars_half, arena_lo, arena_hi, support, generator=None):
         """env_ids [n] (long); p0 [n, 3] start positions (the placed target); bars_xy / bars_half [n, K, 2] obstacle AABB
         centres and half extents (zero half = inactive); arena_lo / arena_hi [n, 2]; support: float xy support radius.
-        generator: torch.Generator for the per-episode speed (else the module RNG)."""
+        generator: torch.Generator for the per-episode speed (else the module RNG). Raises RuntimeError for an unsafe
+        start or exhausted goal draws; step remains blocked until failed envs are successfully reset."""
         ids = [int(i) for i in torch.as_tensor(env_ids).flatten().tolist()]
         lo_s, hi_s = self.cfg.speed_range
         n = len(ids)
@@ -207,6 +217,8 @@ class GTRouteTarget:
         alo = torch.as_tensor(arena_lo).detach().cpu().double().numpy()
         ahi = torch.as_tensor(arena_hi).detach().cpu().double().numpy()
         for j, e in enumerate(ids):
+            self.active[e] = False
+            self._route_failures[e] = "route reset incomplete"
             self.speed[e] = lo_s + (hi_s - lo_s) * u[j]
             self.p[e] = p0[j]
             self.v[e] = 0.0
@@ -215,15 +227,17 @@ class GTRouteTarget:
             self.start_fallback[e] = 0
             self._set_geo(e, bxy[j], bh[j], alo[j], ahi[j], float(support))
             start = p0[j, :2].double().cpu().numpy()
-            pts = self._plan_from(e, start) if self.point_safe(e, start) else None
+            safe = self.point_safe(e, start)
+            pts = self._plan_from(e, start) if safe else None
             if pts is None:
                 self.start_fallback[e] = 1
-                self.active[e] = False
-                self._load_route(e, np.stack([start, start]))
-                self.routes[e] = 0
+                self._route_failures[e] = ("reset start is not route-safe" if not safe else
+                                           "reset exhausted goal draws without a valid route")
             else:
-                self.active[e] = True
                 self._load_route(e, pts)
+                self.active[e] = True
+                self._route_failures.pop(e, None)
+        self._raise_if_route_failed()
 
     def carrot(self):
         """Carrot points [N, 2] at arc length s (piecewise-linear interpolation on the padded route)."""
@@ -244,6 +258,7 @@ class GTRouteTarget:
 
     def step(self, dt: float, alive=None):
         """Move every active env one step of dt. Returns (p [N, 3], v [N, 3])."""
+        self._raise_if_route_failed()
         c = self.cfg
         mov = self.active if alive is None else (self.active & alive)
         dt = float(dt)
@@ -289,9 +304,16 @@ class GTRouteTarget:
                 k = int(self.npts[e])
                 goal = self.route[e, k - 1].double().cpu().numpy()
                 prev = self.route[e, max(k - 2, 0)].double().cpu().numpy()
+                self._route_failures[e] = "route-end replan incomplete"
                 pts = self._plan_from(e, goal, heading_xy=goal - prev)
                 if pts is not None:
                     self._load_route(e, pts)
+                    self._route_failures.pop(e, None)
+                else:
+                    self.active[e] = False
+                    self.v[e] = 0.0
+                    self._route_failures[e] = "route-end replan exhausted goal draws without a valid route"
+            self._raise_if_route_failed()
         return self.p, self.v
 
     def records(self) -> dict:

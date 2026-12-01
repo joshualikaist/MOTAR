@@ -577,7 +577,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         if trace is not None:
             trace.setdefault("target_visible", []).append(tvis.cpu())
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
-                       target_visible=tvis)
+                       target_visible=tvis, stop_latched=pipe.modes.latched, box_clipped=out.clipped_now)
         if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
             oc = final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))

@@ -3,7 +3,8 @@
 Belief: a coarse 2-D grid over the search region in O (the drone flies in a known altitude band). Updated only from
 deployable signals: the depth image decides whether a cell was actually in view and unoccluded; a detector miss there
 lowers the cell's probability by (1 - p_detect) (negative information); a detection collapses the belief onto the
-track. Invalid depth gives no evidence (the cell is not counted as seen). Motion is a diffusion with a speed bound.
+track. Motion is a conservative four-neighbour Markov model, bounded by measured occluders. Its nominal jump-distance
+rate is the target's speed bound; coarse cell jumps are NOT a hard continuous-time reachable-set bound.
 No ground truth is read (the observation contract); GT is used only by the bench for metrics.
 
 Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_plan.md): `seen_cells` works on a
@@ -42,16 +43,28 @@ class PresenceBelief:
         self.centres = torch.stack([gx, gy, torch.full_like(gx, cfg.alt_m)], -1).reshape(-1, 3)   # [Cn, 3]
         self.logp = torch.zeros(num_envs, n * n, device=device)
         self.region = torch.ones(num_envs, n * n, dtype=torch.bool, device=device)
+        # Undirected cardinal edges: no diagonal shortcut through obstacle corners.
+        grid = torch.arange(n * n, device=device).reshape(n, n)
+        self._edge_a = torch.cat([grid[:-1, :].reshape(-1), grid[:, :-1].reshape(-1)])
+        self._edge_b = torch.cat([grid[1:, :].reshape(-1), grid[:, 1:].reshape(-1)])
 
     def reset(self, env_ids, exclude_xy=None, exclude_r_m: float = 1.0):
-        """Uniform prior over the region; cells within exclude_r of exclude_xy [len, 2] (e.g. the start) excluded."""
+        """Uniform prior excluding cells within exclude_r of exclude_xy [len, 2] (e.g. the start).
+        For a moving target this is initial evidence only: it may later return to the start. Zero-motion historical
+        replays retain the original permanent region exclusion.
+        """
         self.region[env_ids] = True
+        prior_region = self.region[env_ids]
         if exclude_xy is not None:
             d = (self.centres[None, :, :2] - exclude_xy[:, None, :]).norm(dim=-1)
-            self.region[env_ids] = d > exclude_r_m
-        self.logp[env_ids] = torch.where(self.region[env_ids], torch.zeros_like(self.logp[env_ids]),
+            prior_region = d > exclude_r_m
+            if self.cfg.drone_speed_bound_mps <= 0:
+                self.region[env_ids] = prior_region
+        self.logp[env_ids] = torch.where(prior_region, torch.zeros_like(self.logp[env_ids]),
                                          torch.full_like(self.logp[env_ids], -1e9))
         self._normalise(env_ids)
+        if hasattr(self, "last_seen"):
+            self.last_seen[env_ids] = False
 
     def _normalise(self, env_ids=None):
         lp = self.logp if env_ids is None else self.logp[env_ids]
@@ -119,22 +132,49 @@ class PresenceBelief:
         out.scatter_(1, flat, seen_w)                       # in-grid indices are unique; out-of-grid go to the dummy
         return out[:, :-1]
 
-    def update(self, seen, detected, dt: float):
-        """Negative information on seen cells without a detection; diffusion for a moving drone."""
+    def update(self, seen, detected, dt: float, occluder=None):
+        """Negative detector evidence, then measured-obstacle-bounded motion.
+
+        Each substep attempts a cardinal jump with probability speed * dt / cell_m, uniformly among four directions.
+        Blocked edges, excluded cells and arena boundaries retain that direction's mass at the source. Unknown space
+        remains traversable: ONLY OccluderMap2D's measured hits constrain the graph (no GT or predicted occupancy).
+        Fine map cells intersecting a centre-to-centre segment block its edge, even if neither coarse centre is hit.
+        This is an approximate coarse Markov model, not learned motion or a hard continuous reachable bound: even a
+        small dt permits a one-cell jump. Substeps avoid clipping the nominal motion rate for dt > cell_m / speed.
+        """
+        if not math.isfinite(dt) or dt < 0:
+            raise ValueError("belief dt must be finite and non-negative")
         self.last_seen = seen
         miss = math.log(max(1e-6, 1.0 - self.cfg.p_detect))
         upd = seen & ~detected[:, None]
         self.logp = self.logp + upd.float() * miss
-        if self.cfg.drone_speed_bound_mps > 0:
-            alpha = min(1.0, self.cfg.drone_speed_bound_mps * dt / self.cfg.cell_m)
-            p = self.prob().view(self.N, 1, self.n, self.n)
-            blur = F.avg_pool2d(F.pad(p, (1, 1, 1, 1), mode="replicate"), 3, stride=1)
-            p = ((1 - alpha) * p + alpha * blur).view(self.N, -1)
-            self.logp = torch.where(self.region, torch.log(p.clamp(min=1e-30)), torch.full_like(p, -1e9))
+        travel = self.cfg.drone_speed_bound_mps * dt / self.cfg.cell_m
+        if travel > 0:
+            a, b = self._edge_a, self._edge_b
+            allowed = self.region[:, a] & self.region[:, b]
+            if occluder is not None:
+                if occluder.N != self.N or occluder.occ.device != self.logp.device:
+                    raise ValueError("belief and measured occluder map must have matching environments and device")
+                allowed = allowed & ~occluder.cardinal_segments_blocked(self.centres[a, :2], self.centres[b, :2])
+            steps = max(1, math.ceil(travel))
+            weight = travel / (4.0 * steps)
+            p = self.prob()
+            ai, bi = a[None].expand(self.N, -1), b[None].expand(self.N, -1)
+            degree = torch.zeros_like(p).scatter_add_(1, ai, allowed.float()).scatter_add_(1, bi, allowed.float())
+            stay = 1.0 - degree * weight
+            for _ in range(steps):
+                ab = p[:, a] * allowed * weight
+                ba = p[:, b] * allowed * weight
+                incoming = torch.zeros_like(p).scatter_add_(1, bi, ab).scatter_add_(1, ai, ba)
+                p = p * stay + incoming
+            # Do not floor positive support: an epsilon floor would seed probability across a sealed wall.
+            self.logp = torch.where(self.region, torch.log(p), torch.full_like(p, -1e9))
         self._normalise()
 
     def collapse_to(self, env_mask, p_xy, sigma_m: float):
-        """After a confirmed detection: belief = Gaussian around the track (used for RE-SEARCH after a loss)."""
+        """After detection: Gaussian around the track. This measurement initialisation can seed support on either
+        side of measured walls; only subsequent motion transport is obstacle bounded (also true of reseed).
+        """
         d2 = ((self.centres[None, :, :2] - p_xy[:, None, :]) ** 2).sum(-1)
         lp = -0.5 * d2 / max(1e-6, sigma_m) ** 2
         lp = torch.where(self.region, lp, torch.full_like(lp, -1e9))
@@ -258,8 +298,8 @@ class CVTrack:
 
 
 class OccluderMap2D:
-    """Arena-scale coarse 2-D map of measured surfaces, used ONLY for line-of-sight reasoning in search (which belief
-    cells a viewpoint can see). Safety decisions never read it (they use the fine LocalMap). Filled from VALID depth hits
+    """Arena-scale 2-D map of measured surfaces for search line-of-sight and presence motion.
+    Safety decisions never read it (they use the fine LocalMap). Filled from VALID depth hits
     in an altitude band; the target's own pixels are excluded by the caller's mask."""
 
     def __init__(self, num_envs: int, half_extent_m: float = 20.0, cell_m: float = 0.25, z_band=(0.5, 2.5),
@@ -286,6 +326,28 @@ class OccluderMap2D:
         flat = (env * self.n * self.n + idx)[ok]
         occ = self.occ.view(-1)
         occ[flat] = True
+
+    def cardinal_segments_blocked(self, from_xy, to_xy):
+        """Shared cardinal segments [E, 2] -> measured barriers [N, E], with no endpoint skip.
+
+        A summed-area table queries every fine cell touched by each segment's thin axis-aligned bounding box. The
+        small margin includes both sides of a fine-cell boundary, conservatively closing corner touches. Unlike a
+        fixed LOS sample count or coarse centre occupancy, a one-cell-thick measured wall cannot disappear between
+        belief centres. The caller supplies cardinal edges; diagonal AABBs would be conservative overestimates.
+        Outside this map is unknown, so only the clipped, overlapping fine cells constrain motion. Memory is
+        O(N * map_cells + N * E), independent of segment length; no tensor scalar is copied to the host.
+        """
+        eps = self.c * 1e-4
+        lo = torch.floor((torch.minimum(from_xy, to_xy) - eps + self.h) / self.c).long()
+        hi = torch.floor((torch.maximum(from_xy, to_xy) + eps + self.h) / self.c).long()
+        overlap = ((hi >= 0) & (lo < self.n)).all(-1)
+        lo, hi = lo.clamp(0, self.n - 1), hi.clamp(0, self.n - 1) + 1
+        # int32 is sufficient: an arena table contains at most n*n occupied cells.
+        table = self.occ.reshape(self.N, self.n, self.n).cumsum(1, dtype=torch.int32).cumsum(2, dtype=torch.int32)
+        table = F.pad(table, (1, 0, 1, 0))
+        hits = table[:, hi[:, 0], hi[:, 1]] - table[:, lo[:, 0], hi[:, 1]] \
+            - table[:, hi[:, 0], lo[:, 1]] + table[:, lo[:, 0], lo[:, 1]]
+        return (hits > 0) & overlap[None]
 
     def los_blocked(self, from_xy, to_xy, samples: int = 16, skip_end_m: float = 0.4, max_elems: int = 1 << 21):
         """from_xy [N, Pc, 2], to_xy [Cn, 2] (shared) or [N, Cn, 2] (per env) -> [N, Pc, Cn] True if a measured surface

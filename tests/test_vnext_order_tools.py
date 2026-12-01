@@ -35,6 +35,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from dataclasses import asdict
 
 import numpy as np
 import torch
@@ -45,6 +46,9 @@ if str(ROOT) not in sys.path:
 
 from motar_vnext import outcome_reward as OR      # noqa: E402
 from motar_vnext import planner_a as PA           # noqa: E402
+
+# Historical static ordering controls deliberately retain their original judgement. Runtime defaults stay current.
+LEGACY_OUTCOME_CONFIG = OR.OutcomeConfig(hold_s=2.0, hold_entry_r_m=None)
 
 
 def _load(name, path):
@@ -646,7 +650,7 @@ def isaac_model_episodes(law, d_hold, n=96, seed=0, alpha=(0.35, 0.5), pert=0.3)
     v = np.zeros(n)
     c_prev = np.zeros(n)
     stopped = np.zeros(n, bool)
-    tr = OR.OutcomeTracker(n, OR.OutcomeConfig())
+    tr = OR.OutcomeTracker(n, LEGACY_OUTCOME_CONFIG)
     out = np.full(n, -1)
     dmin = d.copy()
     term = d.copy()
@@ -830,6 +834,7 @@ class BenchBackend(unittest.TestCase):
                 # target (D-2026-12-01-5 withdrew it for training; a moving-target ordering needs a new preregistration)
                 s = dict(s, VNEXT_TEST=True, VNEXT_TEST_STATIC_TARGET=True)
                 task, vn, _ = RUN.build_task("bench", b, 69811, 2, s, ns(bench_bars=30))
+                task._vnext_rt.outc = OR.OutcomeTracker(2, LEGACY_OUTCOME_CONFIG, device=task._vnext_rt.dev)
                 arrays, episodes, _ = RUN.run_episodes(task, vn, b, 250)
                 for e in episodes:
                     self.assertEqual((e["start_kind"], e["outcome"]), (2, code), e)
@@ -922,6 +927,109 @@ class _Ep:
         self.uf = np.zeros((L, 4), np.float32)
         self.i8 = {n: np.zeros(L, np.int8) for n in ("mode", "reason", "phase")}
         self.d0 = d0
+
+
+class NewJudgementLog(unittest.TestCase):
+    def captured_batch(self, supply_wire=True):
+        """Real Capture + current tracker/reward for a successful ten-step moving-frame follow."""
+        z, yes = torch.zeros(1), torch.ones(1, dtype=torch.bool)
+        no, u = ~yes, torch.zeros(1, 4)
+        rt = ns(outc=OR.OutcomeTracker(1), rew=OR.RewardComputer(1), dev=torch.device("cpu"),
+                out=ns(mode=torch.full((1,), PA.FINAL)), finfo={"reason": z.long(), "scan": no},
+                pipe=ns(modes=ns(latched=no), track=ns(active=yes)))
+        task = ns(obs_dict={"robot_position": torch.tensor([[0., 0., 1.5]])})
+        cap = RUN.Capture(task, rt)
+        rows = []
+        for _ in range(10):
+            d = torch.full((1,), 0.58)
+            kw = {"stop_latched": yes, "box_clipped": no} if supply_wire else {}
+            oc = rt.outc.step(no, no, no, yes, d, z, yes, no, target_visible=yes, **kw)
+            reward, _ = rt.rew.step(outcome=oc, mass_ruled_out=z, confirmed_track=no, track_gt_err_m=z,
+                                    observe_mode=no, detected=yes, target_dist=d, final_mode=yes,
+                                    target_dist_prev=d, obstacle_clear_m=torch.ones(1), speed_xy=z,
+                                    move_angle_from_cam_rad=z, unknown_frac=z, u_policy=u, u_filtered=u, du=u)
+            row = cap.take()
+            row.update(outcome=oc, r_task=reward)
+            rows.append(row)
+        alias = {"track_gt_err": "track_gt_err_m", "obstacle_clear": "obstacle_clear_m",
+                 "move_angle": "move_angle_from_cam_rad"}
+        arrays = {k: (np.full((10, 1), 1.5, np.float32) if k == "z" else
+                      torch.stack([r[alias.get(k, k)] for r in rows]).numpy()) for k in RUN.F32_FIELDS}
+        arrays.update({k: torch.stack([r[k] for r in rows]).numpy() for k in RUN.VEC_FIELDS + ("outcome",)})
+        flags = {k: torch.stack([r[k] for r in rows]).numpy().astype(bool) for k in RUN.BITS}
+        meta = {"format": RUN.FORMAT, "outcome_config": asdict(rt.outc.cfg),
+                "log": {"fields": {"bits": list(RUN.BITS)}}, "stats": {}}
+        return ns(N=1, T=10, a=arrays, flag=flags, meta=meta, end=np.array([9]), complete=np.array([True]),
+                  mask=np.ones((10, 1), bool), ret_task=arrays["r_task"].astype(np.float64).sum(0))
+
+    def test_new_follow_positive_and_latch_clipping_wire_negative_controls(self):
+        batch = self.captured_batch()
+        self.assertEqual(int(batch.a["outcome"][-1, 0]), OR.SUCCESS)
+        self.assertTrue((batch.a["outcome"][:9] == OR.NONE).all())
+        self.assertTrue(batch.flag["latched"].all())  # actual kwarg true even though nearby pipe latch is false
+        oc = ANA.recompute_outcomes(batch)
+        np.testing.assert_array_equal(oc, batch.a["outcome"])
+        self.assertTrue(ANA.wiring_check(batch, oc, ANA.recompute_rewards(batch, oc))["holds"])
+        for wire, value in (("latched", False), ("box_clipped", True)):
+            bad = copy.deepcopy(batch)
+            bad.flag[wire][:] = value
+            oc_bad = ANA.recompute_outcomes(bad)
+            self.assertFalse((oc_bad == OR.SUCCESS).any())
+            self.assertFalse(ANA.wiring_check(bad, oc_bad, ANA.recompute_rewards(bad, oc_bad))["holds"])
+        missing = self.captured_batch(supply_wire=False)
+        self.assertFalse(missing.flag["latched"].any())
+        self.assertTrue(missing.flag["box_clipped"].all())
+        self.assertFalse((ANA.recompute_outcomes(missing) == OR.SUCCESS).any())
+
+    def test_versioned_config_missing_refusal_and_v1_static_replay(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = write_synthetic_run(pathlib.Path(d), behaviours=["FINAL_060"])
+            seed = RUN.SEED_SETS["bench_dev"]["SF"][0]
+            _, js = RUN.file_names("FINAL_060", seed)
+            path = out / js
+            meta = json.loads(path.read_text())
+            good = ANA.Batch(out, "FINAL_060", seed, RUN)
+            np.testing.assert_array_equal(ANA.recompute_outcomes(good), good.a["outcome"])
+            self.assertTrue((good.outcome == OR.SUCCESS).all())
+            del meta["outcome_config"]
+            path.write_text(json.dumps(meta))
+            with self.assertRaisesRegex(ValueError, "complete recorded outcome_config"):
+                ANA.Batch(out, "FINAL_060", seed, RUN)
+            meta["format"] = "vnext-order-log-v1"
+            meta["log"]["fields"]["bits"] = list(RUN.BITS[:-1])
+            path.write_text(json.dumps(meta))
+            legacy = ANA.Batch(out, "FINAL_060", seed, RUN)
+            self.assertEqual((legacy.outcome_config.hold_s, legacy.outcome_config.hold_entry_r_m), (2.0, None))
+            np.testing.assert_array_equal(ANA.recompute_outcomes(legacy), good.a["outcome"])
+
+    def test_top_level_format_is_required_and_batches_must_match(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = write_synthetic_run(pathlib.Path(d), behaviours=["FINAL_060"])
+            config_path = out / "run_config.json"
+            original = json.loads(config_path.read_text())
+            self.assertEqual(ANA.load_run(out)[1]["format"], RUN.FORMAT)
+            self.assertEqual(len(ANA.load_run(out)[2]), 1)  # non-vacuous current-v2 load
+            for version in (None, "unknown", "vnext-order-log-v1"):
+                altered = dict(original, format=version)
+                if version is None:
+                    del altered["format"]
+                config_path.write_text(json.dumps(altered))
+                with self.assertRaisesRegex(ValueError, "format"):
+                    ANA.load_run(out)
+            config_path.write_text(json.dumps(original))
+            _, js = RUN.file_names("FINAL_060", RUN.SEED_SETS["bench_dev"]["SF"][0])
+            path = out / js
+            meta = json.loads(path.read_text())
+            meta["format"] = "vnext-order-log-v1"
+            path.write_text(json.dumps(meta))
+            with self.assertRaisesRegex(ValueError, "batch format"):
+                ANA.load_run(out)
+            config_path.write_text(json.dumps(dict(original, format="vnext-order-log-v1")))
+            del meta["outcome_config"]
+            path.write_text(json.dumps(meta))
+            old = ANA.load_run(out)[2]
+            self.assertEqual(len(old), 1)  # homogeneous v1 still loads using the explicit static replay config
+            self.assertEqual(next(iter(old.values())).outcome_config.hold_s, 2.0)
 
 
 def _final(d_path, hold_d=None, hold_n=0, confirmed=True):
@@ -1082,7 +1190,7 @@ def write_synthetic_batch(out, beh, seed, variant):
         for n, x in ep.i8.items():
             i8[n][:L, i] = x
     # outcomes and rewards with the pinned modules (the 'Isaac' side of the synthetic run)
-    tr = OR.OutcomeTracker(E, OR.OutcomeConfig())
+    tr = OR.OutcomeTracker(E, LEGACY_OUTCOME_CONFIG)
     rc = OR.RewardComputer(E, OR.RewardConfig())
     prev = np.zeros((E, 4), np.float32)
     end = np.full(E, -1)
@@ -1141,10 +1249,12 @@ def write_synthetic_batch(out, beh, seed, variant):
     pins = dict(cfg["sha256"])
     if variant.get("pin_bad") == beh:
         pins["motar_vnext/outcome_reward.py"] = "0" * 64
-    meta = {"stats": {"capture_mismatch": {"detected": 0, "target_dist": 0, "final": 0, "u_z_nonzero": 0.0},
+    meta = {"format": RUN.FORMAT, "outcome_config": asdict(LEGACY_OUTCOME_CONFIG),
+            "stats": {"capture_mismatch": {"detected": 0, "target_dist": 0, "final": 0, "u_z_nonzero": 0.0},
                       "du_derivation_max_abs_err": 0.0, "done_vs_outcome_anomalies": 0, "wall_s": 1.0,
                       "step_ms_mean": 10.0},
-            "log": {"file": npz_name, "sha256": "0" * 64 if variant.get("sha_bad") == beh else
+            "log": {"fields": {"bits": list(RUN.BITS)},
+                    "file": npz_name, "sha256": "0" * 64 if variant.get("sha_bad") == beh else
                     RUN.sha256_file(out / npz_name), "bytes": 1000, "bytes_per_episode": 250.0,
                     "raw_bytes_per_episode": 102.0 * T},
             "episodes": episodes, "host_crash_count": hc, "env_difference": {"outside_allowed": []},
@@ -1164,7 +1274,8 @@ def write_synthetic_run(out, variant=None, behaviours=None):
     prereg = out / "prereg_vnext_isaac_order_v1_2026-12-01.md"
     prereg.write_text("# ISAAC_ORDER\n\n" + "\n".join("| `%s` | `%s` |" % (paths[k], pins[k])
                                                               for k in sorted(pins)) + "\n")
-    cfg = {"plan": [[b, s] for b, s in batches], "envs": E, "max_steps": 120 if variant.get("mixed") else 600,
+    cfg = {"format": RUN.FORMAT, "plan": [[b, s] for b, s in batches], "envs": E,
+           "max_steps": 120 if variant.get("mixed") else 600,
            "seed_set": SEEDS,
            "drop_63003": False, "stage": "synthetic", "backend": "bench", "dev": False, "bench": None,
            "sha256": pins, "prereg": {"path": str(prereg), "sha256": RUN.sha256_file(prereg)}}
@@ -1470,6 +1581,18 @@ class LaunchResume(unittest.TestCase):
             for name, mt in before.items():
                 if name != "batches.jsonl":
                     self.assertEqual((a / name).stat().st_mtime_ns, mt, name)
+            # Current workers must never be appended to an older-format folder, even with --resume.
+            legacy = pathlib.Path(d) / "legacy"
+            shutil.copytree(a, legacy)
+            path = legacy / "run_config.json"
+            cfg = json.loads(path.read_text())
+            cfg["format"] = "vnext-order-log-v1"
+            path.write_text(json.dumps(cfg))
+            snapshot = {p.name: (RUN.sha256_file(p), p.stat().st_mtime_ns) for p in legacy.iterdir()}
+            r = self.launch(legacy, "--resume")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("different configuration (format)", r.stdout + r.stderr)
+            self.assertEqual({p.name: (RUN.sha256_file(p), p.stat().st_mtime_ns) for p in legacy.iterdir()}, snapshot)
             # an interrupted run (only the first batch done) finishes with --resume, the first batch untouched
             b = pathlib.Path(d) / "B"
             b.mkdir()

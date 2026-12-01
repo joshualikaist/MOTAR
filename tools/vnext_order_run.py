@@ -59,7 +59,7 @@ preregistration (and the static-target runs are not comparable).
 
 Per-step log (steps_<B>_<seed>.npz, arrays [T, N] with T = the last first-episode step + 1): 12 float32 fields
 (F32_FIELDS), RewardComputer.step's u_policy, u_filtered and du exactly as passed (float32 x 4 each; the wrapper's
-choice of these inputs may change, B0 preregistration open item 1, and the log follows it), a 12-bit flag word (uint16,
+choice of these inputs may change, B0 preregistration open item 1, and the log follows it), a 13-bit flag word (uint16,
 BITS) and four int8 fields (Isaac outcome, D mode, F reason, scripted phase): 102 bytes per env-step uncompressed
 (np.savez_compressed on disk); plus per-env layout arrays. episodes_<B>_<seed>.json: per-env first-episode records (outcome, return, Isaac
 per-term sums, layout hash, placement kind, path length, cycles, stop steps) and the batch record (settings, env
@@ -91,6 +91,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import asdict
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RL_DIR = ROOT / "aerial_gym" / "rl_training" / "rl_games"
@@ -100,7 +101,7 @@ THIS = pathlib.Path(__file__).resolve()
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 PYTHON = os.environ.get("VNEXT_ORDER_PYTHON", "/home/fair/miniconda3/envs/aerialgym/bin/python")
-FORMAT = "vnext-order-log-v1"
+FORMAT = "vnext-order-log-v2"
 EPISODE_STEPS = 600
 ISAAC_RUN_CORES = "0-3,8-11,14-23"
 BENCH_RUN_CORES = "8-11"
@@ -221,7 +222,7 @@ F32_FIELDS = ("target_dist", "rel_speed", "mass_ruled_out", "track_gt_err", "obs
               "unknown_frac", "target_dist_prev", "r_wrapper", "r_task", "z")
 VEC_FIELDS = ("u_policy", "u_filt", "du")    # RewardComputer.step's u_policy / u_filtered / du, all 4 entries
 BITS = ("crash", "contact", "oob", "final", "detected", "timeout", "tvis", "confirmed", "observe", "latched",
-        "track_active", "scan")
+        "track_active", "scan", "box_clipped")
 I8_FIELDS = ("outcome", "mode", "reason", "phase")
 BYTES_PER_ENV_STEP = 4 * len(F32_FIELDS) + 4 * 4 * len(VEC_FIELDS) + 2 + len(I8_FIELDS)
 PHASE_NONE, PHASE_GO, PHASE_STOPPED, PHASE_RETREAT, PHASE_HOLD = 0, 1, 2, 3, 4
@@ -776,7 +777,13 @@ class Capture:
                         "tvis": a["target_visible"] if a["target_visible"] is not None
                         else _torch().zeros_like(a["crash"]),
                         "mode": rt.out.mode, "reason": fi["reason"], "scan": fi["scan"],
-                        "latched": rt.pipe.modes.latched, "track_active": rt.pipe.track.active, "p": p}
+                        # Log the actual judge arguments, including its fail-closed defaults, rather than nearby
+                        # pipeline state: offline W must detect a broken latch/clipping wire.
+                        "latched": a.get("stop_latched") if a.get("stop_latched") is not None
+                        else _torch().zeros_like(a["crash"]),
+                        "box_clipped": a.get("box_clipped") if a.get("box_clipped") is not None
+                        else _torch().ones_like(a["crash"]),
+                        "track_active": rt.pipe.track.active, "p": p}
             self.cur = {k: v.detach().clone() for k, v in self.cur.items()}
             oc = o_orig(*args, **kw)
             self.cur["outcome_wrapper"] = oc.detach().clone()
@@ -1239,6 +1246,7 @@ def worker(args):
             "bench": ({"bars": args.bench_bars, "episode_steps": args.bench_episode_steps}
                       if args.backend == "bench" else None),
             "settings": {k: (list(v) if isinstance(v, tuple) else v) for k, v in s.items()},
+            "outcome_config": asdict(task._vnext_rt.outc.cfg),
             "env_vnext": venv, "env_difference": diff,
             "ec1_receipt": ({"path": str(pathlib.Path(args.ec1_receipt).resolve()),
                              "sha256": sha256_file(args.ec1_receipt), "git_head": receipt.get("git_head")}
@@ -1678,7 +1686,7 @@ def launch(args):
                             % out)
         elif (out / "run_config.json").is_file() and cfg is not None:
             old = json.loads((out / "run_config.json").read_text())
-            keep = ("prereg", "ec1_receipt", "stage", "backend", "envs", "max_steps", "plan", "bench", "ec1_env",
+            keep = ("format", "prereg", "ec1_receipt", "stage", "backend", "envs", "max_steps", "plan", "bench", "ec1_env",
                     "qualification_run", "stage_cap_s", "batch_max_steps", "final_law", "final_hold_m")
             changed = [k for k in keep if json.dumps(old.get(k), sort_keys=True, default=_json_default)
                        != json.dumps(cfg.get(k), sort_keys=True, default=_json_default)]

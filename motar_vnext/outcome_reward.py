@@ -9,6 +9,7 @@ All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 import torch
 
@@ -25,7 +26,8 @@ class OutcomeConfig:
     success_r_m: float = 0.70          # [user 2026-11-30, D-2026-11-30-2]
     safe_miss_r_m: float = 0.85        # provisional (D-2026-11-30-4)
     stop_speed_mps: float = 0.15
-    hold_s: float = 2.0
+    hold_s: float = 1.0                # D-2026-12-02-2: follow for 1 s after rule-stop entry
+    hold_entry_r_m: float | None = 0.60 # None replays the former band/majority rule (set hold_s=2 explicitly)
     det_frac_min: float = 0.80
     zone_window_s: float = 1.0         # majority window when the hold straddles 0.70 m
     dt: float = 0.1
@@ -36,25 +38,80 @@ class OutcomeTracker:
 
     def __init__(self, num_envs: int, cfg: OutcomeConfig = OutcomeConfig(), device=None):
         self.cfg, self.N = cfg, num_envs
-        self.hold_steps_needed = int(round(cfg.hold_s / cfg.dt))
+        if not (math.isfinite(cfg.dt) and cfg.dt > 0 and math.isfinite(cfg.hold_s) and cfg.hold_s > 0):
+            raise ValueError("hold_s and dt must be finite and positive")
+        self.hold_steps_needed = max(1, int(math.ceil(cfg.hold_s / cfg.dt - 1e-9)))
         self.win = max(1, int(round(cfg.zone_window_s / cfg.dt)))
         self.hold = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.hold_det = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.zone_hist = torch.zeros(num_envs, self.win, dtype=torch.bool, device=device)   # True = success zone
+        self.miss_hold = torch.zeros_like(self.hold)
+        self.miss_det = torch.zeros_like(self.hold_det)
 
     def reset(self, env_ids):
         self.hold[env_ids] = 0
         self.hold_det[env_ids] = 0
         self.zone_hist[env_ids] = False
+        self.miss_hold[env_ids] = 0
+        self.miss_det[env_ids] = 0
 
     def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
-             target_visible=None):
+             target_visible=None, *, stop_latched=None, box_clipped=None):
         """All inputs [N]; booleans except target_dist / rel_speed (float). Returns outcome codes [N] (NONE = continue).
 
         target_visible (GT, judgement only): target centre inside the camera field of view AND the line of sight from
         the camera to the target not blocked by any obstacle. User rule 2026-11-30 (D-2026-11-30-7): a stop 0.6 m away
         through a wall or bar is not a success; the hold counts only steps where the target is visible. None = not
-        supplied (unit tests of the older contract); every caller that judges episodes must supply it."""
+        supplied for legacy replays only. New-rule callers must supply visibility, the deployable STOP-HOLD latch,
+        and clipping; missing inputs fail closed for SUCCESS. Entry is <=0.60 m; the following 1 s must remain in
+        (0.40, 0.70], visible, in FINAL and latched, at low RELATIVE speed. SAFE_MISS is a separate hold in (0.70,0.85].
+        GT distance/visibility are judgement inputs only, never used to engage the controller's latch."""
+        if self.cfg.hold_entry_r_m is not None:
+            return self._step_follow(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected,
+                                     timeout, target_visible, stop_latched, box_clipped)
+        return self._step_legacy(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
+                                 target_visible)
+
+    def _step_follow(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
+                     target_visible, stop_latched, box_clipped):
+        c = self.cfg
+        false = torch.zeros_like(final_mode)
+        visible = false if target_visible is None else target_visible
+        latched = false if stop_latched is None else stop_latched
+        unclipped = false if box_clipped is None else ~box_clipped
+        safe = ~crash & ~contact & ~out_of_bounds
+        base = final_mode & visible & safe & (rel_speed <= c.stop_speed_mps)
+        follow = base & latched & unclipped & (target_dist > c.contact_r_m) & (target_dist <= c.success_r_m)
+        entry = follow & detected & unclipped & (target_dist <= c.hold_entry_r_m)
+        holding = follow & ((self.hold > 0) | entry)
+        self.hold = torch.where(holding, self.hold + 1, torch.zeros_like(self.hold))
+        self.hold_det = torch.where(holding, self.hold_det + detected.long(), torch.zeros_like(self.hold_det))
+        done = self.hold >= self.hold_steps_needed
+        det_ok = self.hold_det.float() >= c.det_frac_min * self.hold.float()
+        stop_success = done & det_ok
+        bad = done & ~det_ok
+        self.hold = torch.where(bad, torch.zeros_like(self.hold), self.hold)
+        self.hold_det = torch.where(bad, torch.zeros_like(self.hold_det), self.hold_det)
+        # A miss never supplies entry credit for a later success. A 0.65 m stop without an earlier <=0.60 entry
+        # is neither SUCCESS nor SAFE_MISS, so the episode continues.
+        missing = base & (target_dist > c.success_r_m) & (target_dist <= c.safe_miss_r_m)
+        self.miss_hold = torch.where(missing, self.miss_hold + 1, torch.zeros_like(self.miss_hold))
+        self.miss_det = torch.where(missing, self.miss_det + detected.long(), torch.zeros_like(self.miss_det))
+        done_miss = self.miss_hold >= self.hold_steps_needed
+        miss_det_ok = self.miss_det.float() >= c.det_frac_min * self.miss_hold.float()
+        stop_miss = done_miss & miss_det_ok
+        bad_miss = done_miss & ~miss_det_ok
+        self.miss_hold = torch.where(bad_miss, torch.zeros_like(self.miss_hold), self.miss_hold)
+        self.miss_det = torch.where(bad_miss, torch.zeros_like(self.miss_det), self.miss_det)
+        out = torch.full((self.N,), NONE, dtype=torch.long, device=target_dist.device)
+        for mask, code in ((timeout, TIMEOUT), (stop_miss, SAFE_MISS), (stop_success, SUCCESS),
+                           (out_of_bounds, OUT_OF_BOUNDS), (contact, CONTACT), (crash, CRASH)):
+            out = torch.where(mask, torch.full_like(out, code), out)
+        return out
+
+    def _step_legacy(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
+                     target_visible):
+        """Explicit static-design replay; does not implement D-2026-12-02-2."""
         c = self.cfg
         out = torch.full((self.N,), NONE, dtype=torch.long, device=target_dist.device)
         # stop-and-hold bookkeeping (only counts while nothing worse happened this step)

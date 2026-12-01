@@ -4,6 +4,7 @@ User rule 2026-11-30: a miss is a miss of the target drone only; every obstacle 
 has a positive control (AGENTS.md "Checks must be non-vacuous"). Pure torch, no aerial_gym import.
 """
 import math
+from dataclasses import replace
 import pathlib
 import sys
 import unittest
@@ -25,7 +26,8 @@ def run_hold(dists, speeds, dets, crash_at=None, cfg=OR.OutcomeConfig()):
     tr = OR.OutcomeTracker(1, cfg)
     for k, (d, v, det) in enumerate(zip(dists, speeds, dets)):
         crash = B(crash_at is not None and k == crash_at)
-        out = tr.step(crash, B(d <= cfg.contact_r_m), B(False), B(True), F(d), F(v), B(det), B(False))
+        out = tr.step(crash, B(d <= cfg.contact_r_m), B(False), B(True), F(d), F(v), B(det), B(False),
+                      target_visible=B(True), stop_latched=B(True), box_clipped=B(False))
         if int(out[0]) != OR.NONE:
             return k, int(out[0])
     return None, OR.NONE
@@ -43,7 +45,8 @@ def episode_return(stop_d, approach_speed=0.3, start_d=2.0, crash_at_end=False, 
         d = max(stop_d, d - approach_speed * oc.dt) if moving else d
         v = approach_speed if moving else 0.0
         crash = crash_at_end and k == n_move + steps_after - 1
-        out_t = tr.step(B(crash), B(d <= oc.contact_r_m), B(False), B(True), F(d), F(v), B(True), B(False))
+        out_t = tr.step(B(crash), B(d <= oc.contact_r_m), B(False), B(True), F(d), F(v), B(True), B(False),
+                        target_visible=B(True), stop_latched=B(True), box_clipped=B(False))
         r, _ = rw.step(outcome=out_t, mass_ruled_out=F(0.0), confirmed_track=B(True), track_gt_err_m=F(0.1),
                        observe_mode=B(False), detected=B(True), target_dist=F(d), final_mode=B(True),
                        target_dist_prev=F(prev), obstacle_clear_m=F(1.0), speed_xy=F(v),
@@ -66,7 +69,7 @@ class TestOutcomePriority(unittest.TestCase):
         self.assertEqual(out.tolist(), [OR.CRASH, OR.CONTACT, OR.OUT_OF_BOUNDS, OR.NONE])   # last = positive control
 
     def test_success_and_safe_miss_after_full_hold(self):
-        n = 20                                                           # 2.0 s at 0.1 s
+        n = 10                                                           # 1.0 s at 0.1 s
         k, out = run_hold([0.60] * n, [0.0] * n, [True] * n)
         self.assertEqual((k, out), (n - 1, OR.SUCCESS))
         k, out = run_hold([0.78] * n, [0.0] * n, [True] * n)
@@ -78,7 +81,7 @@ class TestOutcomePriority(unittest.TestCase):
         n = 25
         self.assertEqual(run_hold([0.6] * n, [0.3] * n, [True] * n)[1], OR.NONE)            # not stopped
         self.assertEqual(run_hold([0.6] * n, [0.1] * n, [True] * n)[1], OR.SUCCESS)         # positive control
-        dets_low = [k % 4 != 0 for k in range(n)]                                            # 75 % < 80 %
+        dets_low = [k % 2 == 0 for k in range(n)]                                            # 50 % < 80 %
         k, out = run_hold([0.6] * 20, [0.0] * 20, dets_low[:20])
         self.assertEqual(out, OR.NONE)
         dets_ok = [k % 10 != 0 for k in range(20)]                                           # 90 %
@@ -92,34 +95,90 @@ class TestOutcomePriority(unittest.TestCase):
             got = OR.NONE
             for k in range(25):
                 o = tr.step(B(False), B(False), B(False), B(True), F(0.6), F(0.0), B(True), B(False),
-                            target_visible=B(vis))
+                            target_visible=B(vis), stop_latched=B(True), box_clipped=B(False))
                 if int(o[0]) != OR.NONE:
                     got = int(o[0])
                     break
             self.assertEqual(got, expect)
-        # visibility lost for one step in the middle restarts the 2 s hold
+        # visibility lost for one step in the middle restarts the 1 s hold
         tr = OR.OutcomeTracker(1, cfg)
         first = None
         for k in range(45):
             o = tr.step(B(False), B(False), B(False), B(True), F(0.6), F(0.0), B(True), B(False),
-                        target_visible=B(k != 10))
+                            target_visible=B(k != 5), stop_latched=B(True), box_clipped=B(False))
             if int(o[0]) != OR.NONE:
                 first = k
                 break
-        self.assertEqual(first, 30)          # steps 11..30 = 20 visible steps after the break
+        self.assertEqual(first, 15)          # steps 6..15 = 10 visible steps after the break
 
     def test_obstacle_crash_during_hold_is_crash_never_success(self):
-        n = 20
-        k, out = run_hold([0.60] * n, [0.0] * n, [True] * n, crash_at=15)
-        self.assertEqual((k, out), (15, OR.CRASH))
-        k, out = run_hold([0.78] * n, [0.0] * n, [True] * n, crash_at=19)               # same step as the miss
-        self.assertEqual((k, out), (19, OR.CRASH))
+        n = 10
+        k, out = run_hold([0.60] * n, [0.0] * n, [True] * n, crash_at=5)
+        self.assertEqual((k, out), (5, OR.CRASH))
+        k, out = run_hold([0.78] * n, [0.0] * n, [True] * n, crash_at=9)               # same step as the miss
+        self.assertEqual((k, out), (9, OR.CRASH))
 
     def test_straddling_hold_uses_last_second_majority(self):
+        cfg = replace(OR.OutcomeConfig(), hold_s=2.0, hold_entry_r_m=None)   # historical static-design replay only
         d = [0.75] * 10 + [0.65] * 10
-        self.assertEqual(run_hold(d, [0.0] * 20, [True] * 20)[1], OR.SUCCESS)
+        self.assertEqual(run_hold(d, [0.0] * 20, [True] * 20, cfg=cfg)[1], OR.SUCCESS)
         d = [0.65] * 10 + [0.75] * 10
-        self.assertEqual(run_hold(d, [0.0] * 20, [True] * 20)[1], OR.SAFE_MISS)
+        self.assertEqual(run_hold(d, [0.0] * 20, [True] * 20, cfg=cfg)[1], OR.SAFE_MISS)
+
+
+class TestMovingFollowContract(unittest.TestCase):
+    def step(self, tr, d=0.59, v=0.0, **overrides):
+        kw = dict(crash=B(False), contact=B(d <= 0.40), out_of_bounds=B(False), final_mode=B(True),
+                  target_dist=F(d), rel_speed=F(v), detected=B(True), timeout=B(False), target_visible=B(True),
+                  stop_latched=B(True), box_clipped=B(False))
+        kw.update(overrides)
+        return int(tr.step(**kw)[0])
+
+    def test_entry_then_continuous_follow_in_band(self):
+        tr = OR.OutcomeTracker(1)
+        self.assertEqual(self.step(tr), OR.NONE)
+        for _ in range(8):
+            self.assertEqual(self.step(tr, d=0.69), OR.NONE)
+        self.assertEqual(self.step(tr, d=0.70), OR.SUCCESS)   # entry <=.60, maintenance in (.40,.70]
+        no_entry = OR.OutcomeTracker(1)
+        self.assertEqual([self.step(no_entry, d=0.65) for _ in range(25)], [OR.NONE] * 25)
+
+    def test_entry_needs_current_unclipped_detection_latch_and_visibility(self):
+        for bad in (dict(detected=B(False)), dict(box_clipped=B(True)), dict(stop_latched=B(False)),
+                    dict(target_visible=B(False)), dict(stop_latched=None), dict(box_clipped=None),
+                    dict(target_visible=None), dict(final_mode=B(False))):
+            tr = OR.OutcomeTracker(1)
+            self.assertEqual([self.step(tr, **bad) for _ in range(12)], [OR.NONE] * 12)
+            self.assertEqual([self.step(tr) for _ in range(10)][-1], OR.SUCCESS)  # positive after invalid entry
+
+    def test_follow_interruptions_restart_and_require_new_near_entry(self):
+        for bad in (dict(target_visible=B(False)), dict(stop_latched=B(False)), dict(final_mode=B(False)),
+                    dict(v=0.2), dict(d=0.71), dict(box_clipped=None), dict(box_clipped=B(True))):
+            tr = OR.OutcomeTracker(1)
+            self.assertEqual([self.step(tr) for _ in range(8)], [OR.NONE] * 8)
+            self.assertEqual(self.step(tr, **bad), OR.NONE)
+            self.assertEqual([self.step(tr, d=0.65) for _ in range(4)], [OR.NONE] * 4)
+            self.assertEqual([self.step(tr) for _ in range(10)][-1], OR.SUCCESS)
+
+    def test_terminal_priority_on_success_step_and_selective_reset(self):
+        for bad, want in ((dict(crash=B(True), contact=B(True)), OR.CRASH),
+                          (dict(d=0.4), OR.CONTACT), (dict(out_of_bounds=B(True)), OR.OUT_OF_BOUNDS),
+                          (dict(timeout=B(True)), OR.SUCCESS)):
+            tr = OR.OutcomeTracker(1)
+            for _ in range(9):
+                self.step(tr)
+            self.assertEqual(self.step(tr, **bad), want)
+        tr = OR.OutcomeTracker(2)
+        tr.hold[:] = 5
+        tr.miss_hold[:] = 3
+        tr.reset(torch.tensor([0]))
+        self.assertEqual(tr.hold.tolist(), [0, 5])
+        self.assertEqual(tr.miss_hold.tolist(), [0, 3])
+
+    def test_nonintegral_duration_never_rounds_down(self):
+        tr = OR.OutcomeTracker(1, replace(OR.OutcomeConfig(), hold_s=1.01))
+        self.assertEqual([self.step(tr) for _ in range(10)], [OR.NONE] * 10)
+        self.assertEqual(self.step(tr), OR.SUCCESS)
 
 
 class TestReward(unittest.TestCase):

@@ -2,6 +2,10 @@
 
 작성일: 2026-11-30.
 
+**Current contract, 2026-12-02:** §23 supersedes earlier target-motion, success-hold and training text under
+D-2026-12-01-5 and D-2026-12-02-1/-2. Historical calculations and static-target results retain their original scope.
+This mutable design specification is not a preregistration or permission to run C1′.
+
 **버전 이력**
 - v1: 초안.
 - v2: 같은 날 사용자 결정을 반영했다.
@@ -66,7 +70,8 @@
   - 협조 표적과의 근접 종료이므로 요격·회피 대응이 아니며, §0 제외 항목에 해당하지 않는다.
 - **[미정, 실기 위험] 근접 시 하강기류 상호작용.** 0.5 m에서 두 기체의 프롭 하강기류 영향은 시뮬에 없다(UNKNOWN). 실기 승인 때 별도로 다룬다.
 
-- **표적 설정:** 드론은 협조형(스크립트 운동 또는 정지 hover)이다. 회피 기동은 다루지 않는다.
+- **Target:** cooperative moving quadrotor, episode cruise speed U[1.0,1.5] m/s, with a GT-planned collision-free
+  route. Hovering-only episodes are outside the current task; static mode exists only for explicit replays (§23).
 - **[제안] 안전거리 초기값:** d_min = 2.0 m, d_max = 검출기 신뢰 거리. 검출기 신뢰 거리는 측정 전이라 UNKNOWN이다. 이전 계보에서는 0.4 m 미만을 표적 충돌로 셌다.
 - **설계상 귀결:** "목표"는 위치가 아니라 정보가 된다. 3D 기억의 미관측·가려진 공간 위에 드론 존재 확률을 두고, 그 확률 질량을 안전하게 드러내는 시점을 고른다. 따라서 월드모델의 관측 예측 기능(§8)이 핵심 부품이 된다.
 - **기존 근거:** S3-W에서 막대 충돌 에피소드의 29 %가 표적을 한 번도 탐지하지 못한 채 일어났다(독립 검토 r1). 이 수치가 이 임무의 탐색 단계 안전 문제를 직접 보여 준다.
@@ -923,14 +928,14 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 
 ### 20.1 최종 접근 (P1-1, P2-16)
 - **성공 정의(대체):** FINAL_APPROACH 중 다음을 모두 만족할 때만 성공이다.
-  1. 중심 거리 ≤ 0.5 m인 지점에서 상대 속도 노름 ≤ 0.15 m/s로 **정지한다.**
-  2. 그 상태를 **2.0 s 유지한다.**
+  1. Enter the deployable STOP-HOLD rule at centre distance ≤0.60 m with current unclipped detection and clear LOS.
+  2. Match the moving target and maintain the non-contact band for **1.0 s**, at relative speed ≤0.15 m/s (§23).
   3. 정지와 유지 전체 구간의 최소 중심 거리가 > 0.40 m다.
   4. 유지 구간의 탐지 유지율이 ≥ 80 %다.
 - **에피소드는 유지가 끝날 때 끝난다.** 정지 과정이 반드시 시뮬된다. 최소 거리 ≤ 0.40 m면 그 시점에 성공이 아니라 접촉 실패다.
 - **진입 조건:** 다음을 모두 만족해야 한다.
   - track 확정
-  - 표적 track 속도 ≤ 0.2 m/s: 정지 hover만 허용한다. 움직이는 표적에는 접근하지 않고 OBSERVE에 남는다. 요격 범주에 들어가지 않기 위한 장치다.
+  - The former stationary-target speed gate is withdrawn (D-2026-12-01-5); moving tracks can enter FINAL.
   - 지도상 가시선 확보
   - VIO 품질 OK
   - 고도차 |Δz| ≤ 0.1 m(같은 고도). 표적보다 아래나 위에서 접근하지 않는다(하강기류).
@@ -939,7 +944,7 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
   - 탐지 0.3 s 이상 상실
   - 검출 상자가 영상 가장자리에서 잘림
   - VIO 품질 저하나 epoch 변경
-  - 표적 속도 > 0.2 m/s
+  - Target speed alone does not abort FINAL (D-2026-12-01-5).
   - F의 NO_FEASIBLE
 - **H8 재설계:** 위 정의에서는 정지 과정이 시뮬되므로 "일정 저속" arm도 접촉할 수 있다. H8의 지표는 다음 세 가지다.
   - 접촉률
@@ -1133,13 +1138,15 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 | 1 | CRASH | 기체 충돌 형상과 장애물(막대, 나무, 바닥, 천장, 벽)의 겹침. 시뮬 간이판은 최소 장애물 거리 < 기체 반경 | 즉시 |
 | 2 | CONTACT | 표적과 중심 거리 ≤ 0.40 m, 또는 두 기체 충돌 형상의 겹침 | 즉시 |
 | 3 | OUT_OF_BOUNDS | 비행 영역 밖, 또는 고도 범위 밖 | 즉시 |
-| 4 | SUCCESS | FINAL_APPROACH 중 중심 거리 ∈ (0.40, 0.70], 상대 속도 ≤ 0.15 m/s로 2.0 s 연속 유지, 유지 중 탐지율 ≥ 80 % | 유지 종료 시 |
+| 4 | SUCCESS | STOP-HOLD entry ≤0.60 m, current unclipped detection and visible clear LOS; then FINAL, latched, visible follow in (0.40,0.70] for 1 s, relative speed ≤0.15 m/s, detection share ≥80% | After the full hold |
 | 5 | SAFE_MISS | 같은 정지·유지 조건이지만 중심 거리 ∈ (0.70, 0.85] | 유지 종료 시 |
 | 6 | TIMEOUT | 시간 초과(60 s 초기값) | 시간 초과 시 |
 
 - 1–3은 에피소드 전체에 대해 검사한다. 유지 중 CRASH나 CONTACT가 나면 SUCCESS가 아니다.
 - **[확정, 사용자 2026-11-30, D-2026-11-30-7] 표적이 보여야 한다.** 정지·유지 구간의 모든 step에서 표적 중심이 카메라 시야 안에 있고, 카메라와 표적 사이 시선이 장애물에 가리지 않아야 한다(시뮬 GT 판정). 벽이나 막대 너머로 0.6 m에 멈춘 경우는 SUCCESS도 SAFE_MISS도 아니다. 보이지 않는 step이 생기면 유지 타이머를 0부터 다시 센다(`outcome_reward.py`의 `target_visible`).
-- 유지 타이머는 거리 구간이 SUCCESS ↔ SAFE_MISS 사이에서 바뀌면 그 구간 기준으로 다시 센다. 두 구간을 오가며 2 s를 채우면 마지막 1 s의 다수 구간으로 판정한다(경계 진동 처리).
+- Current success and SAFE_MISS timers are separate. Losing the follow band, LOS, latch or FINAL resets success and
+  requires a new ≤0.60 m entry. SAFE_MISS is a 1 s hold in (0.70,0.85]. A stop at 0.65 m without a qualifying entry
+  does not become success. The former trailing-window majority rule is available only as an explicit legacy replay.
 - 보고: SUCCESS와 SAFE_MISS는 따로 센다. "비실패율" = SUCCESS + SAFE_MISS는 부지표다.
 
 ### 21.2 인지 (A)
@@ -1179,7 +1186,7 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
   - 게이트: 마할라노비스 거리 χ²(3) 99 %
   - 확정: 최근 5 프레임 중 3회 탐지
   - 상실: OBSERVE에서 1.0 s, FINAL에서 0.3 s 미탐지
-  - 표적 속도 추정 |v̂| > 0.2 m/s면 FINAL 진입 금지(정지 표적 한정 규칙)
+  - No stationary-target FINAL gate. Deployable track velocity drives relative approach and velocity matching.
 
 ### 21.4 기억 (C)
 - 국소 voxel 지도: 0.10 m, 64×64×24(6.4×6.4×2.4 m), 기체 중심, 세계 축 정렬 ring buffer(구현됨 `local_map.py`). 클래스 free / occupied / unknown / stale / dynamic.
@@ -1193,9 +1200,9 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 | SEARCH | CONFIRM | 신뢰도 ≥ 0.5인 탐지 1회 |
 | CONFIRM | OBSERVE | track 확정(5 중 3) |
 | CONFIRM | SEARCH | 0.5 s 안에 확정 실패 |
-| OBSERVE | FINAL_APPROACH | 아래 모두: track 확정 3 s 이상 유지, \|v̂\| ≤ 0.2 m/s, 고도차 ≤ 0.1 m, 지도상 가시선 free, VIO 품질 OK, 상자 잘림 없음, r̂ ≤ 2.6 m |
+| OBSERVE | FINAL_APPROACH | Confirmed track held ≥3 s, altitude difference ≤0.1 m, measured clear LOS, VIO quality OK, unclipped box, estimated distance ≤2.6 m; moving target allowed |
 | OBSERVE | RE_SEARCH | 1.0 s 미탐지 |
-| FINAL_APPROACH | OBSERVE(후퇴) | 0.3 s 미탐지, 상자가 영상 가장자리에서 잘림(§22.3), \|v̂\| > 0.2, VIO 품질 저하, F의 NO_FEASIBLE |
+| FINAL_APPROACH | OBSERVE(후퇴) | Detection lost 0.3 s, clipped box (§22.3), VIO quality loss, or F NO_FEASIBLE; no target-speed-only abort |
 | RE_SEARCH | CONFIRM | 탐지 |
 | RE_SEARCH | SEARCH | 5 s 경과(존재 확률을 마지막 추정 위치 주변 가우시안 σ = 1 m + 0.5 m/s × 경과시간으로 재초기화한 뒤) |
 | 모든 모드 | HOLD | VIO 점프나 stale, 명령 경로 stale. 원인 해소 후 1 s 지나면 이전 모드 |
@@ -1214,7 +1221,10 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
   - ΔM_reveal: 그 호 끝 시점에서 드러날 존재 확률 질량(가시선은 occluder 지도로 판정)
   - 초기 가중치 w_g 1, w_i 5, w_c 10, w_u 0.5, w_s 0.2. X2에서 격자 탐색으로 정한다.
 - **모드별 부목표:** SEARCH는 다음 최적 시점(이동 시간당 드러나는 질량이 최대인 후보 위치), OBSERVE는 표적을 시야 중심에 두고 거리 대역 유지, FINAL은 표적 방향 직선.
-- **[확정, 사용자 2026-11-30, D-2026-11-30-7] STOP-HOLD latch(규칙 정지):** FINAL에서 아래를 모두 만족하면 비학습 계층(D/F)이 속도 0을 명령하고 유지한다. 정책(또는 계획기)의 명령은 무시한다. 그 뒤 §21.1로 성공을 판정하고 에피소드를 끝낸다.
+- **STOP-HOLD (D-2026-11-30-7, updated D-2026-12-01-5):** the non-learned layer overrides the requester with
+  measured-track velocity matching plus a relative standoff correction. It does not command zero world velocity.
+  The current default `settle` latch requires nominal measured distance ≤0.60 m and relative closing speed ≤0.10 m/s,
+  current detection and an unclipped box. Earlier response/legacy laws below are replay options; §23 governs.
   1. 이번 프레임에 검출기가 표적을 검출했다(track 예측만으로는 안 됨).
   2. 검출 상자가 영상 가장자리에서 잘리지 않았다.
   3. r̂ − v·t_lat ≤ d\*(0.60 m).
@@ -1234,7 +1244,8 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 - **type_mask:** vx, vy, vz, yaw_rate만 쓴다. position, accel, yaw는 무시한다.
 - **고도:** ALT_HOLD이면 vz = PI(z_ref − z), |vz| ≤ 0.5 m/s.
 - **변환:** E는 heading 좌표 H로 명령한다. gateway는 송신 직전 최신 yaw로 O 좌표에 다시 회전한다.
-- **우리 쪽 상한:** |v_xy| ≤ 1.5 m/s, |vz| ≤ 0.5 m/s, |yaw rate| ≤ **90 °/s**(사용자 2026-11-30, D-2026-11-30-6). PX4는 MC_YAWRATE_MAX 200 °/s로만 제한한다.
+- **Simulation caps:** |v_xy| ≤2.0 m/s (D-2026-12-01-5), |vz| ≤0.5 m/s, |yaw rate| ≤90 °/s.
+  Updating the real ROS1 gateway to 2.0 m/s remains a vehicle-team change; this specification does not authorise flight.
   - **정정:** 첫 판은 60 °/s라고 썼다. 60 °/s는 CAM-S2b 계보의 계약값(기체 팀 11-25 권고, `field_data/oakd_2026-11-26/indoor_20261126/2026-11-25_yaw_limit_answer_to_training.md`)이고 vNext 값이 아니다.
   - **확인할 위험:** 그 문서는 60 °/s 상한에 대해 "VIO가 90 °/s까지 버틸 것(1.5배 여유)"을 조건으로 달았다. 90 °/s 상한이면 같은 여유로 약 135 °/s의 VIO 시험이 필요하다. 아직 측정이 없다(R2-4 yaw 계단 비행 bag으로 확인).
 - **유효기간:** 명령 나이 > 0.3 s이면 속도 0 + yaw rate 0(hover)을 송신한다. offboard 상실은 PX4 failsafe(COM_OF_LOSS_T)에 맡긴다.
@@ -1338,4 +1349,71 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 
 ### 22.4 아직 오지 않은 자료
 R1-2 장착 사진, R2-1 hover 비행, R4-1 VIO 비행 bag, R5 질량·치수, R6-1/R6-2 근거리 촬영. 기체 팀 일정: 지상 세션 1(R6 → R5 → R1-2) → 비행 전 정비 → 비행 세션.
+
+## 23. Moving-target and C1′ contract (2026-12-02)
+
+Authority: D-2026-12-01-5 and D-2026-12-02-1/-2. This section supersedes earlier static-target examples, the
+stationary-track FINAL gate, zero-world-velocity hold and the two-second success hold. Existing preregistrations,
+raw results and checkpoints remain unchanged and describe their original static task.
+
+### 23.1 Motion, perception and judgement
+
+The cooperative target is the same quadrotor, with episode cruise speed drawn uniformly from 1.0–1.5 m/s and a
+collision-free GT route. Its own GT route planning may use GT; the student actor and online belief may not. Target
+GT remains restricted to its motion, supervision, reward, termination, critic and evaluation. Planning failure
+must not silently substitute a stationary target in an episode labelled moving.
+
+The pursuer horizontal action scale and velocity normalisation are 2.0 m/s. OBSERVE and FINAL commands must support
+following the target. Relative closing speed drives approach and STOP-HOLD; a latched command matches measured
+track velocity plus a standoff correction. Current actor schema is `motar_vnext.obs_builder.SCHEMA_VERSION`
+(`vnext-obs-v2`), with the deployable `track_vel_H` in its 40-dimensional vector. Old schema-v1 checkpoints/B0
+measurements do not qualify this configuration. Exploration standard deviation must be specified in both normalised
+units and m/s before training.
+
+SUCCESS requires rule-stop entry within 0.60 m, current unclipped detection and visible clear LOS, then one
+continuous second of relative following in (0.40,0.70] m without contact, while FINAL and latched. This explicitly
+interprets the decision's “within 0.60 m” as entry and “within the band” as maintenance. The existing relative-speed
+limit (0.15 m/s) and detector share (80%) remain. Missing judgement visibility or latch/clipping inputs cannot
+qualify success. Interruptions restart entry qualification. SAFE_MISS remains separate, in (0.70,0.85] m, and is
+not added to success. CRASH, CONTACT and OUT_OF_BOUNDS keep higher priority, including on the final hold step.
+
+Presence transport is a measured-obstacle-bounded, mass-conserving cardinal Markov baseline with nominal rate
+1.5 m/s. It cannot cross measured fine-grid walls between coarse cells or jump diagonally through corners. Unknown
+space remains eligible; initial start exclusion is an initial prior, not a permanent hole for a moving target.
+It is not a learned dynamics model or a hard continuous reachable-set bound. Gaussian collapse/reseed may initialise
+support on both sides of a wall; this transport property alone does not solve that limitation. Neither predicted
+occupancy nor learned motion enters the safety filter or the measured static map.
+
+### 23.2 Claim W and expert imitation
+
+Claim W tests whether joint prediction of unobserved occupancy and obstacle-bounded hidden-target motion reduces
+M1 time to first acquisition and M2 time to re-acquisition without increasing collisions. Its design has a 2×2
+factorial of obstacle structure and target-motion correlation with that structure, a density-preserving shuffle
+control, and an adversarial-predictor safety arm. These are planned comparisons, not measured benefits.
+
+C1′ uses expert BC, then DAgger, then PPO. The privileged planner-A teacher may use the GT map; during SEARCH it
+uses the student's belief and must never receive GT target location. Student inputs are camera/VIO-derived schema-v2
+observations only. Demonstration provenance and GT-isolation tests must cover each training phase. ETH ds5 is
+preserved for path-shape calibration/validation under the December 2 handoff; its speed-domain mismatch prevents
+treating the existing flight as the current target-speed training distribution. It is one fixed-camera flight,
+not independent onboard replications.
+
+### 23.3 Readiness and judgement requirements
+
+C1′ is **NOT_READY / NOT_RUN**. Planner A has not qualified as a moving-target teacher: the recorded December 2 CPU
+DEV smoke has contact and NO_FEASIBLE failures. The keep-out trajectory's consistency with yaw, queued commands and
+the obstacle-checked trajectory needs repair/review. Measured-map target trails are unresolved. The new outcome
+and belief CPU contracts do not establish end-to-end success or safety.
+
+Before C1′, the implementation must include measured-centred vehicle/motor randomisation; the measured GPU-display
+baseline plus justified incremental allocation within 7,444 MiB; the measured-width quadrotor target and thin-body
+depth see-through; sky false depth and dynamic obstacles; the I4 reward repair and valid S_F placement floor. These
+remain readiness conditions, not claims of implementation in this specification.
+
+The new judgement preregistration must bind moving target, speed/action scale, actual schema, BC→DAgger→PPO phases,
+teacher restrictions, evaluation populations and confidence-bound form. Its acceptance criteria are success ≥70%,
+obstacle collision ≤5%, target contact ≤2%, filter-OFF collision ≤10%, and filter intervention share ≤10%. The old
+static C1 draft cannot be used. A final judgement preregistration is premature while teacher and implementation
+contracts are incomplete. Independent review and scoped user GPU approval still precede execution; no GPU result
+or training approval follows from this design update.
 

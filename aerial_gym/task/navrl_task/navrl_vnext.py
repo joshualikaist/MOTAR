@@ -1075,7 +1075,7 @@ class VNextRuntime:
             origin_j, R_j = R.camera_pose(p, q, self.rcfg.mount_B, self.mount_pitch)
             tvis = gt_target_visible(self.cam_full, origin_j, R_j, tgt, lo, hi, self.det_cfg.los_eps_m)
             oc = self.outc.step(crash, contact, oob, fin, tdist, (v - self.tgt_v).norm(dim=-1), out.det_valid, timeout,
-                                target_visible=tvis)
+                            target_visible=tvis, stop_latched=self.pipe.modes.latched, box_clipped=out.clipped_now)
             v_map = v if self.ego is None else self.ego.vec(v)     # the map is in the estimated frame
             ahead = out.p_est[:, None, :] + v_map[:, None, :] * (self.dt * torch.linspace(0.2, 1.0, 5,
                                                                                            device=self.dev))[
