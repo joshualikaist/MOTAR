@@ -942,3 +942,23 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - The scene generator must cover hidden density and heterogeneity (it extends the 2×2 factorial).
   - The C1′ environment contract must randomise density without exposing it.
   - The "teacher-privilege matching" and "joint prediction" items are no longer claimed as new.
+
+## D-2026-12-02-5 — Target motion limits: turn rate ≤ 45 °/s, total acceleration ≤ 1.0 m/s² including corners, visible tilt ≈ acceleration tilt + 5° wobble
+
+- **Source (user, 2026-12-02).** Shown the ETH-vs-sim path-shape comparison (`~/motar_tmp/vnext_20261202_claude/RESULTS.md`
+  Task B):
+  - target heading rate: ETH p99 44 °/s against 125–216 °/s peaks at the simulated route corners;
+  - tilt atan(a/g): ETH measured max 16° against 37° in the simulation.
+
+  The user: "이거를 그러면 제한을 걸어야겠네. 급선회같은경우는 우리 60도로 제한 건거 아니었어?" ("Then we need to put
+  limits on these. Didn't we limit sharp turns to 60°?") It was clarified that 60 → 90 °/s (D-2026-11-30-6) is our own
+  vehicle's yaw-rate cap; the target's path had no turn-rate limit.
+- **Decision (recommended values, user asked to limit):**
+  - Simulated target heading-rate cap: **45 °/s** (ETH p99).
+  - Total acceleration cap: **1.0 m/s²** on the velocity-vector change, corners included. This removes the corner
+    spikes; the acceleration tilt is at most 5.8°.
+  - Corners: slow down beforehand and take them as fillets (tracking margin 0.75 m).
+  - Rendered tilt: atan(a/g) plus about 5° wobble (D-2026-12-02-3), about 11° at most, within ETH's measured 16°.
+  - No hover stop at route ends; straight legs of about 3.5–9 s. These are DEV calibration values from ETH (one flight;
+    limits in RESULTS.md).
+  - Our vehicle keeps its 90 °/s yaw cap, twice the target's turn rate.
