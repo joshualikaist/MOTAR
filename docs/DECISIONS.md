@@ -816,3 +816,25 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     observation normaliser, so it changes before C1 training). The OBSERVE and FINAL caps rise to follow a 1.5 m/s target
     with margin. The vertical caps and the 90 deg/s yaw cap are unchanged. PX4 v1.17.0 allows 12 m/s horizontally;
     2.0 m/s is our own clamp.
+
+## D-2026-12-02-1 — The world model includes imitation: real-drone motion imitation (ETH ds5) and expert-flight imitation (teacher-student)
+
+- **Source (user, 2026-12-02).** On the ETH ds5 extracted video kept on disk: "이거를 해놓은 이유는 우리가 월드모델 하면서
+  imitation thinking까지 껴서 하자고 한거였는데? 다시 생각해봐" ("The reason we set this up was that we agreed to include
+  imitation thinking in the world-model work. Think again"). No repository record of that plan existed; the vNext
+  world-model draft had omitted it. Asked which imitation was meant, the user chose both: "① 실제 드론 움직임 모방"
+  (imitating real drone motion) and "② 전문가 비행 모방 학습" (imitation learning from expert flight).
+- **Decision.**
+  - **Real-drone motion imitation.** Real flight trajectories train the world model's target-motion component, which
+    predicts where a hidden moving target goes. ETH ds5 drone0 has about 187 s of GT pose with synchronised fixed-camera
+    video (https://github.com/CenekAlbl/drone-tracking-datasets, commit `2c857c97`, CC BY-NC-SA 4.0). The same
+    statistics are used to make the simulated target's motion realistic.
+    - Limits: ETH cameras are fixed on the ground, not on board. It is one flight, so its views are not independent
+      replications.
+  - **Expert-flight imitation (teacher-student).** A privileged expert, planner A with simulator ground truth, flies
+    the task. Its demonstrations train or warm-start the camera-only policy. The world model can learn from the same
+    rollouts.
+    - Ground truth is used only by the teacher and for supervision, never as the student's input (observation contract).
+  - Both enter the world-model plan alongside the joint occupancy + target-presence predictor (D-2026-12-01-5 moving
+    target; claim drafts in `~/motar_tmp/vnext_20261201_codex/claim_wm/`).
+  - Keep `datasets/eth_ds5` and `datasets/eth_ds5_cam0_extracted`; they are not deletion candidates.
