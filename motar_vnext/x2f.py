@@ -33,7 +33,8 @@ PREREG_PATH = "docs/plans/prereg_vnext_x2f_v1_2026-12-01.md"
 SEALED_SEEDS = tuple(range(62001, 62009))
 SEALED_SEEDS_HALF = SEALED_SEEDS[:4]
 SEALED_SEEDS_QUARTER = SEALED_SEEDS[:2]
-VALIDATION_SEEDS = tuple(range(62101, 62105))
+VALIDATION_SEEDS = tuple(range(62105, 62109))      # r3 (option A); 62101-62104 were looked at in r2
+RETIRED_VALIDATION_SEEDS = tuple(range(62101, 62105))
 SEALED_ENVS = 32
 VALIDATION_ENVS = 8
 EPISODE_S = 60.0
@@ -131,7 +132,7 @@ SEALED_BLOCKS = (
     ("B4", "Q4", ("OFF", "R4", "R6", "R6_fs60"), SEALED_SEEDS_HALF),
     ("B5", "QH", ("OFF",), SEALED_SEEDS_QUARTER),
 )
-# validation cells (seeds 62101-62104, 8 envs): the D-layer settings (variants under Q1 x R6 and Q1 x R4) and one cell
+# validation cells (VALIDATION_SEEDS, 8 envs): the D-layer settings (variants under Q1 x R6 and Q1 x R4) and one cell
 # per validity check / decision input, end to end
 VALIDATION_BLOCKS = (
     ("V1", "Q1", ("R6",), ("D0", "D_norec", "D_cl", "D_noscan")),

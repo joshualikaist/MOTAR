@@ -357,6 +357,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     pre_track_steps = torch.zeros(N, dtype=torch.long, device=dev)
     pre_track_interv = torch.zeros(N, dtype=torch.long, device=dev)
     t_first_move = torch.full((N,), float("nan"), device=dev)
+    # D counters at the episode end (the mode machine keeps running for ended envs, which no longer move or turn)
+    D_COUNTERS = ("recover_entries", "recover_exits", "recover_timeouts", "scan_entries", "scan_done", "scan_timeouts")
+    d_snap = {k: getattr(pipe.modes, k).clone() for k in D_COUNTERS}
     critic = None
     steps_total = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
     wall0 = time.time()
@@ -544,6 +547,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         tdist_prev = tdist
         cmd_prev = cmd_now
         newly = alive & (oc != OR.NONE)
+        for k_ in D_COUNTERS:
+            d_snap[k_] = torch.where(alive, getattr(pipe.modes, k_), d_snap[k_])
         end_mode = torch.where(newly, mode, end_mode)
         outcome = torch.where(newly, oc, outcome)
         t_end = torch.where(newly, torch.full_like(t_end, t + cfg.dt), t_end)
@@ -566,15 +571,15 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "reason_counts": reason_counts.cpu(), "recover_steps": recover_steps.cpu(), "hold_steps": hold_steps.cpu(),
         "interv_steps": interv_steps.cpu(), "alive_steps": alive_steps.cpu(), "pre_final_steps": pre_final_steps.cpu(),
         "pre_final_interv_steps": pre_final_interv.cpu(), "t_first_final": t_first_final.cpu(),
-        "recover_entries": pipe.modes.recover_entries.cpu(), "recover_exits": pipe.modes.recover_exits.cpu(),
-        "recover_timeouts": pipe.modes.recover_timeouts.cpu(), "inside_hard_steps": inside_hard_steps.cpu(),
+        "recover_entries": d_snap["recover_entries"].cpu(), "recover_exits": d_snap["recover_exits"].cpu(),
+        "recover_timeouts": d_snap["recover_timeouts"].cpu(), "inside_hard_steps": inside_hard_steps.cpu(),
         "inside_soft_steps": inside_soft_steps.cpu(), "dt": cfg.dt,
         "deadlock_run_max_steps": dl_run_max.cpu(), "deadlock_runs_ge": dl_runs_ge.cpu(), "deadlock_run_steps": dl_steps,
         "nfhold_run_max_steps": nh_run_max.cpu(), "nfhold_runs_ge": nh_runs_ge.cpu(),
         "scan_steps": scan_steps.cpu(), "end_mode": end_mode.cpu(),
         "share_steps": share_steps.cpu(),
-        "scan_entries": pipe.modes.scan_entries.cpu(), "scan_done": pipe.modes.scan_done.cpu(),
-        "scan_timeouts": pipe.modes.scan_timeouts.cpu(), "t_first_move": t_first_move.cpu(),
+        "scan_entries": d_snap["scan_entries"].cpu(), "scan_done": d_snap["scan_done"].cpu(),
+        "scan_timeouts": d_snap["scan_timeouts"].cpu(), "t_first_move": t_first_move.cpu(),
         "pre_search_steps": pre_search_steps.cpu(), "pre_search_interv_steps": pre_search_interv.cpu(),
         "pre_track_steps": pre_track_steps.cpu(), "pre_track_interv_steps": pre_track_interv.cpu(),
         "command_frame": cfg.command_frame, "end_at_final": cfg.end_at_final, "planner_like": planner_like,

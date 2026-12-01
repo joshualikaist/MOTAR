@@ -22,7 +22,7 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   velocity, zero yaw rate), left by the same 1 s clear rule. NOT IMPLEMENTED (documented): HOLD on a VIO jump / stale
   odometry / stale command path, and the spec's extra FINAL entry conditions (altitude difference <= 0.1 m, map line
   of sight free, VIO quality). Their mode slots exist so the observation schema does not change when they are added.
-  SCAN (2026-12-01, D-2026-12-01-2; `scan_enable`, default OFF like RECOVER): the start-up scan that goes with R6's
+  SCAN (2026-12-01, D-2026-12-01-2; `scan_enable`, default None = on with an R6 filter level, resolved by the pipeline): the start-up scan that goes with R6's
   0.20 m free sphere. At reset (episode start), on request after a map reset (`request_scan`, the pipeline's
   `reset_map`) and, with RECOVER on, after a RECOVER timeout (instead of going straight to HOLD), D rotates the vehicle
   in place (zero horizontal velocity, yaw rate scan_yaw_rate <= the 90 deg/s cap) and accumulates |yaw change| of the
@@ -129,7 +129,8 @@ class PlannerConfig:
     observe_clear_k: float = 1.0        # 1/s
     observe_clear_margin_m: float = 0.30
     # SCAN: start-up scan (D-2026-12-01-2; goes with R6's 0.20 m free sphere). Off by default like RECOVER
-    scan_enable: bool = False
+    scan_enable: bool | None = None     # None = auto: the pipeline turns it on with an R6 level (D-2026-12-01-2);
+                                        # a ModeMachine built directly treats None as off
     scan_yaw_rate: float = 1.5708       # rad/s (90 deg/s); clamped to yaw_rate_max
     scan_turn_rad: float = 6.283185     # accumulated |yaw change| that completes the scan: one full turn (2 pi)
     scan_max_s: float = 8.0             # bound: hand over after this even if the turn is incomplete

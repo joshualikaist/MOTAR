@@ -1050,8 +1050,9 @@ class Stage3InterfaceTest(unittest.TestCase):
         self.assertAlmostEqual(float((info["u_f_in"] - info["u_f_out"])[0, :2].norm()),
                                float(info["intervention_mps"][0]), places=5)
         # RECOVER / HOLD: reported always; enforced on any requester only with enforce_recover_hold
-        for enforce in (False, True):
-            pp = PL.VNextPipeline(1, replace(cfg, enforce_recover_hold=enforce))
+        for enforce in (False, True):              # F off here: only D's part is under test
+            pp = PL.VNextPipeline(1, replace(cfg, enforce_recover_hold=enforce,
+                                             filter_cfg=SF.FilterConfig(level="OFF")))
             pp.reset(torch.tensor([0]), p)
             o = pp.step(frame_for(sc, p, torch.zeros(1)), build_obs=False)
             pp.modes._set(torch.tensor([True]), PA.HOLD, 0.0)

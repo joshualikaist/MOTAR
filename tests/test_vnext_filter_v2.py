@@ -211,8 +211,8 @@ class FreeSphereTest(unittest.TestCase):
         integrate(m, scene, p, 0.0)
         v = torch.tensor([[0.0, 1.0, 0.0]])                     # already strafing left at 1 m/s, request: keep going
         res = {}
-        for fs in (0.60, 0.20):
-            fc, out, info = filt("R6", m, p, v, v.clone(), fs=fs)
+        for fs in (0.60, 0.20):                                # the r2 point rule (free_sphere_mode 'point')
+            fc, out, info = filt("R6", m, p, v, v.clone(), fs=fs, free_sphere_mode="point")
             pts = SF.rollout_points(p, v, out[:, None, :2], fc)
             res[fs] = (int(info["reason"][0]), out[0, :2].clone(), float(S.nearest_surface_distance(scene, pts[0]).min()),
                        bool(info["r6"]["normal_ok"][0, 0]))
@@ -222,6 +222,10 @@ class FreeSphereTest(unittest.TestCase):
         self.assertNotEqual(res[0.20][0], SF.REASON_NONE)                   # 0.20 does not accept it
         self.assertFalse(res[0.20][3])
         self.assertFalse(torch.allclose(res[0.20][1], v[0, :2]))
+        # option A (2026-12-01): with the voxel rule both radii refuse the request into the never-seen bar
+        for fs in (0.60, 0.20):
+            _, outv, infov = filt("R6", m, p, v, v.clone(), fs=fs)
+            self.assertFalse(bool(infov["r6"]["normal_ok"][0, 0]), fs)
         # positive control: the same request into observed-free space (360 deg scan, no bar) is accepted with 0.20
         empty = bars_scene([(30.0, 30.0, 0.15)])
         m2 = LM.LocalMap(1, LM.MapConfig())

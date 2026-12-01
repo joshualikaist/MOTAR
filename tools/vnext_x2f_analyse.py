@@ -73,7 +73,7 @@ def build(out: pathlib.Path, which: str) -> tuple:
             body["status"] = "DEV_RUN: not the sealed set. " + body["status"]
         body.update(res)
     else:
-        body["status"] = ("VALIDATION: seeds 62101-62104; never reported as results" if which == "validation"
+        body["status"] = ("VALIDATION: seeds %d-%d; never reported as results" % (min(X.VALIDATION_SEEDS), max(X.VALIDATION_SEEDS)) if which == "validation"
                           else "DEV_RUN: development seeds; not a result")
         body.update(X.validation_summary(groups))
     return body, not missing

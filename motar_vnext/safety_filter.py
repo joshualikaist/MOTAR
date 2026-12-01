@@ -51,6 +51,14 @@ measured (user request 2026-11-30: "can the six limits be fixed in the existing 
   R6_ORACLE_L  latency oracle (2026-12-01, X2-F prerequisite P5): the R6 rule on the ESTIMATED map and position, with
        the true per-env command delay in place of latency_s in every rollout. No ground-truth geometry; the plant is
        unchanged, so R6 - R6_ORACLE_L is the cost of not knowing the delay (paired on the same layouts).
+Option A (2026-12-01, after the X2-F validation): (1) the latency segment of every rollout (R2-R6, ORACLE, R6_ORACLE,
+R6_ORACLE_L) rolls out the commands already sent but not yet applied (FilterInputs.sent_cmds_H, kept by the pipeline):
+deployable levels assume round(latency_s / cmd_period_s) = 2 commands in flight (the latency budget), the oracles the
+true per-env delay; inflight_rollout=False or no history = the previous held-velocity model. (2) free_sphere_mode 'voxel'
+(default): only unknown / stale-free voxels whose centre is within free_sphere_r_m of the CURRENT position are exempt;
+every rollout point is checked against the rest, with the relaxation that a point need not be farther from unknown space
+than the vehicle is now (so standing beside unseen space is not NO_FEASIBLE, but moving closer to it is blocked).
+'point' = the r2 rule (rollout points within the radius ignore unknown). R4's grid keeps the point rule.
 Free sphere (D-2026-12-01-2): R6's SOFT free sphere free_sphere_r_m is 0.20 m (the vehicle's own radius). With a cold
 map no motion whose stopping rollout leaves the sphere is feasible (tests/test_vnext_x2f.py ColdStartTest), so the mode
 layer runs a start-up scan (planner_a SCAN). NOTE (finding 2026-12-01): the sphere exempts rollout POINTS within the
@@ -148,6 +156,11 @@ class FilterConfig:
     occ_hold_s: float = 10.0           # R6 (pipeline): a voxel OCCUPIED within this time stays an obstacle for F even if
                                        # later free-carved (0 = off); see pipeline.VNextPipeline.filter_classes
     arc_rollouts: bool = True          # C-H: rollouts turn with the commanded yaw rate (FilterInputs.yaw_rate_cmd)
+    inflight_rollout: bool = True      # latency segment = the commands already sent (FilterInputs.sent_cmds_H), not a
+                                       # held velocity (2026-12-01 option A; the X2-F validation crash mechanism)
+    cmd_period_s: float = 0.1          # send period of commands (length of each in-flight segment)
+    free_sphere_mode: str = "voxel"    # "voxel": unknown / stale-free VOXELS within free_sphere_r_m of the current
+                                       # position are exempt; "point": rollout POINTS within it ignore unknown (r2)
 
 
 def candidate_set(v_des_xy: torch.Tensor, cfg: FilterConfig) -> torch.Tensor:
@@ -198,12 +211,18 @@ def rot_integral(xy: torch.Tensor, r: torch.Tensor, T: torch.Tensor) -> torch.Te
 
 
 def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg: FilterConfig, latency_s=None,
-                   yaw_rate=None):
+                   yaw_rate=None, inflight=None):
     """R2+: positions [N, C, M, 3] of: hold the current velocity for the latency, first-order response to the candidate
     for one control period, then brake at brake_mps2 to rest (horizontal; altitude held).
     yaw_rate [N] or scalar (C-H arcs, module docstring): the commanded yaw rate r. The candidate is an O-frame velocity
     at decision time; at rollout time t the command is R(r t) c, and during the latency the current velocity turns at r
-    (exact rotation, no other acceleration). None = straight rollouts (the pre-C-H arithmetic, unchanged)."""
+    (exact rotation, no other acceleration). None = straight rollouts (the pre-C-H arithmetic, unchanged).
+    inflight {'cmds': [N, J, 3] sent commands, most recent first (vx_H, vy_H, yaw rate), 'n': [N] long, 'yaw0': [N]}
+    (2026-12-01): the latency is n x cmd_period_s and during it the vehicle responds (first order, as to a candidate) to
+    the n commands already sent, oldest first, re-rotated with the predicted yaw (C-H), instead of holding its velocity.
+    latency_s is then ignored."""
+    if inflight is not None:
+        return _rollout_inflight(p, v, cand_xy, cfg, yaw_rate, inflight)
     N, C, _ = cand_xy.shape
     lat = cfg.latency_s if latency_s is None else latency_s
     lat = _as_env(lat, N, p)[:, None, None]                                        # [N, 1, 1]
@@ -238,6 +257,59 @@ def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg:
     return torch.cat([xy, z], -1)
 
 
+def _rollout_inflight(p, v, cand_xy, cfg: FilterConfig, yaw_rate, inflight):
+    """rollout_points with the in-flight latency model (see there)."""
+    N, C, _ = cand_xy.shape
+    dt = cfg.check_dt_s
+    M = max(2, int(math.ceil(cfg.horizon_s / dt)))
+    cmds, n, yaw0 = inflight["cmds"], inflight["n"].long(), inflight["yaw0"].to(p.dtype)
+    J = cmds.shape[1]
+    ar = torch.arange(N, device=p.device)
+    lat = n.to(p.dtype) * cfg.cmd_period_s                                          # [N]
+    arcs = yaw_rate is not None
+    r = _as_env(yaw_rate, N, p) if arcs else torch.zeros(N, dtype=p.dtype, device=p.device)
+    pos = p[:, None, :2].expand(N, C, 2).clone()
+    vel = v[:, None, :2].expand(N, C, 2).clone()
+    dpsi = torch.zeros(N, dtype=p.dtype, device=p.device)                          # predicted yaw change since now
+    out = []
+    t = 0.0
+    for _ in range(M):
+        seg = int(math.floor(t / cfg.cmd_period_s + 1e-6))
+        in_lat = t < lat - 1e-6                                                       # [N]
+        idx = (n - 1 - seg).clamp(0, J - 1)
+        cH = cmds[ar, idx]                                                            # [N, 3]
+        tgt_if = _rot(cH[:, :2], yaw0 + (dpsi if arcs else 0.0))                      # [N, 2] O frame
+        tgt_c = _rot(cand_xy, dpsi[:, None]) if arcs else cand_xy                     # [N, C, 2]
+        tgt = torch.where(in_lat[:, None, None], tgt_if[:, None, :], tgt_c)
+        sp = vel.norm(dim=-1, keepdim=True)
+        a_resp = (tgt - vel) / cfg.tau_v_s
+        a_brake = -vel / sp.clamp(min=1e-6) * torch.minimum(sp / dt, torch.full_like(sp, cfg.brake_mps2))
+        resp = (t < lat + cfg.control_period_s - 1e-6)[:, None, None]
+        acc = torch.where(resp, a_resp, a_brake)
+        amag = acc.norm(dim=-1, keepdim=True)
+        acc = acc * torch.clamp(cfg.brake_mps2 * 2.0 / amag.clamp(min=1e-9), max=1.0)
+        vel = vel + acc * dt
+        pos = pos + vel * dt
+        out.append(pos.clone())
+        if arcs:
+            dpsi = dpsi + torch.where(in_lat, cH[:, 2], r) * dt
+        t += dt
+    xy = torch.stack(out, 2)
+    z = p[:, None, None, 2:3].expand(N, C, M, 1)
+    return torch.cat([xy, z], -1)
+
+
+def inflight_of(cfg: FilterConfig, x, lat):
+    """The in-flight dict for rollout_points, or None (no history or inflight_rollout off). lat: seconds, scalar or [N]
+    (deployable levels: the latency budget latency_s; oracles: the true per-env delay)."""
+    if not cfg.inflight_rollout or getattr(x, "sent_cmds_H", None) is None:
+        return None
+    N = x.p.shape[0]
+    J = x.sent_cmds_H.shape[1]
+    n = torch.round(_as_env(lat, N, x.p) / cfg.cmd_period_s).long().clamp(0, J)
+    return {"cmds": x.sent_cmds_H.to(x.p.dtype), "n": n, "yaw0": x.yaw}
+
+
 def blind_cap(v_xy: torch.Tensor, yaw: torch.Tensor, half_fov: float, blind_mps: float) -> torch.Tensor:
     bearing = torch.atan2(v_xy[:, 1], v_xy[:, 0]) - yaw
     bearing = torch.atan2(torch.sin(bearing), torch.cos(bearing)).abs()
@@ -269,6 +341,8 @@ class FilterInputs:
     oracle_latency_s: torch.Tensor | None = None     # [N] true delay (ORACLE, R6_ORACLE only)
     map_classes: torch.Tensor | None = None          # (R6) LocalMap.classes() of grid_map, ring layout [N, X, Y, Z]
     yaw_rate_cmd: torch.Tensor | None = None         # [N] commanded yaw rate (C-H arc rollouts; None = straight)
+    sent_cmds_H: torch.Tensor | None = None          # [N, J, 3] commands already sent, most recent first: vx_H, vy_H,
+                                                     # yaw rate (in flight during the latency; None = held velocity)
 
 
 # ---- R6 (filter v2) geometry ------------------------------------------------------------------------------------------
@@ -329,6 +403,18 @@ def slab_distance(slabs, origin: torch.Tensor, voxel_m: float, pts_xy: torch.Ten
     return outs
 
 
+def body_cells(lmap, p: torch.Tensor, r_m: float) -> torch.Tensor:
+    """[N, X, Y] window-order columns whose centre lies within r_m (horizontal) of p [N, 3]: the vehicle's own body
+    volume, where unseen space is exempt under free_sphere_mode 'voxel'."""
+    v = lmap.cfg.voxel_m
+    X, Y = lmap.cfg.dims[0], lmap.cfg.dims[1]
+    ix = (lmap.origin[:, 0, None].to(p.dtype) + torch.arange(X, device=p.device, dtype=p.dtype)[None] + 0.5) * v
+    iy = (lmap.origin[:, 1, None].to(p.dtype) + torch.arange(Y, device=p.device, dtype=p.dtype)[None] + 0.5) * v
+    dx = ix - p[:, 0, None]
+    dy = iy - p[:, 1, None]
+    return (dx[:, :, None] ** 2 + dy[:, None, :] ** 2) <= r_m * r_m
+
+
 def escape_candidates(N: int, cfg: FilterConfig, device=None) -> torch.Tensor:
     """[N, E, 2] fixed O-frame escape velocities: escape_dirs directions x escape_speeds."""
     ang = torch.arange(cfg.escape_dirs, device=device).float() * (2 * math.pi / cfg.escape_dirs)
@@ -355,6 +441,8 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     cap = float(cfg.soft_r_m)
 
     def soft_clear(pts, d_occ, d_unk):
+        if cfg.free_sphere_mode == "voxel":            # d_unk already excludes the body voxels (see _apply_r6)
+            return torch.minimum(d_occ, d_unk)
         rel = (pts[..., :2] - p0[:, None, None, :2]).norm(dim=-1)
         return torch.minimum(d_occ, torch.where(rel <= cfg.free_sphere_r_m, torch.full_like(d_unk, cap), d_unk))
 
@@ -367,7 +455,8 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     # escape rule
     K = pts_k.shape[2]
     rel_lat = (p_lat[:, :2] - p0[:, :2]).norm(dim=-1)
-    c_lat = torch.minimum(d_occ_lat, torch.where(rel_lat <= cfg.free_sphere_r_m, torch.full_like(d_unk_lat, cap), d_unk_lat))
+    c_lat = torch.minimum(d_occ_lat, d_unk_lat if cfg.free_sphere_mode == "voxel" else
+                          torch.where(rel_lat <= cfg.free_sphere_r_m, torch.full_like(d_unk_lat, cap), d_unk_lat))
     c_k = soft_clear(pts_k, d_occ_k, d_unk_k)
     seq_c = torch.cat([c_lat[:, None, None].expand(N, C, 1), c_k], -1).clamp(max=cap)        # [N, C, K + 1]
     seq_o = torch.cat([d_occ_lat[:, None, None].expand(N, C, 1), d_occ_k], -1).clamp(max=cap)
@@ -448,10 +537,11 @@ def apply(cfg: FilterConfig, x: FilterInputs):
         elif lvl == "ORACLE":
             pts = None
         else:
-            pts = rollout_points(x.p, x.v, cand, cfg, yaw_rate=yr)
+            pts = rollout_points(x.p, x.v, cand, cfg, yaw_rate=yr, inflight=inflight_of(cfg, x, cfg.latency_s))
         if lvl == "ORACLE":
             from motar_vnext.scene import nearest_surface_distance
-            pts = rollout_points(x.p, x.v, cand, cfg, latency_s=x.oracle_latency_s, yaw_rate=yr)   # true per-env delay
+            pts = rollout_points(x.p, x.v, cand, cfg, latency_s=x.oracle_latency_s, yaw_rate=yr,
+                                 inflight=inflight_of(cfg, x, x.oracle_latency_s))             # true per-env delay
             C, M = pts.shape[1], pts.shape[2]
             d = nearest_surface_distance(x.oracle_scene, pts.reshape(N, C * M, 3)).reshape(N, C, M)
             blocked = (d < cfg.vehicle_r_m + 0.02).any(-1)
@@ -503,15 +593,31 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     lat = x.oracle_latency_s if cfg.level in TRUE_DELAY_LEVELS else cfg.latency_s
     lat_t = _as_env(lat, N, x.p)
     yr = x.yaw_rate_cmd if cfg.arc_rollouts else None
-    pts_n = rollout_points(x.p, x.v, cand, cfg, latency_s=lat, yaw_rate=yr)                   # [N, C, M, 3]
-    pts_e = rollout_points(x.p, x.v, cand, replace(cfg, control_period_s=cfg.escape_hold_s), latency_s=lat, yaw_rate=yr)
+    infl = inflight_of(cfg, x, lat)            # deployable: the latency budget latency_s; oracles: the true delay
+    pts_n = rollout_points(x.p, x.v, cand, cfg, latency_s=lat, yaw_rate=yr, inflight=infl)    # [N, C, M, 3]
+    pts_e = rollout_points(x.p, x.v, cand, replace(cfg, control_period_s=cfg.escape_hold_s), latency_s=lat, yaw_rate=yr,
+                           inflight=infl)
     M = pts_n.shape[2]
     pts = pts_n
     # commanded path from the latency-predicted position (escape direction test); an arc under C-H
     K = max(1, int(round(cfg.escape_hold_s / cfg.check_dt_s)))
     tk = (torch.arange(K, device=dev, dtype=x.p.dtype) + 1) * cfg.check_dt_s
     p_lat = x.p.clone()
-    if yr is None:
+    if infl is not None:                       # the in-flight segment is the same for every candidate
+        lat_t = infl["n"].to(x.p.dtype) * cfg.cmd_period_s
+        kl = (torch.round(lat_t / cfg.check_dt_s).long() - 1).clamp(min=0, max=M - 1)
+        ar_ = torch.arange(N, device=dev)
+        p_lat[:, :2] = torch.where((lat_t > 0)[:, None], pts_n[ar_, 0, kl, :2], x.p[:, :2])
+        if yr is None:
+            pk_xy = p_lat[:, None, None, :2] + cand[:, :, None, :] * tk[None, None, :, None]
+        else:
+            r = _as_env(yr, N, x.p)
+            J = infl["cmds"].shape[1]
+            jm = (torch.arange(J, device=dev)[None, :] < infl["n"][:, None]).to(x.p.dtype)
+            dpsi_lat = (infl["cmds"][:, :, 2] * jm).sum(-1) * cfg.cmd_period_s
+            c_lat = _rot(cand, dpsi_lat[:, None])
+            pk_xy = p_lat[:, None, None, :2] + rot_integral(c_lat[:, :, None, :], r[:, None, None], tk[None, None, :])
+    elif yr is None:
         p_lat[:, :2] = x.p[:, :2] + x.v[:, :2] * lat_t[:, None]
         pk_xy = p_lat[:, None, None, :2] + cand[:, :, None, :] * tk[None, None, :, None]      # [N, C, K, 2]
     else:
@@ -530,7 +636,14 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     else:
         lm = x.grid_map
         occ, unk = band_slabs(lm, x.map_classes, x.p[:, 2], cfg.inflate_z_m)
+        if cfg.free_sphere_mode == "voxel":            # exempt only the body voxels (centre within r of p now)
+            unk = unk & ~body_cells(lm, x.p, cfg.free_sphere_r_m)
         d_o, d_u = slab_distance([occ, unk], lm.origin, lm.cfg.voxel_m, allp[..., :2], cap, outside=(False, True))
+        if cfg.free_sphere_mode == "voxel":
+            # a point need not be farther from unknown space than the vehicle already is (else the zero command at rest
+            # beside unseen / stale space would be NO_FEASIBLE): effective distance shifted so that now = soft_r_m
+            shift = (cap - d_u[:, 0]).clamp(min=0.0)
+            d_u = (d_u + shift[:, None]).clamp(max=cap)
     i0, i1, i2, i3 = 2, 2 + C * M, 2 + 2 * C * M, 2 + 2 * C * M + C * K
     d_occ0, d_occ_lat, d_unk_lat = d_o[:, 0], d_o[:, 1], d_u[:, 1]
     d_occ_n, d_unk_n = d_o[:, i0:i1].reshape(N, C, M), d_u[:, i0:i1].reshape(N, C, M)

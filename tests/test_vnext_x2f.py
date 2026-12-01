@@ -56,11 +56,11 @@ def frame(scene, p, v, yaw, yr, t):
                           depth_valid=valid.view(1, H, W), det=DE.empty_output(1))
 
 
-def closed_loop(scene, level, fs, scan, request, steps, tau=0.25):
+def closed_loop(scene, level, fs, scan, request, steps, tau=0.25, mode="voxel"):
     """One vehicle through VNextPipeline.command and bench.dynamics_step (C-H). request(yaw) -> (v_des O [1, 3], yaw
     rate [1]). Returns per-step (position, speed, reason) and the pipeline."""
     pc = replace(PA.PlannerConfig(), scan_enable=scan)
-    fc = SF.FilterConfig(level=level, free_sphere_r_m=fs)
+    fc = SF.FilterConfig(level=level, free_sphere_r_m=fs, free_sphere_mode=mode)
     pipe = PL.VNextPipeline(1, PL.PipelineConfig(planner_cfg=pc, filter_cfg=fc), cam=CAM)
     p, v = torch.tensor([[0.0, 0.0, 1.5]]), torch.zeros(1, 3)
     yaw, yr = torch.zeros(1), torch.zeros(1)
@@ -246,19 +246,20 @@ class ColdStartTest(unittest.TestCase):
         for k in range(41):                                          # one full turn at 90 deg/s, 10 Hz
             TF.integrate(scanned, scene, p, k * math.radians(9.0), t=0.1 * k)
 
-        def accepted(m, fs):
+        def accepted(m, fs, mode="voxel"):
             ok, reasons = 0, []
             for k in range(8):
                 a = k * math.pi / 4
                 vd = torch.tensor([[math.cos(a), math.sin(a), 0.0]])
-                _, _, info = TF.filt("R6", m, p, vd.clone(), vd, fs=fs)
+                _, _, info = TF.filt("R6", m, p, vd.clone(), vd, fs=fs, free_sphere_mode=mode)
                 ok += int(bool(info["r6"]["normal_ok"][0, 0]))
                 reasons.append(int(info["reason"][0]))
             return ok, reasons
         n, reasons = accepted(cold, 0.20)
         self.assertEqual(n, 0)                                       # positive control of the problem
         self.assertEqual(reasons, [SF.REASON_NO_FEASIBLE] * 8)
-        self.assertEqual(accepted(cold, 0.60)[0], 8)                 # 0.60 hides the unseen space
+        self.assertEqual(accepted(cold, 0.60, "point")[0], 8)        # r2 point rule at 0.60 hides the unseen space
+        self.assertLess(accepted(cold, 0.60)[0], 8)                  # the voxel rule does not
         n, reasons = accepted(scanned, 0.20)
         self.assertEqual(n, 8)                                       # with the scan the same start moves
         self.assertEqual(reasons, [SF.REASON_NONE] * 8)
@@ -283,27 +284,28 @@ class ColdStartTest(unittest.TestCase):
         self.assertGreater(self.reachable(m, p, 1.2), 0)             # positive control: the reach test can pass
 
     def test_unseen_bar_beside_a_blind_strafe(self):
-        """Finding (2026-12-01): R6's free sphere exempts rollout POINTS within r of the vehicle from the unknown check,
-        so a requester can creep into never-seen space at the speed whose stopping rollout stays inside r (about 0.5 m/s
-        at 0.20 m, 1.0 m/s at 0.60 m). Without the scan the blind strafe reaches an unseen bar with either radius; with
-        the scan the bar is mapped and R6 stops short."""
+        """Option A (2026-12-01): with the voxel free sphere a blind strafe toward a never-seen bar is blocked at the
+        start (0.20 m); after the scan the same strafe runs through the scanned free space and stops short of the
+        (now mapped) bar. Positive control: the r2 point rule creeps into the bar without the scan (0.5 m/s at 0.20 m)."""
         scene = TF.bars_scene([(0.0, 2.0, 0.15), (4.0, 3.0, 0.15)])
 
         def strafe(yaw):
             dy = math.atan2(math.sin(-float(yaw[0])), math.cos(-float(yaw[0])))
             return torch.tensor([[0.0, 1.0, 0.0]]), torch.tensor([2.0 * dy])
-        out = {}
-        for fs in (0.20, 0.60):
-            for scan in (False, True):
-                log, _ = closed_loop(scene, "R6", fs, scan, strafe, 75)
-                clr = min(float(S.nearest_surface_distance(scene, lp[0][:, None, :])[0, 0]) for lp in log)
-                vmax_unseen = max(sp for lp, sp, _, _ in log[5:20])
-                out[(fs, scan)] = (clr, vmax_unseen)
-        for fs in (0.20, 0.60):
-            self.assertLess(out[(fs, False)][0], 0.18)               # positive control of the problem: crash distance
-            self.assertGreater(out[(fs, True)][0], 0.30)             # scan: the bar was seen and R6 stopped short
-        self.assertLess(out[(0.20, False)][1], 0.6)                  # creep speed into unseen space, 0.20 m
-        self.assertGreater(out[(0.60, False)][1], 0.9)               # 0.60 m: about twice as fast
+
+        def run(fs, scan, mode):
+            log, _ = closed_loop(scene, "R6", fs, scan, strafe, 75, mode=mode)
+            clr = min(float(S.nearest_surface_distance(scene, lp[0][:, None, :])[0, 0]) for lp in log)
+            return clr, float(log[-1][0][0, 1]), max(sp for _, sp, _, _ in log[5:20])
+        clr, y_end, _ = run(0.20, False, "voxel")
+        self.assertGreater(clr, 0.30)                                # never close to the unseen bar
+        self.assertLess(y_end, 0.35)                                 # blocked: no creep into never-seen space
+        clr, y_end, _ = run(0.20, True, "voxel")
+        self.assertGreater(clr, 0.30)                                # stopped short of the mapped bar
+        self.assertGreater(y_end, 1.0)                               # moved through the scanned free space
+        clr, _, v_creep = run(0.20, False, "point")
+        self.assertLess(clr, 0.18)                                   # positive control: the r2 rule crept into it
+        self.assertLess(v_creep, 0.8)                                # slow creep, not the 1.0 m/s request
 
 
 # ==== command frame C-H and arc rollouts =============================================================================
@@ -391,6 +393,80 @@ class ArcTest(unittest.TestCase):
         c, s_ = math.cos(0.7), math.sin(0.7)                     # re-rotated with the same yaw: the O command back
         self.assertAlmostEqual(c * float(vh[0]) - s_ * float(vh[1]), float(v_cmd[0, 0]), places=5)
         self.assertAlmostEqual(s_ * float(vh[0]) + c * float(vh[1]), float(v_cmd[0, 1]), places=5)
+
+
+# ==== option A: commands in flight during the latency ================================================================
+class InflightTest(unittest.TestCase):
+    def test_inflight_rollout_matches_the_bench(self):
+        """The latency segment rolls out the commands already sent: with matched tau the rollout equals the bench
+        dynamics executing them (delay 2) and then the candidate; the previous held-velocity model does not."""
+        bc = Bn.BenchConfig(num_envs=1)
+        sent = torch.tensor([[[1.2, 0.0, 0.0], [0.6, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]])   # k-1, k-2
+        cand = torch.tensor([[[1.2, 0.3]]])
+        p, v, yaw, yr = torch.tensor([[0.0, 0.0, 1.5]]), torch.zeros(1, 3), torch.zeros(1), torch.zeros(1)
+        path = []
+        for applied in (torch.tensor([[0.6, 0.0, 0.0, 0.0]]), torch.tensor([[1.2, 0.0, 0.0, 0.0]]),
+                        torch.tensor([[1.2, 0.3, 0.0, 0.0]])):
+            for _ in range(bc.substeps):
+                p, v, yaw, yr, _ = Bn.dynamics_step(p, v, yaw, yr, applied, torch.tensor([0.25]),
+                                                    torch.ones(1, dtype=torch.bool), replace(bc, substeps=1, dt=0.02))
+                path.append(p[0, :2].clone())
+        path = torch.stack(path)                                                   # 15 substeps = 0.3 s
+        fc = SF.FilterConfig(tau_v_s=0.25, check_dt_s=0.02, horizon_s=0.3, brake_mps2=5.0)
+        x = SF.FilterInputs(t=0.0, p=torch.tensor([[0.0, 0.0, 1.5]]), v=torch.zeros(1, 3), yaw=torch.zeros(1),
+                            v_des=torch.zeros(1, 3), half_fov=0.5, sent_cmds_H=sent)
+        new = SF.rollout_points(x.p, x.v, cand, fc, inflight=SF.inflight_of(fc, x, 0.2))[0, 0, :, :2]
+        old = SF.rollout_points(x.p, x.v, cand, fc, latency_s=0.2)[0, 0, :, :2]
+        self.assertLess(float((new - path).norm(dim=-1).max()), 1e-4)
+        self.assertGreater(float((old - path).norm(dim=-1).max()), 0.05)          # the old model misses the motion
+        self.assertGreater(float(path[-1, 0]), 0.10)                                # non-vacuous: it moved
+
+    def test_accelerating_on_sent_commands_is_predicted(self):
+        """The validation crash mechanism in one step: at 0.3 m/s with two 1.2 m/s commands already sent toward a bar
+        0.60 m ahead (surface), the old model accepts a 1.2 m/s request whose execution reaches crash distance; the
+        in-flight model refuses it. Positive control: a bar 0.25 m farther is accepted by both."""
+        p, v = torch.tensor([[0.0, 0.0, 1.5]]), torch.tensor([[0.3, 0.0, 0.0]])
+        sent = torch.tensor([[[1.2, 0.0, 0.0], [1.2, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]])
+        out = {}
+        for bx in (0.70, 0.95):
+            scene = TF.bars_scene([(bx, 0.0, 0.10)])
+            for infl in (True, False):
+                x = SF.FilterInputs(t=0.0, p=p, v=v, yaw=torch.zeros(1), v_des=torch.tensor([[1.2, 0.0, 0.0]]),
+                                    half_fov=0.5, oracle_scene=scene, oracle_latency_s=torch.tensor([0.2]),
+                                    yaw_rate_cmd=torch.zeros(1), sent_cmds_H=sent)
+                _, info = SF.apply(SF.FilterConfig(level="R6_ORACLE", inflight_rollout=infl), x)
+                out[(bx, infl)] = bool(info["r6"]["normal_ok"][0, 0])
+            bc = Bn.BenchConfig(num_envs=1)
+            pp, vv, yy, rr = p.clone(), v.clone(), torch.zeros(1), torch.zeros(1)
+            mn = 9.0
+            for k in range(20):                     # the plant: the two sent commands, the accepted request, then 0
+                a = torch.tensor([[1.2, 0.0, 0.0, 0.0]]) if k < 3 else torch.zeros(1, 4)
+                pp, vv, yy, rr, _ = Bn.dynamics_step(pp, vv, yy, rr, a, torch.tensor([0.25]),
+                                                     torch.ones(1, dtype=torch.bool), bc)
+                mn = min(mn, float(S.nearest_surface_distance(scene, pp[:, None, :])[0, 0]))
+            out[(bx, "gt")] = mn
+        self.assertTrue(out[(0.70, False)])                  # old model: accepted ...
+        self.assertLess(out[(0.70, "gt")], 0.18)             # ... and executing it reaches crash distance
+        self.assertFalse(out[(0.70, True)])                  # in-flight model: refused
+        self.assertTrue(out[(0.95, True)] and out[(0.95, False)])   # positive control
+        self.assertGreater(out[(0.95, "gt")], 0.30)
+
+    def test_pipeline_keeps_the_sent_commands(self):
+        pipe = PL.VNextPipeline(1, PL.PipelineConfig(filter_cfg=SF.FilterConfig(level="OFF")), cam=CAM)
+        scene = TF.bars_scene([(30.0, 30.0, 0.1)])
+        p = torch.tensor([[0.0, 0.0, 1.5]])
+        pipe.reset(torch.tensor([0]), p)
+        seen = []
+        pipe.filter_hook = lambda fx, fc, vo, fi: seen.append(fx.sent_cmds_H.clone())
+        for k, vx in enumerate((0.3, 0.6, 0.9)):
+            out = pipe.step(frame(scene, p, torch.zeros(1, 3), torch.zeros(1), torch.zeros(1), 0.1 * k), build_obs=False)
+            pipe.command(out, torch.tensor([[vx, 0.0, 0.0]]), torch.tensor([0.1 * (k + 1)]), allow_latch=False)
+        self.assertEqual(seen[0].abs().sum().item(), 0.0)                          # nothing sent before step 0
+        self.assertAlmostEqual(float(seen[2][0, 0, 0]), 0.6, places=5)             # most recent first
+        self.assertAlmostEqual(float(seen[2][0, 1, 0]), 0.3, places=5)
+        self.assertAlmostEqual(float(seen[2][0, 0, 2]), 0.2, places=5)             # with its yaw rate
+        self.assertTrue(PL.VNextPipeline(1, PL.PipelineConfig(filter_cfg=SF.FilterConfig(level="R6"))).cfg.planner_cfg.scan_enable)
+        self.assertFalse(PL.VNextPipeline(1, PL.PipelineConfig()).cfg.planner_cfg.scan_enable)   # R4 default: off
 
 
 # ==== end at FINAL entry, deadlock record ============================================================================
@@ -643,7 +719,7 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(cfg.planner_cfg.scan_enable and cfg.planner_cfg.recover_enable)
         self.assertFalse(cfg.planner_cfg.observe_clear_limit or cfg.planner_cfg.reach_check)
         self.assertTrue(X.cell_config(X.Cell("B2", "R6", "QS", 62001), 32)[0].planner_cfg.reach_check)
-        self.assertEqual(X.cell_config(X.Cell("V1", "R6", "Q1", 62101, "D_noscan"), 8)[0].planner_cfg.scan_enable,
+        self.assertEqual(X.cell_config(X.Cell("V1", "R6", "Q1", 62105, "D_noscan"), 8)[0].planner_cfg.scan_enable,
                          False)
         self.assertEqual(SF.FilterConfig().free_sphere_r_m, 0.20)                 # D-2026-12-01-2 default
         self.assertEqual(PL.PipelineConfig().reach_free_sphere_r_m, 0.60)         # R4 / R5 / planner unchanged
@@ -710,7 +786,8 @@ class RunnerTest(unittest.TestCase):
                      (["--set", "sealed", "--allow-cuda"], clean, "--allow-cuda is not allowed"),
                      (["--set", "sealed"], dirty, "committed and unmodified"),
                      (["--set", "dev", "--seed-base", "62001"], clean, "only with --set sealed"),
-                     (["--set", "dev", "--seed-base", "62101"], clean, "only with --set validation")]
+                     (["--set", "dev", "--seed-base", "62105"], clean, "only with --set validation"),
+                     (["--set", "dev", "--seed-base", "62101"], clean, "not reused")]
             for extra, gs, needle in cases:
                 err = io.StringIO()
                 with contextlib.redirect_stderr(err), mock.patch.object(R, "git_state", return_value=gs), \

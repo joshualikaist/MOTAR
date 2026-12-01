@@ -28722,3 +28722,19 @@ the authorized remote push.
   under kind c1 (test switches refused) — use a separate test run bound to the C1 prereg.
 - **Still uncommitted (another worker, in progress):** option-A filter fix (`bench.py`, `planner_a.py`, `safety_filter.py`).
 
+## 2026-12-01 — Filter option A: rollouts include already-sent commands; voxel free sphere; scan auto-on with R6
+
+- **Worker agent (Claude Opus 5.5).** Fixes HEAD: 4bb64f8 had swept in part of this work (pipeline passes
+  `sent_cmds_H`), so `pipeline.command` raised TypeError until these files landed.
+- **Changes:** every rollout (R2-R6, ORACLE, R6_ORACLE, R6_ORACLE_L) rolls out the commands already sent but not yet
+  applied (pipeline keeps the last 4; deployable levels assume 2 in flight = 0.2 s budget; oracles use the true delay),
+  then the candidate; `free_sphere_mode="voxel"` default (only unknown/stale-free voxels within r of the CURRENT position
+  are exempt; a point need not be farther from unknown than the vehicle already is); `scan_enable=None` = auto on for R6
+  levels; RECOVER/SCAN counters at episode end; validation seeds 62105-62108 (62101-62104 refused).
+- **Tests:** in-flight rollout matches bench dynamics within 1e-4 m (old model > 5 cm off); old model accepts a request
+  that reaches crash distance, new refuses; blind strafe at 0.20 m blocked without scan, passes after scan; cold start
+  0/8 -> 8/8 after scan. Dev seeds 21-24, ORACLE_I x Q1: 8/32 crashes old model (reproduced) -> 1/32 new (min clearance
+  0.179 m vs 0.18 m). 190 tests; one wrapper test encodes the old held-velocity assumption
+  (`test_r6_intervenes_before_the_delay_and_scan_overrides`) and is being updated.
+- **Next:** X2-F re-validation on 62105-62108 (CPU), then ordering/C1 preregistrations.
+

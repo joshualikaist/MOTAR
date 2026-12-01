@@ -9,7 +9,7 @@ set; otherwise a numbered partial summary).
     CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=4 PYTHONNOUSERSITE=1 timeout -k 60 12h taskset -c 14-17 nice -n 10 \\
         /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_x2f_run.py --set sealed --out <dir> [--shard 1/3]
 
-Seed sets: `--set sealed` (62001-62008, 32 envs, 60 s), `--set validation` (62101-62104, 8 envs), `--set dev` (any other
+Seed sets: `--set sealed` (62001-62008, 32 envs, 60 s), `--set validation` (62105-62108, 8 envs; r3 after option A — the r2 seeds 62101-62104 are refused), `--set dev` (any other
 seeds via --seed-base; development only). The sealed seeds are accepted only:
 - with the preregistered settings (32 envs, 60 s, all sealed cells, no --cell, no --allow-cuda);
 - from committed, unmodified sources and preregistration whose SHA-256 equal the preregistration's pinned table;
@@ -238,6 +238,10 @@ def main(argv=None) -> int:
     if touches_sealed and a.set != "sealed":
         print("REFUSED: sealed seeds %d-%d only with --set sealed" % (min(sealed_seeds), max(sealed_seeds)),
               file=sys.stderr)
+        return 2
+    if any(c.seed in set(X.RETIRED_VALIDATION_SEEDS) for c in cells):
+        print("REFUSED: seeds %d-%d were the r2 validation seeds (looked at); not reused"
+              % (min(X.RETIRED_VALIDATION_SEEDS), max(X.RETIRED_VALIDATION_SEEDS)), file=sys.stderr)
         return 2
     if a.set == "dev" and any(c.seed in set(X.VALIDATION_SEEDS) for c in cells):
         print("REFUSED: validation seeds only with --set validation", file=sys.stderr)
