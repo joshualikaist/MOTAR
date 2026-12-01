@@ -1141,7 +1141,7 @@ family that is in the test's scope.
   standoff without contact, and finally approached to a stop within 0.70 m centre distance without coming closer than 0.40 m (D-2026-11-30-2..4; obstacles always avoided)? Does an interpretable local 3D memory with a
   predictive, map-coupled safety filter do this better than the S3-W-style end-to-end policy?
 - **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
-- **Status:** X1 sealed run 2026-11-30: **PASS_WITH_LIMITS** (results review r1; read 08 with the addendum 09): VALID; Stage A no event in any map (recommend M-b then M-c at 78×58, conservatism and cost only; M-b 78×58 carries a configuration-space caveat); the 0.60 m free sphere presented obstacle points as traversable in 5 of 28 episodes, 0.20 m in none (not a collision bound); Stage B NOT_INFORMATIVE (LOW_POWER). Filter v2 (R6) ends the bench deadlock (development). Site page published (ab79944). No GPU run yet.
+- **Status:** X1 sealed run 2026-11-30: **PASS_WITH_LIMITS** (results review r1; read 08 with addendum 09); Stage B NOT_INFORMATIVE (LOW_POWER). B0 GPU smoke: **B0_PASS_O_REVIEW** on the Warp path, results review **PASS_WITH_LIMITS** (read `REVIEW_b0_results_r1.md` and `b0_run1/summary.json`). Option-A filter correction committed; X2-F validation remains a separate CPU development run. Isaac reward ordering is **NOT_RUN** while its preregistration and execution guards are prepared. C1 is **DRAFT_NOT_RUN / NOT_READY**: the implementation audit records missing controls; C1 GPU remains unapproved.
 - **Read first:** [`docs/plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md)
 - **Lineage:**
   - `docs/evidence/vnext_2026-11-30/` (read-only audit: documents, hardware, pipeline, simulation infrastructure,
@@ -1152,6 +1152,7 @@ family that is in the test's scope.
   - → `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md` (text only; answers pre-run review r2 GO_WITH_FIXES, no P1)
   - → `docs/plans/prereg_vnext_b0_v1_2026-12-01.md` (B0 Isaac Gym feasibility smoke: VRAM, step time, Warp on CUDA,
     T-GT3; NOT_RUN at commit)
+  - → `docs/evidence/vnext_2026-11-30/c1_readiness/REVIEW_implementation_2026-12-01.md` (current C1 implementation versus the original working draft; FAIL_CURRENT_DRAFT_NOT_FINALIZABLE, not a training result)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,

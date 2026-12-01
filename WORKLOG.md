@@ -28772,3 +28772,30 @@ the authorized remote push.
 - **Request to the Jetson team:** 78x58 shadow-test records with exactly this rule (centre pixel of each 8x8 block of the
   624x468 aligned frame), so the simulator's invalid share (14.52 % with `centre`) can be compared with the vehicle's.
 
+## 2026-12-01 — C1 readiness audit: original pilot controls missing; training remains NOT_READY
+
+- **User scope:** continue Claude's schedule items 3 and 4; keep X2-F running. Actual worktree `MOTAR-vnext`, branch
+  `vnext/dev`, base `8fc46b3ced601248a4386ec3a7d47da235acc188`; latest Claude terminal history and the external handoff
+  were read first. The user's correction stands: simulation stays 78x58 centre-ray/centre-mask; Jetson adapts to it.
+- **Independent read-only audit** (fresh-context Codex, GPT-6 deployment variant not exposed):
+  `docs/evidence/vnext_2026-11-30/c1_readiness/REVIEW_implementation_2026-12-01.md`, structured audit and source hashes
+  beside it. Verdict **FAIL_CURRENT_DRAFT_NOT_FINALIZABLE**: seven P1 groups, including missing episode/epoch-1000
+  driver, PPO rollback/LR/nonfinite behavior different from the draft, assisted-start procedure, independent seeds,
+  launch evidence/pin guards, periodic host/disk guards and complete fail-fast checks. No C1 GPU run occurred.
+- **Decision:** preserve the original controls rather than declare them implemented. Updated reviewable C1 working
+  draft stays outside Git at `~/motar_tmp/vnext_20261201_codex/prereg_c1_updated_DRAFT.md`, **DRAFT_NOT_RUN / NOT_READY**;
+  original draft unchanged. Implementation work is Beads `motar-5la.12`; ordering/preparation is `motar-5la.11`.
+- **Validation:** the C1 audit is static and claims no execution PASS. Experiment-index checks passed (9 tests) after
+  adding the report to the existing vNext family; the first unstaged check's missing-tracked-record failures were
+  resolved by staging the new records and removing a redundant nested-folder membership pattern.
+- **Ordering review:** an actual Opus probe returned HTTP 429 / `usage_limit_reached`, provider says reset 14:00 KST
+  (`~/motar_tmp/vnext_20261201_codex/opus_probe/response.json`). User explicitly accepted Codex independent pre-run and
+  results review now, with an Opus recheck after 14:00 KST. That follow-up is pending, not an executed/scheduled review.
+  The normal display/RustDesk baseline must be accommodated by an ordering-specific memory qualification; C1 needs
+  its own training memory validation. Ordering source/preregistration work is still in progress in this commit.
+- **Usage/closeout:** user explicitly reported 30% remaining at 01:54:08Z, recorded by `agent_session.py usage` with
+  source. This is a last-observed snapshot, not live telemetry. No new long GPU unit starts in this closeout.
+- **Next:** finish and verify the bounded ordering preparation unit, then leave its exact source/commit/review,
+  unfinished release checks and existing X2-F process state in the durable external handoff. C1 still needs its
+  implementation fixes, reviewed preregistration and separate user GPU approval.
+

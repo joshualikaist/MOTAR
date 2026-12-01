@@ -1,0 +1,129 @@
+{
+  "audit": "C1 preregistration versus implementation",
+  "verdict": "FAIL_CURRENT_DRAFT_NOT_FINALIZABLE",
+  "scope": "read-only source audit; no repository changes; no GPU; no long CPU; no source-test execution",
+  "model": "Codex based on GPT-6; exact deployment variant not exposed in this session",
+  "head": "8fc46b3ced601248a4386ec3a7d47da235acc188",
+  "branch": "vnext/dev",
+  "usage": "USAGE_UNKNOWN",
+  "usage_source": "agent_session.py --worktree /home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext status; shared session d93a82aa-7f98-4559-b4ae-7eea17408656",
+  "working_tree_at_audit": " M tests/test_vnext_isaac_wrapper.py (another session; not modified here)",
+  "draft_sha256": "fd0f59b413b18b0181a52900f5595cb532e5f0977e322912db442283e63d2bd4",
+  "findings": [
+    {
+      "id": "C1-P1-01",
+      "criterion": "draft sections 9.1, 9.4, 11, 14, checklist 4/9",
+      "finding": "C1 episode ledger, statistics driver, smoke reference, hidden-only epoch-1000 decision and stop are absent. Wrapper logs only lifetime aggregate counts; launcher never computes check_1000.json/windows.json.",
+      "code": [
+        "navrl_vnext.py:701-709,1027-1065",
+        "train_vnext_c.sh:235-289"
+      ]
+    },
+    {
+      "id": "C1-P1-02",
+      "criterion": "draft sections 7,10,16, checklist 5/6/8",
+      "finding": "Inherited PPO safety changes actor LR after rollback and uses 5 consecutive unsafe epochs, rather than fixed 3e-5 and >20/100. Central critic LR stays 3e-5 after actor backoff, violating critic<=actor. Nonfinite loss/value can rollback and continue rather than fail immediately.",
+      "code": [
+        "train_vnext_c.sh:158-160",
+        "early_stop_a2c_agent.py:615-628,821-893"
+      ]
+    },
+    {
+      "id": "C1-P1-03",
+      "criterion": "draft sections 4.1,17 PH-C12, checklist 11",
+      "finding": "Assisted starts lack the post-scan <=1s zero-command/OBSERVE confirmation hold, four start-type labels and per-type episode logs. Placement tries 32 rather than 64 candidates and samples bearing HFOV/2-10deg rather than yaw +/-10deg; assisted fallback is indistinguishable from hidden. Hidden placement can also accept visible clear candidates or original fallback.",
+      "code": [
+        "navrl_vnext.py:686,923-963,1146-1210,1346-1353"
+      ]
+    },
+    {
+      "id": "C1-P1-04",
+      "criterion": "draft section 8, checklist 7",
+      "finding": "PPO seed and layout seed cannot currently be independently selected through launcher: --seed is exported to NAVRL_SEED and runner env_config.seed; NavRLTask overwrites task_config.seed. Default --seed1 uses layout1 and VNEXT_SEED7001, not training64001. Actual stream offsets differ from draft; base layout/reset sampling shares global torch RNG with action sampling.",
+      "code": [
+        "train_vnext_c.sh:145,164,243-244",
+        "runner.py:872-874",
+        "navrl_task.py:724-725",
+        "navrl_vnext.py:187-188,647-650"
+      ]
+    },
+    {
+      "id": "C1-P1-05",
+      "criterion": "draft sections 2,3,9.2, checklist 1/2",
+      "finding": "Entry hashes bytes into receipt but does not validate prereg pin table, ordering receipt allowed-difference contract, B0/order PASS evidence, GT gates, smoke projection, approval evidence, schema/parameter count against expected receipt. No C1 driver supplies these guards.",
+      "code": [
+        "vnext_entry.py:371-406,409-413,455-475",
+        "train_vnext_c.sh:199-233"
+      ]
+    },
+    {
+      "id": "C1-P1-06",
+      "criterion": "draft sections 10,13",
+      "finding": "No in-run disk floor or 30-minute crash-count polling. Crash reads only before/after, journal read failure is not fail-closed. Generic launcher labels do not implement TRAINED/STOPPED_NO_LEARNING/TRAINING_FAIL_NAN/TRAINING_FAIL_UNSTABLE/SMOKE_COMPLETED; OOM is VRAM_ABORT outside draft label set.",
+      "code": [
+        "train_vnext_c.sh:199-233,255-287",
+        "vnext_run_guard.py:1-29"
+      ]
+    },
+    {
+      "id": "C1-P1-07",
+      "criterion": "draft section 10, PH-C05, checklist 5",
+      "finding": "Finite actor/critic observations and rewards are checked, but no explicit nonfinite action assertion before clamping/pipeline/controller and no direct gradient-norm finite assertion. Actor diagnostic masks nonfinite actions; post-step model/optimizer checks are weaker than checking every gradient norm.",
+      "code": [
+        "navrl_vnext.py:484-496,829-831,930-931,1011-1012",
+        "early_stop_a2c_agent.py:472-523,802-819,978-980"
+      ]
+    },
+    {
+      "id": "C1-P2-01",
+      "criterion": "draft sections 5,7,13,PH-C02",
+      "finding": "Action has 4 policy outputs (unused z axis), fixed std vector [0.30,0.30,0.05,0.15], no learned/clamped log-std; latent-margin loss coef0.01 is additional to bounds_loss0.0; yaml value clipping is false, not on. Receipt lacks parameter counts. Smoke VRAM polling is1s with kind c1, not0.25s; launcher wall default8h requires explicit5h.",
+      "code": [
+        "vnext_network.py:1-19,84-86",
+        "navrl_action_models.py:63-97",
+        "ppo_vnext_c.yaml",
+        "train_vnext_c.sh:66,157-161,184",
+        "vnext_entry.py:472"
+      ]
+    },
+    {
+      "id": "C1-P2-02",
+      "criterion": "draft sections 2,3,4,5,15,16",
+      "finding": "Draft is stale: B0 actual reviewed label B0_PASS_O_REVIEW is absent from allowed list; E1/F-only/vz fixes now exist; option-A rollouts/free sphere changed; covariance ray model is a named change to receipt contract; B0 GPU GT evidence covers scan phase only and old pipeline bytes. Warp1 and RECOVER1 must be explicit (defaults0); sim78x58 centre remains current user decision.",
+      "code": [
+        "navrl_vnext.py:104-110,121-127,635-641",
+        "train_vnext_c.sh:169-177",
+        "WORKLOG.md latest entries",
+        "REVIEW_b0_results_r1.md"
+      ]
+    }
+  ],
+  "fillable_placeholders": {
+    "PH-C01": "HEAD8fc46b3ced601248a4386ec3a7d47da235acc188 and source_sha256.json are audit snapshot only; future final launch commit/pins must be regenerated after missing controls. Cannot put self-containing prereg commit hash inside its own bytes; pin source parent and record launch HEAD in receipt.",
+    "PH-C02": "VNextCBuilder.Network; 445465 actor network parameters as derived from layer shapes; central MLP1068->512->256->128->1 =711681 derived parameters, total1157146 (normalization state excluded). navrl_squashed_gaussian has fixed std0.30/0.30/0.05/0.15; network sigma zeros is unused by distribution. Receipt must measure counts.",
+    "PH-C03": "128x32=4096; minibatch2048 in actor+central;4 mini epochs; Adam; entropy0; bounds_loss0; latent_margin2.0 all4 axes,coef0.01; reward_shaper.scale_value0.1; clip_valueFalse in actor+central; lr_scheduleNone; actor/central initial LR3e-5.",
+    "PH-C04": "Implementation is actor+central model/RMS/Adam/scaler atomic restore; analytic KL(current||immutable rollout) summed axes, max contiguous minibatch mean over rollout, plus pre-step gate. Actor LR halves toward1e-6;5 consecutive rollback stop. Does not meet original draft.",
+    "PH-C05": "Obs/reward checks exist (wrapper829-831,1011-1012); complete fail-fast/action/gradient counters absent: BLOCKED.",
+    "PH-C06": "tools/train_vnext_c.sh -> tools/vnext_entry.py -> runner.py, but no C1 protocol driver: BLOCKED. Explicit --wall-h5, VNEXT_WARP1,VNEXT_RECOVER1 needed.",
+    "PH-C07": "Actual VNEXT_SEED+{delay:11,stereo:1000003,det:2000003,ego:3000003,mask:4000003,place:5000003,scale:6000003,mount:7000003,tgt3:8000003}. Base task layout uses task seed/global torch. Independent PPO1/layout64001 is not implemented.",
+    "PH-C08": "BLOCKED: no C1 episodes.jsonl writer, window statistics or epoch1000 code.",
+    "PH-C09": "NOT_MEASURED: requires accepted ORDER_PASS HOVER results63001-63003; do not substitute bench or B0.",
+    "PH-C10": "B0 Warp checkpoint14016850 bytes; size projection15x+100000000 =310252750 bytes (~0.310GB) before1GB reserve; smoke size must remeasure. Source b0_run1/summary.json paths.warp.checkpoints_written[0].",
+    "PH-C11": "Some entry checks exist (committed plan/clean tree/import aerial origin/env/kind/cuda/schema install); missing C1 evidence/pin/seed/receipt startline: BLOCKED.",
+    "PH-C12": "Placement exists at wrapper1146-1210, but hold/types/coverage contract absent: BLOCKED.",
+    "PH-C13": "RewardConfig/OutcomeConfig in motar_vnext/outcome_reward.py hashed; equality to ORDER_PASS cannot be filled until accepted order run receipt exists.",
+    "PH-C14": "Current pattern <clean clone>/aerial_gym/rl_training/rl_games/runs/ppo_YYMMDD_HHMM_navrl_<AERIAL_RUN_TAG>/nn; exact name/runtime checkpoint SHAs are future receipt outputs. Actual checkpoint prefixlast_vnext_c_ep_, bestvnext_c.pth, notgen_ppo.",
+    "PH-C15": "Draft section4 already says RECOVERON; explicit VNEXT_RECOVER=1 is needed. Default remains0; no further permission to choose claimed.",
+    "PH-B03": "tools/vnext_entry.py (motar_vnext explicit origin assertion also needs verifying/adding).",
+    "PH-B07": "4-output action; active vx_H,vy_H,yaw index3, unusedvz index2; tanh Gaussian; normcap1.5m/s,yaw1.5708rad/s.",
+    "PH-B09": "205 bars,bars_h3_thin,40x40x3arena,footprint_clearance0.45m; hidden32candidates5-15m,occluded>outFOV>anyclear>originalfallback.",
+    "PH-B10": "VNEXT_DRIFT=e1 uses EgoDriftE1: rho~U[0.002,0.007] times3Dpath along per-episode horizontal direction, yaw walk1deg/sqrt(min), no jumps; VNEXT_DRIFT_MPS=0 avoids combining models. Implemented wrapper519ff,launcher176.",
+    "PH-B16": "vnext-obs-v1, actor3109 (map2x32x32,belief1x32x32,vec37),critic1068; actual M-c uses map_crop_band (wrapper path).",
+    "PH-B18": "process tree RSS cap24GiB guard; timeout-k120,runner0-3,8-11,14-23;guard6,7,12,13;runtime report exit mappings still need C1 driver.",
+    "PH-B21": "centre;78x58 simulation, as user correction in latest WORKLOG; no312x234/minpool simulation change.",
+    "PH-B26": "Exact reference failure list NOT_ESTABLISHED by this audit. WORKLOG says33preexisting, not a machine-readable set sufficient for launch comparison."
+  },
+  "authorizations": "Finalize/order preparation and reward-order GPU per parent; C1 GPU not authorized. This audit launches nothing.",
+  "tests_run": [],
+  "test_scope": "Static inspection only. Existing test results in WORKLOG are historical, not rerun on this snapshot."
+}
