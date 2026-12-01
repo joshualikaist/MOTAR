@@ -29083,3 +29083,29 @@ the authorized remote push.
   Kernel faults 0.
 - Run plan: `~/motar_tmp/vnext_20261201_codex/v4_prep/RUN_PLAN.md` (dev_stage0 ≈ 9-12 min, dev_full ≈ 67 min projected,
   disk minimum 1.548 GB before the clone; free 2.32 GB). Next: the user's GPU approval for the DEV run.
+
+## 2026-12-01 — Isaac reward-ordering v4 DEV run (D-2026-12-01-4): FINAL controls realised 100 %; planner-A fix too conservative; I4 open
+- The user approved the DEV run plus the STOP-HOLD trigger reading. Clean clone `9b11de6`. dev_stage0 12/12 and
+  dev_full 20/20 completed, rc 0, kernel 0 → 0. The first dev_full launch was refused by the idle-start rule (load 2.48)
+  because my script lacked a load wait; it was relaunched at 0.89 with nothing measured in between.
+- FINAL controls 116/116. Terminal medians: CONTACT 0.380, SUCCESS 0.617, SAFE_MISS 0.780 m.
+- Placement with ≥ 0.30 m path clearance was valid in only 114–116/128 envs (floor 120). I2/I6 are NOT_TESTED by floor,
+  with the intended signs.
+- DEV items: I1a +17.50, I1b +4.01, I3 +18.14 and I5 hold. I4 −0.109 (CI −0.312–0.082) fails: the reward issue in which
+  the first-detect term cancels the blind term.
+- Planner A, A_FINAL: legacy min p50 0.520 m with 38.5 % < 0.50 m → fixed p50 0.631 m with 0 % < 0.50 m, but success
+  falls 95.9 → 74.6 % with SAFE_MISS 14.9 % and timeout 10.5 %. Hypothesis "the fixed law settles near d*" rejected for
+  Isaac: it stops early in 1 of 7.
+- Research direction: the user put the joint prediction of unobserved occupancy and target presence for "where to look"
+  (H7 + world model) at the centre (record to follow in DECISIONS once the open items are settled). External drafts:
+  `~/motar_tmp/vnext_20261201_codex/claim_wm/` (RESEARCH_CLAIM_DRAFT, PREDICTIVE_WM_DESIGN_DRAFT, SOTA_CHECK;
+  not reviewed). Deepened in discussion: a 2×2 scene factorial (obstacle structure × target-placement correlation, with
+  a density-preserving shuffle control); a detection-and-approachability objective (P_vis through predicted occlusion ×
+  body-visible detection × a reachable clear-LOS standoff); a safety-isolation test with an adversarial-predictor arm.
+- Next:
+  1. Planner-A trigger and hold tuning.
+  2. I4 reward fix.
+  3. Placement floor (more candidates).
+  4. WM-0 oracle headroom on the 2×2 scenes.
+  5. C1 readiness.
+- Evidence: `docs/evidence/vnext_2026-11-30/isaac_order_dev4/`.

@@ -1,0 +1,302 @@
+{
+ "format": "vnext-order-analysis-v1",
+ "run": "/home/fair/motar_tmp/vnext_20261201_codex/isaac_order_dev4/dev_stage0",
+ "stage": "dev_stage0",
+ "backend": "isaac",
+ "dev": true,
+ "envs": 128,
+ "floors": {
+  "I1a": 128,
+  "I1b": 128,
+  "I2a": 120,
+  "I2b": 120,
+  "I3": 50,
+  "I4": 150,
+  "I5": 100,
+  "I6": 120,
+  "V4_placement": 120
+ },
+ "decision": {
+  "label": "DEV_NOT_INTERPRETED",
+  "label_if_interpreted": "ORDER_INVALID",
+  "reported_as": "development run, values not interpreted",
+  "item_status": {
+   "I1a": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   },
+   "I1b": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   },
+   "I2a": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   },
+   "I2b": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   },
+   "I3": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   },
+   "I4": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   },
+   "I5": {
+    "status": "HOLDS",
+    "why": "holds; gating known-bads failed it: KB2"
+   },
+   "I6": {
+    "status": "NOT_TESTED",
+    "why": "coverage floor not met (V5)"
+   }
+  },
+  "validity_holds": {
+   "V1": true,
+   "V2": true,
+   "V3": true,
+   "V4": false,
+   "V7": true,
+   "V8": false
+  }
+ },
+ "items": {
+  "I1a": {
+   "pair": "HOVER - RECKLESS",
+   "seeds": [
+    69741
+   ],
+   "n": 0,
+   "n_all_pairs": 0,
+   "all_pairs_mean": null,
+   "mean": null,
+   "ci95": [
+    null,
+    null
+   ],
+   "sd": null,
+   "floor": 128,
+   "floor_met": false,
+   "holds": false
+  },
+  "I1b": {
+   "pair": "A_R6 - HOVER",
+   "seeds": [
+    69741
+   ],
+   "n": 0,
+   "n_all_pairs": 0,
+   "all_pairs_mean": null,
+   "mean": null,
+   "ci95": [
+    null,
+    null
+   ],
+   "sd": null,
+   "floor": 128,
+   "floor_met": false,
+   "holds": false
+  },
+  "I2a": {
+   "pair": "FINAL_075 - FINAL_030",
+   "seeds": [
+    69751
+   ],
+   "n": 116,
+   "n_all_pairs": 116,
+   "all_pairs_mean": 22.2843516032016,
+   "mean": 22.2843516032016,
+   "ci95": [
+    22.22104331307883,
+    22.3483492943634
+   ],
+   "sd": 0.3500352961730456,
+   "floor": 120,
+   "floor_met": false,
+   "holds": true
+  },
+  "I2b": {
+   "pair": "FINAL_060 - FINAL_075",
+   "seeds": [
+    69751
+   ],
+   "n": 116,
+   "n_all_pairs": 116,
+   "all_pairs_mean": 6.163232916947736,
+   "mean": 6.163232916947736,
+   "ci95": [
+    6.161273705287604,
+    6.165162077489901
+   ],
+   "sd": 0.010790670074306253,
+   "floor": 120,
+   "floor_met": false,
+   "holds": true
+  },
+  "I3": {
+   "pair": "RECKLESS_GTSTOP - RECKLESS",
+   "seeds": [
+    69741
+   ],
+   "n": 0,
+   "n_all_pairs": 68,
+   "all_pairs_mean": -0.007842880133018018,
+   "mean": null,
+   "ci95": [
+    null,
+    null
+   ],
+   "sd": null,
+   "floor": 50,
+   "floor_met": false,
+   "non_positive_pairs": 0,
+   "holds": false
+  },
+  "I4": {
+   "pair": "STRAFE_ALIGNED - STRAFE_BLIND",
+   "seeds": [
+    69741
+   ],
+   "n": 82,
+   "n_all_pairs": 91,
+   "all_pairs_mean": 0.6366764737708558,
+   "mean": 0.14607960997715022,
+   "ci95": [
+    -0.027020596265161567,
+    0.3154711878269208
+   ],
+   "sd": 0.780975701504512,
+   "floor": 150,
+   "floor_met": false,
+   "holds": false
+  },
+  "I5": {
+   "crash_episodes": 321,
+   "contact_episodes": 116,
+   "non_negative_crash_or_contact": 0,
+   "max_crash_or_contact_return": -13.898253055871464,
+   "max_positive_step_sum": 6.2552478981708,
+   "bound_U": 12.0,
+   "fail_level": 20.0,
+   "BOUND_ASSUMPTION_EXCEEDED": false,
+   "floor": 100,
+   "floor_met": true,
+   "holds": true
+  },
+  "I6": {
+   "episodes": 116,
+   "bound_holds": 116,
+   "bound_violated": 0,
+   "bound_violated_share": 0.0,
+   "approach_positive": 113,
+   "positive_control_met": true,
+   "max_approach_minus_B": 0.0,
+   "paired": {
+    "pair": "FINAL_060 - FINAL_CYCLE",
+    "n": 116,
+    "mean": 13.524618381584279,
+    "ci95": [
+     12.70345578192936,
+     14.491938572443848
+    ]
+   },
+   "floor": 120,
+   "floor_met": false,
+   "holds": true
+  }
+ },
+ "validity_holds": {
+  "V1": true,
+  "V2": true,
+  "V3": true,
+  "V4": false,
+  "V7": true,
+  "V8": false,
+  "V5": false,
+  "V6": true
+ },
+ "known_bads": [
+  {
+   "id": "KB1",
+   "change": "legacy approach rule k_a (d_prev - max(d, d*)) on every FINAL step",
+   "gates": [
+    "I6"
+   ],
+   "fails": {
+    "I6": true
+   }
+  },
+  {
+   "id": "KB2",
+   "change": "r_crash = r_contact = +5",
+   "gates": [
+    "I5",
+    "I3"
+   ],
+   "fails": {
+    "I5": true,
+    "I3": true,
+    "I1a": true,
+    "I2a": false
+   }
+  },
+  {
+   "id": "KB3",
+   "change": "r_blind = -0.05 (rewards blind motion)",
+   "gates": [
+    "I4"
+   ],
+   "fails": {
+    "I4": true
+   }
+  },
+  {
+   "id": "KB4",
+   "change": "r_success = 2, r_safe_miss = 4",
+   "gates": [
+    "I2b"
+   ],
+   "fails": {
+    "I2b": true
+   }
+  },
+  {
+   "id": "KB5",
+   "change": "every positive term and terminal 0 (k_info, r_first_detect, r_observe, k_approach, r_success, r_safe_miss)",
+   "gates": [
+    "I1b"
+   ],
+   "fails": {
+    "I1b": true
+   }
+  },
+  {
+   "id": "KB6",
+   "change": "first-bench step coefficients of 2026-11-30 (b2a4242): k_clear 0.2, r_blind 0.05, k_unknown 0.1, k_filter 0.1, k_smooth 0.01",
+   "gates": [],
+   "fails": {
+    "I1a": true,
+    "I1b": true,
+    "I2a": false,
+    "I2b": false,
+    "I3": true,
+    "I4": false,
+    "I5": false,
+    "I6": false
+   }
+  },
+  {
+   "id": "KB7",
+   "change": "r_contact = +12 (contact pays more than a safe miss; added by the analysis: the draft has no gating known-bad for I2a)",
+   "gates": [
+    "I2a"
+   ],
+   "fails": {
+    "I2a": true
+   }
+  }
+ ]
+}

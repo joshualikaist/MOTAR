@@ -1,0 +1,18 @@
+vNext Isaac reward-ordering check: DEV_NOT_INTERPRETED (stage dev_stage0, backend isaac, 128 envs per batch)
+label if interpreted: ORDER_INVALID; development run, values not interpreted
+
+item statistic                               n      mean                95% CI  floor  status
+I1a  HOVER - RECKLESS                        0         -                [-, -]    128  NOT_TESTED
+I1b  A_R6 - HOVER                            0         -                [-, -]    128  NOT_TESTED
+I2a  FINAL_075 - FINAL_030                 116    22.284      [22.221, 22.348]    120  NOT_TESTED
+I2b  FINAL_060 - FINAL_075                 116     6.163        [6.161, 6.165]    120  NOT_TESTED
+I3   RECKLESS_GTSTOP - RECKLESS              0         -                [-, -]     50  NOT_TESTED
+I4   STRAFE_ALIGNED - STRAFE_BLIND          82     0.146       [-0.027, 0.315]    150  NOT_TESTED
+I5   crash/contact returns >= 0; max pos.    321         0 max pos 6.255 (U 12.0)    100  HOLDS
+I6   bound held / FINAL_060 - CYCLE        116   116/116      [12.703, 14.492]    120  NOT_TESTED
+
+validity: V1=ok V2=ok V3=ok V4=FAIL V7=ok V8=FAIL
+known-bads (gating item fails?): KB1 I6=yes; KB2 I5=yes,I3=yes; KB3 I4=yes; KB4 I2b=yes; KB5 I1b=yes; KB6 informative; KB7 I2a=yes
+A_OFF (n=1): crash 1.000 contact 0.000 success 0.000 safe_miss 0.000 timeout 0.000; confirmed<=60s 1.000; return -17.407
+A_FINAL (n=3): crash 0.000 contact 0.000 success 0.667 safe_miss 0.333 timeout 0.000; confirmed<=60s 1.000; return 9.707
+log: 7402 bytes per episode on disk (mean over batches), raw 102 bytes per env-step
