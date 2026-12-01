@@ -344,8 +344,8 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
         # Exercise the real analyser summary writer, rather than inventing a parallel schema.
         fake = {k: None for k in ("format", "run", "stage", "backend", "dev", "envs", "floors", "decision", "items")}
         fake.update({"validity": {v: {"holds": True} for v in ("V1", "V2", "V3", "V4")}, "known_bads": []})
-        with mock.patch.object(ANA, "analyse", return_value=fake), mock.patch.object(ANA, "summary_text", return_value=""):
-            self.assertEqual(ANA.main(["--run", str(out)]), 0)
+        for b in RUN.STAGE0_FULL_LENGTH:
+            fake["validity"]["V4"][b] = {"share": 0.97}
         ledger = []
         for b, s in RUN.plan("stage0"):
             bid = RUN.batch_id(b, s)
@@ -358,6 +358,12 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
                        {"event": "end", "batch": bid, "status": "COMPLETED", "peak": {"gpu_used_mib": 7000},
                         "files": {f: RUN.sha256_file(out / f) for f in (npz, js)}}]
         (out / "batches.jsonl").write_text("\n".join(json.dumps(r) for r in ledger) + "\n")
+        with mock.patch.object(ANA, "analyse", return_value=fake), mock.patch.object(ANA, "summary_text", return_value=""):
+            self.assertEqual(ANA.main(["--run", str(out)]), 0)        # writes SHA256SUMS_analysis (ledger bound)
+
+        def resum():
+            (out / "SHA256SUMS_analysis").unlink()
+            ANA.write_analysis_sums(out, out)
         args = ns(backend="isaac", stage="stage1", envs=128, prereg=str(self.prereg), qualification_run=str(out))
         self.assertEqual(RUN.qualification_problems(args, pins), (6410.0, []))
         self.assertTrue(RUN.qualification_problems(args, {"source": "b" * 64})[1])
@@ -372,6 +378,25 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
         self.assertTrue(probs and "Stage 0 stop rule" in probs[0], probs)
         summary["validity_holds"]["V4"] = True
         (out / "summary.json").write_text(json.dumps(summary))
+        probs = RUN.qualification_problems(args, pins)[1]                  # changed after the analysis: refused
+        self.assertTrue(probs and "SHA256SUMS_analysis" in probs[0], probs)
+        resum()
+        self.assertEqual(RUN.qualification_problems(args, pins), (6410.0, []))
+        with open(out / "batches.jsonl", "a") as fh:                       # ledger appended after the analysis
+            fh.write(json.dumps({"event": "start", "batch": "X"}) + "\n")
+        self.assertTrue(RUN.qualification_problems(args, pins)[1])
+        (out / "batches.jsonl").write_text("\n".join(json.dumps(r) for r in ledger) + "\n")
+        resum()
+        ana = json.loads((out / "analysis.json").read_text())             # stricter Stage 0 V4 floor (95 %)
+        ana["validity"]["V4"]["FINAL_CYCLE"]["share"] = 0.93
+        (out / "analysis.json").write_text(json.dumps(ana))
+        resum()
+        probs = RUN.qualification_problems(args, pins)[1]
+        self.assertTrue(probs and "95 %" in probs[0], probs)
+        ana["validity"]["V4"]["FINAL_CYCLE"]["share"] = 0.95
+        (out / "analysis.json").write_text(json.dumps(ana))
+        resum()
+        self.assertEqual(RUN.qualification_problems(args, pins), (6410.0, []))
         cfg_short = dict(cfg, batch_max_steps={k: 120 for k in cfg["batch_max_steps"]})   # FINAL at 120 steps
         (out / "run_config.json").write_text(json.dumps(cfg_short))
         self.assertTrue(RUN.qualification_problems(args, pins)[1])
@@ -380,6 +405,55 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
         summary["validity_holds"]["V3"] = False
         (out / "summary.json").write_text(json.dumps(summary))
         self.assertTrue(RUN.qualification_problems(args, pins)[1])
+
+    def test_compute_projection_rule(self):
+        """v3 C5 (review r1 P2-1): W = max(30 s, median Stage 0 cool-down waits excluding the first); total = Stage 0
+        elapsed + compute + batches x W against 90 min; one long wait does not move W (median); drop-63003 second."""
+        q = pathlib.Path(self.tmp.name) / "proj"
+        q.mkdir()
+        t0 = 1_700_000_000.0
+        created = RUN.time.strftime("%Y-%m-%dT%H:%M:%S%z", RUN.time.localtime(t0))
+        (q / "run_config.json").write_text(json.dumps({"created": created}))
+        led, t = [], t0
+        waits = [100.0, 40.0, 50.0, 45.0, 900.0, 42.0, 44.0, 41.0, 46.0, 43.0, 47.0, 48.0]     # first + one outlier
+        for (b, s), w in zip(RUN.plan("stage0"), waits):
+            _, js = RUN.file_names(b, s)
+            planner = RUN.BEHAVIOURS[b]["req"] in RUN.PLANNER_REQ
+            (q / js).write_text(json.dumps({"stats": {"step_ms_mean": 200.0 if planner else 136.196}, "build_s": 13.0}))
+            led.append({"event": "cooldown", "batch": RUN.batch_id(b, s), "status": "OK", "waited_s": w})
+            t += w
+            led.append({"event": "start", "batch": RUN.batch_id(b, s), "time": t})
+            t += 30.0
+            led.append({"event": "end", "batch": RUN.batch_id(b, s), "time": t})
+        (q / "batches.jsonl").write_text("\n".join(json.dumps(r) for r in led) + "\n")
+        rec = RUN.compute_projection(q, "v3")
+        self.assertEqual(rec["cooldown_counted_s"], waits[1:])
+        self.assertAlmostEqual(rec["cooldown_allowance_s"], float(np.median(waits[1:])))          # 45.0, not 900
+        self.assertAlmostEqual(rec["stage0_elapsed_s"], sum(waits) + 12 * 30.0, places=3)
+        self.assertEqual((rec["step_s"], rec["planner_ratio"], rec["build_s"]), (0.136196, 2.5, 30.0))
+        full = rec["projections"][0]
+        want = 15 * (30 + 600 * 0.136196) + 5 * (30 + 600 * 0.136196 * 2.5)
+        self.assertAlmostEqual(full["compute_s"], want, places=6)
+        self.assertAlmostEqual(full["total_s"], rec["stage0_elapsed_s"] + want + 20 * 45.0, places=6)
+        self.assertEqual(rec["status"], "COMPUTE_QUALIFIED")
+        self.assertFalse(full["within_limit"])                     # 1,806 s Stage 0 elapsed here: the drop is needed
+        self.assertTrue(rec["projections"][1]["within_limit"])
+        self.assertTrue(rec["selected"]["drop_63003"])
+        self.assertIsNone(RUN.compute_projection(q, "v3", drop_third=False)["selected"])   # must match --drop-63003
+        self.assertEqual(RUN.compute_projection(q, "v3", drop_third=True)["status"], "COMPUTE_QUALIFIED")
+        # a shorter Stage 0 qualifies without dropping 63003 (positive control); waits below the floor give W = 30 s
+        led2 = [dict(r, waited_s=5.0) if r["event"] == "cooldown" else r for r in led]
+        shift = sum(waits) - 12 * 5.0
+        for r in led2:
+            if r["event"] in ("start", "end"):
+                r["time"] -= shift
+        (q / "batches.jsonl").write_text("\n".join(json.dumps(r) for r in led2) + "\n")
+        rec2 = RUN.compute_projection(q, "v3")
+        self.assertEqual(rec2["cooldown_allowance_s"], RUN.COOLDOWN_FLOOR_S)
+        self.assertFalse(rec2["selected"]["drop_63003"])
+        led3 = [dict(r, time=r["time"] + 4000.0) if r["event"] == "end" and r is led2[-1] else r for r in led2]
+        (q / "batches.jsonl").write_text("\n".join(json.dumps(r) for r in led3) + "\n")
+        self.assertEqual(RUN.compute_projection(q, "v3")["status"], "HOLD_STAGE1")   # negative: neither fits
 
     def test_load_cooldown_waits_inside_the_stage_deadline(self):
         out = pathlib.Path(self.tmp.name) / "cool"
@@ -419,7 +493,7 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
                 mock.patch.object(RUN.subprocess, "Popen", return_value=proc), \
                 mock.patch.object(RUN, "stop_owned_group") as stop, \
                 mock.patch.object(RUN.time, "monotonic", return_value=11):
-            self.assertEqual(RUN.run_one(args, out, "HOVER", 69701, dev_env(), None)[1], "UNIT_WALL_CAP")
+            self.assertEqual(RUN.run_one(args, out, "HOVER", 69721, dev_env(), None)[1], "UNIT_WALL_CAP")
             stop.assert_called_once_with(proc)
         args._stage_deadline = None
         for query, expected in ((None, "GPU_QUERY_UNREADABLE"), ((7445, 8192, {}, []), "VRAM_CAP")):
@@ -430,7 +504,7 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
                     mock.patch.object(RUN, "tree_rss_kb", return_value=100), \
                     mock.patch.object(RUN, "tree_pids", return_value=[123]), \
                     mock.patch.object(RUN, "nvidia_query", return_value=query):
-                self.assertEqual(RUN.run_one(args, out, "HOVER", 69701, dev_env(), None)[1], expected)
+                self.assertEqual(RUN.run_one(args, out, "HOVER", 69721, dev_env(), None)[1], expected)
                 stop.assert_called_once_with(proc)
 
     def test_receipt_and_pins(self):
@@ -513,6 +587,12 @@ print(json.dumps({"implicit_ascii_failure_reproduced": implicit_failed, "count":
             RUN.launch(ns(out=str(out), envs=None, max_steps=None, ec1_receipt=str(rec),
                           **dict(base, backend="isaac", stage="stage1", dev_no_prereg=False)))
         self.assertIn("consumed", str(cm.exception))
+        for load, refused in ((2.0, True), (0.2, False)):                         # idle-host start rule (P3-4)
+            with mock.patch.object(RUN.os, "getloadavg", return_value=(load, load, load)), \
+                    self.assertRaises(SystemExit) as cm:
+                RUN.launch(ns(out=str(out), envs=128, max_steps=None, ec1_receipt=str(rec),
+                              **dict(base, backend="isaac", stage="v3", dev_no_prereg=False)))
+            self.assertEqual("idle host" in str(cm.exception), refused, str(cm.exception)[:300])
         out.mkdir()
         (out / "junk").write_text("x")
         with self.assertRaises(SystemExit) as cm:                                  # non-empty folder, no --resume
@@ -1006,6 +1086,9 @@ def write_synthetic_batch(out, beh, seed, variant):
             terms_sum[k] += np.where((end < 0), val.numpy(), 0.0)
         end = np.where(newly, t, end)
     assert (end >= 0).all(), (beh, end)
+    full = beh in RUN.STAGE0_FULL_LENGTH
+    if (variant.get("mixed") and not full) or variant.get("mixed_censor") == beh:
+        end[0] = -1                                    # censored by the batch's step cap (Stage 0 prefix)
     if variant.get("w_bad") == beh:
         arrays["r_task"][0, 0] += 0.01
     bits = np.zeros((T, E), np.uint16)
@@ -1036,6 +1119,8 @@ def write_synthetic_batch(out, beh, seed, variant):
             "episodes": episodes, "host_crash_count": hc, "env_difference": {"outside_allowed": []},
             "git": {"head": "f" * 40, "status_lines": 0}, "sha256": pins, "prereg": cfg["prereg"],
             "ec1_receipt": {"sha256": "r"}}
+    if variant.get("mixed"):
+        meta["max_steps"] = RUN.EPISODE_STEPS if full else 120
     (out / js_name).write_text(json.dumps(meta))
 
 
@@ -1048,7 +1133,8 @@ def write_synthetic_run(out, variant=None, behaviours=None):
     prereg = out / "prereg_vnext_isaac_order_v1_2026-12-01.md"
     prereg.write_text("# ISAAC_ORDER\n\n" + "\n".join("| `%s` | `%s` |" % (paths[k], pins[k])
                                                               for k in sorted(pins)) + "\n")
-    cfg = {"plan": [[b, s] for b, s in batches], "envs": E, "max_steps": 600, "seed_set": SEEDS,
+    cfg = {"plan": [[b, s] for b, s in batches], "envs": E, "max_steps": 120 if variant.get("mixed") else 600,
+           "seed_set": SEEDS,
            "drop_63003": False, "stage": "synthetic", "backend": "bench", "dev": False, "bench": None,
            "sha256": pins, "prereg": {"path": str(prereg), "sha256": RUN.sha256_file(prereg)}}
     (out / "run_config.json").write_text(json.dumps(cfg))
@@ -1141,6 +1227,28 @@ class Analysis(unittest.TestCase):
                 self.assertFalse(rec["margin_ok"])                           # ... but on the band edge
                 self.assertFalse(res["validity"]["V4"]["holds"])
                 self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+
+    def test_mixed_length_stage0_v2_v4(self):
+        """Stage 0 shape (review r1 P2-2): run step cap 120 with the four FINAL controls at 600. Positive: censored envs
+        in the 120-step batches keep V2, V4 is computed on the full-length FINAL batches and holds. Negative: an
+        unfinished env in a 600-step FINAL batch breaks V2 (ORDER_INVALID)."""
+        res = self.run_variant("mixed", {"mixed": True})
+        v2 = res["validity"]["V2"]
+        self.assertFalse(v2["full_length_run"])
+        self.assertEqual(sorted(b.rsplit("_", 1)[0] for b in v2["full_length_batches"]), sorted(RUN.STAGE0_FULL_LENGTH))
+        self.assertGreater(len(v2["unfinished_envs"]), 0)                    # non-vacuous: censored envs exist
+        self.assertEqual(v2["unfinished_in_full_length_batches"], {})
+        self.assertTrue(v2["holds"])
+        v4 = res["validity"]["V4"]
+        self.assertTrue(v4["holds"])
+        self.assertEqual((v4["FINAL_060"]["realised"], v4["FINAL_075"]["realised"]), (E, E))
+        self.assertTrue(res["validity"]["V3"]["holds"])
+        res = self.run_variant("mixed_bad", {"mixed": True, "mixed_censor": "FINAL_060"})
+        v2 = res["validity"]["V2"]
+        self.assertEqual(list(v2["unfinished_in_full_length_batches"]), ["FINAL_060_69811"])
+        self.assertFalse(v2["holds"])
+        self.assertEqual(res["decision"]["label"], "ORDER_INVALID")
+        self.assertEqual(res["validity"]["V4"]["FINAL_060"]["n"], E - 1)        # the censored env is not included
 
     def test_i6_bound_is_never_negative(self):
         """run2 review F4: an episode that enters FINAL while moving away (then crashes) has max(d_prev, d*) <

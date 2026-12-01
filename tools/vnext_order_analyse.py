@@ -984,6 +984,9 @@ def write_analysis_sums(run, out):
     SHA256SUMS_<stage> of the run folder, which the runner wrote before the analysis existed."""
     names = [n for n in OUTPUTS if n != "SHA256SUMS_analysis"]
     lines = ["%s  %s" % (_sha(out / n), n) for n in names]
+    if (pathlib.Path(run) / "batches.jsonl").is_file():           # v3 review r1 P3-2: bind the ledger too
+        rel = "batches.jsonl" if pathlib.Path(run).resolve() == out.resolve() else str((pathlib.Path(run) / "batches.jsonl").resolve())
+        lines.append("%s  %s" % (_sha(pathlib.Path(run) / "batches.jsonl"), rel))
     for f in sorted(pathlib.Path(run).glob("SHA256SUMS_*")):
         if f.name != "SHA256SUMS_analysis":
             rel = f.name if pathlib.Path(run).resolve() == out.resolve() else str(f.resolve())

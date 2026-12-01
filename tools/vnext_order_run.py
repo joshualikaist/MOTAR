@@ -7,7 +7,8 @@ input of OutcomeTracker.step / RewardComputer.step is logged so that tools/vnext
 and returns offline (wiring identity, known-bad reward settings) and evaluate items I1a-I6.
 
 usage (PY = /home/fair/miniconda3/envs/aerialgym/bin/python, PYTHONNOUSERSITE=1):
-  $PY -B tools/vnext_order_run.py plan --stage stage1                     the batch list (no side effects)
+  $PY -B tools/vnext_order_run.py plan --stage v3                         the batch list (no side effects)
+  $PY -B tools/vnext_order_run.py project --qualification-run <stage0> [--stage v3]   compute rule (no side effects)
   $PY -B tools/vnext_order_run.py launch --backend isaac --stage stage0|v3 --prereg docs/plans/<committed>.md \\
         --ec1-receipt <B0 receipt.json> --out ~/motar_tmp/vnext_<date>/isaac_order [--envs 96] [--drop-63003] [--resume]
   $PY -B tools/vnext_order_run.py launch --backend bench --stage bench_dev --dev-no-prereg --out <new folder> \\
@@ -105,6 +106,17 @@ LOAD_MAX = 3.0
 # LOAD_MAX refusal stays as the hard limit. Replaces run2's operator wait-and---resume loop.
 LOAD_WAIT_MAX = 1.5
 LOAD_WAIT_POLL_S = 10.0
+# v3 review r1 P3-4: an interpreted stage starts only on an idle host (1-min load <= this), checked before any batch
+IDLE_LOAD_START_MAX = 1.0
+# v3 compute rule (review r1 P2-1), fixed before measurement: the projected interpreted stage adds, per batch, the cool-down
+# allowance W = max(COOLDOWN_FLOOR_S, median of Stage 0's counted cool-down waits); counted = every Stage 0 ledger
+# 'cooldown' event with status OK except the first one (the wait before the first batch reflects the host before the
+# unit, not the unit's own load). The median is robust to one long wait. Total = Stage 0 elapsed + projected stage.
+COOLDOWN_FLOOR_S = 30.0
+PROJECTION_LIMIT_S = 90 * 60
+STEP_FLOOR_S, PLANNER_RATIO_FLOOR, BUILD_FLOOR_S = 0.124106, 2.5, 30.0
+# v3 review r1 P3-3: Stage 0 V4 floor stricter than the interpreted 90 % (each FINAL control's share >= 95 %)
+STAGE0_V4_MIN_SHARE = 0.95
 POLL_S = 0.5
 CAP_S = {"scripted": 360, "planner": 720}         # per process (draft section 12)
 # v3: stage0 40 min (four full-length FINAL batches and the in-runner cool-down; was 30), interpreted stages 90 min
@@ -1408,6 +1420,18 @@ def qualification_problems(args, pins):
         if summary["validity_holds"].get("V4") is not True:
             return None, ["Stage 0 stop rule: V4 (scripted control realisation) does not hold in Stage 0; Stage 1 is "
                           "refused"]
+        sums = {}
+        for line in (out / "SHA256SUMS_analysis").read_text().splitlines():
+            h, _, name = line.partition("  ")
+            sums[name] = h
+        for name in ("summary.json", "analysis.json", "batches.jsonl"):
+            if sums.get(name) != sha256_file(out / name):
+                return None, ["qualification %s does not match SHA256SUMS_analysis" % name]
+        v4 = json.loads((out / "analysis.json").read_text())["validity"]["V4"]
+        low = {b: v4.get(b, {}).get("share") for b in STAGE0_FULL_LENGTH}
+        if any(x is None or not x >= STAGE0_V4_MIN_SHARE for x in low.values()):
+            return None, ["Stage 0 stop rule: a FINAL control realised below %.0f %% in Stage 0 (%s); Stage 1 is refused"
+                          % (100 * STAGE0_V4_MIN_SHARE, low)]
         if args.ec1_receipt and cfg.get("ec1_receipt", {}).get("sha256") != sha256_file(args.ec1_receipt):
             return None, ["qualification EC-1 receipt differs"]
         if (not args.prereg or cfg.get("prereg") != prereg_record(args.prereg)
@@ -1444,6 +1468,59 @@ def qualification_problems(args, pins):
         return max(increments), []
     except (OSError, ValueError, TypeError, KeyError) as exc:
         return None, ["qualification unreadable or incomplete: %s" % exc]
+
+
+def compute_projection(stage0_dir, stage="v3", drop_third=None):
+    """v3 compute rule (review r1 P2-1; constants above): returns the projection record from a completed Stage 0 folder.
+    status COMPUTE_QUALIFIED with 'selected' (drop_63003 False first, then True) or HOLD_STAGE1. Never launches."""
+    import statistics
+    q = pathlib.Path(stage0_dir).expanduser().resolve()
+    cfg = json.loads((q / "run_config.json").read_text())
+    led = ledger_records(q)
+    nonplanner, planner, builds, metas = [], [], [], []
+    for b, s in plan("stage0"):
+        _, js = file_names(b, s)
+        meta = json.loads((q / js).read_text())
+        sec, build = float(meta["stats"]["step_ms_mean"]) / 1000.0, float(meta["build_s"])
+        if not all(math.isfinite(x) and x > 0 for x in (sec, build)):
+            raise ValueError("missing, non-finite or non-positive measured cost in %s" % js)
+        (planner if BEHAVIOURS[b]["req"] in PLANNER_REQ else nonplanner).append(sec)
+        builds.append(build)
+        metas.append({"file": js, "sha256": sha256_file(q / js), "step_s": sec, "build_s": build})
+    starts = [r["time"] for r in led if r.get("event") == "start"]
+    ends = [r["time"] for r in led if r.get("event") == "end"]
+    if cfg.get("created"):
+        import datetime
+        created = datetime.datetime.strptime(cfg["created"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
+    else:
+        created = min(starts)
+    elapsed = max(ends) - min(min(starts), created)
+    waits = [float(r["waited_s"]) for r in led if r.get("event") == "cooldown" and r.get("status") == "OK"]
+    counted = waits[1:]
+    w = max(COOLDOWN_FLOOR_S, statistics.median(counted)) if counted else COOLDOWN_FLOOR_S
+    step = max(STEP_FLOOR_S, max(nonplanner))
+    ratio = max(PLANNER_RATIO_FLOOR, max(p / n for p in planner for n in nonplanner))
+    build = max(BUILD_FLOOR_S, max(builds))
+    projections = []
+    for drop in (False, True):
+        bs = plan(stage, drop_third=drop)
+        n_np = sum(BEHAVIOURS[b]["req"] not in PLANNER_REQ for b, _ in bs)
+        n_pl = len(bs) - n_np
+        compute = n_np * (build + EPISODE_STEPS * step) + n_pl * (build + EPISODE_STEPS * step * ratio)
+        total = elapsed + compute + len(bs) * w
+        projections.append({"drop_63003": drop, "batches": len(bs), "scripted_batches": n_np, "planner_batches": n_pl,
+                            "compute_s": compute, "cooldown_s": len(bs) * w, "total_s": total,
+                            "within_limit": total <= PROJECTION_LIMIT_S})
+    sel = next((p for p in projections if p["within_limit"]), None)
+    if drop_third is not None and sel is not None and sel["drop_63003"] != bool(drop_third):
+        sel = None
+    return {"rule": "v3 C5: total = Stage 0 elapsed + sum(build + 600 step [x ratio]) + batches x W; W = max(%.0f s, "
+                    "median Stage 0 cool-down waits excluding the first)" % COOLDOWN_FLOOR_S,
+            "stage0": str(q), "stage": stage, "stage0_elapsed_s": elapsed, "step_s": step, "planner_ratio": ratio,
+            "build_s": build, "cooldown_waits_s": waits, "cooldown_counted_s": counted, "cooldown_allowance_s": w,
+            "limit_s": PROJECTION_LIMIT_S, "projections": projections, "selected": sel, "measured_batches": metas,
+            "requested_drop_63003": drop_third,
+            "status": "COMPUTE_QUALIFIED" if sel else "HOLD_STAGE1"}
 
 
 def run_config(args, batches, base_env, receipt, ec1_kind):
@@ -1504,6 +1581,21 @@ def launch(args):
             problems.append("Isaac stage0 qualification requires all 12 behaviours at 128 envs x 120 steps")
         args._qualification_increment, qp = qualification_problems(args, source_pins())
         problems += qp
+        args._projection = None
+        if interpreted and not qp:
+            try:
+                args._projection = compute_projection(args.qualification_run, args.stage, args.drop_63003)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                problems.append("compute projection unreadable: %s" % exc)
+            else:
+                if args._projection["status"] != "COMPUTE_QUALIFIED":
+                    problems.append("compute rule (v3 C5): projection not within %d s with the requested --drop-63003 "
+                                    "%s: %s" % (PROJECTION_LIMIT_S, bool(args.drop_63003),
+                                               [(p["drop_63003"], round(p["total_s"])) for p in
+                                                args._projection["projections"]]))
+        if interpreted and not args.resume and os.getloadavg()[0] > IDLE_LOAD_START_MAX:
+            problems.append("an interpreted stage starts only on an idle host: 1-min load %.2f > %.1f"
+                            % (os.getloadavg()[0], IDLE_LOAD_START_MAX))
     elif interpreted:
         problems.append("the bench backend never runs an interpreted stage (stage0 or bench_dev only)")
     if args.ec1_receipt:
@@ -1568,6 +1660,8 @@ def launch(args):
         cfg["git"] = git_state()
         cfg["sha256"] = source_pins()
         write_exclusive(out / "run_config.json", json.dumps(cfg, indent=1, default=_json_default) + "\n")
+    if getattr(args, "_projection", None) is not None and not (out / "stage_projection.json").exists():
+        write_exclusive(out / "stage_projection.json", json.dumps(args._projection, indent=1) + "\n")
     last_end = {}
     for r in ledger_records(out):
         if r.get("event") == "end":
@@ -1777,6 +1871,9 @@ def parse(argv=None):
     p_plan = sub.add_parser("plan")
     p_plan.add_argument("--stage", default="stage1", choices=sorted(STAGES))
     p_plan.add_argument("--drop-63003", action="store_true")
+    p_proj = sub.add_parser("project")
+    p_proj.add_argument("--qualification-run", required=True)
+    p_proj.add_argument("--stage", default="v3", choices=sorted(k for k, v in STAGES.items() if v[3]))
     for name in ("launch", "worker"):
         p = sub.add_parser(name)
         p.add_argument("--backend", required=True, choices=("isaac", "bench"))
@@ -1817,6 +1914,10 @@ def main(argv=None):
         print(json.dumps({"stage": a.stage, "batches": [batch_id(x, s) for x, s in b], "n": len(b),
                           "bytes_per_env_step_raw": BYTES_PER_ENV_STEP}, indent=1))
         return 0
+    if a.cmd == "project":
+        rec = compute_projection(a.qualification_run, a.stage)
+        print(json.dumps({k: v for k, v in rec.items() if k != "measured_batches"}, indent=1))
+        return 0 if rec["status"] == "COMPUTE_QUALIFIED" else 1
     if a.cmd == "launch":
         return launch(a)
     return worker(a)

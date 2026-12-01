@@ -28989,3 +28989,26 @@ the authorized remote push.
   min d p50 0.564. Not changed (needs the user).
 - Next: independent pre-run review (Opus) of the draft + diff; then the user decides on committing the v3 prereg (pins:
   runner `ac9ef9c4…`, analysis `0add5d49…`) and on renewed GPU approval for Stage 0 → `v3`.
+
+## 2026-12-01 — Isaac reward-ordering v3 preparation, pre-run review r1 fixes (GO_WITH_FIXES → fixed; CPU only)
+- Independent pre-run review r1 (Claude Opus 5.5, fresh context) of `e95ec73` + external v3 draft: **GO_WITH_FIXES**
+  (`~/motar_tmp/vnext_20261201_codex/review_order_v3_prerun/REVIEW_prerun_r1.md`). Science/§9 compliance sound; 39 tests
+  rerun OK; 36/38 v2 pins unchanged. Findings P1-1 disk, P2-1 compute rule, P2-2 mixed-length Stage 0 path, P3-1..6.
+- **P2-1 compute rule implemented** (`compute_projection`, CLI `vnext_order_run.py project`, enforced in the `v3` launch,
+  written to `stage_projection.json`): W = max(30 s, median of Stage 0 OK cool-down waits excluding the first); total =
+  Stage 0 elapsed + Σ(build + 600·step[·ratio]) + batches·W ≤ 90 min, else drop 63003, else HOLD; the requested
+  `--drop-63003` must match. Worked (run2 costs, E0 960 s, W 45 s): 960 + 2,847.2 + 900 = 4,707 s ≈ 78.5 min; 63103 kept
+  while W ≤ 79.6 s, drop path while W ≤ 107.7 s.
+- **P2-2:** synthetic mixed-length Stage 0 test (positive + negative) and a CPU bench `--stage stage0` smoke (bench seeds
+  69721/69731, disclosed; 2 envs, 40-step prefix, FINAL at 600): 12/12 COMPLETED; V1-V4 true; per-batch V2 accepts 8
+  censored-batch entries and none in full-length batches; FINAL_030/060/075/CYCLE 2/2 (terminal p50 0.384/0.623/0.782).
+- **P3:** qualification verifies Stage 0 `summary.json`/`analysis.json`/`batches.jsonl` against `SHA256SUMS_analysis`
+  (which now binds the ledger); Stage 0 V4 floor 95 % per FINAL control (interpreted floor stays 90 %); interpreted stage
+  refuses to start above 1-min load 1.0; docstring `plan --stage v3`; test seeds 69701 → 69721. Draft states that v3 is
+  the B0 amendment decision of v2 §9 step 5 (no B0 rerun, receipt unchanged).
+- **P1-1 disk (nothing deleted):** minimum free before `order_clone_v3` = 272,867,957 (clone) + 43,868,160 (Stage 0
+  outputs bound) + 1,230,413,824 (Stage 1 preflight) + 1,000,000 = 1,548,149,941 B; recommended ≥ 1.75 GB. Observed
+  free 1,352,167,424 B (review) and 2,641,764,352 B (later, not freed by this unit); re-check before clone and each stage.
+- Tests: ordering tools **41 OK** (48.3 s), experiment index 9 OK; kernel faults 0. New pins: runner `46700ad4…`,
+  analysis `dbab9beb…`. Evidence `~/motar_tmp/vnext_20261201_codex/v3_prep/` (`bench_stage0_2x40/`, `tests/*_r3.log`).
+- Next: re-review of the fix round, then the user decides on disk, committing the v3 prereg and renewed GPU approval.
