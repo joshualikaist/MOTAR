@@ -906,3 +906,39 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     cpu벤치로 검증"; "verify item 2 on the CPU bench").
   - PPO action std: keep the real-unit exploration at 0.45 m/s, i.e. normalised 0.225 at 2.0 m/s ("3번은 권장대로";
     "item 3 as recommended").
+
+## D-2026-12-02-4 — Claim framing: self-built map in an unknown environment; how unknown space enters the target belief; no prior on obstacle density or its uniformity
+
+- **Source (user, 2026-12-02).** Full-text prior-work check: `~/motar_tmp/vnext_20261202_claude/SOTA_FULLTEXT.md`.
+  - The closest works:
+    - Hague & Wolek, arXiv 2511.07822: a known 3D map, a hand-designed road-network Markov motion model.
+    - RPF-Search, arXiv 2503.02188: a ground robot with 2D LiDAR, an online map, Dijkstra × v_max gating.
+  - Claim W as worded had no component that is new on its own. The user chose option B (the system and its evaluation
+    as the contribution) and asked: "지도를 몰라서 비행할때 스스로 맵을 만든다는 거는 겁나게 큰 차이 아닌가?" ("Isn't
+    building its own map while flying, because it doesn't know the map, a huge difference?")
+  - The assistant's sharpened framing: with a narrow-FOV camera only, much of the space around the target stays unknown,
+    so the key question is how unknown space enters the target-motion belief: optimistic (free), pessimistic (blocked) or
+    predicted occupancy.
+  - The user: "어어 딱 그건데? 점유 예측을 스스로 하는거지. 다만 현재 환경의 밀도를 모르고 그 밀도가 균일한지
+    안균일한지 이런거에 대한 정보는 하나도 없다고 생각하면 됨." ("Yes, exactly that. It predicts occupancy by itself.
+    But assume it has no information at all about the current environment's density, or whether that density is
+    uniform.")
+- **Decision.**
+  - **Claim:** flying with only a narrow-FOV camera in an environment with no prior map, on the incomplete map it builds
+    itself, the vehicle finds a moving drone that starts hidden (M1), re-acquires it after loss (M2) and holds a
+    non-contact standoff.
+    - Core question: how unknown space enters the target-motion belief. Optimistic (unknown = free, RPF-like), pessimistic
+      (unknown = blocked) and self-predicted occupancy are compared. A known-map oracle (Hague-like) is the upper reference.
+    - The predictions stay isolated from the safety decisions; the adversarial-predictor arm shows this.
+  - **No density prior:** the agent is given no information about the environment's obstacle density or whether it is
+    uniform. Not as an input, a parameter, a curriculum label or an episode flag.
+    - Any density or structure estimate must be inferred online from its own observations.
+    - Training and evaluation must randomise density (sparse to dense) and heterogeneity (uniform, clustered, walls,
+      mixed regions within one episode) without exposing them.
+    - Evaluation reports results stratified by these hidden factors.
+    - Ground-truth density may be used only for evaluation strata and the critic, never for the actor.
+- **Consequences:**
+  - The WM-0/WM-2 design adds the three unknown-space treatments plus the oracle.
+  - The scene generator must cover hidden density and heterogeneity (it extends the 2×2 factorial).
+  - The C1′ environment contract must randomise density without exposing it.
+  - The "teacher-privilege matching" and "joint prediction" items are no longer claimed as new.
