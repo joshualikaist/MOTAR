@@ -28908,3 +28908,18 @@ the authorized remote push.
   Review verdict CONDITIONAL_PREPARATION_ACCEPT / HOLD_GPU, no open P1/P2. Index checks passed (9 tests, 0.245 s)
   and the staged diff whitespace check passed; these do not authorize another GPU run.
 
+## 2026-12-01 — V2 clean launch clone verified; awaiting renewed ordering GPU approval
+
+- Repair/preregistration commit `01dc7f92682fa391906d56e9e3b9fe6f8a175d46` is checked out clean at
+  `~/motar_tmp/vnext_20261201_codex/order_clone_v2`; only historical `results/**` are sparsely omitted, all runtime
+  resources/source pins present. All35 pins/B0 exceptions, committed v2 kind/prereg, import and Stage1 environment
+  guards return no errors. At03:02:48Z: host faults0, no active compute, load0.12, whole-GPU340MiB, free disk
+  1,419,870,208 bytes versus required1,230,413,824; no torch/GPU computation performed. This snapshot is not a future
+  host guarantee. External `v2_postcommit_preflight.json` SHA256
+  `9d9162e8e9f7b6e9f564fb1feaa3659d20e8da79998f04ebc5d4e945ecfe7a27` binds the measurements and final clone.
+- V2 GPU remains NOT_RUN/NOT_APPROVED; run2 output does not exist. Run1 original source/raw and v1 preregistration
+  remain unchanged. No jobs remain. The exact next action after renewed explicit approval is a fresh
+  `resume_v2_preflight.py` check, then v2 section12.1 Stage0 and conditional Stage1; never resume/retry run1.
+  C1 fixes/final review/approval and Opus after14KST remain unfinished. Current usage USAGE_UNKNOWN, historical
+  user30% snapshot retained; no quota reset inferred. No push or main merge.
+
