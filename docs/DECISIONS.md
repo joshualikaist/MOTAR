@@ -771,3 +771,48 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   signal, not an ORDER_PASS claim.
 - **Supersedes** the "every GPU run needs a committed preregistration" wording of AGENTS.md for development runs; AGENTS.md
   is updated to point here.
+
+## D-2026-12-01-5 — vNext target is a MOVING drone (1.0–1.5 m/s, GT-planned collision-free flight); our max speed 2.0 m/s; the static-target design is withdrawn
+
+- **Source (user, 2026-12-01).** After the assistant had described the vNext FINAL approach as limited to a hovering
+  target (spec §20.1 "track speed ≤ 0.2 m/s, else stay in OBSERVE") and the simulator target as static
+  (`NAVRL_TARGET_SPEED_FINAL=0`): "아니 말도 안되는 소리야. 당연히 움직이는 표적으로 하고, 움직이는 표적은 gt 정보가
+  있어서 절대 안부딪히고 비행한다고 말해놨던거 기억 안남? … 그래서 움직이는 표적에 대한 정보도 학습할 때 너무나도
+  중요하다고 했잖아. 가만히 그자리에서 호버링하는거는 아무 쓸모가 없으니까"
+- **Decision.**
+  - **Target motion:**
+    - The simulated target is the same quadrotor (earlier rule). It moves at a random speed in 0.3–1.5 m/s as first written, which the user then raised (follow-up below) to **1.0–1.5 m/s**, drawn uniformly per episode.
+    - It plans its own collision-free flight with simulator ground truth, so it never hits an obstacle (the existing
+      GT target route planner, `NAVRL_TARGET_ROUTE_MODE`).
+    - It is cooperative: scripted or planned motion, no evasive manoeuvres toward or away from our vehicle.
+    - Hovering-only targets are not the task.
+  - **What is withdrawn:** the vNext spec §20.1 entry and abort rules "track speed ≤ 0.2 m/s / target speed > 0.2 m/s"
+    and `PlannerConfig.final_target_vmax` as a FINAL gate. The FINAL approach, the STOP-HOLD and the success judgement
+    must work relative to a moving target: hold the standoff (0.40 < centre distance ≤ 0.70 m, d* = 0.60 m, target
+    visible with a clear line of sight) in the target's frame by matching its velocity, using relative velocity
+    throughout.
+  - **What is unchanged:**
+    - Contact (≤ 0.40 m) and any obstacle collision are failures.
+    - The vehicle never optimises toward contact.
+    - A miss means a miss of the target only (D-2026-11-30-4).
+    - Ground truth of the target may drive the target's own motion, supervision, reward, termination, the critic and
+      metrics, never the actor's inputs.
+  - **Learning:** target motion (velocity, motion while hidden) is a central learning signal. The world-model claim's
+    target-presence prediction must model where a moving target goes while unobserved.
+- **Consequences to rework:**
+  - spec §20.1/§21 FINAL definitions;
+  - the planner-A FINAL hold and latch (relative frame);
+  - the outcome judge's stop condition (relative speed);
+  - the presence-belief motion model (speed bound 1.5 m/s);
+  - the C1 launcher (`NAVRL_TARGET_SPEED_FINAL=0` pin) and the wrapper's allowed target settings;
+  - the reward-ordering scripted controls (static-target assumptions);
+  - the B0/ordering evidence, which covered the static target only, and its limits.
+- **Follow-up (user, same day).**
+  - Target speed. Asked what "0.3 is too slow, set 1 m" referred to, the user chose "표적 1.0–1.5 m/s 랜덤" (target
+    1.0–1.5 m/s, random).
+  - Our speed. To follow at the 0.6 m standoff our vehicle must be faster than the target. The user chose "최대 2.0 m/s로
+    상향 (권장)" (raise the maximum to 2.0 m/s, recommended).
+  - So the vehicle's horizontal maximum becomes 2.0 m/s (`NAVRL_MAX_VELOCITY`, which is also the action scale and an
+    observation normaliser, so it changes before C1 training). The OBSERVE and FINAL caps rise to follow a 1.5 m/s target
+    with margin. The vertical caps and the 90 deg/s yaw cap are unchanged. PX4 v1.17.0 allows 12 m/s horizontally;
+    2.0 m/s is our own clamp.
