@@ -3,6 +3,7 @@
 #
 #   tools/train_vnext_c.sh --kind b0|c1 --prereg docs/plans/prereg_vnext_<kind>_v<N>_<date>.md [--seed N]
 #                          [--max-epochs N] [--tag NAME] [--wall-h H] [--minibatch-fallback] [--preflight-only]
+#                          [--init-checkpoint FULL_IMITATION.pth [--actor-freeze-epochs N]]  # C1 only; default20
 #
 # Every GPU run needs the user's approval and a committed preregistration (AGENTS.md); tools/vnext_entry.py refuses an
 # uncommitted / modified preregistration, a dirty worktree and a wrong PYTHONPATH again before Isaac Gym starts.
@@ -57,7 +58,7 @@ CKPT_MB=15             # actor ~0.45 M + critic ~0.71 M parameters with Adam mom
 EXTRA_MB=150           # TensorBoard events, logs, digests
 OOM_RE='(CUDA|cuda|Warp).{0,80}out of memory|OutOfMemoryError|CUBLAS_STATUS_ALLOC_FAILED'
 
-KIND="" PREREG="" SEED=1 MAX_EPOCHS="" TAG="" WALL_H="" PREFLIGHT_ONLY=0 MB_FALLBACK=0
+KIND="" PREREG="" SEED=1 MAX_EPOCHS="" TAG="" WALL_H="" PREFLIGHT_ONLY=0 MB_FALLBACK=0 INIT_CKPT="" ACTOR_FREEZE_EPOCHS=20 FREEZE_SET=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --kind) KIND="$2"; shift 2 ;;
@@ -67,6 +68,10 @@ while [[ $# -gt 0 ]]; do
         --tag) TAG="$2"; shift 2 ;;
         --wall-h) WALL_H="$2"; shift 2 ;;
         --minibatch-fallback) MB_FALLBACK=1; shift ;;
+        --init-checkpoint)
+            [[ -z "${INIT_CKPT}" ]] || { echo "[vnext-train] duplicate --init-checkpoint" >&2; exit 2; }
+            INIT_CKPT="$2"; shift 2 ;;
+        --actor-freeze-epochs) ACTOR_FREEZE_EPOCHS="$2"; FREEZE_SET=1; shift 2 ;;
         --preflight-only) PREFLIGHT_ONLY=1; shift ;;
         *) echo "[vnext-train] unknown argument $1" >&2; exit 2 ;;
     esac
@@ -94,6 +99,23 @@ case "${TITLE}" in
     *) echo "[vnext-train] --kind ${KIND}: the title of ${REL} does not start with '# ${KIND^^}'" >&2; exit 2 ;;
 esac
 YAML="${RL}/ppo_vnext_c.yaml"
+INIT_ARGS=()
+if [[ -n "${INIT_CKPT}" ]]; then
+    [[ "${KIND}" == "c1" ]] || { echo "[vnext-train] --init-checkpoint requires kind c1" >&2; exit 2; }
+    [[ "${ACTOR_FREEZE_EPOCHS}" =~ ^(0|[1-9][0-9]{0,3})$ ]] && (( ACTOR_FREEZE_EPOCHS <= 1000 )) || {
+        echo "[vnext-train] --actor-freeze-epochs must be in 0..1000" >&2; exit 2; }
+    INIT_CKPT="$(realpath -e "${INIT_CKPT}")" || exit 2
+    INIT_SHA="$(
+        ulimit -v 16777216
+        CUDA_VISIBLE_DEVICES="" PYTHONNOUSERSITE=1 PYTHONPATH="${ROOT}" timeout -k 10 120 \
+            "${REAL_PYTHON}" -B "${ROOT}/tools/vnext_bc_check_ckpt.py" --print-model-sha "${INIT_CKPT}"
+    )" || { echo "[vnext-train] imitation checkpoint refused" >&2; exit 2; }
+    grep -qF "${INIT_SHA}" "${PREREG}" || {
+        echo "[vnext-train] preregistration must name warm-start model SHA-256 ${INIT_SHA}" >&2; exit 2; }
+    INIT_ARGS=(--checkpoint "${INIT_CKPT}")
+elif (( FREEZE_SET )); then
+    echo "[vnext-train] --actor-freeze-epochs requires --init-checkpoint" >&2; exit 2
+fi
 if (( MB_FALLBACK )); then
     YAML="${RL}/ppo_vnext_c_mb1024.yaml"
     if ! grep -qF "ppo_vnext_c_mb1024.yaml" "${PREREG}" || ! grep -qF -- "--minibatch-fallback" "${PREREG}"; then
@@ -193,6 +215,10 @@ export NAVRL_ACTION_POLICY=squashed_gaussian NAVRL_ACTION_MU_SCALE=1.0,1.0,1.0,1
 export NAVRL_ENTROPY_COEF=0.0 NAVRL_LEARNING_RATE=3e-5 NAVRL_RESET_ACTOR_OPTIMIZER=0
 export NAVRL_PPO_LOG_RATIO_CLAMP=10.0 NAVRL_PPO_KL_STOP=0.04 NAVRL_PPO_EPOCH_ROLLBACK=1
 export NAVRL_PPO_ROLLBACK_LR_FACTOR=0.5 NAVRL_PPO_ROLLBACK_MIN_LR=1e-6 NAVRL_PPO_ROLLBACK_PATIENCE=5
+if [[ -n "${INIT_CKPT}" ]]; then
+    export NAVRL_PPO_KL_STOP=0.02 NAVRL_RESET_ACTOR_OPTIMIZER=1
+    export NAVRL_ACTOR_FREEZE_EPOCHS="${ACTOR_FREEZE_EPOCHS}"
+fi
 export NAVRL_LATENT_MARGIN=2.0,2.0,2.0,2.0 NAVRL_LATENT_MARGIN_COEF=0.01
 export NAVRL_SAVE_FREQUENCY=250
 # vNext (navrl_vnext.PARAMETERS; unset names take the module defaults, the receipt records the resolved values)
@@ -283,7 +309,7 @@ set +e
 taskset -c "${RUN_CORES}" timeout -k 120 "${WALL_S}s" \
     "${REAL_PYTHON}" -B "${ROOT}/tools/vnext_entry.py" --kind "${KIND}" --prereg "${PREREG}" "${RL}/runner.py" \
     --file "${YAML}" --task navrl_task --num_envs 128 --headless True --use_warp True --train \
-    --seed "${SEED}" --max_epochs "${MAX_EPOCHS}" > "${OUT}/train.log" 2>&1 &
+    --seed "${SEED}" --max_epochs "${MAX_EPOCHS}" "${INIT_ARGS[@]}" > "${OUT}/train.log" 2>&1 &
 RUN_PID=$!
 taskset -c "${GUARD_CORES}" nice -n 5 "${GUARD[@]}" --pid "${RUN_PID}" > "${OUT}/guard.log" 2>&1 &
 GUARD_PID=$!

@@ -455,13 +455,14 @@ class VNextPipeline:
                                out.subgoal, search_yaw_hold=search_yaw_hold, clearance=out.extras.get("clear_occ_m"),
                                v=out.v_est,track_acc=self.track_acc)
 
-    def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool = True,
+    def command(self, out: PipelineStep, v_des: torch.Tensor, yaw_rate_des: torch.Tensor, allow_latch: bool | torch.Tensor = True,
                 filter_level: str | None = None, oracle: dict | None = None):
         """Non-learned D/F layer on a motion command (v_des O-frame [N, 3], yaw rate [N]): STOP-HOLD latch (when
         allow_latch), D's SCAN (every requester), velocity / yaw-rate caps, safety filter F at filter_level, ALT_HOLD.
         Returns (v_cmd [N, 3] O-frame at the estimated yaw, yaw rate [N], filter info; info['v_cmd_H'] is the same
         command in the heading frame, C-H). oracle: {'scene', 'latency_s', 'p_true'} for ORACLE / R6_ORACLE,
-        {'latency_s'} for R6_ORACLE_L (bench)."""
+        {'latency_s'} for R6_ORACLE_L (bench). Imitation teacher_mask selects a private latch/confirmed
+        target in the measured-map R6 filter; these values never update the student's actor/latch state."""
         with tf32_disabled():
             return self._command(out, v_des, yaw_rate_des, allow_latch, filter_level, oracle)
 
@@ -469,19 +470,31 @@ class VNextPipeline:
         cfg, N = self.cfg, self.N
         pc = cfg.planner_cfg
         fcfg = cfg.filter_cfg if filter_level is None else replace(cfg.filter_cfg, level=filter_level)
-        if allow_latch:
-            # STOP-HOLD may engage only on this frame's unclipped detection with r_box - v t_lat <= d* (user 2026-11-30)
-            v_des, yaw_rate_des = self.modes.stop_hold(v_des, yaw_rate_des, p_est=out.p_est, v_est=out.v_est,
-                                                       yaw=out.yaw, track_p=self.track.x[:, :3],
-                                                       det_now=out.det_valid, clipped=out.clipped_now,
-                                                       r_now=out.r_box_now, track_v=self.track.x[:, 3:])
+        latch_enabled = torch.as_tensor(allow_latch, dtype=torch.bool, device=out.p_est.device).expand(N)
+        if (allow_latch if isinstance(allow_latch, bool) else bool(latch_enabled.any())):
+            # Only measured detections may engage the student's latch. Expert latches are private.
+            v_latch, yr_latch = self.modes.stop_hold(v_des, yaw_rate_des, p_est=out.p_est, v_est=out.v_est,
+                                                    yaw=out.yaw, track_p=self.track.x[:, :3],
+                                                    det_now=out.det_valid, clipped=out.clipped_now,
+                                                    r_now=out.r_box_now, track_v=self.track.x[:, 3:])
+            self.modes.latched &= latch_enabled
+            v_des = torch.where(latch_enabled[:, None], v_latch, v_des)
+            yaw_rate_des = torch.where(latch_enabled, yr_latch, yaw_rate_des)
         else:
             self.modes.latched = torch.zeros_like(self.modes.latched)
-        if allow_latch:
-            v_des = v_des.clone()
-            v_des[:,:2] += torch.where(self.modes.latched[:,None], self.track_acc[:,:2]*pc.follow_acc_ff_s,
-                                       torch.zeros_like(v_des[:,:2]))
+        v_des = v_des.clone()
+        v_des[:, :2] += torch.where(self.modes.latched[:, None], self.track_acc[:, :2]*pc.follow_acc_ff_s,
+                                    torch.zeros_like(v_des[:, :2]))
         latch = self.modes.latched.clone()
+        teacher_mask = None if oracle is None else oracle.get("teacher_mask")
+        if teacher_mask is not None:
+            teacher_mask = teacher_mask.to(device=out.p_est.device, dtype=torch.bool)
+            if teacher_mask.shape != (N,):
+                raise ValueError("teacher_mask must have shape [N]")
+            latch = torch.where(teacher_mask, oracle["teacher_latched"], latch)
+            # Oracle configurations are never inherited by an imitation student execution.
+            if fcfg.level in SF.GT_LEVELS or fcfg.level == "R6_ORACLE_L":
+                fcfg = replace(fcfg, level="R6")
         d_rh = PA.mode_in(self.modes.mode, (PA.RECOVER, PA.HOLD))
         if cfg.enforce_recover_hold:        # D's RECOVER retrace / HOLD replaces any requester's command
             v_rh, yr_rh = self.motion.recover_hold_command(self.modes.mode, out.p_est, out.yaw, out.subgoal)
@@ -499,18 +512,18 @@ class VNextPipeline:
         yaw_rate_des = yaw_rate_des.clamp(-pc.yaw_rate_max, pc.yaw_rate_max)
         mode = self.modes.mode
         trk_mode = PA.mode_in(mode, PA.TRACKING_MODES)
-        fin = (mode == PA.FINAL) & torch.full_like(trk_mode, allow_latch)
+        fin = (mode == PA.FINAL) & latch_enabled
         fx = SF.FilterInputs(t=out.t, p=out.p_est, v=out.v_est, yaw=out.yaw, v_des=v_des,
                              half_fov=self.cam.hfov_rad * 0.5, target_p=self.track.x[:, :3],
                              target_v=self.track.x[:, 3:], target_sigma=self.track.pos_sigma(),
-                             target_active=self.track.active & trk_mode & torch.full_like(trk_mode, allow_latch),
+                             target_active=self.track.active & trk_mode & latch_enabled,
                              final_approach=fin, yaw_rate_cmd=yaw_rate_des, sent_cmds_H=self.sent_H)
         lvl = fcfg.level
-        if oracle is not None and "teacher_target" in oracle:
+        if teacher_mask is None and oracle is not None and "teacher_target" in oracle:
             if lvl != "R6_ORACLE" or not fcfg.r6_target_keepout:
                 raise ValueError("privileged teacher target requires R6_ORACLE with target keep-out")
             gt=oracle["teacher_target"]
-            known=PA.mode_in(mode,PA.TRACKING_MODES)&self.modes.confirmed
+            known=PA.mode_in(mode,(PA.OBSERVE,PA.FINAL))&self.modes.confirmed
             fx.target_p=torch.where(known[:,None],gt["p"],fx.target_p)
             fx.target_v=torch.where(known[:,None],gt["v"],fx.target_v)
             fx.target_sigma=torch.where(known,torch.zeros_like(fx.target_sigma),fx.target_sigma)
@@ -555,9 +568,44 @@ class VNextPipeline:
         elif lvl in ("R4", "R5"):
             fx.memory_blocked = out.blocked
             fx.grid_map = self.lmap
-        v_cmd, finfo = SF.apply(fcfg, fx)
-        if self.filter_hook is not None:
-            self.filter_hook(fx, fcfg, v_cmd.clone(), finfo)
+        if teacher_mask is None or not bool(teacher_mask.all()):
+            v_cmd, finfo = SF.apply(fcfg, fx)
+            if self.filter_hook is not None:
+                self.filter_hook(fx, fcfg, v_cmd.clone(), finfo)
+        if teacher_mask is not None and bool(teacher_mask.any()):
+            # Independent per-env expert F; combine results before changing pipeline history once.
+            known = oracle["teacher_known"] & self.modes.confirmed & PA.mode_in(mode, (PA.OBSERVE, PA.FINAL))
+            gt = oracle["teacher_target"]
+            shift = out.p_est - oracle.get("p_true", out.p_est)
+            tfx = replace(fx, grid_map=self.lmap, map_classes=out.extras.get("cls_filter", out.cls),
+                          target_p=torch.where(known[:, None], gt["p"] + shift, fx.target_p),
+                          target_v=torch.where(known[:, None], gt["v"], fx.target_v),
+                          target_sigma=torch.where(known, torch.zeros_like(fx.target_sigma), fx.target_sigma),
+                          target_active=known | (self.track.active & trk_mode),
+                          final_approach=(mode == PA.FINAL) & (known | self.track.active))
+            tcfg = replace(fcfg, level="R6", r6_target_keepout=True)
+            tv_cmd, tinfo = SF.apply(tcfg, tfx)
+            if self.filter_hook is not None:
+                self.filter_hook(tfx, tcfg, tv_cmd.clone(), tinfo)
+            if bool(teacher_mask.all()):
+                v_cmd, finfo = tv_cmd, tinfo
+            else:
+                v_cmd = torch.where(teacher_mask[:, None], tv_cmd, v_cmd)
+                def mixed_info(student, expert):
+                    merged = {}
+                    for key in set(student) | set(expert):
+                        a, b = student.get(key), expert.get(key)
+                        if isinstance(a, dict) or isinstance(b, dict):
+                            merged[key] = mixed_info(a or {}, b or {})
+                        elif isinstance(a, torch.Tensor) or isinstance(b, torch.Tensor):
+                            a = torch.zeros_like(b) if a is None else a
+                            b = torch.zeros_like(a) if b is None else b
+                            mask = teacher_mask.reshape((N,) + (1,)*(a.dim()-1))
+                            merged[key] = torch.where(mask, b, a)
+                        else:
+                            merged[key] = a if a is not None else b
+                    return merged
+                finfo = mixed_info(finfo, tinfo)
         v_cmd[:, 2] = cfg.alt_gain * (cfg.alt_ref_m - out.p_est[:, 2])
         self.no_feasible = finfo["reason"] == SF.REASON_NO_FEASIBLE
         self.filter_clear = finfo["nonbrake_feasible"]

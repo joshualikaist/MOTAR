@@ -29278,3 +29278,35 @@ the authorized remote push.
   Isaac DEV checks and C1′ preregistration. C1′ remains NOT_READY / NOT_RUN; no unfinished Bead is closed as complete.
 - Closeout index:9 tests PASS0.342s; source AST, launcher bash syntax and staged diff checks PASS. Review-copy
   Markdown trailing spaces normalized; external original review bytes are preserved.
+
+
+## 2026-12-02 — C1′ imitation engineering integrated; teacher qualification HOLD; user0% closeout
+- Authorized handoff `~/motar_tmp/vnext_20261202_claude/CODEX_PROMPT_20261202b.md`, branch `vnext/dev`, start
+  `0b1eee1d855861bb34c1a0e5ecc26f252ca7864a`; concurrent Claude commits534635c/388242d retained. User current usage
+  report95% recorded at start; later explicit0% triggers STOP_AND_HANDOFF. No quota is inferred from time.
+- One canonical teacher reuses planner-A motion/private latch; SEARCH/CONFIRM GTtarget forbidden; seen-only GTmap
+  mask BEFORE inflation, all primitives checked, observed-map R6 execution. Beta0 whole-rollout GT isolation and
+  beta1 teacher/collection parity have positive controls. Startup confirmed-current-unclipped track can interrupt
+  SCAN; one hit cannot. Added per-step FINAL gate masks; success/distance/dwell rules unchanged.
+- Integrated external BC/DAgger package, episode-split ring/shards, exclusive shard writes, strict full-checkpoint
+  validation/provenance, warm-start launcher and actual critic-only warmup preserving actor/RMS/Adam/scaler. D override
+  recording uses actual post-command flags. D4-D7 spec updated; C1′ remains external DRAFT, not committed.
+- Passive immutable b643a89 baseline reproduces17success/32,1contact,14timeout. Seven detected-never-FINAL:
+  five confirmed during SCAN but lost, one first detected57.1s, one never confirmed. OBSERVE distances remained
+  4.49-5.54m minimum; static-speed gate blocked0steps. Hypothesis residual static-speed gate caused these failures
+  rejected. No distance waiver. First recorder postprocessing bug preserved; corrected passive run completed.
+- Focused50 tests PASS355.711s; related PPO/entry/launcher22 PASS1.204s; final shard preservation recheck1PASS.
+  Independent reviewr1 twoP2 fixed, r2/r3 PASS_WITH_LIMITS. PUBLIC_CPU TIMEOUT1200 with F/E markers; two reproduced
+  early causes are legacy absolute receipt-path mismatch and old committed stage3 allowlist; other causes unassigned.
+  Earlier integrated fixture/selection failures and all pilot failures remain preserved. Kernel0->0 after recorded
+  baseline; pre-first-failed-recorder count NOT_RECORDED. No full-suite PASS claimed.
+- Fixed bench dynamic-obstacle AABB placement mismatch by bounded resampling preserving obstacle count. Claude-owned
+  `moving_target.py` and new route-lookahead tests remain untouched/unstaged by Codex; dense qualification waits for
+  Claude's bugfix commit. Current R4 immutable snapshot retains old motion source.
+- Partial R4 canonical20-bar DEV seeds102-105: 7/32success,0contact,1crash; NOT_QUALIFIED. Four8-env
+  cohorts106-109 already running,1200s/16GiB each, CPU0/2/8/10 under recorded affinity amendment. Scan-off queued run
+  cancelled before start at user0%. No final64 result or205-bar result exists. No GPU/training/push/main merge.
+- Evidence: `docs/evidence/vnext_2026-11-30/imitation_engineering/RESULT.md`, VALIDATION.json, SOURCE_SHA256.json,
+  independent reviews and public audit. Raw/snapshots/scripts/logs/draft: `/home/fair/motar_tmp/vnext_engineering_20261202/`.
+  Next: inspect exact owned PIDs/cohort outputs from closeout_processes.json; verify kernel0 and source hashes before
+  aggregation, then finish teacher/search/episode-budget diagnosis. C1′ stays NOT_READY / NOT_RUN.

@@ -29,6 +29,8 @@ Before anything imports Isaac Gym, torch or aerial_gym it validates (SystemExit 
   - for --train: the PPO environment contract (squashed Gaussian, x/y std <= 0.35, KL stop 0.04 with epoch rollback,
     the YAML learning rate, save every 250 epochs); kind c1: no test-only or evaluation-only VNEXT_* switch; kind b0:
     --max_epochs given and <= B0_MAX_EPOCHS.
+  - --checkpoint only for C1 imitation initialization: full checkpoint, exact action contract, finite initialization
+    state, model SHA named in the preregistration; KL 0.02, fresh actor optimizer, optional critic-only warm-up.
 Then: Isaac Gym, the aerial_gym origin check, exactly one CUDA device (its name goes into the receipt), the vNext install
 (navrl_vnext.install: wrappers + schema dimensions on task_config), registration of the "vnext_c" network, the receipt
 (refuses to overwrite; SHA-256 of every vNext source, the YAML, the preregistration; git HEAD; all VNEXT_* / NAVRL_*
@@ -38,6 +40,7 @@ by "<redacted>"; install records), and runner.py as __main__.
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import pathlib
 import re
@@ -75,6 +78,8 @@ HASHED = {
     "vehicle_randomization": ROOT / "aerial_gym/task/navrl_task/navrl_vehicle_rand.py",
     "robot_config": ROOT / "aerial_gym" / "config" / "robot_config" / "navrl_quad_config.py",
     "vnext_run_guard": ROOT / "tools" / "vnext_run_guard.py",
+    "vnext_bc_check_ckpt": ROOT / "tools" / "vnext_bc_check_ckpt.py",
+    "vnext_bc_bench_validate": ROOT / "tools" / "vnext_bc_bench_validate.py",
 }
 MOTAR_VNEXT = ROOT / "motar_vnext"
 # Kind-to-preregistration binding: docs/plans/prereg_vnext_<kind>_v<N>_<YYYY-MM-DD>.md, title "# <KIND>..."
@@ -298,19 +303,67 @@ def yaml_learning_rate(path=YAML):
     raise ValueError("learning_rate not found in %s" % path)
 
 
-def ppo_env_problems(environ, s, yaml_path=YAML):
+def actor_freeze_problems(environ, warmstart=False):
+    raw = environ.get("NAVRL_ACTOR_FREEZE_EPOCHS", "0").strip()
+    if not re.fullmatch(r"[0-9]+", raw) or not 0 <= int(raw) <= 1000:
+        return ["NAVRL_ACTOR_FREEZE_EPOCHS must be an integer in 0..1000"]
+    if int(raw) and not warmstart:
+        return ["NAVRL_ACTOR_FREEZE_EPOCHS requires a validated C1 imitation checkpoint"]
+    return []
+
+
+def checkpoint_info(kind, rest, prereg, *, checker=None):
+    """Validate initialization in an isolated CPU process, preserving Isaac's import-before-torch rule."""
+    args = [a for a in rest if a == "--checkpoint" or a.startswith("--checkpoint=")]
+    if not args:
+        return None, []
+    if len(args) != 1:
+        return None, ["exactly one --checkpoint is allowed"]
+    path = _arg_value(rest, "--checkpoint")
+    if not path or path.startswith("--"):
+        return None, ["--checkpoint needs a path"]
+    if kind != "c1" or "--train" not in rest:
+        return None, ["--checkpoint is allowed only for C1 imitation initialization"]
+    try:
+        if checker is None:
+            result = subprocess.run([sys.executable, "-B", str(ROOT / "tools/vnext_bc_check_ckpt.py"),
+                                     path, "--json"], check=True, capture_output=True, text=True, timeout=120,
+                                    env=dict(os.environ, CUDA_VISIBLE_DEVICES="", PYTHONNOUSERSITE="1",
+                                             PYTHONPATH=str(ROOT)))
+            info = json.loads(result.stdout)
+        else:
+            info = checker(path)
+        if info.get("kind") != "full" or not re.fullmatch(r"[0-9a-f]{64}", info.get("model_sha256", "")):
+            raise ValueError("checker did not return a validated full checkpoint")
+        if info["model_sha256"] not in pathlib.Path(prereg).read_text(encoding="utf-8"):
+            raise ValueError("preregistration must name the warm-start model SHA-256")
+        return info, []
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        detail = exc.stderr[-2000:] if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        return None, ["C1 imitation checkpoint refused: %s" % detail]
+
+
+def ppo_env_problems(environ, s, yaml_path=YAML, warmstart=False):
     problems = []
-    for name, allowed in PPO_ENV_EXACT.items():
+    expected = dict(PPO_ENV_EXACT)
+    if warmstart:
+        expected.update(NAVRL_PPO_KL_STOP=("0.02",), NAVRL_RESET_ACTOR_OPTIMIZER=("1",))
+    for name, allowed in expected.items():
         val = environ.get(name, "").strip()
         if val not in allowed:
             problems.append("%s=%r (training requires %s)" % (name, val, " or ".join(allowed)))
     std = environ.get("NAVRL_ACTION_STD", "").strip()
     try:
         vals = [float(x) for x in std.split(",")]
-        if len(vals) != 4 or max(vals[0], vals[1]) > MAX_XY_STD or min(vals) <= 0:
+        if len(vals) != 4 or not all(math.isfinite(x) for x in vals) or max(vals[0], vals[1]) > MAX_XY_STD or min(vals) <= 0:
             raise ValueError
     except ValueError:
         problems.append("NAVRL_ACTION_STD=%r must be 4 positive values with x, y <= %.2f" % (std, MAX_XY_STD))
+    if warmstart and std != "0.225,0.225,0.05,0.15":
+        problems.append("C1 imitation initialization requires NAVRL_ACTION_STD=0.225,0.225,0.05,0.15")
+    if warmstart and environ.get("NAVRL_ACTION_MU_SCALE", "") != "1.0,1.0,1.0,1.0":
+        problems.append("C1 imitation initialization requires unit action mu scale")
+    problems += actor_freeze_problems(environ, warmstart)
     lr = environ.get("NAVRL_LEARNING_RATE", "").strip()
     try:
         ok = abs(float(lr) - yaml_learning_rate(yaml_path)) < 1e-15
@@ -397,20 +450,24 @@ def settings(environ=None, argv=None, git_fn=None, origin=None, check_tree=True)
     problems += runner_args_problems(rest)
     problems += fallback_yaml_problems(rest, prereg)
     train = "--train" in rest
+    warmstart, checkpoint_problems = checkpoint_info(kind, rest, prereg)
+    problems += checkpoint_problems
     if train and s is not None:
-        problems += ppo_env_problems(env, s, yaml_of(rest) or YAML)
+        problems += ppo_env_problems(env, s, yaml_of(rest) or YAML, warmstart=warmstart is not None)
+    elif not train:
+        problems += actor_freeze_problems(env, False)
     if s is not None:
         problems += kind_problems(kind, s, rest)
     if problems:
         raise SystemExit("vnext: refused:\n  - " + "\n  - ".join(problems))
     return {"settings": s, "kind": kind, "prereg": prereg, "script": str(pathlib.Path(script).resolve()),
-            "rest": rest, "receipt": receipt, "train": train}
+            "rest": rest, "receipt": receipt, "train": train, "warmstart": warmstart}
 
 
 def source_hashes():
     out = {k: sha256(v) for k, v in HASHED.items()}
-    for p in sorted(MOTAR_VNEXT.glob("*.py")):
-        out["motar_vnext/" + p.name] = sha256(p)
+    for p in sorted(MOTAR_VNEXT.rglob("*.py")):
+        out[p.relative_to(ROOT).as_posix()] = sha256(p)
     return out
 
 
@@ -465,6 +522,10 @@ def main():
             "script": cfg["script"], "argv": cfg["rest"], "train": cfg["train"], "kind": cfg["kind"],
             "yaml": str(yaml_of(cfg["rest"])), "minibatch_fallback": yaml_of(cfg["rest"]) == YAML_MB1024,
             "entry": str(pathlib.Path(__file__).resolve())}
+    info["warmstart"] = cfg["warmstart"]
+    info["actor_freeze_epochs"] = int(os.environ.get("NAVRL_ACTOR_FREEZE_EPOCHS", "0"))
+    if cfg["warmstart"] and sha256(cfg["warmstart"]["path"]) != cfg["warmstart"]["file_sha256"]:
+        raise SystemExit("vnext: warm-start checkpoint changed since validation")
     rand = vn.randomization_settings(os.environ)
     info["randomization"] = rand
     info["vehicle_reference"]={"measured_mass_kg":1.1,"inferred_tw":3.5,

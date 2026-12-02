@@ -1,0 +1,328 @@
+{
+  "scope": "CPU DEV engineering; no C1 readiness or performance GO",
+  "status": "ENGINEERING_COMPLETE_TEACHER_HOLD_C1_NOT_READY",
+  "branch": "vnext/dev",
+  "base_sha": "0b1eee1d855861bb34c1a0e5ecc26f252ca7864a",
+  "baseline": {
+    "source": "immutable b643a89 snapshot",
+    "record": "/home/fair/motar_tmp/vnext_engineering_20261202/teacher_gate_baseline_v2.json",
+    "sha256": "2f9bb94a8bbec537ad1cee1b7f6f6cd32de4b6cf88a206c7cb3d9debb8111054",
+    "counts": {
+      "crash": 0,
+      "contact": 1,
+      "out_of_bounds": 0,
+      "success": 17,
+      "safe_miss": 0,
+      "timeout": 14,
+      "final_reached": 0,
+      "running": 0
+    },
+    "detected_never_final": [
+      {
+        "env": 4,
+        "outcome": "timeout",
+        "observing_steps": 36,
+        "gate_block_steps": {
+          "dwell": 30,
+          "distance": 36,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 1,
+          "active": 0
+        },
+        "min_observe_distance": 5.31347131729126,
+        "max_dwell_s": 3.5,
+        "entries": 0
+      },
+      {
+        "env": 9,
+        "outcome": "timeout",
+        "observing_steps": 25,
+        "gate_block_steps": {
+          "dwell": 25,
+          "distance": 25,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 0,
+          "active": 0
+        },
+        "min_observe_distance": 4.486398220062256,
+        "max_dwell_s": 2.4000015258789062,
+        "entries": 0
+      },
+      {
+        "env": 16,
+        "outcome": "timeout",
+        "observing_steps": 21,
+        "gate_block_steps": {
+          "dwell": 21,
+          "distance": 21,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 0,
+          "active": 0
+        },
+        "min_observe_distance": 5.111497402191162,
+        "max_dwell_s": 2.0,
+        "entries": 0
+      },
+      {
+        "env": 19,
+        "outcome": "timeout",
+        "observing_steps": 0,
+        "gate_block_steps": {
+          "dwell": 0,
+          "distance": 0,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 0,
+          "active": 0
+        },
+        "min_observe_distance": null,
+        "max_dwell_s": null,
+        "entries": 0
+      },
+      {
+        "env": 21,
+        "outcome": "timeout",
+        "observing_steps": 0,
+        "gate_block_steps": {
+          "dwell": 0,
+          "distance": 0,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 0,
+          "active": 0
+        },
+        "min_observe_distance": null,
+        "max_dwell_s": null,
+        "entries": 0
+      },
+      {
+        "env": 27,
+        "outcome": "timeout",
+        "observing_steps": 32,
+        "gate_block_steps": {
+          "dwell": 30,
+          "distance": 32,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 0,
+          "active": 0
+        },
+        "min_observe_distance": 5.537660598754883,
+        "max_dwell_s": 3.1000022888183594,
+        "entries": 0
+      },
+      {
+        "env": 31,
+        "outcome": "timeout",
+        "observing_steps": 0,
+        "gate_block_steps": {
+          "dwell": 0,
+          "distance": 0,
+          "recent_detection": 0,
+          "target_speed": 0,
+          "unclipped": 0,
+          "active": 0
+        },
+        "min_observe_distance": null,
+        "max_dwell_s": null,
+        "entries": 0
+      }
+    ],
+    "interpretation": "5of7 confirmed during startup SCAN; case9 first detection57.1s; case19neverconfirmed. No final-entry static-speed blocker. No distance/dwell waiver introduced."
+  },
+  "candidate_plan": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/DEV_PLAN.json",
+  "candidate_source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2/SOURCE_MANIFEST.json",
+  "motion_source_note": "Candidate snapshot oldmoving_target; Claude current working changes uncommitted and excluded from Codex owned edits. 205qualification waitsforClaude bugfix commit.",
+  "tests": {
+    "new50": {
+      "status": "PASS",
+      "tests": 50,
+      "seconds": 355.711,
+      "log": "/home/fair/motar_tmp/vnext_engineering_20261202/imitation_final50.log",
+      "sha256": "5a035739ee6853ecb70c1ce40a647bdcdd66ed10092081e5f68cc87b3c6f7f66",
+      "scope_note": "Finalraw-shardexclusivechange additionallyrecheckedbyindependentreviewr3(1PASS); noexecutiondelta"
+    },
+    "related22": {
+      "status": "PASS",
+      "log": "/home/fair/motar_tmp/vnext_engineering_20261202/warmstart_entry_final.log",
+      "sha256": "d02ab83d24667f2e8fde7c81a1a5a5d8f86e6228b778a21e3efa3df80326e640"
+    },
+    "PUBLIC_CPU": {
+      "status": "TIMEOUT1200_WITH_FAILURE_ERROR_MARKERS",
+      "log": "/home/fair/motar_tmp/vnext_engineering_20261202/public_cpu_r1.log",
+      "sha256": "7e6ff8750c76de57a9f65bb96d7de6fda2b0f605982688723ac2910d1ac7f120",
+      "early_failures_reproduced": [
+        "CAM-S2a absolute receipt path MOTAR-camonly vsMOTAR-vnext",
+        "CAM-S3 committed base..HEAD stage3 allowlist mismatch226paths beforeengineering"
+      ],
+      "other_failures": "NOT_ASSIGNED; incomplete full-suite run, no PASS"
+    },
+    "independent_review": [
+      "REVIEW_r1.md",
+      "REVIEW_r2.md",
+      "REVIEW_r3.md"
+    ],
+    "public_legacy_audit": {
+      "report": "/home/fair/motar_tmp/vnext_engineering_20261202/public_audit/REPORT.md",
+      "sha256": "e91a09999e9b50dc8fdb10cc41e6d2599a1c5e09e9a47b3eab283d84376442e5"
+    }
+  },
+  "raw_integrity": "All prior attempts preserved; no pre-existing results/checkpoints/preregistrations modified.",
+  "authorization": {
+    "GPU": "NOT_APPROVED_NOT_RUN",
+    "preregistration": "external DRAFT only",
+    "remote_push": false,
+    "main_merge": false
+  },
+  "candidate_partial": {
+    "n_completed": 32,
+    "success": 7,
+    "crash": 1,
+    "contact": 0,
+    "cohorts": [
+      {
+        "seed": 102,
+        "n": 8,
+        "counts": {
+          "crash": 0,
+          "contact": 0,
+          "out_of_bounds": 0,
+          "success": 1,
+          "safe_miss": 0,
+          "timeout": 7,
+          "final_reached": 0,
+          "running": 0
+        },
+        "path": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s102_on.json",
+        "sha256": "9c00e3d8bb14297c9230a075342e92b452ab66e4d2218ae52db92b8e46e88205"
+      },
+      {
+        "seed": 103,
+        "n": 8,
+        "counts": {
+          "crash": 0,
+          "contact": 0,
+          "out_of_bounds": 0,
+          "success": 2,
+          "safe_miss": 0,
+          "timeout": 6,
+          "final_reached": 0,
+          "running": 0
+        },
+        "path": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s103_on.json",
+        "sha256": "8134e1da7d63026be95549c3bcba573463aa4f9927365aafe529eb0ffc7aff0e"
+      },
+      {
+        "seed": 104,
+        "n": 8,
+        "counts": {
+          "crash": 1,
+          "contact": 0,
+          "out_of_bounds": 0,
+          "success": 2,
+          "safe_miss": 0,
+          "timeout": 5,
+          "final_reached": 0,
+          "running": 0
+        },
+        "path": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s104_on.json",
+        "sha256": "0315baf2531943e380afadc333b00fdbb8ee6980e479b5aaf2457e626649ff94"
+      },
+      {
+        "seed": 105,
+        "n": 8,
+        "counts": {
+          "crash": 0,
+          "contact": 0,
+          "out_of_bounds": 0,
+          "success": 2,
+          "safe_miss": 0,
+          "timeout": 6,
+          "final_reached": 0,
+          "running": 0
+        },
+        "path": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s105_on.json",
+        "sha256": "eda0e3b3c2c8f0f2962d5206ee05d7119ad9d91f180939fd5c007806593c4224"
+      }
+    ],
+    "planned_n": 64,
+    "remaining_running_n": 32,
+    "final64_status": "NOT_COMPLETE_AT_CLOSEOUT",
+    "qualification": "NOT_QUALIFIED; at least1crash alreadyviolates0 threshold",
+    "source_note": "immutable oldmoving_target snapshot; not transferred to Claude pending source"
+  },
+  "usage_closeout": {
+    "remaining_percent": 0,
+    "source": "Explicit user report: 0\uc774\uc57c. \ub9c8\ubb34\ub9ac\ud558\uace0 \uc9c0\uae08 \uc815\ub9ac\ud55c \ubd80\ubd84 \uc815\ub9ac\ud574\uc11c \uc54c\ub824\uc918.",
+    "new_long_units": "STOPPED",
+    "scan_off_queue": "CANCELLED_BEFORE_START"
+  },
+  "kernel": {
+    "before_second_passive_recorder_and_candidate": 0,
+    "after_focused_tests_at_closeout": 0,
+    "before_first_failed_recorder": "NOT_RECORDED"
+  },
+  "running_process_inventory": {
+    "running": [
+      {
+        "pid": 488942,
+        "owner": "Codexroot",
+        "command": "/home/fair/miniconda3/envs/aerialgym/bin/python -I /home/fair/motar_tmp/vnext_engineering_20261202/qualify_teacher_v2.py /home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2 /home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4 b20_s109_on",
+        "affinity": [
+          10
+        ],
+        "cap": "16GiB VM, timeout1200s percohort, CUDAhidden",
+        "state": "running_at_closeout",
+        "output": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4",
+        "safe_next_action": "Wait on exact PID or inspect cohort .json/.log; verify kernel count and source hash before interpretation. No newrunauthorizedbyhandoff."
+      },
+      {
+        "pid": 490133,
+        "owner": "Codexroot",
+        "command": "/home/fair/miniconda3/envs/aerialgym/bin/python -I /home/fair/motar_tmp/vnext_engineering_20261202/qualify_teacher_v2.py /home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2 /home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4 b20_s108_on",
+        "affinity": [
+          8
+        ],
+        "cap": "16GiB VM, timeout1200s percohort, CUDAhidden",
+        "state": "running_at_closeout",
+        "output": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4",
+        "safe_next_action": "Wait on exact PID or inspect cohort .json/.log; verify kernel count and source hash before interpretation. No newrunauthorizedbyhandoff."
+      },
+      {
+        "pid": 490363,
+        "owner": "Codexroot",
+        "command": "/home/fair/miniconda3/envs/aerialgym/bin/python -I /home/fair/motar_tmp/vnext_engineering_20261202/qualify_teacher_v2.py /home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2 /home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4 b20_s106_on",
+        "affinity": [
+          0
+        ],
+        "cap": "16GiB VM, timeout1200s percohort, CUDAhidden",
+        "state": "running_at_closeout",
+        "output": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4",
+        "safe_next_action": "Wait on exact PID or inspect cohort .json/.log; verify kernel count and source hash before interpretation. No newrunauthorizedbyhandoff."
+      },
+      {
+        "pid": 490586,
+        "owner": "Codexroot",
+        "command": "/home/fair/miniconda3/envs/aerialgym/bin/python -I /home/fair/motar_tmp/vnext_engineering_20261202/qualify_teacher_v2.py /home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2 /home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4 b20_s107_on",
+        "affinity": [
+          2
+        ],
+        "cap": "16GiB VM, timeout1200s percohort, CUDAhidden",
+        "state": "running_at_closeout",
+        "output": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4",
+        "safe_next_action": "Wait on exact PID or inspect cohort .json/.log; verify kernel count and source hash before interpretation. No newrunauthorizedbyhandoff."
+      }
+    ],
+    "cancelled_queue": [
+      {
+        "pid": 473432,
+        "command": "bash -c ulimit -v 16777216; while test -e /proc/464054/cmdline; do sleep 5; done; exec timeout -k 10 1200 taskset -c 20 nice -n 10 /home/fair/miniconda3/envs/aerialgym/bin/python -I /home/fair/motar_tmp/vnext_engineering_20261202/qualify_teacher_v2.py /home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2 /home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4 b20_s102_off > /home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s102_off.log 2>&1",
+        "reason": "User0% report: cancel not-yet-started scanOFF long unit"
+      }
+    ],
+    "usage_report": "User0% currentremaining; stop newlongunits"
+  }
+}

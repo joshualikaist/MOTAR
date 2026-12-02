@@ -2,8 +2,10 @@
 
 작성일: 2026-11-30.
 
-**Current contract, 2026-12-02:** §23 supersedes earlier target-motion, success-hold and training text under
-D-2026-12-01-5 and D-2026-12-02-1/-2. Historical calculations and static-target results retain their original scope.
+**Current contract, 2026-12-02:** §23 supersedes earlier target-motion, success-hold, training, teacher-privilege and
+occupancy-prediction claim text under D-2026-12-01-5 and D-2026-12-02-1 through -7. Historical calculations and
+static-target results retain their original scope. The main learned method is now hidden-target motion prediction
+on the incomplete map built online, with no information about obstacle density or its uniformity (D4/D6/D7).
 This mutable design specification is not a preregistration or permission to run C1′.
 
 **버전 이력**
@@ -73,7 +75,12 @@ This mutable design specification is not a preregistration or permission to run 
 - **Target:** cooperative moving quadrotor, episode cruise speed U[1.0,1.5] m/s, with a GT-planned collision-free
   route. Hovering-only episodes are outside the current task; static mode exists only for explicit replays (§23).
 - **[제안] 안전거리 초기값:** d_min = 2.0 m, d_max = 검출기 신뢰 거리. 검출기 신뢰 거리는 측정 전이라 UNKNOWN이다. 이전 계보에서는 0.4 m 미만을 표적 충돌로 셌다.
-- **설계상 귀결:** "목표"는 위치가 아니라 정보가 된다. 3D 기억의 미관측·가려진 공간 위에 드론 존재 확률을 두고, 그 확률 질량을 안전하게 드러내는 시점을 고른다. 따라서 월드모델의 관측 예측 기능(§8)이 핵심 부품이 된다.
+- **Current information contract (D-2026-12-02-4/-6):** the vehicle builds its own map from its narrow-FOV RGB-D
+  camera and ego-motion estimate; it receives no prior map, obstacle density, uniformity information, curriculum
+  label or scene-class flag. Unknown-as-free is the baseline occupancy treatment for target-motion prediction.
+  The predicted hidden-target probability guides viewpoint selection; it does not certify free space for motion.
+  Density and heterogeneity are hidden randomised factors, reported as evaluation strata; GT may enter the critic,
+  never the actor. The learned world-model focus is hidden-target motion (§8 and §23), not occupancy completion.
 - **기존 근거:** S3-W에서 막대 충돌 에피소드의 29 %가 표적을 한 번도 탐지하지 못한 채 일어났다(독립 검토 r1). 이 수치가 이 임무의 탐색 단계 안전 문제를 직접 보여 준다.
 
 **이 범위 때문에 바뀌는 것**
@@ -577,26 +584,33 @@ class TrainingOnlyLabels:                   # sim only. Never imported by deploy
 
 ## 8. 월드모델 확장
 
-| 기능 | 정의 | 명시 지도로 가능한가 | 학습이 필요한 부분 [제안] |
-|---|---|---|---|
-| 1. 상태 유지 | 과거 관측으로 현재 공간 상태 추정 | **가능.** §7의 C가 맡는다 | 없음. 단, invalid가 많은 표면(무늬 없는 벽, 하늘)의 "점유 가능성" 추정은 학습 후보 |
-| 2. 상태 예측 | 자기 운동과 시간에 따른 상태 변화 | 정적 기하: 가능(좌표 변환). 동적 객체: 등속 KF로 단기 가능 | 동적 객체의 비등속 운동, 미관측 영역 점유 완성(장면 사전 지식) |
-| 3. 관측 예측 | 특정 움직임 뒤 어느 영역이 보일지 | **기하적 가시성은 가능:** 현재 지도에 후보 궤적의 카메라 frustum으로 광선을 투사하면 "unknown 중 새로 관측될 셀 수"가 나온다 | 무엇이 보일지(내용), 즉 unknown의 점유 확률 예측. SEER(ICRA 2023, arXiv 2209.11034), Occupancy Anticipation(ECCV 2020, arXiv 2008.09285) 계열 |
+**Current direction, D-2026-12-02-4/-6/-7.** The map is built online without a prior map or density information.
+The scoped WM-0 development study found no gain from perfect occupancy over unknown-as-free; this is a limit of
+that 2-D study, not evidence that occupancy completion can never help. Occupancy prediction is no longer the main
+learned component. Unknown-as-free stays the baseline treatment of unknown space for the target-motion belief.
+The safety filter retains its measured-space rules; the belief's optimistic occupancy treatment does not make
+unknown space executable.
 
-**검증 가능한 출력 [제안]**
-- **출력 형식:** 학습 latent를 쓰더라도 출력은 voxel별 점유 확률 p̂, 신뢰도 r̂, 예측 horizon h로 낸다. PREDICTED 층에 따로 저장한다.
-- **안전 판정에서 배제:** 예측은 안전 envelope 판정에 쓰지 않는다(§7-10). 학습 손실은 나중에 실제로 관측된 셀에서만 계산한다. MAD는 보이는 voxel 안에서만 점유를 학습했다(evidence/05).
-
-**평가 [제안]**
-
-| 지표 | 정의 | 기준선 |
+| Component | Current role | Learned component |
 |---|---|---|
-| 관측·미관측 분리 오차 | 예측 시점에 관측돼 있던 셀과 미관측이던 셀(이후 관측됨)을 따로 IoU, BCE | 지속성 기준선(현재 지도 복사). Khurana 외 CVPR 2023, OccWorld, Cam4DOcc 방식 |
-| horizon별 오차 | h = 0.5, 1, 2, 5 s | 같음 |
-| 보정 | 거리 구간별 ECE와 신뢰도 곡선, 고신뢰(r̂ ≥ 0.97) 셀의 IoU와 그 커버리지 | log-odds 지도의 보정. ALONE에서 ECE 0.006–0.008 대 log-odds 0.166, 전문 |
-| 위험 예측률 | 예측 free였는데 이후 점유로 관측된 셀 비율(envelope 안) | 0이 목표. 안전 판정에서 배제하는 근거 |
-| 새 환경 일반화 | 보류 배치·외형에서 위 지표 | 학습 배치 대비 퇴화량 |
-| 항법 효용 | 같은 계획기에서 PREDICTED 사용 / 미사용 / **뒤섞은 예측(통제)**: 시간초과와 경로 시간 개선 여부, 충돌 불변 여부 | 뒤섞은 예측에서도 개선되면 "그럴듯하지만 무용"이거나 보수성 효과로 판정 |
+| Measured map | Retain observed static geometry and unknown/stale status under ego motion (§7) | None required; prediction cannot overwrite measured evidence |
+| Hidden-target motion | Predict target-position probability after loss on the vehicle's own incomplete map | Goal heatmap and behaviour residual, constrained by a differentiable route layer |
+| Null detection | Remove probability according to the deployable sensor model and actual non-detection | Exact Bayes update, not learned |
+| Viewpoint selection | Score which target probability can be revealed by a safe camera motion | Compare forecasts through the same viewpoint rule; geometric visibility remains explicit |
+
+The main proposed method is the goal-conditioned neural motion filter in §23.2. Structure-only method A and the
+pure-network alternative C are comparisons, not earlier versions that can be dropped after observing results.
+Goal-directed, patrol, wander, wall-following and ETH-shaped target behaviours must support held-out-family tests.
+
+**Outputs and evaluation.** The output is a normalised forecast of hidden target position over specified horizons,
+with its probability and calibration exposed for viewpoint selection. The exact forecast horizons, losses,
+calibration diagnostics and comparison budgets belong in the future method preregistration. Required task outputs
+are M1 (first acquisition), M2 (reacquisition) and collisions, with held-out maps and target behaviour families.
+The hybrid must improve over both A and C without increased collisions; the true-generator oracle is an upper
+reference. Prediction is excluded from F's safety decisions and from the measured static map. Adversarial and
+shuffled predictions remain controls of that separation and of forecast utility. No performance or novelty claim
+is established by selecting this architecture. The former voxel-occupancy IoU/BCE/ECE study is a deferred direction,
+not the current main-method gate. See the scoped WM-0 result and limitations linked from D-2026-12-02-6.
 
 ---
 
@@ -813,7 +827,7 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 | H2 | 회전·측면 이동 시 시야를 벗어난 장애물을 잊어서 충돌한다. 국소 기억(Z)이 있으면 **충돌 장애물의 마지막 관측 후 경과시간 > 0인 충돌**(A)이 줄고, 시야 안 충돌(B)은 변하지 않는다. 통제: 기억 감쇠 시간 = 0 | Malczyk ICRA 2026(전문, 시뮬, 다른 과제): 32.4 → 4.8 % | 기억은 보수성만 높인다(시간초과 증가로 충돌 감소) | X2: A + 지도(τ_trust 후보) 대 A + 현재 프레임만 | A 감소, B 불변, 시간초과 증가가 사전등록 한도 이내 | A 불변 → 기억은 병목이 아님. 범위나 해상도 문제가 아닌지 X1으로 확인한 뒤 중단 |
 | H3 | yaw-only 카메라로 학습·설계하면 실기의 기울기 띠가 미관측 자유로 들어간다. 전체 자세 렌더링 + 중력 정렬 지도(Z)가 있으면 **tilt가 큰 구간의 성능 저하**(A)가 줄고, 수평 비행 구간(B)은 변하지 않는다 | 코드 감사(IMPLEMENTED 경로, 영향은 의심) | 기울기 구간이 드물어 영향이 작음 | X1·X2를 tilt 층화로 분석. 시뮬에 전체 자세 카메라 대 yaw-only 렌더 | tilt 층에서만 차이 | 차이 없음 → 렌더 단순화를 유지하되 재투영 띠를 unknown으로 표시하는 것만 남김 |
 | H4 | 같은 지도·정보에서 규칙 기반 국소 계획(A)은 좁은 FOV의 정보 부족을 보수적으로만 처리해 시간초과가 많다. 학습 국소 정책(C)이 관측 행동과 이동을 함께 최적화하면 **시간초과와 경로 시간**(A)이 줄고, **충돌**(B)은 비열등하다 | ClearNav, ScanDreamer 등 시뮬 결과(2026-11-29 보고서). 같은 정보 조건의 비교는 없음 | 이득이 A의 파라미터 조정 부족 때문임 | X3: A(같은 예산으로 파라미터 탐색) 대 C, 보류 배치 | C가 시간초과 감소, 충돌 비열등 | 차이 없음 → A 채택, 학습은 중단 |
-| H5 | 미관측 영역의 점유 예측(Z)은 unknown을 점유로 보는 보수성 때문에 생기는 시간초과(Y)를 줄인다. 안전 판정에는 쓰지 않으므로 충돌은 불변이어야 한다. 통제: 뒤섞은 예측 | SEER, Occupancy Anticipation(전문, 탐사 과제) | 이득이 예측 품질이 아니라 탐색 편향 때문임 | §8 항법 효용 시험 | 실제 예측만 시간초과 감소, 뒤섞은 예측은 효과 없음, 충돌 불변 | 뒤섞은 예측도 같은 효과 → 예측 층 폐기, 탐색 규칙으로 대체 |
+| H5 (superseded as main direction by D6/D7) | Hidden-target motion prediction on a self-built incomplete map can reduce acquisition/reacquisition time; the main hybrid combines a learned goal prior and behaviour residual with a differentiable route layer and exact null-detection update | Scoped WM-0 DEV found no occupancy-oracle gain over optimistic occupancy; it motivates motion prediction but does not qualify the hybrid | Improvements arise from generator-specific shortcuts or a stronger viewpoint heuristic | Hybrid versus structure-only A and pure-network C on held-out maps and target behaviour families; same viewpoint/filter/budget; generator oracle upper reference | Hybrid improves both required comparisons on the preregistered M1/M2 endpoints without increased collisions | No improvement over A/C, or no held-out-family generalisation: the hybrid claim is unsupported; retain the stronger baseline |
 | H6 | 실측 지연(p95 약 185 ms + 미측정 명령·응답 지연)에서는 정지거리가 커져 근접 충돌이 는다. 지연을 정지거리와 명령 유효기간에 넣은 F·E(Z)는 **고속 구간 충돌**(A)을 줄이고, 저속 구간(B)은 변하지 않는다 | MOTAR 자체: 지연 2 대 1 step에서 막대 충돌 +7.0 pp(MEASURED, S3-W) | 지연이 아니라 속도 상한 효과임 | X2에 지연 분포 층화. 지연 인식 대 비인식, 같은 속도 상한 | 고속 층에서만 차이 | 차이 없음 → 지연 인식 로직 단순화 |
 
 **H7 (임무 가설)**
@@ -839,6 +853,11 @@ Isaac 쪽은 지도 갱신을 포함한 s/epoch와 VRAM을 잰다(X1 일부).
 | 반박되는 결과 → 중단 방향 | 일정 저속과 같음 → 일정 저속을 쓰고 법칙 연구는 중단 |
 
 **기여로 주장하지 않는 것:** 모듈 결합 자체, 월드모델 사용 자체, 긴 학습. 기여 후보는 H1·H2·H4가 **같은 정보 조건**과 **VIO 드리프트·점프 하**에서 판별되는 측정이다. 학습 드론 연구 중 드리프트 하 기억 비교를 한 것은 찾지 못했다. NanoMap만 통제 연구가 있다(evidence/05).
+
+**Current claim scope (D-2026-12-02-4/-6/-7):** the system and its controlled evaluation on a map built online
+without density information are the contribution framing; hidden-target motion prediction is the main learned
+comparison in §23.2. The earlier H1/H2/H4 directions do not replace that comparison. Neither selecting the hybrid
+architecture nor combining existing components establishes novelty or performance.
 
 ---
 
@@ -1352,9 +1371,11 @@ R1-2 장착 사진, R2-1 hover 비행, R4-1 VIO 비행 bag, R5 질량·치수, R
 
 ## 23. Moving-target and C1′ contract (2026-12-02)
 
-Authority: D-2026-12-01-5 and D-2026-12-02-1/-2. This section supersedes earlier static-target examples, the
-stationary-track FINAL gate, zero-world-velocity hold and the two-second success hold. Existing preregistrations,
-raw results and checkpoints remain unchanged and describe their original static task.
+Authority: D-2026-12-01-5, D-2026-12-02-1 through -7, and the user's December 2 engineering handoff
+(`~/motar_tmp/vnext_20261202_claude/CODEX_PROMPT_20261202b.md`). This section supersedes earlier static-target
+examples, the stationary-track FINAL gate, zero-world-velocity hold, two-second success hold, occupancy-main-claim
+wording and unrestricted teacher-map privilege. Existing preregistrations, raw results and checkpoints remain
+unchanged and describe their original tasks.
 
 ### 23.1 Motion, perception and judgement
 
@@ -1363,12 +1384,26 @@ collision-free GT route. Its own GT route planning may use GT; the student actor
 GT remains restricted to its motion, supervision, reward, termination, critic and evaluation. Planning failure
 must not silently substitute a stationary target in an episode labelled moving.
 
+D-2026-12-02-5 bounds the target's heading rate at 45 °/s and its total velocity-vector acceleration at 1.0 m/s²,
+including corners. The route slows before corners and uses tangent fillets with tracking margin 0.75 m. It flows
+through route-end goals without intentional hover stops. The straight-leg duration prior is approximately 3.5–9 s;
+obstacle detours and corner blending may subdivide it, so that prior is not a measured guarantee about every realised
+straight segment. Apparent tilt is atan(a/g) plus approximately 5° wobble. The target-motion implementation and its
+dense-scene failure repair are a separate qualification dependency; changing these limits requires a new decision,
+not weakening the contract to make a teacher run pass.
+
 The pursuer horizontal action scale and velocity normalisation are 2.0 m/s. OBSERVE and FINAL commands must support
 following the target. Relative closing speed drives approach and STOP-HOLD; a latched command matches measured
 track velocity plus a standoff correction. Current actor schema is `motar_vnext.obs_builder.SCHEMA_VERSION`
 (`vnext-obs-v2`), with the deployable `track_vel_H` in its 40-dimensional vector. Old schema-v1 checkpoints/B0
 measurements do not qualify this configuration. Exploration standard deviation must be specified in both normalised
 units and m/s before training.
+
+The current D candidate can hand startup/map-reset SCAN to OBSERVE when the deployable track is active, confirmed
+by three of five detections, detected on this frame and unclipped. It preserves that track instead of discarding
+it after a completed scan. Single-hit and no-hit cases still finish the full scan. `scan_confirm_handoff=False`
+is the explicit historical full-scan replay. Per-environment handoffs are recorded separately from completed scans
+and timeouts. This is an unqualified development change; it does not relax FINAL entry or SUCCESS judgement.
 
 SUCCESS requires rule-stop entry within 0.60 m, current unclipped detection and visible clear LOS, then one
 continuous second of relative following in (0.40,0.70] m without contact, while FINAL and latched. This explicitly
@@ -1386,29 +1421,87 @@ occupancy nor learned motion enters the safety filter or the measured static map
 
 ### 23.2 Claim W and expert imitation
 
-Claim W tests whether joint prediction of unobserved occupancy and obstacle-bounded hidden-target motion reduces
-M1 time to first acquisition and M2 time to re-acquisition without increasing collisions. Its design has a 2×2
-factorial of obstacle structure and target-motion correlation with that structure, a density-preserving shuffle
-control, and an adversarial-predictor safety arm. These are planned comparisons, not measured benefits.
+Claim W addresses hidden moving-drone search and reacquisition on the incomplete map the vehicle builds online
+from a narrow-FOV camera, without a prior map or information about obstacle density or its uniformity (D4). No
+density, uniformity, bar-count, curriculum or episode-class label enters actor inputs or controller parameters.
+Density and heterogeneity must vary across training and evaluation; evaluations report these hidden strata.
+Scene metadata may support evaluation and the critic, never the deployable belief or actor.
 
-C1′ uses expert BC, then DAgger, then PPO. The privileged planner-A teacher may use the GT map; during SEARCH it
-uses the student's belief and must never receive GT target location. Student inputs are camera/VIO-derived schema-v2
-observations only. Demonstration provenance and GT-isolation tests must cover each training phase. ETH ds5 is
-preserved for path-shape calibration/validation under the December 2 handoff; its speed-domain mismatch prevents
+Following the scoped WM-0 DEV result, unknown-as-free is the occupancy baseline and hidden-target motion is the
+learned focus (D6). The main proposed method is a goal-conditioned neural motion filter (D7):
+
+1. A learned goal heatmap uses the vehicle's own map, presence belief and recent track.
+2. A differentiable route layer predicts obstacle-aware motion on that map; a learned behaviour residual covers
+   deviations from shortest paths, including wander, patrol and wall-following.
+3. The null-detection Bayes update remains exact, not learned, so output probability can guide viewpoint selection.
+
+Training is end to end on simulated rollouts, optimising the probability of the true post-loss target position over
+the prediction horizon. The claim requires the hybrid to improve over both structure-only A and pure-network C
+on held-out maps and held-out behaviour families, without increasing collisions. A true-generator oracle is an
+upper reference. Simulated families include goal-directed, patrol, wander, wall-following and ETH-shaped motion;
+real target-flight logs are sought if available. The obstacle-structure × motion-correlation factorial, shuffled
+prediction and adversarial-predictor safety controls remain planned tests to specify in the method preregistration.
+There is no established performance or novelty claim: differentiable filters and planners exist separately, and
+the combination still needs the dedicated prior-work check. WM-0's 2-D/noiseless-sensor limits carry forward.
+
+C1′ is a separate base-task learnability unit: expert BC, then DAgger, then PPO. Its privileged planner-A teacher has
+an independent local-motion state and latch. GT obstacle corrections may affect only cells already observed by the
+student map, preserving its seen/unknown mask; they must not reveal hidden structure or density. SEARCH and RE_SEARCH
+use the student's own belief and never access current GT target state. CONFIRM uses the measured track only;
+confirmed OBSERVE and FINAL may use current GT target position/velocity for teacher labels. The teacher never uses
+the target's future route and cannot mutate the student's modes, latch, map, subgoal or actor tensors. The canonical
+integration is `motar_vnext/imitation/teacher.py`, reusing the private planner-A motion/latch core; no second teacher
+may silently use broader privileges.
+All student samples come from the normal camera/VIO-derived schema-v2 actor hook. Demonstration provenance and
+positive/negative GT-isolation controls must cover every training phase.
+
+Teacher qualification and demonstration collection must execute the same canonical pre-filter teacher request
+through the normal R6 filter using observed geometry. An unrestricted hidden-obstacle oracle is a separate
+diagnostic, not a qualifying teacher. The executed teacher request is not shortened merely to meet the imitation
+label's normalised ±0.95 clip; that clip bounds BC labels for the squashed policy. The current shard stores the
+clipped label and actual override flags; raw requests remain inspectable through the teacher API and F metrics
+through the bench/filter hook. Per-sample raw-request and intervention receipt fields are not implemented.
+
+ETH ds5 remains path-shape calibration/validation under the December 2 handoff; its speed-domain mismatch prevents
 treating the existing flight as the current target-speed training distribution. It is one fixed-camera flight,
-not independent onboard replications.
+not independent onboard replications. C1′ absolute task success does not test the hybrid claim or establish an
+imitation benefit over teacher-free PPO.
 
 ### 23.3 Readiness and judgement requirements
 
-C1′ is **NOT_READY / NOT_RUN**. Planner A has not qualified as a moving-target teacher: the recorded December 2 CPU
-DEV smoke has contact and NO_FEASIBLE failures. The keep-out trajectory's consistency with yaw, queued commands and
-the obstacle-checked trajectory needs repair/review. Measured-map target trails are unresolved. The new outcome
-and belief CPU contracts do not establish end-to-end success or safety.
+C1′ is **NOT_READY / NOT_RUN**. The CPU candidate and the subsequent engineering integration are not qualified
+moving-task teacher policies. Candidate tests do not establish end-to-end success or safety. The common safety
+rollout repair and final integration require independent review; measured-map target trails and dense target-route
+failures must not be hidden by broad geometry privileges or stationary fallback.
 
-Before C1′, the implementation must include measured-centred vehicle/motor randomisation; the measured GPU-display
-baseline plus justified incremental allocation within 7,444 MiB; the measured-width quadrotor target and thin-body
-depth see-through; sky false depth and dynamic obstacles; the I4 reward repair and valid S_F placement floor. These
-remain readiness conditions, not claims of implementation in this specification.
+The current engineering teacher DEV gate (the user's December 2 handoff) is separate from the student judgement
+criteria below. In each of the 20-bar and 205-bar scenes, at least 64 episodes must meet all of: success ≥80%, the
+lower endpoint of a two-sided 95% Wilson interval ≥70%, target contact ≤2%, and zero obstacle crashes. The interval
+convention is stated here so the development report can reproduce it. Report each scene separately; pooling cannot
+qualify a failing stratum. The dense run waits for Claude's target-route repair commit. Search still has no GT target
+information. No threshold or outcome rule is relaxed after seeing results, and failed development cohorts remain
+recorded. Requalification after source changes uses a new labelled cohort.
+
+The following are implemented CPU candidates to verify on the final integrated source, not Isaac qualifications:
+
+| Item | Current source contract / modelling limit |
+|---|---|
+| Vehicle/motor/gain prior | C1 launcher `measured_v1`: nominal T/W3.5 (inferred),20% thrust spread,5% motor imbalance, motor time constant0.020–0.060s,20% gain spread, worst-case T/W≥1.5 guard. A normalised `navrl_quad` translational surrogate; measured1.1kg frame inertia/geometry are not matched |
+| Thin target | Quad primitive union with transparent gaps; width U[0.165,0.222]m per episode. Width endpoints are measured; body/arm/prop support geometry is a prior |
+| Target attitude | Acceleration tilt plus combined wobble vector bounded at5°;0.7/0.9Hz random-phase frequencies are priors |
+| Sky false depth | Probability0.027 on no-hit upward rays, range U[0.5,5]m; a field-motivated ray prior, not a calibrated pixel rate |
+| Moving obstacles | Two full-height3m boxes, half-width0.3m, x sine amplitude0.6m at0.25rad/s (max0.15m/s); all motion/shape values are priors; swept geometry constrains target routing |
+| Reward/placement | Alignment-conditioned first-detection bonus candidate and1024 bounded-memory FINAL placement candidates; moving I4 ordering and Isaac S_F placement floor still require measurement |
+| Target keep-out | Outside-FINAL radius2.0m retained by the engineering handoff after the CPU radius comparison; FINAL0.52m. Obstacle and target safety must accept the same brake or the same hold continuation, including yaw/queue history |
+
+The current runtime shares the realism random generator (seed+10,000,003) among width, wobble, sky and moving
+obstacles; vehicle and gain randomisation currently share the launch seed. This is not a claim of independent noise
+streams. Receipts must record actual generator coupling and source values. The mode layer's RECOVER default is OFF;
+a future C1′ preregistration must select it explicitly. CPU fake-task placement does not qualify the Isaac floor.
+Before C1′, the moving/schema-v2 GPU-display baseline plus justified incremental allocation within7,444MiB, final
+source GT-isolation checks, moving reward ordering, placement floor, qualified teacher, and Isaac DEV smoke remain
+release conditions. The imitation checkpoint/warm-start/freeze integration must be checked on the final bytes;
+its source candidate alone is not an Isaac runtime result.
 
 The new judgement preregistration must bind moving target, speed/action scale, actual schema, BC→DAgger→PPO phases,
 teacher restrictions, evaluation populations and confidence-bound form. Its acceptance criteria are success ≥70%,

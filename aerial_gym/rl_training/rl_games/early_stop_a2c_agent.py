@@ -70,6 +70,14 @@ _FAILED_EXIT_REASONS = {
 }
 
 
+def actor_freeze_epochs(environ=None):
+    """Optional C1 imitation critic warm-up; invalid values fail before collecting a rollout."""
+    raw = (os.environ if environ is None else environ).get("NAVRL_ACTOR_FREEZE_EPOCHS", "0").strip()
+    if not re.fullmatch(r"[0-9]+", raw) or not 0 <= int(raw) <= 1000:
+        raise ValueError("NAVRL_ACTOR_FREEZE_EPOCHS must be an integer in 0..1000")
+    return int(raw)
+
+
 def _scalar_mean_reward(mean_r0):
     """rl-games may return a CUDA tensor, CPU tensor, or NumPy scalar from game_rewards averages."""
     if isinstance(mean_r0, torch.Tensor):
@@ -638,6 +646,12 @@ class EarlyStopA2CAgent(A2CAgent):
         """
         self.vec_env.set_train_info(self.frame, self)
 
+        freeze_n = actor_freeze_epochs()
+        actor_frozen = freeze_n > 0 and int(self.epoch_num) <= freeze_n
+        if actor_frozen and not self.has_central_value:
+            raise ValueError("actor freeze requires the asymmetric central critic")
+        self._aerial_epoch_actor_frozen = actor_frozen
+
         kl_gate = self._ppo_kl_gate()
         rollback_enabled = self._ppo_epoch_rollback_enabled(kl_gate)
         if rollback_enabled and self.multi_gpu:
@@ -673,6 +687,7 @@ class EarlyStopA2CAgent(A2CAgent):
         central_scalar_state = None
         original_lr = float(self.last_lr)
         original_entropy_coef = float(self.entropy_coef)
+        freeze_tx = (capture_epoch_transaction(self.model, self.optimizer, self.scaler) if actor_frozen else None)
         if rollback_enabled:
             transaction = capture_epoch_transaction(
                 self.model, self.optimizer, self.scaler
@@ -709,13 +724,27 @@ class EarlyStopA2CAgent(A2CAgent):
             # Dataset preparation updates value-normalization buffers. It is part of the PPO
             # transaction too, so snapshots above must precede it and exceptions here must restore.
             self.set_train()
+            if actor_frozen:
+                self.model.eval()  # frozen input/value RMS as well as the actor parameters
             self.curr_frames = batch_dict.pop("played_frames")
             self.prepare_dataset(batch_dict)
             self.algo_observer.after_steps()
             if self.has_central_value:
                 central_loss = self.train_central_value()
+            if actor_frozen:
+                # The central critic updates normally; no actor minibatch/Adam/scaler/scheduler step is attempted.
+                # Dataset preparation may touch actor-side value statistics, so restore their pre-update bytes.
+                restore_epoch_transaction(freeze_tx, self.model, self.optimizer, self.scaler)
+                zero = behavior_mu.new_zeros(())
+                a_losses.append(zero)
+                c_losses.append(torch.as_tensor(central_loss, device=zero.device).detach())
+                b_losses.append(zero)
+                entropies.append(torch.distributions.Normal(behavior_mu, behavior_sigma).entropy().sum(-1).mean())
+                kls.append(zero)
+                print("[aerial RL] C1 imitation critic-only epoch %d/%d; actor unchanged" %
+                      (self.epoch_num, freeze_n), flush=True)
             stop_updates = False
-            for mini_ep in range(0, self.mini_epochs_num):
+            for mini_ep in range(0, 0 if actor_frozen else self.mini_epochs_num):
                 ep_kls = []
                 for i in range(len(self.dataset)):
                     (
@@ -894,6 +923,8 @@ class EarlyStopA2CAgent(A2CAgent):
                 else:
                     self._aerial_ppo_rollback_streak = 0
         except Exception:
+            if freeze_tx is not None:
+                restore_epoch_transaction(freeze_tx, self.model, self.optimizer, self.scaler)
             # An optimizer/runtime failure can happen after a partial actor or central-critic step.
             # Ensure the whole in-memory PPO epoch is last-known-good before train() exits.
             if transaction is not None and not self._aerial_epoch_rolled_back:

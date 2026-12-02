@@ -38,7 +38,9 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   90 deg/s) it hands over: SEARCH after a start-up / map-reset scan; after a RECOVER-timeout scan the RECOVER return
   mode if F reported a feasible non-brake candidate in the last step, else HOLD. Bound scan_max_s (8 s): the scan hands
   over even if the turn is incomplete (counted in scan_timeouts). Detections during SCAN update the track, belief and
-  confirmation history but change no mode (the scan completes before any translation); F's NO_FEASIBLE does not start
+  confirmation history. A confirmed, current, unclipped detection may hand a startup scan to OBSERVE
+  (`scan_confirm_handoff`; false reproduces the full-scan replay); a single hit does not interrupt it.
+  F's NO_FEASIBLE does not start
   RECOVER during SCAN. The non-learned layer (pipeline.command) applies the scan to every requester, so a learned or
   scripted command is overridden while the mode is SCAN (like the STOP-HOLD latch).
 - `LocalMotionA` (E_A): the scripted local motion. SEARCH / RE_SEARCH pick a viewpoint (position candidate x heading) by
@@ -206,6 +208,7 @@ class PlannerConfig:
     scan_turn_rad: float = 6.283185     # accumulated |yaw change| that completes the scan: one full turn (2 pi)
     scan_max_s: float = 8.0             # bound: hand over after this even if the turn is incomplete
     scan_after_recover: bool = True     # with RECOVER on: RECOVER timeout -> SCAN (then HOLD unless F is clear)
+    scan_confirm_handoff: bool = True  # moving target: keep a confirmed, currently visible track instead of turning away
 
 
 class ModeMachine:
@@ -245,7 +248,9 @@ class ModeMachine:
         self.scan_entries = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.scan_done = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.scan_timeouts = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.scan_handoffs = torch.zeros(num_envs, dtype=torch.long, device=device)
         self._t_prev = None
+        self.final_entry_gates = None  # per-step deployable gate masks, diagnostic only
 
     def reset(self, env_ids, t: float = 0.0):
         """Fresh D state for env_ids at time t (the pipeline's internal, rebased time; 0 at a batch start)."""
@@ -277,6 +282,7 @@ class ModeMachine:
         self.scan_entries[env_ids] = 1 if self.cfg.scan_enable else 0
         self.scan_done[env_ids] = 0
         self.scan_timeouts[env_ids] = 0
+        self.scan_handoffs[env_ids] = 0
 
     def shift_time(self, dt_s: float):
         """Time rebase (pipeline.VNextPipeline): subtract dt_s from every stored absolute time (sentinels kept)."""
@@ -307,7 +313,7 @@ class ModeMachine:
         self.latched = self.latched & ~mask
         self._start_scan(mask, t, SCAN_STARTUP)
 
-    def _scan_update(self, t, dt, yaw, filter_clear, track_active):
+    def _scan_update(self, t, dt, yaw, filter_clear, track_active, confirmed_visible=None):
         """Accumulate the turn of SCAN envs and hand over when it is complete (or after scan_max_s)."""
         cfg = self.cfg
         insc = self.mode == SCAN
@@ -317,15 +323,20 @@ class ModeMachine:
             self.scan_yaw_prev = yaw.detach().clone()
             self.scan_prev_ok = insc.clone()
         self.scan_elapsed = torch.where(insc, self.scan_elapsed + dt, torch.zeros_like(self.scan_elapsed))
-        done = insc & (self.scan_acc >= cfg.scan_turn_rad - 1e-4)
-        tout = insc & ~done & (self.scan_elapsed >= cfg.scan_max_s - TIME_EPS)
-        finish = done | tout
+        handoff = torch.zeros_like(insc) if confirmed_visible is None else (
+            insc & bool(cfg.scan_confirm_handoff) & (self.scan_kind == SCAN_STARTUP)
+            & confirmed_visible & track_active)
+        done = insc & ~handoff & (self.scan_acc >= cfg.scan_turn_rad - 1e-4)
+        tout = insc & ~handoff & ~done & (self.scan_elapsed >= cfg.scan_max_s - TIME_EPS)
+        finish = done | tout | handoff
         self.scan_done = self.scan_done + done.long()
         self.scan_timeouts = self.scan_timeouts + tout.long()
+        self.scan_handoffs = self.scan_handoffs + handoff.long()
         fc = filter_clear if filter_clear is not None else torch.zeros_like(insc)
         after_rec = self.scan_kind == SCAN_AFTER_RECOVER
         ret = torch.where(after_rec, torch.where(fc, self._return_mode(track_active), torch.full_like(self.mode, HOLD)),
                           self.scan_return)
+        ret = torch.where(handoff, torch.full_like(ret, OBSERVE), ret)
         for m in range(NUM_MODES):
             if m != SCAN:
                 self._set(finish & (ret == m), m, t)
@@ -441,8 +452,18 @@ class ModeMachine:
             slow = torch.ones_like(clipped)
         else:
             slow = track_v[:, :2].norm(dim=-1) <= cfg.final_target_vmax
-        go_final = (self.mode == OBSERVE) & ((t - self.mode_since) >= cfg.observe_hold_s - TIME_EPS) \
-            & (d <= cfg.final_start_d_m) & (since_det < 0.3) & slow & ~clipped & track_active
+        self.final_entry_gates = {
+            "observe": self.mode == OBSERVE,
+            "dwell": (t - self.mode_since) >= cfg.observe_hold_s - TIME_EPS,
+            "distance": d <= cfg.final_start_d_m,
+            "recent_detection": since_det < 0.3,
+            "target_speed": slow,
+            "unclipped": ~clipped,
+            "active": track_active,
+        }
+        go_final = torch.ones_like(clipped)
+        for passed in self.final_entry_gates.values():
+            go_final = go_final & passed
         self._set(go_final, FINAL, t)
         # FINAL -> OBSERVE (spec 20.1, 21.5, 22.3)
         nf = no_feasible if (no_feasible is not None and cfg.abort_on_no_feasible) else torch.zeros_like(clipped)
@@ -456,7 +477,8 @@ class ModeMachine:
         if cfg.recover_enable:
             self._recover_update(t, dt, p_est, no_feasible, filter_clear, track_active)
         if cfg.scan_enable:
-            self._scan_update(t, dt, yaw, filter_clear, track_active)
+            self._scan_update(t, dt, yaw, filter_clear, track_active,
+                              confirmed_visible=confirmed & det_now & ~clipped)
         self.latched = self.latched & (self.mode == FINAL)
         return {"confirmed": confirmed, "since_det": since_det}
 
@@ -873,8 +895,12 @@ class PrivilegedTeacherA:
         self.cfg=cfg
         self.latched=torch.zeros(num_envs,dtype=torch.bool,device=device)
 
+    def reset(self, env_ids):
+        self.motion.reset(env_ids)
+        self.latched[env_ids] = False
+
     def act(self,*,mode,confirmed,p,v,yaw,track_p,track_v,subgoal,target_p,target_v,target_acc,det_now,clipped):
-        known=mode_in(mode,TRACKING_MODES)&confirmed
+        known=mode_in(mode,(OBSERVE,FINAL))&confirmed
         tp=torch.where(known[:,None],target_p,track_p)
         tv=torch.where(known[:,None],target_v,track_v)
         ta=torch.where(known[:,None],target_acc,torch.zeros_like(target_acc))

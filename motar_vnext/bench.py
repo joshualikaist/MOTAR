@@ -136,6 +136,16 @@ class BenchConfig:
     seed: int = 0
 
 
+@dataclass
+class BenchRequest:
+    """Optional teacher execution context; student observations stay in the deployable pipeline."""
+    v_des: torch.Tensor
+    yaw_rate: torch.Tensor
+    teacher_mask: torch.Tensor | None = None
+    teacher_latched: torch.Tensor | None = None
+    teacher_known: torch.Tensor | None = None
+
+
 def true_camera(cam, p, acc, yaw, level_camera: bool = False):
     """True attitude from the first-order dynamics (tilt from the horizontal acceleration) and the true camera pose."""
     a_H = G.world_to_heading(acc, yaw)
@@ -282,8 +292,12 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
 
 
 def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, max_steps: int | None = None,
-              log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None):
-    """Play cfg.num_envs episodes. Test hooks (default off): scene_hook(scene) may change the scene after the hidden
+              log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None, requester_hook=None):
+    """Play cfg.num_envs episodes. requester_hook(step, out, pipe, sim) may return a
+    (velocity, yaw-rate) tuple or BenchRequest before the D/F layer. Simulation-side sim is private
+    teacher context; students receive only out.actor. Optional
+    after_command(step, out, pipe, sim, finfo, request) records actual D overrides.
+    Test hooks (default off): scene_hook(scene) may change the scene after the hidden
     placement (e.g. move the target or far bars); det_hook(step, DetectorOutput) -> DetectorOutput may perturb the
     emulator output; trace (a dict) receives per-step lists 'actor' (packed actor observation, CPU), 'det' (emulator
     detected), 'target_in_depth' (a valid depth pixel's first hit is the target), 'p' (true position)."""
@@ -319,16 +333,26 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         raise ValueError("unknown target_motion %r" % cfg.target_motion)
     moving = cfg.target_motion == "route"
     dynobs = None
+    t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
     if cfg.moving_obstacles:
         ah = torch.full((N,2),cfg.arena_half_m,device=dev)
         dynobs = REAL.MovingObstacles(N,cfg.moving_obstacles,-ah,ah,g_real,dev)
-        bad = (dynobs.centre-start[:,None,:2]).norm(dim=-1)<2
-        bad |= (dynobs.centre-scene.target_p[:,None,:2]).norm(dim=-1)<2
-        dynobs.centre = torch.where(bad[...,None],torch.full_like(dynobs.centre,1000),dynobs.centre)
+        # Route initialization checks inflated AABBs, including their corners. A radial
+        # 2m rejection alone admits centres at (1.5,1.5) that violate that certificate.
+        target_extent = .95 + t_sup + (cfg.moving_target_cfg.tracking_margin_m if moving else 0.)
+        for attempt in range(129):
+            bad = (dynobs.centre-start[:,None,:2]).norm(dim=-1)<2
+            delta = (dynobs.centre-scene.target_p[:,None,:2]).abs()
+            bad |= (delta <= target_extent).all(-1)
+            if not bool(bad.any()):
+                break
+            if attempt == 128:
+                raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
+            proposal = -ah[:,None,:] + 2 + torch.rand(N,cfg.moving_obstacles,2,generator=g_real,device=dev)*(2*ah-4)[:,None,:]
+            dynobs.centre = torch.where(bad[...,None],proposal,dynobs.centre)
         scene.bar_xy = torch.cat([scene.bar_xy,dynobs.centre],1)
         scene.bar_r = torch.cat([scene.bar_r,torch.full((N,cfg.moving_obstacles),.95,device=dev)],1)
         scene.bar_h = torch.cat([scene.bar_h,torch.full((N,cfg.moving_obstacles),3.,device=dev)],1)
-    t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
     t_vel = torch.zeros(N, 3, device=dev)
     mtgt = None
     if moving:                               # simulation side: GT bars drive only the target's own route
@@ -359,9 +383,11 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     if cfg.behaviour not in BEHAVIOURS:
         raise ValueError("unknown behaviour %r" % cfg.behaviour)
     planner_like = cfg.behaviour in PLANNER_BEHAVIOURS
-    teacher = PA.PrivilegedTeacherA(N,cfg.planner_cfg,device=dev) if cfg.behaviour=="teacher" else None
-    if teacher is not None and (fcfg.level != "R6_ORACLE" or not fcfg.r6_target_keepout):
-        raise ValueError("teacher bench requires R6_ORACLE with target keep-out enabled")
+    teacher = None
+    if requester_hook is not None and cfg.behaviour != "planner":
+        raise ValueError("requester_hook needs behaviour planner")
+    if cfg.behaviour == "teacher" and (fcfg.level in SF.GT_LEVELS or fcfg.level == "R6_ORACLE_L"):
+        raise ValueError("canonical teacher qualification requires observed-map R6, not a hidden-geometry oracle")
     if not planner_like and cfg.planner_cfg.recover_enable:     # D's RECOVER / HOLD is not in control of a script
         cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, recover_enable=False))
     rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
@@ -373,6 +399,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     cmd_prev = torch.zeros(N, 4, device=dev)
     pipe = PL.VNextPipeline(N, pipeline_config(cfg, fcfg), cam=cam, cam_full=cam_full, device=dev)
     pipe.reset(torch.arange(N, device=dev), start)
+    if cfg.behaviour == "teacher":
+        from motar_vnext.imitation.teacher import PrivilegedTeacher
+        teacher = PrivilegedTeacher(N, pipe)
     if trace is not None and trace.get("f_io") is not None:      # T-GT2: per-step per-env digests of F's I/O
         pipe.filter_hook = lambda fx, fc, vo, fi: trace["f_io"].append(f_io_digest(fx, vo, fi))
     dirs_C = pipe.dirs_C                                                               # [P, 3] unit rays
@@ -422,7 +451,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     pre_track_interv = torch.zeros(N, dtype=torch.long, device=dev)
     t_first_move = torch.full((N,), float("nan"), device=dev)
     # D counters at the episode end (the mode machine keeps running for ended envs, which no longer move or turn)
-    D_COUNTERS = ("recover_entries", "recover_exits", "recover_timeouts", "scan_entries", "scan_done", "scan_timeouts")
+    D_COUNTERS = ("recover_entries", "recover_exits", "recover_timeouts", "scan_entries", "scan_done", "scan_timeouts", "scan_handoffs")
     d_snap = {k: getattr(pipe.modes, k).clone() for k in D_COUNTERS}
     critic = None
     steps_total = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
@@ -487,12 +516,23 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             trace.setdefault("det_valid", []).append(det_valid.cpu().clone())
             trace.setdefault("target_p", []).append(scene.target_p.cpu().clone())
         # ---- motion (E): planner A or a scripted control ---------------------------------------------------------
-        teacher_known = None
-        if teacher is not None:
-            t_acc = torch.zeros_like(t_vel) if step==0 else (t_vel-last_t_vel)/cfg.dt
-            v_des,yaw_rate_des,teacher_known=teacher.act(mode=mode,confirmed=pipe.modes.confirmed,p=p,v=v,yaw=yaw,
-                track_p=pipe.track.x[:,:3],track_v=pipe.track.x[:,3:],subgoal=out.subgoal,target_p=scene.target_p,
-                target_v=t_vel,target_acc=t_acc,det_now=det_valid,clipped=out.clipped_now)
+        t_acc = torch.zeros_like(t_vel) if step == 0 else (t_vel-last_t_vel)/cfg.dt
+        sim = {"t": t, "dt": cfg.dt, "alive": alive, "p_est": p_est, "p_true": p,
+               "v_true": v, "yaw_true": yaw, "scene": scene, "target_p": scene.target_p,
+               "target_v": t_vel, "target_acc": t_acc, "k_delay": k_delay}
+        request = None
+        if requester_hook is not None:
+            request = requester_hook(step, out, pipe, sim)
+            if isinstance(request, BenchRequest):
+                v_des, yaw_rate_des = request.v_des, request.yaw_rate
+            else:                                # backward-compatible, deployable requester
+                v_des, yaw_rate_des = request
+                request = None
+        elif teacher is not None:
+            from motar_vnext.imitation.privilege import GTView
+            tout = teacher.act(out, pipe, GTView(sim, N, device=dev), alive=alive)
+            request = BenchRequest(tout.v_des, tout.yaw_rate, torch.ones_like(alive), tout.latched, tout.known)
+            v_des, yaw_rate_des = request.v_des, request.yaw_rate
         elif planner_like:
             v_des, yaw_rate_des = pipe.motion_a(out, search_yaw_hold=cfg.behaviour == "blind_search")
         elif cfg.behaviour == "hover":
@@ -517,11 +557,21 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             oracle = {"latency_s": k_delay.float() * cfg.dt}
         else:
             oracle = None
-        if teacher is not None:
-            oracle["teacher_target"]={"p":scene.target_p,"v":t_vel}
+        teacher_mask = None if request is None else request.teacher_mask
+        if teacher_mask is not None:
+            teacher_mask = teacher_mask.to(device=dev, dtype=torch.bool)
+            # Only selected expert executions may use the confirmed target in F; geometry stays measured.
+            oracle = {"teacher_mask": teacher_mask, "p_true": p,
+                      "teacher_known": request.teacher_known,
+                      "teacher_latched": request.teacher_latched,
+                      "teacher_target": {"p": scene.target_p, "v": t_vel}}
         u_pol = torch.cat([v_des, yaw_rate_des[:, None]], -1)
-        v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=planner_like and teacher is None, oracle=oracle)
-        latched_steps += ((pipe.modes.latched if teacher is None else teacher.latched) & alive).long()
+        allow_latch = planner_like if teacher_mask is None else ~teacher_mask
+        v_cmd, yaw_cmd, finfo = pipe.command(out, v_des, yaw_rate_des, allow_latch=allow_latch, oracle=oracle)
+        executed_latch = finfo["d_latch"]
+        if requester_hook is not None and hasattr(requester_hook, "after_command"):
+            requester_hook.after_command(step, out, pipe, sim, finfo, request)
+        latched_steps += (executed_latch & alive).long()
         interv_sum += finfo["intervention_mps"] * alive
         interv_n += alive.float()
         no_feasible += ((finfo["reason"] == SF.REASON_NO_FEASIBLE) & alive).long()
@@ -626,7 +676,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         if trace is not None:
             trace.setdefault("target_visible", []).append(tvis.cpu())
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
-                       target_visible=tvis, stop_latched=pipe.modes.latched if teacher is None else teacher.latched, box_clipped=out.clipped_now)
+                       target_visible=tvis, stop_latched=executed_latch, box_clipped=out.clipped_now)
         if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
             oc = final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))
@@ -672,7 +722,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "intervention_mean": (interv_sum / interv_n.clamp(min=1)).cpu(), "no_feasible_steps": no_feasible.cpu(),
         "false_free_steps": false_free.cpu(), "start_occluded": start_occluded.cpu(), "start_outfov": start_outfov.cpu(),
         "delay_steps": k_delay.cpu(), "tau_v": tau_v.cpu(), "steps": step + 1, "wall_s": wall,
-        "filter_level": fcfg.level, "num_envs": N, "seed": cfg.seed, "behaviour": cfg.behaviour,
+        "filter_level": "R6" if teacher is not None else fcfg.level,
+        "student_filter_level": fcfg.level,
+        "teacher_filter_level": "R6" if teacher_mask is not None else None, "num_envs": N, "seed": cfg.seed, "behaviour": cfg.behaviour,
         "return": ep_return.cpu(), "terms": {k: v.cpu() for k, v in term_sums.items()}, "range_scale": rscale.cpu(),
         "latched_steps": latched_steps.cpu(), "critic_last": None if critic is None else critic.cpu(),
         "reason_counts": reason_counts.cpu(), "recover_steps": recover_steps.cpu(), "hold_steps": hold_steps.cpu(),
@@ -686,6 +738,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "scan_steps": scan_steps.cpu(), "end_mode": end_mode.cpu(),
         "share_steps": share_steps.cpu(),
         "scan_entries": d_snap["scan_entries"].cpu(), "scan_done": d_snap["scan_done"].cpu(),
+        "scan_handoffs": d_snap["scan_handoffs"].cpu(),
         "scan_timeouts": d_snap["scan_timeouts"].cpu(), "t_first_move": t_first_move.cpu(),
         "pre_search_steps": pre_search_steps.cpu(), "pre_search_interv_steps": pre_search_interv.cpu(),
         "pre_track_steps": pre_track_steps.cpu(), "pre_track_interv_steps": pre_track_interv.cpu(),
@@ -740,6 +793,7 @@ def _summarise_v2(res: dict) -> dict:
         "recover_time_s_mean": float(res["recover_steps"].float().mean() * dt),
         "hold_time_s_mean": float(res["hold_steps"].float().mean() * dt),
         "recover_entries_total": int(res["recover_entries"].sum()),
+        "scan_handoffs_total": int(res.get("scan_handoffs", torch.zeros(1)).sum()),
         "recover_exits_total": int(res["recover_exits"].sum()),
         "recover_timeouts_total": int(res["recover_timeouts"].sum()),
         "intervention_share_mean": float(share.mean()),
