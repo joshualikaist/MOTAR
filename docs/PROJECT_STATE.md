@@ -9,12 +9,11 @@ below names its record. Where this file and a record disagree, the record is rig
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
 
-Current vNext route gate is **FAIL/INCOMPLETE**: dense160/224 complete, sparse0/224; dense203 fails route
-continuation. Shared moving-obstacle geometry and bounded cycle bookkeeping have scoped source/control review
-PASS, which does not qualify route viability. The normalized cycle candidate has no new full-cohort result.
+Current vNext fixed CPU target-route gate is **PASS**: all 448 episodes complete (224 per density),
+with independent raw review PASS and no contacts, unsafe sweeps or stationary steps. This is a bounded
+route result, not expert qualification. Original v1 FAIL/INCOMPLETE remains recorded unchanged.
 Teacher remains NOT_QUALIFIED and C1′ NOT_READY/NOT_RUN; no GPU approved. Read the
-[full route result](evidence/vnext_2026-11-30/moving_repairs/FULL_GEOMETRY_RESULT_v1_2026-12-02.json) and
-[cycle repair limits](evidence/vnext_2026-11-30/moving_repairs/CYCLE_REPAIR_2026-12-02.md).
+[transactional route result](evidence/vnext_2026-11-30/moving_repairs/TRANSACTION_RESULT_v2_2026-12-02.json).
 
 ## In one line
 

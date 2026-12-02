@@ -29533,3 +29533,18 @@ the authorized remote push.
 - Newprereg_vnext_route_cpu_v1_amendment1_2026-12-02.md preservesall14cells/448episodesandcriteria,sourcefreeze,
   firstfailurestopandfreshrawreview. FullamendedcohortNOT_RUNatcommit. EvidenceTRANSACTION_PREPARATIONJSON+reviews.
   Next freezeactualcommittedsource/externalPLANandrunall14cellssequentially. NoGPU/training/main/push/cronchange.
+
+
+## 2026-12-02 — Transactional route full cohort PASS; user44%
+
+- Explicit user current remaining44% recorded; no inferred live quota. Sourcef4ee54a3 amended fixed448episodes
+  completes all14cells,224/density. Fresh independent raw auditPASS: contact/unsafe/stationary/endpointslow0,
+  maxP-vectoracc0.8571752094520654m/s2, velocityheading40.58962223387611deg/s, kernel0->0.
+- Recomputed268800point/static/jointmoving checks,537600individual moving sweeps,268352Pacc/heading samples;
+  positive/negative controls56/56static14/14moving. Source32bindings match. NPZlaunchhashNOT_RECORDED;
+  postexecution/review hashes retained. Slow4168steps necessityNOT_CLASSIFIED. Originalv1FAIL/DEVfailuresunchanged.
+- Evidence moving_repairs/TRANSACTION_RESULT_v2_2026-12-02.json andREVIEW_transaction_results_r0.md.
+  Route issue acceptance met onlyforfixedCPUtarget scope; teacherNOT_QUALIFIED/C1primeNOT_READY.
+  Next canonicalteacher8envcurrent-source DEV eventtrace todiagnoseFINAL/contact/acquisition, noGPU.
+- Git Traceability: vnext/dev, basef4ee54a36427e01bc70408236d17d0415a9caa38; resultcommit inhistory;
+  onlynewreports+currentstate/log/index; fullfrozencohort andfreshrawauditPASS; no push/main/cronchange.

@@ -1323,3 +1323,9 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `moving_repairs/REVIEW_transaction_source_r0.md`, `moving_repairs/REVIEW_transaction_source_r1.md`.
 - Status: source/controlreviewPASS,DEV20332x600complete; amendedfull14cellmatrixNOT_RUNatcommit. PriorFAILs
   andintermediate180sTIMEOUTretained; no teacher/C1/GPU/TMv2qualification.
+
+
+2026-12-02 transactional continuation amendment: fixed CPU route gate PASS, full448episodes/224perdensity;
+fresh raw reviewPASS. Read `moving_repairs/TRANSACTION_RESULT_v2_2026-12-02.json` and
+`moving_repairs/REVIEW_transaction_results_r0.md` under the vNext evidence folder. Original fullv1FAIL unchanged;
+no teacher/C1/GPU qualification or DEV pooling.
