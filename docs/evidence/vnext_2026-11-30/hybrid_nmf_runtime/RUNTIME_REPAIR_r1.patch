@@ -1,0 +1,1108 @@
+--- a/motar_vnext/wm/nmf/_paths.py
++++ b/motar_vnext/wm/nmf/_paths.py
+@@ -18,6 +18,7 @@
+         if q not in list(motar_vnext.__path__):
+             motar_vnext.__path__.append(q)
+     import motar_vnext.wm as wm
+-    q = str(NMF_ROOT / "motar_vnext" / "wm")
+-    if q not in list(wm.__path__):
+-        wm.__path__.append(q)
++    for root in (WM0_ROOT, NMF_ROOT):
++        q = str(root / "motar_vnext" / "wm")
++        if q not in list(wm.__path__):
++            wm.__path__.append(q)
+--- a/motar_vnext/wm/nmf/evaluate.py
++++ b/motar_vnext/wm/nmf/evaluate.py
+@@ -233,6 +233,11 @@
+         if a in LEARNED_ARMS:
+             m = build(a)
+             p = pathlib.Path(ckpt_dir) / ("%s.pt" % a)
+-            m.load_state_dict(torch.load(p, map_location="cpu", weights_only=True))
++            state = torch.load(p, map_location="cpu", weights_only=True)
++            if not isinstance(state, dict) or not state:
++                raise ValueError("empty/non-state checkpoint: %s" % p)
++            if any(torch.is_tensor(v) and not bool(torch.isfinite(v).all()) for v in state.values()):
++                raise ValueError("non-finite checkpoint: %s" % p)
++            m.load_state_dict(state)
+             models[a] = m
+     return models
+--- a/motar_vnext/wm/nmf/train.py
++++ b/motar_vnext/wm/nmf/train.py
+@@ -11,8 +11,12 @@
+ """
+ from __future__ import annotations
+ 
++import hashlib
+ import json
+ import math
++import os
++from pathlib import Path
++import tempfile
+ import time
+ 
+ import numpy as np
+@@ -111,59 +115,201 @@
+     return e
+ 
+ 
+-def evaluate_nll(model, episodes):
++def _atomic_save_weights(model, path):
++    """Replace one weight-only checkpoint; failed writes leave the prior file intact."""
++    path = Path(path)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=path.parent)
++    try:
++        with os.fdopen(fd, "wb") as f:
++            torch.save(model.state_dict(), f)
++            f.flush()
++            os.fsync(f.fileno())
++        os.replace(tmp, path)
++    finally:
++        if os.path.exists(tmp):
++            os.unlink(tmp)
++
++
++def _atomic_json(value, path):
++    path = Path(path)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=path.parent)
++    try:
++        with os.fdopen(fd, "w") as f:
++            json.dump(value, f, allow_nan=False)
++            f.write("\n")
++            f.flush()
++            os.fsync(f.fileno())
++        os.replace(tmp, path)
++    finally:
++        if os.path.exists(tmp):
++            os.unlink(tmp)
++
++
++def checkpoint_paths(ckpt_path):
++    """The established path is best; latest is explicitly separate and unvalidated."""
++    path = Path(ckpt_path)
++    return path.with_name(path.stem + ".latest" + path.suffix), Path(str(path) + ".status.json")
++
++
++def _stop_reason(deadline, stop_requested):
++    if stop_requested is not None and stop_requested():
++        return "interrupted"
++    if deadline is not None and time.monotonic() >= deadline:
++        return "time_budget"
++    return None
++
++
++def evaluate_nll(model, episodes, *, deadline=None, stop_requested=None, return_status=False):
++    """Evaluate between episode boundaries using the training loop's monotonic deadline.
++
++    A partial validation is never a model-selection metric. The legacy float return
++    remains available for callers that supply no runtime limit.
++    """
++    was_training = model.training
+     model.eval()
+-    tot, n = 0.0, 0
+-    with torch.no_grad():
+-        for ep in episodes:
+-            lps, _, _ = run_episode(model, ep)
+-            if lps:
+-                tot += float(-torch.stack(lps).mean())
+-                n += 1
+-    model.train()
+-    return tot / max(n, 1)
++    tot, n, visited, reason = 0.0, 0, 0, None
++    try:
++        with torch.no_grad():
++            for ep in episodes:
++                reason = _stop_reason(deadline, stop_requested)
++                if reason:
++                    break
++                lps, _, _ = run_episode(model, ep)
++                visited += 1
++                if lps:
++                    tot += float(-torch.stack(lps).mean())
++                    n += 1
++    finally:
++        model.train(was_training)
++    coverage_completed = visited == len(episodes)
++    completed = coverage_completed and n > 0
++    if coverage_completed and not n:
++        reason = "no_scored_episodes"
++    result = dict(nll=tot / max(n, 1) if completed else None,
++                  completed=completed, coverage_completed=coverage_completed,
++                  episodes=visited, scored_episodes=n, stop_reason=reason)
++    if return_status:
++        return result
++    if not completed:
++        raise RuntimeError("validation incomplete: " + str(reason))
++    return result["nll"]
+ 
+ 
+ def train(model, train_eps, val_eps, mode="e2e", epochs=2, lr=3e-3, accum=4, seed=0, log_path=None,
+-          ckpt_path=None, max_steps=None, time_budget_s=None):
++          ckpt_path=None, max_steps=None, time_budget_s=None, checkpoint_every_steps=25,
++          stop_requested=None):
++    """Train and preserve weight-only latest/best artifacts, never exact resume state.
++
++    The deadline is checked between episodes in both training and validation; one
++    in-flight episode and checkpoint I/O may overrun it. Partial validation cannot
++    replace best. Pending accumulated gradients are intentionally not resumable.
++    """
++    if accum < 1 or checkpoint_every_steps < 1 or epochs < 0:
++        raise ValueError("accum/checkpoint_every_steps must be positive and epochs nonnegative")
++    if time_budget_s is not None and (not math.isfinite(time_budget_s) or time_budget_s < 0):
++        raise ValueError("time_budget_s must be finite and nonnegative")
++    if max_steps is not None and max_steps < 1:
++        raise ValueError("max_steps must be positive")
+     torch.manual_seed(seed)
+     rng = np.random.default_rng(seed)
+     opt = torch.optim.Adam(model.parameters(), lr=lr)
+-    best, step, t0 = math.inf, 0, time.time()
++    best, step, t0 = math.inf, 0, time.monotonic()
++    deadline = None if time_budget_s is None else t0 + time_budget_s
++    latest_path, status_path = checkpoint_paths(ckpt_path) if ckpt_path else (None, None)
+     hist = []
+-    for ep_i in range(epochs):
+-        order = rng.permutation(len(train_eps))
+-        opt.zero_grad()
+-        run, cnt = 0.0, 0
+-        for k, idx in enumerate(order):
+-            loss, nf = episode_loss(model, train_eps[idx], mode)
+-            if loss is None:
+-                continue
+-            (loss / accum).backward()
+-            run += float(loss)
+-            cnt += 1
+-            if cnt % accum == 0:
+-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+-                opt.step()
+-                opt.zero_grad()
+-                step += 1
+-                if step % 25 == 0:
+-                    rec = dict(epoch=ep_i, step=step, train_loss=run / cnt, wall_s=round(time.time() - t0, 1))
+-                    hist.append(rec)
+-                    if log_path:
+-                        with open(log_path, "a") as f:
+-                            f.write(json.dumps(rec) + "\n")
+-            if (max_steps and step >= max_steps) or (time_budget_s and time.time() - t0 > time_budget_s):
+-                break
+-        v = evaluate_nll(model, val_eps) if val_eps else run / max(cnt, 1)
+-        rec = dict(epoch=ep_i, step=step, train_loss=run / max(cnt, 1), val_nll=v, wall_s=round(time.time() - t0, 1))
++    state = dict(status="partial", stop_reason=None, epoch=None, step=0,
++                 epochs_completed=0, validation_completed=False, validation_episodes=0,
++                 best_metric=None, best_checkpoint_written=False, best_validated=False, best_sha256=None,
++                 latest_checkpoint=str(latest_path) if latest_path else None,
++                 best_checkpoint=str(ckpt_path) if ckpt_path else None,
++                 checkpoint_kind="weights_only", exact_resume=False)
++
++    def record(rec):
+         hist.append(rec)
+         if log_path:
+             with open(log_path, "a") as f:
+-                f.write(json.dumps(rec) + "\n")
+-        if v < best and ckpt_path:
+-            best = v
+-            torch.save(model.state_dict(), ckpt_path)
+-        if (max_steps and step >= max_steps) or (time_budget_s and time.time() - t0 > time_budget_s):
+-            break
++                f.write(json.dumps(rec, allow_nan=False) + "\n")
++
++    def preserve():
++        state.update(step=step, wall_s=round(time.monotonic() - t0, 3))
++        if latest_path:
++            _atomic_save_weights(model, latest_path)
++            _atomic_json(state, status_path)
++
++    reason = None
++    try:
++        for ep_i in range(epochs):
++            state.update(epoch=ep_i, validation_completed=False, validation_episodes=0)
++            order = rng.permutation(len(train_eps))
++            opt.zero_grad()
++            run, cnt, visited = 0.0, 0, 0
++            for idx in order:
++                reason = _stop_reason(deadline, stop_requested)
++                if reason or (max_steps is not None and step >= max_steps):
++                    reason = reason or "max_steps"
++                    break
++                loss, nf = episode_loss(model, train_eps[idx], mode)
++                visited += 1
++                if loss is not None:
++                    (loss / accum).backward()
++                    run += float(loss)
++                    cnt += 1
++                    if cnt % accum == 0:
++                        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
++                        opt.step()
++                        opt.zero_grad()
++                        step += 1
++                        if step % checkpoint_every_steps == 0:
++                            preserve()
++                        if step % 25 == 0:
++                            record(dict(epoch=ep_i, step=step, train_loss=run / cnt,
++                                        wall_s=round(time.monotonic() - t0, 1)))
++            # Always preserve progress before potentially expensive validation.
++            preserve()
++            reason = _stop_reason(deadline, stop_requested) or reason
++            validation = dict(nll=None, completed=False, episodes=0)
++            if not reason or reason == "max_steps":
++                if val_eps:
++                    validation = evaluate_nll(model, val_eps, deadline=deadline,
++                                              stop_requested=stop_requested, return_status=True)
++                    reason = validation.get("stop_reason") or reason
++                else:
++                    validation = dict(nll=run / max(cnt, 1), completed=False, episodes=0)
++            state.update(validation_completed=validation["completed"],
++                         validation_episodes=validation["episodes"])
++            v = validation["nll"]
++            rec = dict(epoch=ep_i, step=step, train_loss=run / max(cnt, 1), val_nll=v,
++                       validation_completed=validation["completed"],
++                       validation_episodes=validation["episodes"],
++                       selection_metric="val_nll" if val_eps else "train_loss",
++                       wall_s=round(time.monotonic() - t0, 1))
++            record(rec)
++            eligible = validation["completed"] if val_eps else cnt > 0 and v is not None
++            if eligible and v < best and ckpt_path:
++                _atomic_save_weights(model, ckpt_path)
++                best = v
++                with open(ckpt_path, "rb") as checkpoint:
++                    digest = hashlib.sha256()
++                    for chunk in iter(lambda: checkpoint.read(1024 * 1024), b""):
++                        digest.update(chunk)
++                state.update(best_metric=v, best_checkpoint_written=True, best_validated=bool(val_eps),
++                             best_sha256=digest.hexdigest())
++            if visited == len(order) and (not val_eps or validation["completed"]):
++                state["epochs_completed"] += 1
++            reason = _stop_reason(deadline, stop_requested) or reason
++            if reason:
++                break
++        if state["epochs_completed"] == epochs:
++            state.update(status="completed", stop_reason=None)
++        else:
++            state.update(status="partial", stop_reason=reason or "incomplete")
++    except BaseException as exc:
++        state.update(status="interrupted" if isinstance(exc, KeyboardInterrupt) else "failed",
++                     stop_reason=type(exc).__name__)
++        raise
++    finally:
++        preserve()
++        record(dict(event="training_end", **state))
+     return hist
+--- /dev/null
++++ b/tests/test_nmf_pipeline_runtime.py
+@@ -0,0 +1,164 @@
++"""Synthetic process and I/O controls; never train/evaluate scientific models."""
++import importlib.util
++import hashlib
++import json
++import os
++from pathlib import Path
++import signal
++import sys
++import tempfile
++import time
++import unittest
++from unittest import mock
++
++ROOT=Path(__file__).resolve().parents[1]
++sys.path.insert(0,str(ROOT/'tools'))
++import _boot
++import torch
++import nmf_pipeline as P
++import nmf_checkpoint_preflight as C
++import vnext_nmf_eval as E
++import vnext_nmf_gen as G
++
++
++class PipelineTests(unittest.TestCase):
++    def test_train_failure_stops_before_preflight_and_eval(self):
++        class Fixture(P.Pipeline):
++            def phase(self,name,*a):self.events.append(name)
++            def launch(self,name,*a):self.events.append(name)
++            def wait(self):raise RuntimeError('synthetic failed arm')
++        with tempfile.TemporaryDirectory() as td:
++            p=Fixture(ROOT,td,sys.executable,cores=(0,))
++            with self.assertRaisesRegex(RuntimeError,'failed arm'):p.run()
++            self.assertEqual(sum(s.startswith('train_') for s in p.events),6)
++            self.assertNotIn('preflight',p.events)
++            self.assertFalse(any(s.startswith('eval_') for s in p.events))
++
++    def test_success_executes_both_eval_and_analysis_without_claim_upgrade(self):
++        class Fixture(P.Pipeline):
++            def phase(self,name,*a):self.events.append(name)
++            def launch(self,name,*a):self.events.append(name)
++            def wait(self):pass
++        with tempfile.TemporaryDirectory() as td:
++            p=Fixture(ROOT,td,sys.executable,cores=(0,));p.run()
++            for phase in ('preflight','eval_test_ho','analyse_test_ho','eval_test_id','analyse_test_id'):
++                self.assertIn(phase,p.events)
++            self.assertEqual(p.events[-1]['status'],'EXECUTION_COMPLETE_NOT_CLAIM_VERDICT')
++
++    def test_actual_child_failure_cancels_owned_peer(self):
++        with tempfile.TemporaryDirectory() as td:
++            root=Path(td);(root/'tools').mkdir();out=root/'out';out.mkdir()
++            (root/'tools/fail.py').write_text('raise SystemExit(9)\n')
++            (root/'tools/wait.py').write_text('import time\ntime.sleep(30)\n')
++            core=min(os.sched_getaffinity(0));p=P.Pipeline(root,out,sys.executable,cores=(core,))
++            a=p.launch('wait','wait.py',[],40);b=p.launch('fail','fail.py',[],40)
++            try:
++                with self.assertRaisesRegex(RuntimeError,'exit 9'):p.wait()
++            finally:p.cleanup()
++            self.assertIsNotNone(a.poll());self.assertIsNotNone(b.poll())
++            self.assertFalse(p.children)
++            self.assertTrue(any(e['event']=='CANCELLED' for e in p.events))
++
++    def test_require_explicit_execute_and_fresh_run_directory(self):
++        with tempfile.TemporaryDirectory() as td:
++            path=Path(td)/'new'
++            with mock.patch.object(sys,'argv',['driver','--run-dir',str(path)]):
++                with self.assertRaises(SystemExit):P.main()
++            self.assertFalse(path.exists())
++            with mock.patch.object(sys,'argv',['driver','--run-dir',td,'--execute']):
++                with self.assertRaises(FileExistsError):P.main()
++
++
++class CheckpointTests(unittest.TestCase):
++    def fixture(self,td):
++        # Small deterministic state dicts exercise the real serialization loader,
++        # never the real NMF and never an optimizer/training step.
++        for arm in C.E.LEARNED_ARMS:
++            torch.save(torch.nn.Linear(2,1).state_dict(),str(Path(td)/(arm+'.pt')))
++            digest=hashlib.sha256((Path(td)/(arm+'.pt')).read_bytes()).hexdigest()
++            (Path(td)/(arm+'.pt.status.json')).write_text(json.dumps({'best_validated':True,'best_sha256':digest}))
++
++    def test_valid_all_arms_and_missing_corrupt_unvalidated_refused(self):
++        with tempfile.TemporaryDirectory() as td, mock.patch.object(C.E,'build',side_effect=lambda a:torch.nn.Linear(2,1)):
++            self.fixture(td)
++            self.assertEqual(len(C.validate(td)),6)
++            f=Path(td)/'hyb.pt';f.unlink()
++            with self.assertRaises(FileNotFoundError):C.validate(td)
++            f.write_bytes(b'not a checkpoint')
++            with self.assertRaises(Exception):C.validate(td)
++            # Valid-looking but NaN state has a matching digest and must still fail.
++            state=torch.nn.Linear(2,1).state_dict();state['weight'].fill_(float('nan'))
++            torch.save(state,str(f))
++            (Path(td)/'hyb.pt.status.json').write_text(json.dumps({'best_validated':True,'best_sha256':hashlib.sha256(f.read_bytes()).hexdigest()}))
++            with self.assertRaisesRegex(ValueError,'non-finite'):C.validate(td)
++            torch.save(torch.nn.Linear(2,1).state_dict(),str(f))
++            (Path(td)/'hyb.pt.status.json').write_text('{"best_validated":false}')
++            with self.assertRaisesRegex(RuntimeError,'validated'):C.validate(td)
++
++    def test_eval_preflight_failure_does_not_create_output_or_workers(self):
++        with tempfile.TemporaryDirectory() as td:
++            out=Path(td)/'out.jsonl'
++            with mock.patch.object(sys,'argv',['eval','--split','test_ho','--n','2','--ckpt-dir',td,'--out',str(out)]), \
++                 mock.patch.object(E.EV,'load_models',side_effect=FileNotFoundError('hyb.pt')), \
++                 mock.patch.object(E.mp,'Pool') as pool:
++                with self.assertRaises(FileNotFoundError):E.main()
++                pool.assert_not_called()
++            self.assertFalse(out.exists())
++
++    def test_eval_positive_uses_parent_loaded_models(self):
++        class Pool:
++            def __init__(self,workers,initializer,initargs):
++                self.args=initargs
++                self.assert_models=initargs[0]
++                assert self.assert_models=={'ready':True}
++            def __enter__(self):return self
++            def __exit__(self,*a):pass
++            def imap_unordered(self,work,seeds):
++                for seed,split in seeds:yield {'seed':seed,'split':split}
++        with tempfile.TemporaryDirectory() as td:
++            out=Path(td)/'eval.jsonl'
++            with mock.patch.object(sys,'argv',['eval','--split','test_ho','--n','2','--out',str(out)]), \
++                 mock.patch.object(E.EV,'load_models',return_value={'ready':True}) as load, \
++                 mock.patch.object(E.mp,'Pool',Pool):E.main()
++            self.assertEqual(len(out.read_text().splitlines()),2);load.assert_called_once()
++            with mock.patch.object(sys,'argv',['eval','--split','test_ho','--n','2','--out',str(out)]):
++                with self.assertRaises(SystemExit):E.main()
++
++    def test_eval_record_error_fails_and_preserves_record(self):
++        class Pool:
++            def __init__(self,*a,**kw):pass
++            def __enter__(self):return self
++            def __exit__(self,*a):pass
++            def imap_unordered(self,work,seeds):
++                seed,split=seeds[0]
++                yield {'seed':seed,'split':split,'errors':{'hyb':'synthetic failure'}}
++        with tempfile.TemporaryDirectory() as td:
++            out=Path(td)/'eval.jsonl'
++            with mock.patch.object(sys,'argv',['eval','--split','test_ho','--n','2','--out',str(out)]), \
++                 mock.patch.object(E.EV,'load_models',return_value={}),mock.patch.object(E.mp,'Pool',Pool):
++                with self.assertRaisesRegex(RuntimeError,'error evaluation'):E.main()
++            self.assertEqual(len(out.read_text().splitlines()),1)
++
++
++class GeneratorTests(unittest.TestCase):
++    def test_success_and_partial_failure_are_distinct_and_preserved(self):
++        class Pool:
++            bad=False
++            def __init__(self,*a):pass
++            def __enter__(self):return self
++            def __exit__(self,*a):pass
++            def imap(self,fn,seeds):
++                for seed in seeds:yield seed,[{'kind':'m1'}],('synthetic error' if self.bad else None)
++        import gzip,pickle
++        with tempfile.TemporaryDirectory() as td:
++            for bad in (False,True):
++                Pool.bad=bad;out=Path(td)/str(bad)
++                with mock.patch.object(sys,'argv',['gen','--split','train','--n','1','--out',str(out)]),mock.patch.object(G.mp,'Pool',Pool):
++                    self.assertEqual(G.main(),int(bad))
++                with gzip.open(str(out),'rb') as f:record=pickle.load(f)
++                self.assertEqual(bool(record['errors']),bad)
++                with mock.patch.object(sys,'argv',['gen','--split','train','--n','1','--out',str(out)]):
++                    with self.assertRaises(SystemExit):G.main()
++
++
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ b/tests/test_nmf_training_runtime.py
+@@ -0,0 +1,263 @@
++"""Runtime controls use tiny tensors, never scientific NMF training or evaluation."""
++import importlib.util
++import hashlib
++import json
++import os
++from pathlib import Path
++import signal
++import sys
++import tempfile
++import unittest
++from unittest import mock
++
++import torch
++
++# The derivative is staged separately from the read-only WM-0 dependency.
++_tool_path = str(Path(__file__).resolve().parents[1] / "tools")
++sys.path.insert(0, _tool_path)
++try:
++    import _boot  # noqa: F401
++finally:
++    sys.path.remove(_tool_path)
++from motar_vnext.wm.nmf import train as T
++
++
++class TinyModel(torch.nn.Module):
++    def __init__(self):
++        super().__init__()
++        self.weight = torch.nn.Parameter(torch.tensor(1.0))
++
++    def param_report(self):
++        return {"total": 1}
++
++
++class RuntimeTests(unittest.TestCase):
++    def test_all_censored_validation_is_not_a_validated_best(self):
++        with mock.patch.object(T, "episode_loss", return_value=(TinyModel().weight.square(),1)), \
++             mock.patch.object(T, "run_episode", return_value=([], None, [])):
++            hist=T.train(TinyModel(),[1],[1,2],accum=1,epochs=1,ckpt_path=self.ckpt)
++        state=hist[-1]
++        self.assertFalse(state["best_validated"])
++        self.assertFalse(self.ckpt.exists())
++        self.assertEqual(state["stop_reason"],"no_scored_episodes")
++        latest,_=T.checkpoint_paths(self.ckpt)
++        self.assertTrue(latest.exists())
++
++    def setUp(self):
++        root = os.environ.get("NMF_RUNTIME_TEST_OUTPUT_ROOT")
++        if root:
++            Path(root).mkdir(parents=True, exist_ok=True)
++        self.tmp = tempfile.TemporaryDirectory(dir=root)
++        self.addCleanup(self.tmp.cleanup)
++        self.path = Path(self.tmp.name)
++        self.ckpt = self.path / "tiny.pt"
++        self.now = 0.0
++        self.calls = []
++        self.clock = mock.patch.object(T.time, "monotonic", side_effect=lambda: self.now)
++        self.clock.start()
++        self.addCleanup(self.clock.stop)
++
++    def loss(self, model, ep, mode):
++        self.calls.append("train")
++        self.now += ep
++        return model.weight.square(), 1
++
++    def validation(self, model, ep):
++        self.calls.append("val")
++        self.now += ep
++        return [-model.weight.detach().square()], None, []
++
++    def train(self, tr, va, **kwargs):
++        with mock.patch.object(T, "episode_loss", side_effect=self.loss), \
++                mock.patch.object(T, "run_episode", side_effect=self.validation):
++            hist = T.train(TinyModel(), tr, va, accum=1, epochs=1, ckpt_path=self.ckpt,
++                           log_path=self.path / "log.jsonl", **kwargs)
++        return hist[-1]
++
++    def test_training_deadline_and_positive_completion(self):
++        result = self.train([1.] * 3, [.1] * 2, time_budget_s=.5)
++        self.assertEqual(self.calls, ["train"])
++        self.assertEqual((result["status"], result["stop_reason"]), ("partial", "time_budget"))
++        self.assertFalse(result["validation_completed"])
++        latest, status = T.checkpoint_paths(self.ckpt)
++        self.assertTrue(latest.exists())
++        self.assertFalse(self.ckpt.exists())
++        self.assertEqual(json.loads(status.read_text())["step"], 1)
++        self.calls.clear()
++        self.now = 0
++        self.ckpt = self.path / "positive.pt"
++        result = self.train([.1] * 3, [.1] * 2, time_budget_s=10)
++        self.assertEqual(self.calls.count("train"), 3)
++        self.assertEqual(self.calls.count("val"), 2)
++        self.assertEqual(result["status"], "completed")
++        self.assertTrue(result["validation_completed"])
++        self.assertTrue(result["best_validated"])
++        self.assertTrue(self.ckpt.exists())
++
++    def test_validation_deadline_partial_is_not_best_and_unlimited_control(self):
++        result = self.train([.1], [.6] * 3, time_budget_s=1)
++        self.assertEqual(self.calls.count("val"), 2)
++        self.assertEqual(result["validation_episodes"], 2)
++        self.assertFalse(result["validation_completed"])
++        self.assertFalse(result["best_validated"])
++        self.assertFalse(self.ckpt.exists())
++        self.assertEqual(result["stop_reason"], "time_budget")
++        self.calls.clear()
++        self.ckpt = self.path / "unlimited.pt"
++        result = self.train([.1], [.6] * 3)
++        self.assertEqual(self.calls.count("val"), 3)
++        self.assertTrue(result["validation_completed"])
++        self.assertTrue(self.ckpt.exists())
++
++    def test_zero_budget_does_no_episode_work(self):
++        result = self.train([1], [1], time_budget_s=0)
++        self.assertEqual(self.calls, [])
++        self.assertEqual(result["step"], 0)
++        self.assertEqual(result["stop_reason"], "time_budget")
++        self.assertTrue(T.checkpoint_paths(self.ckpt)[0].exists())
++
++    def test_periodic_and_prevalidation_checkpoint(self):
++        latest, _ = T.checkpoint_paths(self.ckpt)
++        seen = []
++
++        def loss(model, ep, mode):
++            if seen:
++                self.assertTrue(latest.exists(), "periodic checkpoint missing before next episode")
++                self.assertNotEqual(float(torch.load(latest, weights_only=True)["weight"]), 1.)
++            seen.append(ep)
++            return model.weight.square(), 1
++
++        def validation(model, ep):
++            self.assertTrue(latest.exists(), "latest must exist before validation")
++            self.assertFalse(self.ckpt.exists(), "unvalidated latest cannot be best")
++            return [torch.tensor(-2.)], None, []
++
++        with mock.patch.object(T, "episode_loss", side_effect=loss), \
++                mock.patch.object(T, "run_episode", side_effect=validation):
++            hist = T.train(TinyModel(), [1, 2], [1], epochs=1, accum=1,
++                           checkpoint_every_steps=1, ckpt_path=self.ckpt)
++        self.assertEqual(len(seen), 2)
++        self.assertTrue(hist[-1]["validation_completed"])
++        self.assertTrue(self.ckpt.exists())
++
++    def test_best_and_latest_have_distinct_weight_only_states(self):
++        scores = iter([1., 3.])
++        with mock.patch.object(T, "episode_loss", side_effect=self.loss), \
++                mock.patch.object(T, "run_episode", side_effect=lambda *a: ([torch.tensor(-next(scores))], None, [])):
++            result = T.train(TinyModel(), [.1], [1], epochs=2, accum=1, ckpt_path=self.ckpt)[-1]
++        latest, _ = T.checkpoint_paths(self.ckpt)
++        best_weights = torch.load(self.ckpt, weights_only=True)
++        latest_weights = torch.load(latest, weights_only=True)
++        self.assertEqual(set(best_weights), {"weight"})
++        self.assertNotEqual(float(best_weights["weight"]), float(latest_weights["weight"]))
++        self.assertEqual(result["best_metric"], 1.)
++        self.assertFalse(result["exact_resume"])
++        self.assertEqual(result["best_sha256"], hashlib.sha256(self.ckpt.read_bytes()).hexdigest())
++
++    def test_atomic_failure_keeps_previous_and_positive_replacement(self):
++        model = TinyModel()
++        T._atomic_save_weights(model, self.ckpt)
++        prior = self.ckpt.read_bytes()
++
++        def broken_save(value, file):
++            file.write(b"partial")
++            raise OSError("injected write failure")
++
++        with mock.patch.object(T.torch, "save", side_effect=broken_save):
++            with self.assertRaisesRegex(OSError, "injected"):
++                T._atomic_save_weights(model, self.ckpt)
++        self.assertEqual(self.ckpt.read_bytes(), prior)
++        self.assertEqual(list(self.path.glob(".*.tmp")), [])
++        with torch.no_grad():
++            model.weight.fill_(2)
++        T._atomic_save_weights(model, self.ckpt)
++        self.assertEqual(float(torch.load(self.ckpt, weights_only=True)["weight"]), 2.)
++
++    def test_exception_preserves_exit_weights_and_failed_status(self):
++        def loss(model, ep, mode):
++            if ep == 2:
++                raise RuntimeError("injected loss failure")
++            return model.weight.square(), 1
++        with mock.patch.object(T, "episode_loss", side_effect=loss):
++            with self.assertRaisesRegex(RuntimeError, "injected"):
++                T.train(TinyModel(), [1, 2], [], epochs=1, accum=1, seed=1, ckpt_path=self.ckpt)
++        latest, status = T.checkpoint_paths(self.ckpt)
++        self.assertTrue(latest.exists())
++        self.assertEqual(json.loads(status.read_text())["status"], "failed")
++        self.assertFalse(self.ckpt.exists())
++
++    def cli(self):
++        path = Path(__file__).resolve().parents[1] / "tools" / "vnext_nmf_train.py"
++        spec = importlib.util.spec_from_file_location("nmf_runtime_cli_test", path)
++        mod = importlib.util.module_from_spec(spec)
++        with mock.patch.object(sys, "path", [str(path.parent)] + sys.path):
++            spec.loader.exec_module(mod)
++        return mod
++
++    def test_cli_signal_cleanup_and_no_signal_positive_control(self):
++        cli = self.cli()
++        previous = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
++        for interrupt in (True, False):
++            ckpt = self.path / ("signal.pt" if interrupt else "normal.pt")
++            args = ["--arm", "hyb", "--train", "fake", "--val", "fake", "--epochs", "1",
++                    "--accum", "1", "--ckpt", str(ckpt), "--log", str(ckpt) + ".jsonl"]
++
++            def loss(model, ep, mode):
++                if interrupt:
++                    signal.raise_signal(signal.SIGTERM)
++                return model.weight.square(), 1
++
++            with mock.patch.object(cli.Mo, "build", return_value=TinyModel()), \
++                    mock.patch.object(cli, "load", return_value=[1, 2]), \
++                    mock.patch.object(T, "episode_loss", side_effect=loss), \
++                    mock.patch.object(T, "run_episode", return_value=([torch.tensor(-1.)], None, [])):
++                code = cli.main(args)
++            self.assertEqual(code, 143 if interrupt else 0)
++            for sig, handler in previous.items():
++                self.assertEqual(signal.getsignal(sig), handler)
++            latest, status = T.checkpoint_paths(ckpt)
++            state = json.loads(status.read_text())
++            self.assertTrue(latest.exists())
++            self.assertEqual(state["status"], "partial" if interrupt else "completed")
++            self.assertEqual(ckpt.exists(), not interrupt)
++
++    def test_cli_handler_cleanup_after_failure(self):
++        cli = self.cli()
++        previous = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
++        with mock.patch.object(cli.Mo, "build", return_value=TinyModel()), \
++                mock.patch.object(cli, "load", return_value=[1]), \
++                mock.patch.object(T, "train", side_effect=RuntimeError("injected CLI failure")):
++            with self.assertRaisesRegex(RuntimeError, "injected CLI"):
++                cli.main(["--arm", "hyb", "--train", "fake", "--ckpt", str(self.ckpt),
++                          "--log", str(self.path / "log.jsonl")])
++        for sig, handler in previous.items():
++            self.assertEqual(signal.getsignal(sig), handler)
++
++    def test_cli_partial_or_unvalidated_exit_is_failure(self):
++        cli = self.cli()
++        for final in (dict(status="partial", best_validated=True),
++                      dict(status="completed", best_validated=False),
++                      dict(status="completed", best_validated=True)):
++            with mock.patch.object(cli.Mo, "build", return_value=TinyModel()), \
++                    mock.patch.object(cli, "load", return_value=[1]), \
++                    mock.patch.object(T, "train", return_value=[final]):
++                code = cli.main(["--arm", "hyb", "--train", "fake", "--ckpt", str(self.ckpt),
++                                 "--log", str(self.path / "log.jsonl")])
++            self.assertEqual(code, 0 if final["status"] == "completed" and final["best_validated"] else 2)
++
++    def test_cli_refuses_existing_best_latest_or_status(self):
++        cli = self.cli()
++        latest, status = T.checkpoint_paths(self.ckpt)
++        for output in (self.ckpt, latest, status):
++            output.write_text("immutable sentinel")
++            with mock.patch.object(cli.Mo, "build") as build, self.assertRaises(SystemExit) as raised:
++                cli.main(["--arm", "hyb", "--train", "fake", "--ckpt", str(self.ckpt),
++                          "--log", str(self.path / "log.jsonl")])
++            self.assertEqual(raised.exception.code, 2)
++            build.assert_not_called()
++            self.assertEqual(output.read_text(), "immutable sentinel")
++            output.unlink()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/tools/full_run.sh
++++ b/tools/full_run.sh
+@@ -1,29 +1,6 @@
+-#!/bin/bash
+-# Full DEV run of the hybrid NMF (user-approved 2026-12-02). Training budget raised 4500 s -> 7200 s (README limitation).
+-set -u
+-cd /home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/tools
+-source nmf_env.sh; ulimit -v 16000000; mkdir -p ../out/data ../ckpt
+-R="taskset -c 14-19 nice -n 10 timeout -k 10"
+-k(){ journalctl -k -b 0 --no-pager | grep -cE "Machine check|segfault|general protection"; }
+-echo "START $(date -Iseconds) kernel $(k)"
+-$R 300 $PY -B ../tests/test_vnext_nmf_core.py > ../out/full_tests.log 2>&1 || { echo TESTS_FAILED; exit 1; }
+-$R 3600 $PY -B vnext_nmf_gen.py --split train --n 1500 --workers 6 --out ../out/data/train.pkl.gz || { echo GEN_TRAIN_FAILED; exit 2; }
+-$R 1200 $PY -B vnext_nmf_gen.py --split val --n 150 --workers 6 --out ../out/data/val.pkl.gz || { echo GEN_VAL_FAILED; exit 2; }
+-echo "DATA_DONE $(date -Iseconds)"
+-pids=""
+-for a in hyb hyb_unif hyb_conv hyb_nores hyb_mod C; do
+-  $R 8000 $PY -B vnext_nmf_train.py --arm $a --train ../out/data/train.pkl.gz --val ../out/data/val.pkl.gz \
+-     --epochs 6 --time-budget-s 7200 --ckpt ../ckpt/$a.pt --log ../out/train_$a.jsonl > ../out/train_$a.out 2>&1 &
+-  pids="$pids $!"
+-done
+-for p in $pids; do wait $p; echo "train pid $p rc=$?"; done
+-echo "TRAIN_DONE $(date -Iseconds)"
+-$R 7200 $PY -B vnext_nmf_eval.py --split test_ho --n 300 --workers 6 --ckpt-dir ../ckpt --out ../out/eval_test_ho.jsonl; echo "eval_ho rc=$?"
+-$R 3600 $PY -B vnext_nmf_eval.py --split test_id --n 90 --workers 6 --ckpt-dir ../ckpt --out ../out/eval_test_id.jsonl; echo "eval_id rc=$?"
+-$R 600 $PY -B vnext_nmf_analyse.py ../out/eval_test_ho.jsonl --summary ../out/NMF_SUMMARY_ho.json --markdown ../out/NMF_TABLES_ho.md; echo "an_ho rc=$?"
+-$R 600 $PY -B vnext_nmf_analyse.py ../out/eval_test_id.jsonl --summary ../out/NMF_SUMMARY_id.json --markdown ../out/NMF_TABLES_id.md; echo "an_id rc=$?"
+-$R 600 $PY -B vnext_nmf_plots.py --logs ../out/train_*.jsonl --curves ../out/fig_learning.png
+-for s in 400000 400003 400007; do
+-  $R 600 $PY -B vnext_nmf_plots.py --belief-seed $s --split test_ho --arms opt,A,C,hyb,orc_gen --ckpt-dir ../ckpt --belief ../out/fig_belief_$s.png
+-done
+-echo "ALL_DONE $(date -Iseconds) kernel $(k)"
++#!/usr/bin/env bash
++# Successor driver: requires an explicit new run directory and --execute.
++set -Eeuo pipefail
++script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
++source "$script_dir/nmf_env.sh"
++exec "$PY" -B "$script_dir/nmf_pipeline.py" "$@"
+--- /dev/null
++++ b/tools/nmf_checkpoint_preflight.py
+@@ -0,0 +1,33 @@
++"""Validate required best checkpoints once in the parent before evaluation."""
++import argparse
++import json
++import hashlib
++from pathlib import Path
++import _boot
++import torch
++from motar_vnext.wm.nmf import evaluate as E
++
++
++def validate(ckpt_dir):
++    for arm in E.LEARNED_ARMS:
++        status=Path(ckpt_dir)/(arm+'.pt.status.json')
++        record=json.loads(status.read_text())
++        if not record.get('best_validated',False):
++            raise RuntimeError('No fully validated best checkpoint: '+arm)
++        weights=Path(ckpt_dir)/(arm+'.pt')
++        digest=hashlib.sha256(weights.read_bytes()).hexdigest()
++        if record.get('best_sha256')!=digest:
++            raise RuntimeError('Best checkpoint/status binding mismatch: '+arm)
++    return E.load_models(ckpt_dir,E.LEARNED_ARMS)
++
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--ckpt-dir',required=True)
++    a=p.parse_args()
++    torch.set_num_threads(1)
++    validate(a.ckpt_dir)
++    print(json.dumps({'status':'PASS','arms':list(E.LEARNED_ARMS)}))
++
++
++if __name__=='__main__':main()
+--- a/tools/nmf_env.sh
++++ b/tools/nmf_env.sh
+@@ -1,6 +1,6 @@
+ # Hybrid NMF staging environment (CPU only). WM-0 package and the repo snapshot are read-only imports.
+ export CUDA_VISIBLE_DEVICES="" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+-export NMF_ROOT=/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf
++export NMF_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ export WM0_ROOT=/home/fair/motar_tmp/vnext_20261202_claude/wm0
+ export PYTHONPATH=/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot
+ PY=/home/fair/miniconda3/envs/aerialgym/bin/python
+--- /dev/null
++++ b/tools/nmf_pipeline.py
+@@ -0,0 +1,145 @@
++"""Fail-fast successor for the CPU DEV pipeline; no automatic launch."""
++import argparse
++import json
++import os
++from pathlib import Path
++import resource
++import signal
++import subprocess
++import sys
++import time
++
++ARMS = ('hyb', 'hyb_unif', 'hyb_conv', 'hyb_nores', 'hyb_mod', 'C')
++
++
++class Pipeline:
++    def __init__(self, source, out, python, cores=(14,15,16,17,18,19), train_seconds=7200):
++        self.source, self.out, self.python = Path(source).resolve(), Path(out).resolve(), python
++        self.cores, self.train_seconds = tuple(cores), train_seconds
++        if not self.cores or set(self.cores) & {4,5}:
++            raise ValueError('invalid/offlined CPU selection')
++        self.children = {}
++        self.groups = set()
++        self.events = []
++
++    def record(self, **event):
++        self.events.append(event)
++        temp = self.out/'STATE.tmp'
++        temp.write_text(json.dumps({'events':self.events},indent=2)+'\n')
++        os.replace(str(temp),str(self.out/'STATE.json'))
++
++    def launch(self, name, script, args, seconds):
++        argv=['timeout','-k','10s',str(seconds)+'s',self.python,'-B',str(self.source/'tools'/script)]+list(map(str,args))
++        def limits():
++            os.sched_setaffinity(0,self.cores)
++            os.nice(10)
++            inherited=resource.getrlimit(resource.RLIMIT_AS)[1]
++            cap=16000000*1024 if inherited==resource.RLIM_INFINITY else min(16000000*1024,inherited)
++            resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
++        env=dict(os.environ, CUDA_VISIBLE_DEVICES='', PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1',
++                 OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', NMF_ROOT=str(self.source))
++        with (self.out/(name+'.log')).open('xb') as log:
++            p=subprocess.Popen(argv,stdout=log,stderr=subprocess.STDOUT,env=env,start_new_session=True,preexec_fn=limits)
++        self.children[p.pid]=(name,p)
++        self.groups.add(p.pid)
++        self.record(event='START',phase=name,pid=p.pid,argv=argv)
++        return p
++
++    def wait(self):
++        while self.children:
++            for pid,(name,p) in list(self.children.items()):
++                rc=p.poll()
++                if rc is None:continue
++                self.record(event='EXIT',phase=name,pid=pid,returncode=rc)
++                if rc:
++                    raise RuntimeError('phase %s failed with exit %d'%(name,rc))
++                del self.children[pid]
++            if self.children:time.sleep(.05)
++
++    def phase(self,name,script,args,seconds):
++        self.launch(name,script,args,seconds)
++        self.wait()
++
++    def cleanup(self):
++        active=list(self.children.values())
++        for _,p in active:
++            try:os.killpg(p.pid,signal.SIGTERM)
++            except ProcessLookupError:pass
++        until=time.monotonic()+10
++        for _,p in active:
++            try:p.wait(timeout=max(.01,until-time.monotonic()))
++            except subprocess.TimeoutExpired:
++                try:os.killpg(p.pid,signal.SIGKILL)
++                except ProcessLookupError:pass
++                p.wait()
++        for name,p in active:
++            try:os.killpg(p.pid,signal.SIGKILL)
++            except ProcessLookupError:pass
++            self.record(event='CANCELLED',phase=name,pid=p.pid,returncode=p.returncode)
++        self.children.clear()
++        for pgid in self.groups:
++            try:os.killpg(pgid,signal.SIGKILL)
++            except ProcessLookupError:pass
++        self.groups.clear()
++
++    def run(self):
++        data=self.out/'data'; ckpt=self.out/'ckpt'
++        data.mkdir();ckpt.mkdir()
++        self.phase('tests','../tests/test_vnext_nmf_core.py',[],300)
++        for split,n,cap in [('train',1500,3600),('val',150,1200)]:
++            self.phase('gen_'+split,'vnext_nmf_gen.py',['--split',split,'--n',n,'--workers',6,'--out',data/(split+'.pkl.gz')],cap)
++        for arm in ARMS:
++            self.launch('train_'+arm,'vnext_nmf_train.py',[
++                '--arm',arm,'--train',data/'train.pkl.gz','--val',data/'val.pkl.gz',
++                '--epochs',6,'--time-budget-s',self.train_seconds,'--ckpt',ckpt/(arm+'.pt'),
++                '--log',self.out/('train_'+arm+'.jsonl')],self.train_seconds+800)
++        self.wait()
++        self.phase('preflight','nmf_checkpoint_preflight.py',['--ckpt-dir',ckpt],120)
++        for split,n,cap in [('test_ho',300,7200),('test_id',90,3600)]:
++            raw=self.out/('eval_'+split+'.jsonl')
++            self.phase('eval_'+split,'vnext_nmf_eval.py',['--split',split,'--n',n,'--workers',6,'--ckpt-dir',ckpt,'--out',raw],cap)
++            suffix='ho' if split=='test_ho' else 'id'
++            self.phase('analyse_'+split,'vnext_nmf_analyse.py',[raw,'--summary',self.out/('NMF_SUMMARY_'+suffix+'.json'),'--markdown',self.out/('NMF_TABLES_'+suffix+'.md')],600)
++        logs=sorted(self.out.glob('train_*.jsonl'))
++        self.phase('plot_learning','vnext_nmf_plots.py',['--logs']+logs+['--curves',self.out/'fig_learning.png'],600)
++        for seed in (400000,400003,400007):
++            self.phase('plot_belief_'+str(seed),'vnext_nmf_plots.py',[
++                '--belief-seed',seed,'--split','test_ho','--arms','opt,A,C,hyb,orc_gen',
++                '--ckpt-dir',ckpt,'--belief',self.out/('fig_belief_%s.png'%seed)],600)
++        self.record(event='ALL_DONE',status='EXECUTION_COMPLETE_NOT_CLAIM_VERDICT')
++
++
++def kernel(path):
++    import re
++    text=subprocess.check_output(['journalctl','-k','-b','0','--no-pager'],text=True)
++    path.write_text(text)
++    return sum(bool(re.search('Machine check|segfault|general protection',line)) for line in text.splitlines())
++
++
++def main():
++    ap=argparse.ArgumentParser(description=__doc__)
++    ap.add_argument('--run-dir',required=True)
++    ap.add_argument('--execute',action='store_true',help='requires separate concrete run approval')
++    a=ap.parse_args()
++    if not a.execute:ap.error('explicit --execute required; this command does not authorize training')
++    out=Path(a.run_dir).resolve();out.mkdir(exist_ok=False)
++    p=Pipeline(Path(__file__).resolve().parents[1],out,sys.executable)
++    before=None;error=None;previous={}
++    def interrupted(sig,frame):raise KeyboardInterrupt('signal%d'%sig)
++    try:
++        for sig in (signal.SIGTERM,signal.SIGINT):previous[sig]=signal.signal(sig,interrupted)
++        before=kernel(out/'kernel_before.log')
++        p.run()
++    except BaseException as ex:
++        error=repr(ex)
++    finally:
++        p.cleanup()
++        for sig,handler in previous.items():signal.signal(sig,handler)
++        try:after=kernel(out/'kernel_after.log')
++        except BaseException as ex:after=None;error=error or repr(ex)
++        if before is None or before!=after:error=error or 'HOST_TELEMETRY_MISSING_OR_FAULT'
++        p.record(event='FINAL',status='FAILED' if error else 'COMPLETE',error=error,kernel_before=before,kernel_after=after)
++    return 1 if error else 0
++
++
++if __name__=='__main__':sys.exit(main())
+--- a/tools/vnext_nmf_eval.py
++++ b/tools/vnext_nmf_eval.py
+@@ -9,6 +9,7 @@
+ import multiprocessing as mp
+ import os
+ import sys
++from pathlib import Path
+ 
+ import _boot  # noqa: F401
+ import torch
+@@ -18,9 +19,9 @@
+ G = {}
+ 
+ 
+-def init(ckpt_dir, arms, closed, open_loop):
++def init(models, arms, closed, open_loop):
+     torch.set_num_threads(1)
+-    G.update(models=EV.load_models(ckpt_dir, arms), arms=arms, closed=closed, open_loop=open_loop)
++    G.update(models=models, arms=arms, closed=closed, open_loop=open_loop)
+ 
+ 
+ def work(args):
+@@ -41,17 +42,29 @@
+     ap.add_argument("--out", required=True)
+     a = ap.parse_args()
+     arms = tuple(a.arms.split(","))
+-    done = set()
++    if a.n < 1 or a.workers < 1 or a.start < 0 or len(set(arms)) != len(arms):
++        ap.error("positive n/workers, nonnegative start and unique arms required")
++    if set(arms) - set(EV.ALL_ARMS):
++        ap.error("unknown model arm")
+     if os.path.exists(a.out):
+-        with open(a.out) as f:
+-            done = {json.loads(l)["seed"] for l in f if l.strip()}
++        ap.error("output already exists; use a new run directory")
++    # Load and validate every learned arm in the parent BEFORE opening output
++    # or starting workers. Missing/corrupt weights must not cause a Pool
++    # initializer failure/respawn loop. Workers inherit/pickle validated models.
++    torch.set_num_threads(1)
++    models = EV.load_models(str(Path(a.ckpt_dir).resolve()), arms)
+     seeds = [(D.SEED_BASE[a.split] + a.start + i, a.split) for i in range(a.n)]
+-    seeds = [s for s in seeds if s[0] not in done]
+-    with mp.Pool(a.workers, initializer=init, initargs=(a.ckpt_dir, arms, not a.no_closed, not a.no_open)) as pool:
+-        with open(a.out, "a") as f:
++    with open(a.out, "x") as f:
++        with mp.Pool(a.workers, initializer=init, initargs=(models, arms, not a.no_closed, not a.no_open)) as pool:
++            received=set()
+             for rec in pool.imap_unordered(work, seeds):
+                 f.write(json.dumps(rec) + "\n")
+                 f.flush()
++                if rec['seed'] in received or rec['split']!=a.split or rec.get('errors'):
++                    raise RuntimeError('invalid/duplicate/error evaluation record; retained in '+a.out)
++                received.add(rec['seed'])
++            if received!={seed for seed,_ in seeds}:
++                raise RuntimeError('incomplete evaluation cohort')
+ 
+ 
+ if __name__ == "__main__":
+--- a/tools/vnext_nmf_gen.py
++++ b/tools/vnext_nmf_gen.py
+@@ -11,6 +11,7 @@
+ import pickle
+ import sys
+ import time
++from pathlib import Path
+ 
+ import _boot  # noqa: F401
+ 
+@@ -35,6 +36,10 @@
+     ap.add_argument("--workers", type=int, default=1)
+     ap.add_argument("--out", required=True)
+     a = ap.parse_args()
++    if a.n < 1 or a.workers < 1 or a.start < 0:
++        ap.error("positive n/workers and nonnegative start required")
++    if Path(a.out).exists():
++        ap.error("output already exists; use a new run directory")
+     SPLIT = a.split
+     seeds = [D.SEED_BASE[a.split] + a.start + i for i in range(a.n)]
+     t0 = time.time()
+@@ -49,6 +54,7 @@
+     print(json.dumps(dict(split=a.split, scenes=len(seeds), episodes=len(eps), errors=len(errs),
+                           m1=sum(e["kind"] == "m1" for e in eps), m2=sum(e["kind"] == "m2" for e in eps),
+                           wall_s=round(time.time() - t0, 1))))
++    return 1 if errs else 0
+ 
+ 
+ if __name__ == "__main__":
+--- a/tools/vnext_nmf_train.py
++++ b/tools/vnext_nmf_train.py
+@@ -8,6 +8,8 @@
+ import gzip
+ import json
+ import pickle
++from pathlib import Path
++import signal
+ import sys
+ 
+ import _boot  # noqa: F401
+@@ -22,7 +24,7 @@
+     return eps[:limit] if limit else eps
+ 
+ 
+-def main():
++def main(argv=None):
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--arm", required=True, choices=list(Mo.VARIANTS) + ["C"])
+     ap.add_argument("--train", required=True)
+@@ -36,7 +38,14 @@
+     ap.add_argument("--limit", type=int, default=None)
+     ap.add_argument("--ckpt", required=True)
+     ap.add_argument("--log", required=True)
+-    a = ap.parse_args()
++    ap.add_argument("--checkpoint-every-steps", type=int, default=25)
++    a = ap.parse_args(argv)
++    latest, status = T.checkpoint_paths(a.ckpt)
++    # A new invocation is a new run: avoid destroying or mixing existing artifacts.
++    for output in (Path(a.ckpt), latest, status, Path(a.log)):
++        if output.exists():
++            ap.error("output already exists; use fresh paths: " + str(output))
++    Path(a.log).parent.mkdir(parents=True, exist_ok=True)
+     torch.set_num_threads(1)
+     torch.manual_seed(a.seed)
+     m = Mo.build(a.arm)
+@@ -44,9 +53,28 @@
+     tr = load(a.train, a.limit)
+     va = load(a.val, a.limit and max(8, a.limit // 4)) if a.val else []
+     mode = "mod" if a.arm == "hyb_mod" else "e2e"
+-    hist = T.train(m, tr, va, mode=mode, epochs=a.epochs, lr=a.lr, accum=a.accum, seed=a.seed, log_path=a.log,
+-                   ckpt_path=a.ckpt, max_steps=a.max_steps, time_budget_s=a.time_budget_s)
++    requested_signal = None
++
++    def request_stop(signum, frame):
++        nonlocal requested_signal
++        requested_signal = signum
++
++    previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
++    try:
++        for sig in previous:
++            signal.signal(sig, request_stop)
++        hist = T.train(m, tr, va, mode=mode, epochs=a.epochs, lr=a.lr, accum=a.accum, seed=a.seed,
++                       log_path=a.log, ckpt_path=a.ckpt, max_steps=a.max_steps,
++                       time_budget_s=a.time_budget_s, checkpoint_every_steps=a.checkpoint_every_steps,
++                       stop_requested=lambda: requested_signal is not None)
++    finally:
++        for sig, handler in previous.items():
++            signal.signal(sig, handler)
+     print(json.dumps(hist[-1]))
++    if requested_signal is not None:
++        return 128 + requested_signal
++    final = hist[-1]
++    return 0 if final["status"] == "completed" and final["best_validated"] else 2
+ 
+ 
+ if __name__ == "__main__":

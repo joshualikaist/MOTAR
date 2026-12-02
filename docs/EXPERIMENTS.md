@@ -1344,3 +1344,13 @@ retainfractions forintegerepisode_s; nohistoricalrawchanges orqualificationupgra
 2026-12-02 user0% closeout: vnext existing evidence member adds
 `imitation_engineering/TRAILING_CLOSEOUT_2026-12-02.json`. Integratedcanonical8episodeDEV completed
 4success0contact4timeout; independentR3auditNOT_RUN, no qualification. Allownedjobsended.
+
+
+2026-12-02 hybrid NMF execution repair: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/RESULT_2026-12-02.md`,
+`hybrid_nmf_runtime/RESULT_2026-12-02.json`, `hybrid_nmf_runtime/SOURCE_BINDINGS_2026-12-02.json`,
+`hybrid_nmf_runtime/RUNTIME_REPAIR_r1.patch`, `hybrid_nmf_runtime/REVIEW_r0.md` and
+`hybrid_nmf_runtime/REVIEW_r1.md`. Original scientific attempt INCOMPLETE_EXECUTION_FAILURE;
+synthetic runtime repair and fresh independent review PASS. No new scientific training/evaluation,
+method verdict, expert qualification or GPU result. External successor package remains outside the
+repository import tree; patch reconstruction and original-artifact bindings are recorded.

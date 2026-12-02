@@ -1,0 +1,131 @@
+{
+  "original_run_status": "INCOMPLETE_EXECUTION_FAILURE",
+  "training": {
+    "saved": [
+      "C",
+      "hyb_conv",
+      "hyb_nores",
+      "hyb_unif"
+    ],
+    "timed_out_without_checkpoint": [
+      "hyb",
+      "hyb_mod"
+    ]
+  },
+  "eval_records": {
+    "test_ho": 0,
+    "test_id": 0
+  },
+  "claim": "NOT_ASSESSABLE_NO_PRIMARY_ENDPOINT_RESULTS",
+  "stopped_pids": [
+    1038377,
+    3530568,
+    3530569
+  ],
+  "current_owned_jobs": [],
+  "scope": "Source repair and synthetic regression only; no scientific train/eval",
+  "original_preserved": true,
+  "recorded_at_utc": "2026-12-02T13:21:17.600911+00:00",
+  "runtime_verdict": "PASS_SYNTHETIC_RUNTIME_SCOPE",
+  "scientific_verdict": "NOT_ASSESSABLE_NO_PRIMARY_ENDPOINT_RESULTS",
+  "unit": "motar-5la.28",
+  "branch": "vnext/dev",
+  "base_sha": "c063d0b03e256182cb48a073bd1c6baf09d183be",
+  "successor_root": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/source",
+  "changed_files": [
+    {
+      "path": "motar_vnext/wm/nmf/_paths.py",
+      "kind": "modified"
+    },
+    {
+      "path": "motar_vnext/wm/nmf/evaluate.py",
+      "kind": "modified"
+    },
+    {
+      "path": "motar_vnext/wm/nmf/train.py",
+      "kind": "modified"
+    },
+    {
+      "path": "tests/test_nmf_pipeline_runtime.py",
+      "kind": "added"
+    },
+    {
+      "path": "tests/test_nmf_training_runtime.py",
+      "kind": "added"
+    },
+    {
+      "path": "tools/full_run.sh",
+      "kind": "modified"
+    },
+    {
+      "path": "tools/nmf_checkpoint_preflight.py",
+      "kind": "added"
+    },
+    {
+      "path": "tools/nmf_env.sh",
+      "kind": "modified"
+    },
+    {
+      "path": "tools/nmf_pipeline.py",
+      "kind": "added"
+    },
+    {
+      "path": "tools/vnext_nmf_eval.py",
+      "kind": "modified"
+    },
+    {
+      "path": "tools/vnext_nmf_gen.py",
+      "kind": "modified"
+    },
+    {
+      "path": "tools/vnext_nmf_train.py",
+      "kind": "modified"
+    }
+  ],
+  "source_frozen_files": 21,
+  "tests": {
+    "producer_runtime": {
+      "passed": 21,
+      "seconds": 0.878,
+      "log": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runtime_tests_r2.log"
+    },
+    "independent_runtime": {
+      "passed": 7,
+      "seconds": 9.39,
+      "negative_phase_controls": 18,
+      "positive_full_pipeline_controls": 1,
+      "log": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_r1/controls_r1.log"
+    },
+    "patch_reconstruction": {
+      "files": 21,
+      "mismatches": 0
+    },
+    "original_integrity": {
+      "files": 69,
+      "mismatches": 0
+    },
+    "kernel_fault_counts": {
+      "before": 0,
+      "after": 0
+    },
+    "full_PUBLIC_CPU": "NOT_RUN",
+    "repository_records": {
+      "experiment_index_passed": 9,
+      "public_docs": "PASS_DECLARED_SURFACES",
+      "non_patch_diff_check": "PASS",
+      "unified_diff_context_whitespace_warnings": 22,
+      "source_added_line_whitespace_warnings": 0
+    }
+  },
+  "checkpoint_contract": {
+    "kind": "weights_only",
+    "exact_resume": false,
+    "optimizer_rng_cursor_restored": false,
+    "latest_is_validated_best": false
+  },
+  "new_scientific_training": "NOT_RUN",
+  "new_scientific_evaluation": "NOT_RUN",
+  "gpu": "NOT_RUN",
+  "package_integrated_into_repository": false,
+  "next_action": "Prepare a separate concrete CPU DEV plan for missing hyb/hyb_mod weights with train+validation timing and a fresh output directory; preserve the original six-arm criterion, obtain run approval, and launch only after the plan is fixed."
+}

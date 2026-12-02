@@ -29706,3 +29706,38 @@ the authorized remote push.
   fixture, evidence `open_issues/PUBLISH_CHECK_REPAIR_2026-12-02.md`) was staged by one session and committed inside
   the concurrent session's commit 70e382b8 (shared index). Content verified identical; no history rewrite.
   Lesson: concurrent sessions should commit with `git commit -o <paths>` so another session's staged files are not swept in.
+
+## 2026-12-02 — Stop failed hybrid NMF chain and repair execution; no scientific rerun (motar-5la.28)
+- User-approved steps 1/2 only: terminate the failed chain, preserve files, repair checkpoint/deadline/fail-fast
+  handling and run bounded synthetic regressions. Branch `vnext/dev`, base c063d0b03e256182cb48a073bd1c6baf09d183be.
+  User reported renewed 90% usage at 13:05:44 UTC; this is a snapshot, not live telemetry.
+- Original `~/motar_tmp/vnext_20261202_claude/hybrid_nmf`: four weights saved (C, hyb_conv, hyb_nores, hyb_unif),
+  hyb/hyb_mod absent after timeout; held-out and ID evaluation records both 0. Original training generator reported
+  one error. Verdict INCOMPLETE_EXECUTION_FAILURE / NOT_ASSESSABLE_NO_PRIMARY_ENDPOINT_RESULTS, not method failure.
+  Missing checkpoints were loaded in worker initializers after the shell ignored failed training; repeated worker
+  respawns followed. Training saved only after validation and did not budget validation time.
+- Identified and stopped owned parent/evaluation groups (parent 1038377, eval timeout 3530568, Python 3530569).
+  STOP_REQUEST.json binds identities before signals. No owned scientific jobs remain. All 69 post-stop manifest
+  files, including original checkpoints, independently hash-identical. No original weights were deserialized.
+- Successor code only at `~/motar_tmp/vnext_nmf_repair_20261202/source/`; original unchanged. Save atomic latest
+  every 25 optimizer steps/before validation/on graceful exit; keep fully validated best separate and digest-bound.
+  Shared monotonic train/validation deadline is checked between episodes; partial/unscored validation is rejected.
+  Checkpoints are weights only, exact optimizer/RNG/cursor resume unsupported. Phase failures cancel owned peers;
+  generation errors fail; parent checkpoint load happens before Pool/output; old output paths are refused.
+- Verification (single CPU, nice10, CUDA hidden, threads1, memory/timeout caps): 21 synthetic runtime tests PASS
+  in 0.878 s. Fresh reviewer `/root/nmf_runtime_review` (model UNKNOWN) independently passes 7 controls in 9.390 s,
+  exercising 18 fake-process phase failures and a complete positive pipeline, plus actual signal cleanup.
+  Initial import/memory-cap test errors and r0 P2 (zero-scored validation falsely accepted) remain preserved;
+  P2 fixed and unchanged independent control passes r1. Kernel faults 0 → 0. Full PUBLIC_CPU NOT_RUN.
+- Compact-record checks: experiment index 9 PASS, declared public-doc check PASS. The non-patch staged
+  whitespace check passes; 22 normal-check warnings are unified-patch blank context markers, independently
+  confirmed with no added-source whitespace errors. Exact patch bytes retained.
+- Final patch reconstructs all 21 frozen successor code-file hashes on a separate code-only original copy;
+  12 changed/new files, no whole-package integration into the repository. Compact committed record:
+  `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/RESULT_2026-12-02.md`, JSON, source bindings, exact patch and
+  r0/r1 reviews. External intermediate TRAIN_REPAIR.patch/report remain superseded by frozen r1.
+- Scientific retraining/evaluation, GPU, push and main merge NOT_RUN in this unit. Hypothesis that the completed
+  first attempt establishes NMF performance is rejected: both evaluation files contain zero records.
+  Next: prepare a separately approved CPU DEV plan for missing hyb/hyb_mod weights and full validation timing;
+  inherited six-epoch/7,200 s defaults are unproven and now fail closed on partial completion. Preserve original
+  six-arm criteria; no automatic scientific rerun or promotion to expert qualification.
