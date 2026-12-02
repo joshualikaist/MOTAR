@@ -1,0 +1,28 @@
+{
+ "scope": "DEV, not qualification. R3 cohort (8 env, 20 bars, seed 106, 60 s), privileged teacher, two arms of commit cc184961 (source 09605458): fix-only (fallback_tiebreak off, core 0) and fix+tiebreak (on, core 1). Baseline = teacher_search_counter_r3 (old code, f5b9521b/d5e8aa73 bytes).",
+ "runner": {"path": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace_search_fix.py", "sha256": "347a467ade02555d240a847ba34cd95a1a3c0f025ac569dde86a7239fe27cc46"},
+ "analyzer": {"path": "/home/fair/motar_tmp/vnext_continuation_20261202/analyze_search_fix.py", "sha256": "99cad0ff4895bf93861ecc859195fc2d1682d00b55672ea439cc4d44c0d13932", "validated_on_baseline": "reproduces SEARCH_COUNTER_2026-12-02 profile (env0 82.4 %/41 s, env2 86.4 %/41 s, env4 44.6 %/10 s, env6 35.7 %/2 s)"},
+ "aborted_attempt": {"folders": ["teacher_search_fix_r3/", "teacher_search_fix_tb_r3/"], "status": "ABORTED_TREE_GUARD_NOT_EVIDENCE", "reason": "600 steps ran, but another session modified tracked files in the MOTAR-vnext worktree mid-run (docs/status/data/vnext_design_2026-11-30.json, docs/status/vnext-design.html, tools/vnext_order_run.py; not plan sources); end-of-run clean-tree guard failed, no RESULT.json. Not analysed. Rerun from a dedicated detached worktree at cc184961 (removed afterwards; results bind commit + hashes)."},
+ "outputs": {
+  "fix_only": {"dir": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_search_fix_r3_w", "plan_sha256": "71259f6ee57ab8b8a908dd20e25b8d0d4598dbdc16c9c99b7403cca6b35dcdc0", "result_sha256": "59febb8ee697267bd0f40a2ab79d89103a6b0f1dec6bb7ca24781b75c254d92d", "trace_sha256": "a5f373bd51146104a162342e22efcab44c68ee9ea666b8a55e78b5d86ce857cd", "search_trace_sha256": "f3a3c4257233a33af83b62b02292b134f6f3f20b8a67d361dea23482be3f5447", "gate_trace_sha256": "734b655fd76dca3c1f8c137396a061163a4a470a274eb6e6798d418739286e8e", "analysis_sha256": "d321130b201c1083a8fc415a46c4e10d8ca91bf29073c33f678cb41d1d490ba3"},
+  "fix_tiebreak": {"dir": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_search_fix_tb_r3_w", "plan_sha256": "07b794d592f695ab6fed5cbb382f34ea07980372c09cd30c109e417759768a47", "result_sha256": "522da17cd65629292889a6b59be2a3f33eec07bd5fc8069c9002af51e060dc45", "analysis_sha256": "319ba05a1dd133ab6dcb463472853ef0abd27648665077588e200c7cc4eb5f43", "trace_identity": "trace.npz, search_trace.npz and gate_trace.npz byte-identical to fix_only"}
+ },
+ "kernel": "0 -> 0 (both arms; host count 0 before and after)",
+ "outcomes": {
+  "baseline": {"success": 4, "contact": 0, "crash": 0, "timeout": 4},
+  "fix_only": {"success": 4, "contact": 0, "crash": 0, "timeout": 4},
+  "fix_tiebreak": {"success": 4, "contact": 0, "crash": 0, "timeout": 4},
+  "wilson95_DEV_n8": {"success": [0.2152, 0.7848], "contact": [0.0, 0.3244], "crash": [0.0, 0.3244]}
+ },
+ "per_env": {
+  "columns": ["env", "outcome", "t_first_det_s", "search_zero_share", "longest_stationary_search_s"],
+  "baseline": [[0, "timeout", null, 0.824, 41.0], [1, "success", 0.7, null, 0.0], [2, "timeout", null, 0.864, 41.0], [3, "success", 6.5, 0.909, 2.0], [4, "timeout", null, 0.446, 10.0], [5, "success", 2.3, null, 0.0], [6, "timeout", 43.0, 0.357, 2.0], [7, "success", 1.4, null, 0.0]],
+  "fix_only_and_tiebreak": [[0, "timeout", null, 0.305, 1.9], [1, "success", 0.7, null, 0.0], [2, "timeout", null, 0.371, 1.9], [3, "success", 6.5, 0.909, 2.0], [4, "timeout", 55.1, 0.311, 1.9], [5, "success", 2.3, null, 0.0], [6, "timeout", null, 0.341, 2.7], [7, "success", 1.4, null, 0.0]]
+ },
+ "detection": {"baseline": "5/8 (env1,3,5,6,7)", "fix": "5/8 (env1,3,4,5,7); env4 newly detected at 55.1 s, env6 (43.0 s in baseline) no longer detected", "wilson95_DEV": [0.3057, 0.8632], "t_first_det_median_s": 2.3},
+ "counters_fix_search_modes": {"recomputations_x_env": 691, "mismatch": 0, "old_condition_engaged_fallback": 291, "fallback_active": 475, "fallback_stay": 0, "stay_with_move": 0, "all_modes": {"recomputations_x_env": 960, "mismatch": 0, "fallback_stay": 0, "stay_with_move": 57}},
+ "heading_gated": {"search_steps_x_env": 3474, "gated_steps": 1033, "share_of_search_steps": 0.297, "share_of_move_steps": 0.404, "note": "rotate-before-move (safety invariant) accounts for nearly all remaining zero-request SEARCH steps (zero share 0.31-0.37 vs gated 0.30)"},
+ "verdict": "Mechanism fixed: mismatch 0, fallback_stay 0, stationary SEARCH stretches 41 s -> <= 2.7 s, zero-request share 0.82-0.86 -> 0.31-0.37 on env0/env2. Detection and outcomes NOT improved (5/8 detected, 4/0/0/4 in all arms). Tie-break never engaged (fallback_stay 0 without it); arms byte-identical. Stop rule of the user's plan applies: the 20/205-bar DEV cohorts were NOT_RUN.",
+ "hypothesis_next": "Hovering was not the cause of the missed detections in env0/env2: they now move but still never see the target. Candidates (NOT_TESTED): belief/frontier direction does not track the moving target (static belief centroid), reachable free space confined by the observed-map/unknown-blocks rule, or the searched region never intersects the target route within 60 s. Next diagnostic: per-env drone/target geometry over SEARCH (target in range/FOV/LOS by GT, evaluation-only) for env0/2/6 from trace.npz.",
+ "source_freeze_readiness": "Not ready for a formal qualification freeze: the search fix is correct and safe in this DEV cohort, but acquisition is unchanged; the acquisition bottleneck is unidentified."
+}

@@ -29658,3 +29658,45 @@ the authorized remote push.
 - Next (needs no code change): arms fix-only (off, core 0) and fix+tiebreak (on, core 1) on the R3 cohort, baseline =
   existing counter run; then DEV 20 bars s102–105 (cores 0–3) and 205 bars s201–204 (cores 8–11, timeout 1800 s).
   Exact commands in `imitation_engineering/SEARCH_FIX_PREP_2026-12-02.json` (`next_action`).
+
+## 2026-12-02 — Publication check repair after CHECKS_FAILED at 843e55e6 (design record, order pins, placement fixture)
+- Guarded publish of `vnext/dev` at 843e55e6 (D-2026-12-02-10) ended CHECKS_FAILED with 8 new PUBLIC_CPU ids. Record:
+  `docs/evidence/vnext_2026-11-30/open_issues/PUBLISH_CHECK_REPAIR_2026-12-02.md` (log SHA-256 bindings there).
+- Classification and repair:
+
+  | Test | Class | Repair |
+  | --- | --- | --- |
+  | `test_vnext_design_page` 2 FAIL | stale record (`outcome_hold_s` 2.0 vs source 1.0, D-2026-12-02-2) | value re-derived from `OutcomeConfig.hold_s`; page rebuilt by the generator, `--check` PASS |
+  | `test_vnext_order_tools` 3 ERROR | tool bug: `source_paths()` globbed top-level only, `source_pins()` uses `rglob` | `source_paths()` uses `rglob` (new launches need rows for `motar_vnext/imitation/*` too); analysis scopes the exact-row check to the launch's own pins |
+  | `test_vnext_isaac_wrapper.Placement` ERROR | fixture infeasible under route rules (3 m lattice: 0.58 m inflated corridors; 144 of 9,728 goal cells inside the 3.86–9.93 m leg window; 26 A* successes all goal_pocket) | OBSERVE-band half uses a 4.5 m lattice (124/124 envs route; 3 m lattice failed every 4/8/16/32-env build); assertions unchanged |
+  | `test_sitl_s5_safety` 3 ids | environmental (PX4 v1.14.3 tree deleted, cached origin/main list older) | none; new publish state folder recomputes origin/main's list |
+
+- Hypothesis "the moving-target generator mishandles the fixture" rejected: reset follows its rules and raises the
+  explicit failure; the placement's route-room check is a documented necessary check. Open: placement does not verify
+  a legal first leg, so dense production scenes can still raise it (route-aware placement changes the start
+  distribution; needs a decision).
+- Tests: design_page, isaac_wrapper, order_tools, experiment_index, vnext_pipeline, vnext_c1_prereqs 159 OK (cores
+  6,7,12,13). Full PUBLIC_CPU runs in the guarded publish that follows this commit.
+
+## 2026-12-02 — Search fix on the R3 cohort (DEV): hovering removed, detection unchanged; DEV cohorts not run (motar-5la.18)
+- User-approved CPU DEV runs. Commit cc184961 (source 09605458), R3 cohort 8 env / 20 bars / seed 106 / 60 s, core 0
+  (tie-break off) and core 1 (on), runner `teacher_trace_search_fix.py` (347a467a…), kernel 0 → 0.
+- First attempt ABORTED_TREE_GUARD (not evidence): another session edited tracked files in this worktree mid-run
+  (`docs/status/…vnext_design…`, `tools/vnext_order_run.py`), the end guard failed, no RESULT. Rerun from a detached
+  worktree at cc184961 (removed afterwards) into `teacher_search_fix_r3_w/` and `teacher_search_fix_tb_r3_w/`.
+
+| arm | S/Ct/Cr/T | detected | env0 zero share / longest | env2 | counters (SEARCH modes) |
+| --- | --- | --- | --- | --- | --- |
+| baseline (old code) | 4/0/0/4 | 5/8 | 0.82 / 41 s | 0.86 / 41 s | blocked 428 |
+| fix only | 4/0/0/4 | 5/8 | 0.31 / 1.9 s | 0.37 / 1.9 s | mismatch 0, fallback_stay 0, engaged 291 |
+| fix + tie-break | identical bytes | | | | |
+
+- Detection set changed: env4 newly detected at 55.1 s, env6 (43.0 s before) no longer. Heading-gated v = 0 is 29.7 %
+  of SEARCH steps, i.e. nearly all remaining zero-request SEARCH (rotate-before-move, safety invariant).
+- Hypothesis "hovering caused env0/env2's missed detections" rejected for this cohort: they now move (longest still
+  ≤ 1.9 s) but still never detect. Tie-break never engaged (fallback_stay 0 without it).
+- Stop rule (user): no arm improved detection, so the 20/205-bar DEV cohorts were NOT_RUN. Source not ready for a
+  qualification freeze. Next: evaluation-only GT geometry over SEARCH for env0/2/6 (target in range/FOV/LOS, belief
+  centroid vs target) to identify the acquisition bottleneck.
+- Evidence `imitation_engineering/SEARCH_FIX_R3_DEV_2026-12-02.json`; analyzer `analyze_search_fix.py` (99cad0ff…),
+  validated by reproducing the baseline profile.

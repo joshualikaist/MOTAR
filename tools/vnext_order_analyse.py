@@ -659,7 +659,11 @@ def validity(cfg, batches, missing, ledger, wiring, R, OR, floors):
     prereg_pin_errors = []
     try:
         prereg_bytes_match = bool(prereg_path) and _sha(pathlib.Path(prereg_path)) == launch_prereg.get("sha256")
-        prereg_pin_errors = R.prereg_pin_problems(prereg_path, launch_pins)
+        # Scope the exact-pin requirement to the sources this launch pinned: a source file added to the tree after
+        # the launch (e.g. motar_vnext/imitation/) is not a pin the launch's preregistration could have carried.
+        # Every pinned source still needs its exact row; the batch/live pin comparisons above are unchanged.
+        launch_paths = {k: rel for k, rel in R.source_paths().items() if k in launch_pins} if launch_pins else None
+        prereg_pin_errors = R.prereg_pin_problems(prereg_path, launch_pins, paths=launch_paths)
     except (OSError, ValueError) as exc:
         prereg_bytes_match = False
         prereg_pin_errors = [str(exc)]

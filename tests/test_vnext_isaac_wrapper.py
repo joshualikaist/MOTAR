@@ -715,7 +715,12 @@ class Placement(unittest.TestCase):
         self.assertTrue(bool(((d >= 5.0) & (d <= 15.0 + 1e-4)).all()))
         self.assertTrue(bool(VN.segment_blocked(origin, tgt[:, None, :], lo, hi, 0.2).all()))   # all hidden
         self.assertEqual(int(rt.stats["place"][0]), 4)
-        task2 = make_task(4, s=settings(VNEXT_SCAN=0, VNEXT_START_OBSERVE_FRAC=1.0), bars=bars)
+        # OBSERVE-band starts sit 2-3.5 m from the vehicle. In the 3 m lattice above, the moving target's inflated
+        # route boxes (bar half 0.3 + support + tracking margin 0.75) leave 2-cell corridors, so a start there can
+        # have no legal first leg and reset raises the explicit route failure (no stationary fallback). A 4.5 m
+        # lattice keeps obstacles around every in-view start while leaving route corridors wide enough.
+        bars2 = [(20.0 + 4.5 * i, 20.0 + 4.5 * j, 0.3, 0.3) for i in range(-3, 4) for j in range(-3, 4) if (i, j) != (0, 0)]
+        task2 = make_task(4, s=settings(VNEXT_SCAN=0, VNEXT_START_OBSERVE_FRAC=1.0), bars=bars2)
         rt2 = task2._vnext_rt
         tgt2, p2 = task2.target_position, task2.obs_dict["robot_position"]
         d2 = (tgt2 - p2).norm(dim=-1)

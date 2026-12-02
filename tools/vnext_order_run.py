@@ -455,8 +455,9 @@ def source_pins():
 def source_paths():
     """Receipt key -> repository path for every source bound by the ordering preregistration."""
     paths = {k: pathlib.Path(p).resolve().relative_to(ROOT).as_posix() for k, p in entry_module().HASHED.items()}
-    paths.update({"motar_vnext/" + p.name: p.relative_to(ROOT).as_posix()
-                  for p in sorted((ROOT / "motar_vnext").glob("*.py"))})
+    # Same key set as vnext_entry.source_hashes(): every motar_vnext/**/*.py, subpackages included.
+    paths.update({p.relative_to(ROOT).as_posix(): p.relative_to(ROOT).as_posix()
+                  for p in sorted((ROOT / "motar_vnext").rglob("*.py"))})
     paths.update({"vnext_order_run": THIS.relative_to(ROOT).as_posix(),
                   "vnext_order_analyse": "tools/vnext_order_analyse.py"})
     return paths

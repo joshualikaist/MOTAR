@@ -76,12 +76,12 @@
    }
   },
   "outcome_hold_s": {
-   "value": 2.0,
-   "display": "2",
+   "value": 1.0,
+   "display": "1",
    "unit": "s",
    "label": "DECIDED",
    "decimals": 0,
-   "note": "D-2026-11-30-2",
+   "note": "D-2026-12-02-2 (1 s follow after rule-stop entry; supersedes the 2 s of D-2026-11-30-2)",
    "source": {
     "kind": "py_default",
     "path": "motar_vnext/outcome_reward.py",
