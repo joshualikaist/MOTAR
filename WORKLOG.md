@@ -29515,3 +29515,21 @@ the authorized remote push.
   fullPUBLIC_CPUincomplete blocker andfresh candidate/baseline checks remain. WM0Aanalysiscompleted; M1/teacher/C1notready.
 - Evidence moving_repairs/REVALIDATION_CLOSEOUT_2026-12-02.json binds external reports/raw/diagnostics. Sharedhandoff
   CLOSEOUT_VALIDATION_2026-12-02.json records one resume action, no running jobs and preserved authorizations.
+
+
+## 2026-12-02 — Resume at user95% and repair transactional future continuation
+
+- User explicitly renews95% andrequestsprogress towardtraining. Recheckednoactivejobs, clean0171bb34. Helpernewwindow
+  02ea42ac records actualobservation; anemptyintermediateactivitymetadatahandoff ispreserved ratherthanoverwritten.
+- Replacedcommittedshorterfuturetailbacktracks withboundedtransactionalDFS: candidatescompile/rollbackinternally,
+  commitonlyafterrestoring+growingoldfilletlength. Lockexecutedprefix/currentprimitive andsamepoint/cap; resetrest
+  hasnoexecutedheading. Knowncandidatecompileerrorsrejectlocallywithrollback; unexpectederrorspropagate.
+- ProvisionalDEV20332x600PASS; overstrictprefixguardvariantTIMEOUT180s,no completedcountrecorded. Boundedtrace
+  identifiesenv11initialrestheadingunnecessarilylocked; preserved75stimeoutandinitialinstrumentationerrors.
+  Final0136d20aDEV20332x600PASS: maxvectoracc0.851094193,velocityheading40.551717624, contacts/unsafe/stationary0,
+  mismatch7.45e-8,kernel0. AllDEVsareexcludedfromqualification; original339/388failuresremain.
+- Finalfocused19PASS16.254s; freshindependent12controlsPASS0.125s, source/controlreviewr1PASSnoopenP1/P2.
+  Oldsourcepaired3expectedregressionfailurespreserved; reviewerharnessoverstrictintermediateassertcorrectedexternally.
+- Newprereg_vnext_route_cpu_v1_amendment1_2026-12-02.md preservesall14cells/448episodesandcriteria,sourcefreeze,
+  firstfailurestopandfreshrawreview. FullamendedcohortNOT_RUNatcommit. EvidenceTRANSACTION_PREPARATIONJSON+reviews.
+  Next freezeactualcommittedsource/externalPLANandrunall14cellssequentially. NoGPU/training/main/push/cronchange.

@@ -208,33 +208,46 @@ class RouteProgressTest(unittest.TestCase):
         mt._legs[0] = legs
         return mt
 
-    def test_return_to_earlier_full_path_is_not_new_growth(self):
+    def test_short_tail_is_searched_without_committing_horizon_loss(self):
         a = np.array([[0., 0.], [6., 0.]])
         b = np.array([[6., 0.], [6., 6.]])
         c = np.array([[6., 6.], [12., 6.], [12., 12.], [0., 12.]])
         d = np.array([[0., 12.], [-6., 12.]])
         short = np.array([[6., 6.], [0., 6.]])
-        continuation = np.array([[0., 6.], [-6., 6.]])
-        fresh = np.array([[-6., 6.], [-6., 0.]])
-        mt = self._target([a, b, c])
-        with mock.patch.object(mt, "_plan_from", return_value=d):
+        cont = np.array([[0., 6.], [-6., 6.]])
+        extra1 = np.array([[-6., 6.], [-6., -6.]])
+        extra2 = np.array([[-6., -6.], [6., -6.]])
+        mt = self._target([a, b, c, d])
+        raw = mt._raw[0].copy()
+        horizon = mt._remaining_m(0)
+        # The candidate builder may compile temporary paths, but every call to
+        # the planner observes the original installed route and horizon.
+        def plan(e, start, **kwargs):
+            np.testing.assert_array_equal(mt._raw[e], raw)
+            self.assertAlmostEqual(mt._remaining_m(e), horizon, places=5)
+            for leg in (short, cont, extra1, extra2):
+                if np.allclose(start, leg[0]):
+                    return leg
+            return None
+        with mock.patch.object(mt, "_plan_from", side_effect=plan):
             self.assertEqual(mt._extend_once(0), "growth")
-        longer_length = mt._remaining_m(0)
-        with mock.patch.object(mt, "_plan_from", side_effect=[None, None, short, continuation]):
-            self.assertEqual(mt._extend_once(0), "backtrack")
-        self.assertLess(mt._remaining_m(0), longer_length)
-        before = mt._raw[0].copy()
-        point = mt.carrot().clone()
-        # Returning to the identical earlier longer route has positive relative
-        # gain, but adds no previously unavailable horizon. Preserve rollback.
-        with mock.patch.object(mt, "_plan_from", side_effect=[None, None, c, d, None]):
+        self.assertGreater(mt._remaining_m(0), horizon)
+        self.assertGreater(int(mt.tail_backtracks[0]), 0)
+        # Without enough continuation, the shorter branch must be rolled back.
+        mt = self._target([a, b, c, d])
+        raw = mt._raw[0].copy()
+        horizon = mt._remaining_m(0)
+        def dead_end(e, start, **kwargs):
+            np.testing.assert_array_equal(mt._raw[e], raw)
+            if np.allclose(start, short[0]): return short
+            if np.allclose(start, cont[0]): return cont
+            return None
+        count = int(mt.routes[0])
+        with mock.patch.object(mt, "_plan_from", side_effect=dead_end):
             self.assertFalse(mt._extend_once(0))
-        np.testing.assert_array_equal(mt._raw[0], before)
-        torch.testing.assert_close(mt.carrot(), point)
-        self.assertGreater(mt.reject_counts.get("tail_cycle", 0), 0)
-        # A genuinely new extension still succeeds after the rejection.
-        with mock.patch.object(mt, "_plan_from", return_value=fresh):
-            self.assertEqual(mt._extend_once(0), "growth")
+        np.testing.assert_array_equal(mt._raw[0], raw)
+        self.assertAlmostEqual(mt._remaining_m(0), horizon, places=5)
+        self.assertEqual(int(mt.routes[0]), count)
 
     def test_repeated_closed_laps_extend_the_full_future_path(self):
         lap = [np.array([[0., 0.], [6., 0.]]), np.array([[6., 0.], [6., 6.]]),

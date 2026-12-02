@@ -1,0 +1,48 @@
+{
+  "status": "SOURCE_CONTROL_PASS; AMENDED_COHORT_NOT_RUN",
+  "base_sha": "0171bb346a99022cc97067461d9c1bad572f6015",
+  "candidate_sha256": {
+    "motar_vnext/moving_target.py": "0136d20a8bd4fec3ff3d59edf44f7684611295bd5ac6b37617b72d859571db34",
+    "tests/test_vnext_route_lookahead.py": "33eff1020093f0e049c57ea9cd7de62c2e0abe77ad725de0bbc1947ada462341"
+  },
+  "source_review": "REVIEW_transaction_source_r1.md",
+  "focused_tests": {
+    "count": 19,
+    "seconds": 16.254,
+    "status": "PASS",
+    "log": "/home/fair/motar_tmp/vnext_continuation_20261202/focused_final.log",
+    "sha256": "1ee10a1b0200161228ea0a56d383eaa9190d8817634dcaf61f11d55d51968b35"
+  },
+  "independent_controls": {
+    "count": 12,
+    "seconds": 0.125,
+    "status": "PASS",
+    "external_manifest": "/home/fair/motar_tmp/vnext_continuation_20261202/source_review_r0/r1/SHA256SUMS",
+    "sha256": "2cfd03be11b5ae93e818c60fce6c0afd667b9c88a5a1e6a5fe975322cded033a"
+  },
+  "DEV_summary": "/home/fair/motar_tmp/vnext_continuation_20261202/DEV_SUMMARY.json",
+  "DEV_summary_sha256": "dbc44d85e6d0b1aba2d30fd16c7853cdc7f1fe7b9d04521d7a1fa794592aeb96",
+  "final_DEV": {
+    "steps": 600,
+    "N": 32,
+    "seed": 203,
+    "bars": 205,
+    "error": null,
+    "actual_vector_acc_max_mps2": 0.8510941930306113,
+    "velocity_direction_rate_max_dps": 40.55171762445937,
+    "plan_calls": 2812,
+    "qualification": "NOT_POOLED; DEV_ONLY"
+  },
+  "driver": {
+    "path": "/home/fair/motar_tmp/vnext_revalidate_20261202/driver/run_route_cohort_r3.py",
+    "sha256": "a844de18ca0ed55db697482da7a748e486f382d4aa1ebcc5d2a72575bb70233d",
+    "review": "REVIEW_driver_r1.md unchangedreviewedbytes"
+  },
+  "runner": {
+    "path": "/home/fair/motar_tmp/vnext_revalidate_20261202/measure_full_route.py",
+    "sha256": "8cf9e842b97a6d0acc1ee68b9207f6cae3d09c11a45084d4f31c309f8b10e576"
+  },
+  "scope_limits": "No fullcohort/teacher/C1/GPU/TMv2/latencyclaim; originalFAILs unchanged",
+  "usage": "Userrenewed95% snapshot at05:43:57UTC; notlive",
+  "next_action": "Freeze committedsource innewcohort_v2 PLAN, repeatall14cells peramendment andindependently auditraw"
+}

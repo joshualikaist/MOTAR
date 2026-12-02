@@ -1183,7 +1183,8 @@ family that is in the test's scope.
   `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md`, `docs/plans/prereg_vnext_b0_v1_2026-12-01.md`, `docs/plans/prereg_vnext_b0_v1_amendment1_2026-12-01.md`,
   `docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md`, `docs/plans/prereg_vnext_isaac_order_v2_2026-12-01.md`,
   `docs/plans/prereg_vnext_isaac_order_v3_2026-12-01.md`
-  `docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md`
+  `docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md`,
+  `docs/plans/prereg_vnext_route_cpu_v1_amendment1_2026-12-02.md`
 
 ## Not yet in the repository
 
@@ -1313,3 +1314,12 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
 - Family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`: exact addition
   `moving_repairs/REVALIDATION_CLOSEOUT_2026-12-02.json`. User1% STOP; no jobs remain. GateFAIL/INCOMPLETE and
   normalizedcandidateNOT_RUN remain unchanged; continuation repair, teacher/C1/M1 andmainpublication remain open.
+
+
+### 2026-12-02 transactional continuation amendment
+
+- Family `vnext`: exact new member `docs/plans/prereg_vnext_route_cpu_v1_amendment1_2026-12-02.md`; existing
+  evidence member `docs/evidence/vnext_2026-11-30/` adds `moving_repairs/TRANSACTION_PREPARATION_2026-12-02.json`,
+  `moving_repairs/REVIEW_transaction_source_r0.md`, `moving_repairs/REVIEW_transaction_source_r1.md`.
+- Status: source/controlreviewPASS,DEV20332x600complete; amendedfull14cellmatrixNOT_RUNatcommit. PriorFAILs
+  andintermediate180sTIMEOUTretained; no teacher/C1/GPU/TMv2qualification.

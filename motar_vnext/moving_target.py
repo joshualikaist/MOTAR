@@ -829,11 +829,77 @@ class GTRouteTarget:
         return hashlib.sha256(rounded.tobytes()).digest()
 
     def _extend_once(self, e):
-        """Append one goal leg at the tail; if the tail is a dead end, replace its last 1..3 unexecuted legs. The
-        candidates are generated lazily (each costs a goal search). Returns 'growth', 'backtrack', or False. A
-        backtrack has a verified continuation but may temporarily shorten the future buffer; it is not growth."""
+        """Grow the future horizon, backtracking only inside a bounded candidate search.
+
+        A replacement of the last1..3 legs is committed only after enough
+        continuation restores and extends the old fillet length. Intermediate
+        short paths never become the executed route. Returns 'growth' or False.
+        """
         legs = self._legs[e]
         raw = self._raw[e]
+        old_length = float(self.cum[e, int(self.npts[e])-1])
+        minimum_gain = min(1.0, .25*self._min_leg_m(e))
+        _, old_idx, _, _ = self._path_at(self.s)
+        prefix = int(old_idx[e])+1
+        locked = {name: getattr(self, name)[e, :prefix].clone()
+                  for name in ("route", "cum", "curvature", "tangent")}
+        initial_rest = (float(self.s[e]) == 0. and float(self.path_speed[e]) == 0. and
+                        bool((self.v[e] == 0.).all()))
+        def prefix_preserved():
+            # A coincident point at a crossing is not preservation of the
+            # executed path. Keep completed primitives plus the current origin,
+            # curvature and tangent; its endpoint may still change ahead of s.
+            if initial_rest:
+                # Reset has executed no primitive or heading yet. Its point is
+                # still fixed by the separate same-point check below.
+                return True
+            angle = torch.remainder(self.tangent[e, :prefix]-locked["tangent"]+math.pi, 2*math.pi)-math.pi
+            return (int(self.npts[e]) > prefix and
+                    float(self.cum[e, prefix]) >= float(self.s[e])-1e-5 and
+                    bool((angle.abs() <= 1e-5).all()) and
+                    all(torch.allclose(getattr(self, name)[e, :prefix], value, rtol=0., atol=1e-5)
+                        for name, value in locked.items() if name != "tangent"))
+        compile_rejections = {"target route primitive buffer exhausted or degenerate",
+                              "moving target route reversal has no feasible continuing fillet"}
+        def complete_replacement(base, back):
+            # Search transactionally: shortening an unexecuted suffix is a
+            # search operation, not a committed route update. Build enough
+            # continuation to restore and extend the old physical horizon.
+            budget = [12]
+            def visit(candidate, relaxed, depth):
+                if depth >= back+2 or budget[0] <= 0:
+                    return
+                start = candidate[-1][-1] if candidate else legs[-back][0]
+                heading = candidate[-1][-1]-candidate[-1][-2] if candidate else None
+                for _ in range(2):
+                    if budget[0] <= 0:
+                        break
+                    budget[0] -= 1
+                    pts = self._plan_from(e, start, heading_xy=heading)
+                    if pts is None:
+                        continue
+                    chosen = candidate+[pts]
+                    chosen_relaxed = relaxed or self._last_relaxed
+                    combined = np.concatenate([chosen[0]]+[leg[1:] for leg in chosen[1:]],axis=0)
+                    try:
+                        self._load_route(e, combined, preserve_s=True)
+                        length = float(self.cum[e, int(self.npts[e])-1])
+                    except RuntimeError as exc:
+                        if str(exc) not in compile_rejections:
+                            raise
+                        self._rej("candidate_compile")
+                        continue
+                    finally:
+                        self._load_route(e, raw, preserve_s=True)
+                        self.routes[e] = count
+                    # Require at least two searched legs, as before, plus real
+                    # horizon growth. Never expose an intermediate short tail.
+                    if depth >= 1 and length >= old_length+minimum_gain:
+                        yield chosen, chosen_relaxed, True
+                    # Resuming means this complete candidate was rejected.
+                    # A longer suffix can change a future junction/speed cap.
+                    yield from visit(chosen, chosen_relaxed, depth+1)
+            yield from visit(base, False, 0)
         def candidates():
             pts = self._plan_from(e,raw[-1],heading_xy=raw[-1]-raw[-2])
             if pts is not None:
@@ -843,46 +909,41 @@ class GTRouteTarget:
             # (the 2026-12-02 failure: one replaced leg kept ending where nothing could follow).
             for back in range(1,min(3,len(legs))+1):
                 base = legs[:-back]
-                start = legs[-back][0]
-                heading = base[-1][-1]-base[-1][-2] if base else None
-                for _ in range(2):
-                    pts = self._plan_from(e,start,heading_xy=heading)
-                    if pts is None:
-                        break
-                    relaxed = self._last_relaxed
-                    cont = self._plan_from(e,pts[-1],heading_xy=pts[-1]-pts[-2])
-                    if cont is not None:
-                        yield base+[pts,cont], relaxed or self._last_relaxed, True
-                        break
+                yield from complete_replacement(base, back)
         old_point = self.carrot()[e].clone()
         old_cap = float(self._speed_at(self.s)[e])
-        old_length = float(self.cum[e, int(self.npts[e])-1])
         count = int(self.routes[e])
         for candidate, relaxed, continuation_checked in candidates():
             combined = np.concatenate([candidate[0]]+[leg[1:] for leg in candidate[1:]],axis=0)
             if combined.shape == raw.shape and np.allclose(combined, raw, rtol=0.0, atol=1e-5):
                 self._rej("tail_repeat")
                 continue
-            self._load_route(e,combined,preserve_s=True)
+            try:
+                self._load_route(e,combined,preserve_s=True)
+            except BaseException as exc:
+                self._load_route(e,raw,preserve_s=True)
+                self.routes[e] = count
+                if isinstance(exc, RuntimeError) and str(exc) in compile_rejections:
+                    self._rej("candidate_compile")
+                    continue
+                raise
             # A replaced tail must preserve the executed path prefix
             # and leave enough braking envelope for the current speed.
-            same = float((self.carrot()[e]-old_point).norm()) <= 1e-4
+            same = (float((self.carrot()[e]-old_point).norm()) <= 1e-4 and prefix_preserved())
             cap = float(self._speed_at(self.s)[e])
             need = min(float(self.speed[e]),float(self.path_speed[e])+.1)
             gain = float(self.cum[e, int(self.npts[e])-1]) - old_length
             growth = gain >= min(1.0, .25*self._min_leg_m(e))
             key = self._route_key(combined)
             seen = key in self._tail_seen[e]
-            if same and cap >= min(old_cap,need)-1e-4 and not seen and (growth or continuation_checked):
+            if same and cap >= min(old_cap,need)-1e-4 and not seen and growth:
                 self._legs[e] = candidate
                 self.routes[e] = count+1
                 self.floor_relaxed[e] += int(relaxed)
                 self._tail_seen[e] = (self._tail_seen[e] + [key])[-128:]
-                if growth:
-                    self.lookahead_growths[e] += 1
-                    return "growth"
-                self.tail_backtracks[e] += 1
-                return "backtrack"
+                self.lookahead_growths[e] += 1
+                self.tail_backtracks[e] += int(continuation_checked)
+                return "growth"
             if seen:
                 self._rej("tail_cycle")
             self._load_route(e,raw,preserve_s=True)
