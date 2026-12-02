@@ -1,8 +1,13 @@
 """Prospective factorial arithmetic and inclusion controls, without simulator runs."""
 import copy
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -40,7 +45,8 @@ class FactorialAnalysisTest(unittest.TestCase):
             cell = report["families"]["goal"]["strata"]["all"][base]["rmst90_s"]
             self.assertEqual(cell["n"], 5)
             for name, expected in (("start", -5.), ("motion", -9.), ("interaction", -2.)):
-                self.assertEqual(cell["effects"][name], {"delta": expected, "ci95": [expected, expected]})
+                self.assertEqual(cell["effects"][name]["delta"], expected)
+                self.assertEqual(cell["effects"][name]["ci95"], [expected, expected])
         self.assertEqual(report, M.analyse(list(reversed(rows)), plan))
 
     def test_no_effect_positive_control_and_censoring(self):
@@ -95,6 +101,60 @@ class FactorialAnalysisTest(unittest.TestCase):
         effect = M.paired_effects(np.array([[10, 9, 8, 7]]), "small", 200)
         self.assertEqual(effect["n"], 1)
         self.assertIsNone(effect["effects"]["start"]["ci95"])
+
+    def test_ratio_bootstrap_pairs_the_baseline_denominator_with_its_effect(self):
+        v = np.array([10., 30., 60., 90.])
+        matrix = v[:, None]*np.array([1., .9, .8, .7])[None, :]
+        report = M.paired_effects(matrix, "ratio", 200)
+        relative = report["effects"]["motion"]["relative_delta_vs_A0"]
+        self.assertAlmostEqual(relative["value"], -.2)
+        np.testing.assert_allclose(relative["ci95"], [-.2, -.2], atol=1e-14)
+        zeros = M.paired_effects(np.zeros((4, 4)), "zeros", 200)
+        self.assertIsNone(zeros["effects"]["motion"]["relative_delta_vs_A0"])
+
+    def test_cli_binds_inputs_and_refuses_to_overwrite_a_prior_result(self):
+        rows, plan = fixture(3)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw, pp, out = root/"raw.jsonl", root/"plan.json", root/"result.json"
+            raw.write_text("\n".join(json.dumps(r) for r in rows)+"\n")
+            pp.write_text(json.dumps(plan))
+            command = [sys.executable, "-B", str(PATH), "--input", str(raw),
+                       "--plan", str(pp), "--output", str(out)]
+            success = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+            self.assertEqual(success.returncode, 0, success.stderr.decode())
+            original = out.read_bytes()
+            report = json.loads(original)
+            self.assertEqual(report["status"], "COMPLETE_DESCRIPTIVE")
+            self.assertEqual(report["inputs"]["raw_sha256"], M.digest(raw))
+            self.assertEqual(report["inputs"]["plan_sha256"], M.digest(pp))
+            self.assertEqual(report["inputs"]["analysis_sha256"], M.digest(PATH))
+            refused = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn(b"FileExistsError", refused.stderr)
+            self.assertEqual(out.read_bytes(), original)
+
+    def test_cli_rejects_raw_or_plan_mutation_during_analysis(self):
+        for changed in ("raw", "plan"):
+            rows, plan = fixture(3)
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                raw, pp, out = root/"raw.jsonl", root/"plan.json", root/"result.json"
+                raw.write_text("\n".join(json.dumps(r) for r in rows)+"\n")
+                pp.write_text(json.dumps(plan))
+                original_analyse = M.analyse
+
+                def mutating_analyse(records, fixed_plan):
+                    report = original_analyse(records, fixed_plan)
+                    path = raw if changed == "raw" else pp
+                    path.write_bytes(path.read_bytes()+b"\n")
+                    return report
+
+                command = [str(PATH), "--input", str(raw), "--plan", str(pp), "--output", str(out)]
+                with mock.patch.object(sys, "argv", command), mock.patch.object(M, "analyse", mutating_analyse):
+                    with self.assertRaisesRegex(ValueError, "input changed during analysis"):
+                        M.main()
+                self.assertFalse(out.exists())
 
 
 if __name__ == "__main__":

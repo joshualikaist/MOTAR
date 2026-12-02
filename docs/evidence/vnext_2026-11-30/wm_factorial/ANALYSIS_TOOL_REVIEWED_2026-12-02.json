@@ -1,0 +1,31 @@
+{
+  "status": "ANALYSIS_ENGINEERING_REVIEW_PASS; SAMPLER_AND_STUDY_NOT_READY",
+  "source_sha256": {
+    "tools/vnext_wm0_factorial_analyse.py": "4360af8f73dafcb817e2931ac5024e3c76692d058d56e3a7d95179dea265e95a",
+    "tests/test_vnext_wm0_factorial_analysis.py": "20196eb7634967211cb257990235838c5ae67184784f28b009c9685f07967204"
+  },
+  "root_checks": {
+    "analysis_tests": 9,
+    "index_tests": 9,
+    "result": "PASS",
+    "seconds": 0.465
+  },
+  "independent_review": {
+    "r1": "P2 input hash race; preserved",
+    "r2": "PASS scoped to analyzer; no P1/P2 open",
+    "focused_tests": 9,
+    "seconds": 0.206,
+    "source_and_input_mutation_controls": "PASS"
+  },
+  "fixes": [
+    "Paired baseline denominator bootstrap for benefit fraction",
+    "Exclusive CLI writes, paired positive/negative control",
+    "Hash captured parsed bytes; reject raw or plan mutation during analysis"
+  ],
+  "limits": [
+    "No factorial simulation collected",
+    "Sampler finiteK/latent restart limitations require separate source work/review",
+    "No TM-v2 replication or held-out retention",
+    "No information-source development-value GO"
+  ]
+}

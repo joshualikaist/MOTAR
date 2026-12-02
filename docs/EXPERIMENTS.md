@@ -1240,3 +1240,10 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
 - Status: analysis tool's six synthetic tests PASS; sampler review and factorial measurement NOT_RUN.
   Read first: the preparation record. Historical WM-0/WM-0A remains TM-v1 and is preserved separately;
   no measured information effect, TM-v2 adoption or development-value GO is claimed.
+
+
+## 2026-12-02 — vnext factorial analyzer source review
+
+- Family `vnext`, `docs/evidence/vnext_2026-11-30/wm_factorial/`: `REVIEW_r1.md`, `REVIEW_r2.md` and
+  `ANALYSIS_TOOL_REVIEWED_2026-12-02.json` extend the preparation record. Paired benefit-ratio inference and
+  input-freeze controls are reviewed; analysis engineering PASS. Sampler/study remain NOT_READY / NOT_RUN.

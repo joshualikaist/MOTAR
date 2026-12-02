@@ -67,15 +67,25 @@ def paired_effects(matrix, key, resamples):
     seed = int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], "little")
     rng = np.random.default_rng(seed)
     # Bound temporary memory even if an external record contains many scenes.
-    boot = []
+    boot, baseline_boot = [], []
     for start in range(0, resamples, 128):
         idx = rng.integers(0, len(x), size=(min(128, resamples-start), len(x)))
         boot.append(values[idx].mean(axis=1))
+        baseline_boot.append(x[idx, 0].mean(axis=1))
     samples = np.concatenate(boot)
+    denominators = np.concatenate(baseline_boot)
     ci = np.percentile(samples, [2.5, 97.5], axis=0)
     for i, name in enumerate(("start", "motion", "interaction")):
-        result["effects"][name] = {"delta": float(values[:, i].mean()),
-                                    "ci95": [float(ci[0, i]), float(ci[1, i])] if len(x) >= 3 else None}
+        delta = float(values[:, i].mean())
+        relative = None
+        denominator = float(x[:, 0].mean())
+        if denominator != 0:
+            relative = {"value": delta/denominator, "ci95": None}
+            if len(x) >= 3 and (denominators != 0).all():
+                relative["ci95"] = list(map(float, np.percentile(samples[:, i]/denominators, [2.5, 97.5])))
+        result["effects"][name] = {"delta": delta,
+                                    "ci95": [float(ci[0, i]), float(ci[1, i])] if len(x) >= 3 else None,
+                                    "relative_delta_vs_A0": relative}
     return result
 
 
@@ -132,6 +142,11 @@ def analyse(records, plan):
                 matrix = np.stack([r[base] for r in rows])
                 table[base] = {metric: paired_effects(matrix[:, :, j], family+"/"+key+"/"+base+"/"+metric,
                                                        resamples) for j, metric in enumerate(METRICS)}
+                for effect in table[base]["rmst90_s"]["effects"].values():
+                    relative = effect["relative_delta_vs_A0"]
+                    effect["benefit_fraction_vs_A0"] = None if relative is None else {
+                        "value": -relative["value"],
+                        "ci95": None if relative["ci95"] is None else [-relative["ci95"][1], -relative["ci95"][0]]}
             fs["strata"][key] = table
         result["families"][family] = fs
     return result
@@ -143,11 +158,17 @@ def main():
     ap.add_argument("--plan", type=Path, required=True)
     ap.add_argument("--output", type=Path, required=True)
     a = ap.parse_args()
-    records = [json.loads(line) for line in a.input.read_text().splitlines() if line.strip()]
-    result = analyse(records, json.loads(a.plan.read_text()))
-    result["inputs"] = {"raw": str(a.input.resolve()), "raw_sha256": digest(a.input),
-                        "plan": str(a.plan.resolve()), "plan_sha256": digest(a.plan),
-                        "analysis_sha256": digest(__file__)}
+    raw_bytes, plan_bytes = a.input.read_bytes(), a.plan.read_bytes()
+    inputs = {"raw": str(a.input.resolve()), "raw_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+              "plan": str(a.plan.resolve()), "plan_sha256": hashlib.sha256(plan_bytes).hexdigest(),
+              "analysis_sha256": digest(__file__)}
+    records = [json.loads(line) for line in raw_bytes.splitlines() if line.strip()]
+    result = analyse(records, json.loads(plan_bytes))
+    # The hashes bind the captured bytes actually parsed. Fail closed on active
+    # writers rather than attaching the analysis to a different final pathname.
+    if digest(a.input) != inputs["raw_sha256"] or digest(a.plan) != inputs["plan_sha256"]:
+        raise ValueError("input changed during analysis; freeze inputs before retrying")
+    result["inputs"] = inputs
     # Refuse to overwrite any existing analysis, including a negative/partial one.
     with a.output.open("x") as f:
         json.dump(result, f, indent=2, allow_nan=False)

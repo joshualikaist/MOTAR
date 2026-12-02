@@ -29371,3 +29371,16 @@ the authorized remote push.
   named same-map rule oracle, subject to source review. No factorial simulation has started.
 - Evidence: `docs/evidence/vnext_2026-11-30/wm_factorial/ANALYSIS_PREPARATION_2026-12-02.md` and validation JSON.
   Next: finish/review the isolated external sampler and prospective plan before any400-scene study.
+
+
+## 2026-12-02 — Review and harden the M1 factorial analyzer
+
+- Added paired A0-denominator bootstrap and explicit RMST benefit fractions, CLI positive/overwrite controls,
+  and raw/plan mutation controls. Nine analysis tests plus nine index tests PASS0.465s.
+- Fresh read-only reviewr1 found P2: hashes were reopened after analysis and could bind changed bytes. Fixed by
+  hashing captured parsed bytes and rejecting input changes before writing. Independent r2 verifies both
+  mutation failures and normal input, nine tests PASS0.206s, no open P1/P2 in analyzer scope.
+- Reports and current source hashes: `wm_factorial/REVIEW_r1.md`, `REVIEW_r2.md`,
+  `ANALYSIS_TOOL_REVIEWED_2026-12-02.json`. Original six-test preparation record stays unchanged.
+- No factorial data has been collected. External sampler prototype still has finite-particle/latent-restart
+  limitations, so it is NOT_READY and cannot establish a pure information effect or an exact upper bound.
