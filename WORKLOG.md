@@ -29471,3 +29471,18 @@ the authorized remote push.
   NoGPU, training, push, main orcron change. Teacher/C1prime remain NOT_QUALIFIED/NOT_READY.
 - Preflight index check initially found the new plan only in prose outside the parsed Members field; added its
   literal name to the existing vnext Members field. No test or plan criterion changed; rerun required before launch.
+
+
+## 2026-12-02 — Full-geometry route cohort v1 FAIL at dense203
+
+- Source74041a86/execution preflightcf06feea, frozen14cells/448episodes. Dense101/102/103/104/202 finish160episodes;
+  dense203 fails after339steps inenv26: route-end replan exhausts64lookahead attempts. Dense301+7sparse cells
+  remain NOT_RUN_AFTER_FAILURE. No replacement/passing-only acceptance. Gate FAIL/INCOMPLETE.
+- Fresh read-only measured-data audit PASS confirms failure and all recorded prefixes:106848env-step static/dynamic
+  certificates (213696individual moving-box sweeps),106656P-acceleration/heading samples; zero contacts, unsafe
+  sweeps, stationary orendpointslow steps. Maxvectoracc0.857175209m/s2, velocityheading40.566961117deg/s, kernel0->0.
+  Slowsteps2201are NOT_CLASSIFIED asnecessary/unnecessary. NPZhistorical launch hashesNOT_RECORDED; after-run/review
+  hashes plus full raw recomputation/stability PASS. No historical bytes or criteria changed.
+- Evidence moving_repairs/FULL_GEOMETRY_RESULT_v1_2026-12-02.md +JSON/rawbindings/review. External route_full_v1/
+  andindependent review_results_r0/ preserve entire matrix. Bounded exact203DEVtrace starts separately todiagnose
+  env26; any repair requires newsource, newplanamendment andall14cells again. Teacher/C1prime/main remain open.
