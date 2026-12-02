@@ -29592,3 +29592,24 @@ the authorized remote push.
 - TeacherNOT_QUALIFIED,C1primeNOT_READY. Mainpublicationfreshsuitechecks/push remainpending; cronunchanged.
   GitTraceability: vnext/dev base0171bb34; unitcommitsf4ee54a3/86823708/eedae527/d5e8aa73 pluscloseout;
   focused35+time1PASS,source9controlsPASS, priorraw1899+7PASS; fullPUBLIC_CPUNOT_RUN,no push/mainmerge.
+
+## 2026-12-02 — R3 raw review PASS; search-exhaustion counter confirms the fallback-blocking mechanism; publication on request (cron off)
+- R3 canonical raw review with the r3b successor analyzer: PASS, 2,587/2,587 checks.
+  - Binding: measured at d5e8aa73; HEAD f5b9521b changes docs only, checked by diff.
+  - Outcome recomputed: success 4, contact 0, crash 0, timeout 4.
+- Counter run: the R3 runner plus instrumentation of the teacher's private `self.motion._search` only, on the same
+  cohort. Non-perturbation: all 52 trace fields byte-equal to R3. Kernel 0 → 0.
+  - Fallback-blocked recomputations (all-candidate max ≥ min_gain but reachable/allowed max < min_gain): 505 of 960,
+    428 of them in SEARCH.
+  - Per env in SEARCH: env0 84/111, env2 85/111 (both never detected), env4 39/111, env6 13/77.
+  - When blocked, the teacher chose to stay 92.8 % of the time (n = 428); with a legal gain it chose to stay 0 % of the
+    time (n = 168).
+  - Blocking came from unreachable positions in 411 cases and disallowed combinations in 29.
+  - Hypothesis "the filter blocked the search" rejected for env0/env2: no filter interventions there.
+  - Mechanism confirmed for this 20-bar cohort: `planner_a.py` computes `exhausted` before the reach/allowed mask.
+  - Next: a single fix that applies exhaustion to valid candidates only, then the same-cohort check and a short DEV
+    retest at 20 and 205 bars.
+- Evidence: `imitation_engineering/SEARCH_COUNTER_2026-12-02.json`, `REVIEW_r3_raw_r3b_2026-12-02.md`. External:
+  `~/motar_tmp/vnext_continuation_20261202/teacher_search_counter_r3/` and `teacher_diagnostic_audit/r3b/`.
+- D-2026-12-02-10: cron daily publish off; publication on request; now publishing vnext/dev to main through the
+  guarded checks with the suite timeout raised from 3,000 s to 7,200 s.

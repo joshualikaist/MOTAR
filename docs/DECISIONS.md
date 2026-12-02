@@ -1054,3 +1054,17 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   atan(a/g) plus approximately5-degree wobble. This decision approves the interpretation, not a TM-v2 gate result.
 - Local evidence: ETH `taskB/shape_stats.py` derives heading rate as `(vx*ay-vy*ax)/|v|²` from position derivatives;
   WM-0 2-D and repository motion implementations also cap velocity direction. The takeover audit records exact paths.
+
+## D-2026-12-02-10 — Publication only on the user's request; the cron daily publish is switched off
+
+- **Source (user, 2026-12-02).** "github and cron설정은 다시 하자. 내가 알아서 공개해달라고 할게. … main에 공개해 이제."
+  ("Let's redo the GitHub and cron settings. I'll ask for publication myself. … Publish to main now.")
+- **Decision.**
+  - The cron daily publish (D-2026-11-29-1) is switched off by commenting out its crontab line. The original line is
+    kept in `~/motar_tmp/daily_publish/crontab_line_disabled_20261202.txt`.
+  - GitHub `main` is published only when the user asks. It uses the same guarded `daily_publish.sh` checks with
+    `MOTAR_PUBLISH_BRANCH=vnext/dev`, followed by a plain fast-forward push.
+  - Supersedes the "cron unchanged" part of D-2026-12-02-8.
+  - **Publication now:** authorised. The PUBLIC_CPU suite timeout in the operator copy of the script is raised from
+    3,000 s to 7,200 s, because the vnext suite exceeded 3,000 s at 75f6caf (`public_cpu_suite_incomplete`, not a
+    test failure). All other checks are unchanged.

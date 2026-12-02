@@ -1,0 +1,55 @@
+{
+ "scope": "DEV search-exhaustion counter on the R3 cohort (8 env, 20 bars, seed 106); not a qualification",
+ "source": "d5e8aa73 bytes (HEAD f5b9521b docs-only)",
+ "runner": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace_search.py",
+ "runner_sha256": "7d847cc4f1b52f4a79d844ab9d18abd9cd29a0e3e0e86eb2ecfaa3f5421ef17b",
+ "output": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_search_counter_r3",
+ "trace_sha256": "828112396518947fc93f04820abcf1ce91ad0934890fc9571b6aa4c4147c521d",
+ "search_trace_sha256": "33143a659795745d52275b32734e7dcb9702b354c5be174e3488d446a7f69a30",
+ "non_perturbation": "all 52 trace fields byte-equal to teacher_dev_r3_canonical/trace.npz",
+ "kernel": "0->0",
+ "counter_definition": "max over all candidates >= min_gain AND max over reach&allowed candidates < min_gain (teacher private self.motion._search)",
+ "recomputations_total": 960,
+ "counter_total": 505,
+ "counter_in_SEARCH": 428,
+ "per_env_SEARCH": {
+  "recomputations": [
+   111,
+   70,
+   111,
+   43,
+   111,
+   77,
+   77,
+   26
+  ],
+  "counter": [
+   84,
+   70,
+   85,
+   39,
+   39,
+   72,
+   13,
+   26
+  ]
+ },
+ "stay_choice_rate": {
+  "when_blocked_in_SEARCH": 0.928,
+  "n_blocked": 428,
+  "when_legal_gain_exists": 0.0,
+  "n_legal": 168
+ },
+ "blocking_source": {
+  "unreachable_position": 411,
+  "reachable_but_disallowed": 29
+ },
+ "stationary_SEARCH_profile_from_R3_trace": {
+  "env0": "82% zero request, longest 41 s",
+  "env2": "86%, 41 s",
+  "env4": "45%, 10 s",
+  "env6": "36%, 2 s"
+ },
+ "verdict": "Exhaustion computed before the reach/allowed mask blocks the frontier fallback; the teacher then chooses to stay. Consistent with env0/env2 never detecting. One 20-bar cohort only; 205 bars not measured.",
+ "r3_raw_review": "PASS 2587/2587 (r3b successor analyzer, docs-only binding), REVIEW_r3_raw_r3b_2026-12-02.md"
+}
