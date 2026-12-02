@@ -29349,3 +29349,13 @@ the authorized remote push.
   acceleration1.0m/s² and existing contact/route-end requirements remain. No body-yaw-only relaxation.
 - This resolves the interpretation decision in the approved target-motion plan§1.1. The route repair candidate
   remains under CPU development validation; no TM-v2 adoption, teacher qualification or GPU result is implied.
+
+
+## 2026-12-02 — Independently review the completed teacher cohort
+
+- Read-only delegated reviewer recomputed all64 per-environment outcomes and Wilson bound; checked27 source
+  entries, eight raw hashes and the exact fixed plan. No P1/P2 finding; audit PASS within record-verification scope.
+- `imitation_engineering/REVIEW_completion_2026-12-02.md` and JSON preserve the report and recomputation.
+  Teacher stays NOT_QUALIFIED, C1′ NOT_READY / NOT_RUN; no Isaac, GPU, latency or new-motion claim.
+- Existing snapshot differs from final770fa01 only in a later exclusive-shard-write guard; all results remain
+  attributed to the actual source manifest. No source/raw/checkpoint bytes were changed by the audit.

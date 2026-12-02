@@ -1223,3 +1223,11 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `COMPLETION_2026-12-02.json`. Original partial records remain unchanged.
 - Status: complete original64-episode20-bar DEV cohort **NOT_QUALIFIED**; C1′ **NOT_READY / NOT_RUN**.
   Old-motion observed-map R6 lineage only; repaired-motion and205-bar qualification remain separate.
+
+
+## 2026-12-02 — vnext teacher completion review
+
+- Family `vnext`, existing exact member `docs/evidence/vnext_2026-11-30/`: independent
+  `imitation_engineering/REVIEW_completion_2026-12-02.md` and `.json` verify the completed64-episode
+  record's arithmetic, raw hashes and27-entry source manifest. Audit PASS; teacher remains NOT_QUALIFIED,
+  C1′ NOT_READY / NOT_RUN. No performance or readiness GO is granted.
