@@ -1042,3 +1042,15 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   authorize changing cron, bypassing the guard or rewriting either branch.
 - Publish checks remain mandatory against the exact commit being pushed; an earlier dry-run does not cover
   later source changes. This records authorization and operating policy, not a completed push.
+
+
+## D-2026-12-02-9 — Retain the target velocity-heading rate cap at45 degrees/s
+
+- Source: after the ETH implementation was identified as velocity-heading rate, the user explicitly selects
+  “속도 방향45°/s 유지” (retain45 degrees/s for velocity direction).
+- Decision: D-2026-12-02-5's45 degrees/s cap remains on the direction of the actual velocity vector, including
+  corners. It is not reinterpreted as a body-yaw-only cap to permit faster trajectory turns.
+- The total velocity-vector acceleration cap remains1.0m/s². Body attitude rendering remains acceleration tilt
+  atan(a/g) plus approximately5-degree wobble. This decision approves the interpretation, not a TM-v2 gate result.
+- Local evidence: ETH `taskB/shape_stats.py` derives heading rate as `(vx*ay-vy*ax)/|v|²` from position derivatives;
+  WM-0 2-D and repository motion implementations also cap velocity direction. The takeover audit records exact paths.

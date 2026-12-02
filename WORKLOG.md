@@ -29341,3 +29341,11 @@ the authorized remote push.
   remains preserved; the old last.json is not the current run's verdict. No push has occurred at this entry.
 - Next: finish the authorized route unit and verify the exact publication SHA with the existing guarded script,
   then perform only its plain main fast-forward and record the actual remote result.
+
+
+## 2026-12-02 — Confirm the target turn-rate definition
+
+- User confirms velocity-direction45degrees/s after the ETH-source check. D-2026-12-02-9 records the decision;
+  acceleration1.0m/s² and existing contact/route-end requirements remain. No body-yaw-only relaxation.
+- This resolves the interpretation decision in the approved target-motion plan§1.1. The route repair candidate
+  remains under CPU development validation; no TM-v2 adoption, teacher qualification or GPU result is implied.
