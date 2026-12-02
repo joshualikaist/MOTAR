@@ -1360,6 +1360,13 @@ class VNextRuntime:
         if self.mt is not None:
             m_ = self.mt_cfg.boundary_margin_m + self.mt_support
             ok = ok & ((cand[..., :2] > bmin + m_) & (cand[..., :2] < bmax - m_)).all(-1)
+            # Placement must reject small disconnected pockets before selecting
+            # an occluded/in-view candidate. No target relocation inside reset.
+            ctr = 0.5 * (lo[..., :2] + hi[..., :2])
+            half = 0.5 * (hi[..., :2] - lo[..., :2])
+            ok &= _modules().MT.route_start_room_mask(cand[..., :2], ctr, half,
+                                                       b_min[:, :2], b_max[:, :2],
+                                                       self.mt_support, cfg=self.mt_cfg)
         return ok
 
     def place(self, task, env_ids, start_pos, b_min, b_max, k_cand=32):

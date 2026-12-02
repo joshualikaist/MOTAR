@@ -29384,3 +29384,32 @@ the authorized remote push.
   `ANALYSIS_TOOL_REVIEWED_2026-12-02.json`. Original six-test preparation record stays unchanged.
 - No factorial data has been collected. External sampler prototype still has finite-particle/latent-restart
   limitations, so it is NOT_READY and cannot establish a pure information effect or an exact upper bound.
+
+
+## 2026-12-02 — Preserve R4 route candidate and close out at exhausted usage
+
+- User explicitly reports allowance exhausted and requests summary/next steps; provider also returns usage-limit
+  error. Helper STOP_AND_HANDOFF,0% observed. No new long unit starts. All owned and inherited CPU jobs have ended.
+- R3 planned224-per-density run FAIL: dense101/102 complete64episodes;103/104 reset fails in small isolated
+  components,320 plannedepisodes not started. Root driver also raised TypeError on null no-step metrics.
+  Both failure types, source snapshots and partial raw retained; kernel0. No passing-only acceptance.
+- R4 adds necessary start-room predicate and filters existing placement candidates inbench+Isaacwrapper before
+  original preference scoring. No reset relocation or physics/minleg relaxation. New placement lineage disclosed.
+  Focused13tests PASS32.379s; pureCPU wrapper closed-pocket negative/open positive/static control PASS; AST4/diffPASS.
+  Full R4 review/224-per-density qualification NOT_RUN. Earlier replay hooks omitted two later-added moving
+  obstacles; full-geometry placement and route qualification must be checked explicitly, not inherited.
+- Evidence: `moving_repairs/ROUTE_FIX_2026-12-02.md`, validationJSON, two preserved negative route reviews.
+  External root `/home/fair/motar_tmp/vnext_takeover_20261202/`; corrected driver_r1 preserved but not yet qualified.
+- Main publication: inherited75f6caf dry-run ends CHECKS_FAILED/public_cpu_suite_incomplete after3000s;
+  no push occurred, no cron/config/remote branch change. User's manual-publication decision and approval remain
+  recorded, but exact-final-SHA checks must pass before plain main fast-forward. Old baseline cache provenance
+  remains unestablished; next publication uses fresh candidate AND baseline suites.
+- WM0A dispatcher ALL_DONE, all expected seeds present: goal400/400,wander200/200,patrol189/200 plus11errors,
+  wall200/200,ETH200/200,mixture200/200. These are inventory counts, not completed effect analysis. Preserve
+  TM-v1 raw; patrol complete-case selection must be disclosed. CLOSEOUT_INVENTORY.json binds all raw hashes.
+- M1 analyzer reviewed/repaired and committed; external rule-oracle prototype NOT_READY (particle-budget and
+  latent-state confounds). K128goal1001 DEV timeout180s,0/1complete scenes,6/8closedloop arms,0/8commonstream
+  metrics,kernel0; do not pool as factorial findings. Native latent-state adapter proposal is external.
+- Teacher complete64 remains13success/3contact/1crash/47timeout, NOT_QUALIFIED; C1′ NOT_READY/NOT_RUN.
+  NoGPU/training/flight/checkpoint modification. Next after an actual renewed quota signal: independently audit
+  current R4+placement+correcteddriver before new frozen full-geometry route qualification.

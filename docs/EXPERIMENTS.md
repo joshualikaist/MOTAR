@@ -1247,3 +1247,11 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
 - Family `vnext`, `docs/evidence/vnext_2026-11-30/wm_factorial/`: `REVIEW_r1.md`, `REVIEW_r2.md` and
   `ANALYSIS_TOOL_REVIEWED_2026-12-02.json` extend the preparation record. Paired benefit-ratio inference and
   input-freeze controls are reviewed; analysis engineering PASS. Sampler/study remain NOT_READY / NOT_RUN.
+
+
+## 2026-12-02 — vnext route R4 closeout candidate
+
+- Family `vnext`, existing member `docs/evidence/vnext_2026-11-30/`: `moving_repairs/ROUTE_FIX_2026-12-02.md`,
+  `ROUTE_FIX_VALIDATION_2026-12-02.json`, `REVIEW_route_r0.md`, `REVIEW_route_r1.md`.
+- Status: R3 broad cohort FAIL preserved; R4 focused engineering PASS, full qualification HOLD/NOT_RUN.
+  Placement eligibility changes form a new repaired-motion lineage; no teacher, WM or TM-v2 adoption GO.

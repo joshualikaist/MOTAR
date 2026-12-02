@@ -250,8 +250,12 @@ def pipeline_config(cfg: BenchConfig, fcfg: SF.FilterConfig) -> PL.PipelineConfi
 
 
 def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
-    """Hidden placement: among 32 candidates per env, the first whose line of sight from the start camera is blocked
-    by a bar ('occluded'); fall back to one outside the start FOV, then any."""
+    """Hidden placement among32 candidates: occluded, then out of FOV, then any.
+
+    Moving starts also require room for a minimum-length route in their reachable
+    component. Candidate distances, draw stream and visibility preference stay the same.
+    This necessary topology check does not guarantee all future continuations.
+    """
     N = start_p.shape[0]
     K = 32
     ang = torch.rand(N, K, generator=g, device=dev) * 2 * math.pi
@@ -281,6 +285,10 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
         in_box = (dxy <= ext[..., None]).all(-1) & (scene.bar_r[:, None, :] > 0)
         lim = cfg.arena_half_m - mc.boundary_margin_m - sup
         clear = clear & ~in_box.any(-1) & (cand[..., :2].abs() < lim).all(-1)
+        arena_hi = torch.full((N, 2), cfg.arena_half_m, device=dev)
+        clear &= MT.route_start_room_mask(cand[..., :2], scene.bar_xy,
+                                          scene.bar_r[..., None].expand(-1, -1, 2),
+                                          -arena_hi, arena_hi, sup, cfg=mc)
     pref = occl & clear if cfg.hidden == "occluded" else (occl | outfov) & clear
     score = pref.float() * 2 + ((occl | outfov) & clear).float() + clear.float() * 0.5
     if not bool(clear.any(-1).all()):

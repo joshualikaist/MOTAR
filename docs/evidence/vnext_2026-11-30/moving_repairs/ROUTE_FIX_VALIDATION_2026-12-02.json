@@ -1,0 +1,67 @@
+{
+  "status": "R4_ENGINEERING_CANDIDATE; HOLD_QUALIFICATION; USER_USAGE_EXHAUSTED",
+  "source_sha256": {
+    "motar_vnext/moving_target.py": "7298b5924d53e3959dc30bdb3dd8469ce03a7d385fdf4a58e000a2d636feb553",
+    "motar_vnext/bench.py": "ed5670e1f9334c800bf437972cfe64123b41527f44db0098bb9b5c7fc6952d94",
+    "aerial_gym/task/navrl_task/navrl_vnext.py": "5a0b59949c9566cfa8aaef65b719ecc76f64c21783923f94ffd2ab4422d19cfe",
+    "tests/test_vnext_route_lookahead.py": "82c8bf14fe9b4c5acd775ac1b077e0b5ef5489d57ab313c355645087592a05a5"
+  },
+  "checks": {
+    "focused_source_tests": {
+      "count": 13,
+      "result": "PASS",
+      "seconds": 32.379,
+      "log": "/home/fair/motar_tmp/vnext_takeover_20261202/route/focused_r4.log"
+    },
+    "wrapper_placement_pure_CPU": {
+      "scope": "CPU wrapper placement _clear, closed small pocket negative and open-space positive; static control",
+      "moving_eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "static_clear": [
+        [
+          true,
+          true
+        ]
+      ],
+      "result": "PASS",
+      "GPU": "NOT_RUN"
+    },
+    "source_AST": {
+      "count": 4,
+      "result": "PASS"
+    },
+    "diff_check": "PASS"
+  },
+  "failed_gate": {
+    "R3_source": "dee16c24738fbeda4c19f15bec8afbbaaa67cac7ddfdc34853253decddc155c5",
+    "status": "FAIL",
+    "completed_episodes": 64,
+    "failed_reset_batches": 2,
+    "failed_seeds": [
+      103,
+      104
+    ],
+    "planned_not_started_episodes": 320,
+    "postmortem": "/home/fair/motar_tmp/vnext_takeover_20261202/route_cohort_r3/ATTEMPT_POSTMORTEM.json",
+    "postmortem_sha256": "a2c264d2455d1c1e10b59d51c812b8a3aa6ed72d39fbd098a2a867568c8686ca"
+  },
+  "current_R4_qualification": "NOT_RUN; never pool earlier R3 passing cells",
+  "reviews": [
+    "R0 HOLD proxy mismatch",
+    "R3 FAIL reset viability and root driver nullable metric; preserved",
+    "R4 full independent review NOT_RUN"
+  ],
+  "limits": [
+    "Necessary room filter changes initial placement distribution within original candidate pool; distances/RNG/preference order retained",
+    "No source-level stationary fallback or physical-cap relaxation",
+    "Target-only replay captured scene before two moving obstacles were appended; not a full bench/Isaac qualification",
+    "Full moving-obstacle placement geometry still needs explicit validation",
+    "Unnecessary stop classification/diversity/ETH matching/TM-v2 adoption NOT_TESTED",
+    "No GPU/training/push; kernel0"
+  ],
+  "external_root": "/home/fair/motar_tmp/vnext_takeover_20261202"
+}
