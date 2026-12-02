@@ -1029,3 +1029,16 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   4. A prior-work check of the combination. Differentiable filters and differentiable planners exist separately; the
      combination for hidden moving-target search under null observations on a self-built map was not found so far.
      It needs a dedicated check before any novelty claim.
+
+
+## D-2026-12-02-8 — Publish vNext to main manually; keep the existing cron configuration
+
+- Source: the user authorizes completion of the pending vNext GitHub main publication and answers the
+  automatic-publication question: “당분간 수동 공개, cron 설정 유지” (temporary manual publication; retain cron).
+- Decision: this authorized publication fast-forwards GitHub `main` to a checked vNext commit using plain push.
+  No new remote branch, force push, cron edit or camonly/s2b branch movement is authorized.
+- The existing camonly/s2b cron remains configured. Once main advances beyond that branch, its fast-forward
+  guard is expected to refuse publication until a future authorized synchronization. A refusal does not
+  authorize changing cron, bypassing the guard or rewriting either branch.
+- Publish checks remain mandatory against the exact commit being pushed; an earlier dry-run does not cover
+  later source changes. This records authorization and operating policy, not a completed push.

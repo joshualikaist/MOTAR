@@ -29331,3 +29331,13 @@ the authorized remote push.
   External continuation: `/home/fair/motar_tmp/vnext_takeover_20261202/teacher64_completion.json`.
   This is old-motion20-bar DEV only, not a scan-on/off comparison,205-bar qualification or latency result.
   Next: separately validate the inherited route repair, then qualify the expert on the frozen new source.
+
+
+## 2026-12-02 — Record the user's manual-publication choice
+
+- D-2026-12-02-8 records explicit main-publication authorization and temporary manual publication with the
+  existing cron unchanged. No new remote branch or camonly/s2b movement is included.
+- The inherited75f6caf dry-run is still running in its isolated clone. Its predecessor770fa01 exposure refusal
+  remains preserved; the old last.json is not the current run's verdict. No push has occurred at this entry.
+- Next: finish the authorized route unit and verify the exact publication SHA with the existing guarded script,
+  then perform only its plain main fast-forward and record the actual remote result.
