@@ -1306,3 +1306,10 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `moving_repairs/DIAGNOSIS_dense203_2026-12-02.md`, `moving_repairs/REVIEW_cycle_source_r0.md`.
 - Status: source/control review PASS only; original fullgate FAIL/INCOMPLETE,DEVvariant388-step routeFAIL,
   normalizedfinalvariant newfullcohort NOT_RUN. No teacher/C1prime/main/TMv2 GO.
+
+
+### 2026-12-02 revalidation closeout
+
+- Family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`: exact addition
+  `moving_repairs/REVALIDATION_CLOSEOUT_2026-12-02.json`. User1% STOP; no jobs remain. GateFAIL/INCOMPLETE and
+  normalizedcandidateNOT_RUN remain unchanged; continuation repair, teacher/C1/M1 andmainpublication remain open.

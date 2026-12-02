@@ -1,0 +1,22 @@
+{
+  "status": "STOP_AND_HANDOFF; USER1PERCENT",
+  "head_before_closeout": "6ae2d664d7098c12818c123888a001f14027e5ae",
+  "source_sha256": "985ca9d3e2bc4ee18549f779e97e3a083b5b9c70c18ae296187ce2d96b7f1315",
+  "gate": "V1FAIL/INCOMPLETE; normalizedcandidate fullcohortNOT_RUN",
+  "running_processes": [],
+  "usage": "User1percent explicit observation; no new long work",
+  "external_bindings": {
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/RAW_BINDINGS.json": "e35f18fd6f38956611f1ee2f25a2b21b92d5307d3fe32282dd5eb4d5bfc1570d",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/ROOT_SUMMARY.json": "528178c6557ce2691918a4bc1e60c4712819ba74b3dc05aa8083e5d9c9860d92",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/cycle_dev203_r1/DEV_RESULT.json": "367c73e7500a63c00cbdf591dbb9383f28eab50095fc6ef55dcb4ec24a8417bd",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_results_r0/REVIEW_BINDINGS.json": "4ca118c5c81d9527949231ea4cace6e5ed46e1c9600de428f4e3a8e3396681a6",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_cycle_source_r0/MANIFEST.json": "4d387f02ccb37c5a084db5a35f6f8752a03acea9bdbd3dab1b48dd098d1af6fd",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/wm_analysis/REPORT.md": "2392485135cef0723818c3e8c5616be6f329608762258eee08458f4fe7577c98",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/wm_analysis/MANIFEST.json": "0222d3b5e0189a2a56a892a9ea081ad3a0a0273e4fa41e8bd0e67dfa2e6e23a1",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/public_suite_diagnosis/REPORT.md": "a0bb4caff12bdce29c6b7e2c65fd302f109cc746e110e86b538e408dced2ce4e",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/public_suite_diagnosis/SUMMARY.json": "99505f0acc6061d69b7e067279405a18c406c899a849cefd27dd0bfbd3a675a4",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/kernel_final.log": "21a55f45b555b79e0057a25a5a3db69b68086a096a9e066bc1344c7cc3f5a1fe"
+  },
+  "main_publication": "NOT_PUSHED; authorized pending exactfinalSHA complete candidate andfreshbaseline suites. Cronunchanged. Prior suite incomplete.",
+  "next_action": "Read DIAGNOSIS_dense203_2026-12-02.md and CYCLE_REPAIR_2026-12-02.md; after actual renewed usage, implement future-continuation validation before accepting tail replacements while preserving the executed primitive. DEVdense203 must finish32x600 before a new committed full14-cell plan amendment/run; no old passing-cell pooling."
+}

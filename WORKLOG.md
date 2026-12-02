@@ -29503,3 +29503,15 @@ the authorized remote push.
 - Evidence moving_repairs/CYCLE_REPAIR_2026-12-02.md, CYCLE_REPAIR_VALIDATION JSON, DIAGNOSIS_dense203 and
   REVIEW_cycle_source_r0. Next: preserveexecutedprimitive andvalidate future continuation before tail acceptance,
   then new committedsource/preregamendment andall14cells. Publicmainfreshsuitechecks/push remain pending; cronunchanged.
+
+
+## 2026-12-02 — Stop and hand off at user1%
+
+- User explicitly reports1% remaining; helper STOP_AND_HANDOFF. No new long unit starts. All owned CPU jobs ended.
+- Local6ae2d664 preserves bounded cycle/source fixes and19focusedPASS30.074s; independent7controlsPASS.
+  Fullv1gateFAIL/INCOMPLETE remains:160densecomplete,203fails339steps,8cellsNOT_RUN. DEVcandidatefails388steps;
+  normalizedfinal fullcohortNOT_RUN. Nextcontinuationfeasibility repair mustpreserveexecutedprimitive before acceptance.
+- PublicdocsPASS,index9PASS0.165s, kernel0; original72rawbindingfiles rechecked unchanged. Mainnotpushed,cronunchanged;
+  fullPUBLIC_CPUincomplete blocker andfresh candidate/baseline checks remain. WM0Aanalysiscompleted; M1/teacher/C1notready.
+- Evidence moving_repairs/REVALIDATION_CLOSEOUT_2026-12-02.json binds external reports/raw/diagnostics. Sharedhandoff
+  CLOSEOUT_VALIDATION_2026-12-02.json records one resume action, no running jobs and preserved authorizations.
