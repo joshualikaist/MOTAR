@@ -1,0 +1,163 @@
+{
+  "label": "DEV, old motion source, complete planned sparse cohort; not Isaac or TM-v2",
+  "outcome": "NOT_QUALIFIED",
+  "n": 64,
+  "counts": {
+    "crash": 1,
+    "contact": 3,
+    "out_of_bounds": 0,
+    "success": 13,
+    "safe_miss": 0,
+    "timeout": 47,
+    "final_reached": 0,
+    "running": 0
+  },
+  "success_rate": 0.203125,
+  "wilson95_two_sided_lower": 0.12273417819183653,
+  "contact_rate": 0.046875,
+  "crash_rate": 0.015625,
+  "criteria": {
+    "n_min": 64,
+    "success_min": 0.8,
+    "wilson_two_sided_95_lower_min": 0.7,
+    "contact_max": 0.02,
+    "obstacle_crash_max": 0
+  },
+  "source_manifest": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_snapshot_r2/SOURCE_MANIFEST.json",
+  "source_manifest_sha256": "79a7253628ec18ba105ab114bd159f5bffef8217a2dd1a635397579bb5b97f25",
+  "plan": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/DEV_PLAN.json",
+  "plan_sha256": "ff98e355de74d7b6c5dd783dfe24701e8447ed8bb79748943f8bd233f0e880d7",
+  "records": [
+    {
+      "seed": 102,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s102_on.json",
+      "sha256": "9c00e3d8bb14297c9230a075342e92b452ab66e4d2218ae52db92b8e46e88205",
+      "counts": {
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 1,
+        "safe_miss": 0,
+        "timeout": 7,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 103,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s103_on.json",
+      "sha256": "8134e1da7d63026be95549c3bcba573463aa4f9927365aafe529eb0ffc7aff0e",
+      "counts": {
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 2,
+        "safe_miss": 0,
+        "timeout": 6,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 104,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s104_on.json",
+      "sha256": "0315baf2531943e380afadc333b00fdbb8ee6980e479b5aaf2457e626649ff94",
+      "counts": {
+        "crash": 1,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 2,
+        "safe_miss": 0,
+        "timeout": 5,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 105,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s105_on.json",
+      "sha256": "eda0e3b3c2c8f0f2962d5206ee05d7119ad9d91f180939fd5c007806593c4224",
+      "counts": {
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 2,
+        "safe_miss": 0,
+        "timeout": 6,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 106,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s106_on.json",
+      "sha256": "1c7d3e5eea2cabbc1aa0c49d1032d9fd526205de0ffda2fb8a48b27a9ad8ae5e",
+      "counts": {
+        "crash": 0,
+        "contact": 3,
+        "out_of_bounds": 0,
+        "success": 1,
+        "safe_miss": 0,
+        "timeout": 4,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 107,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s107_on.json",
+      "sha256": "84ecb4426e4fe5d4f67e9d93e8a77ec59d6c9fc922c04a96e9ecdcc66c739b6b",
+      "counts": {
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 2,
+        "safe_miss": 0,
+        "timeout": 6,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 108,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s108_on.json",
+      "sha256": "50593dd0bd6cd9ecec77270860f6c8fc8061953cdf1f93b41def325ef804e56f",
+      "counts": {
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 1,
+        "safe_miss": 0,
+        "timeout": 7,
+        "final_reached": 0,
+        "running": 0
+      }
+    },
+    {
+      "seed": 109,
+      "source": "/home/fair/motar_tmp/vnext_engineering_20261202/candidate_r4/b20_s109_on.json",
+      "sha256": "c3429b2d683303a52289b0bdb5df7883f512916e7c924f269601f88dcaa5959c",
+      "counts": {
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 2,
+        "safe_miss": 0,
+        "timeout": 6,
+        "final_reached": 0,
+        "running": 0
+      }
+    }
+  ],
+  "kernel_before": 0,
+  "kernel_after_observed_takeover": 0,
+  "kernel_note": "Original plan records0 and sharedkernelcountatnewtakeover0; no rise observed. OriginalfirstfailedrecorderprecountNOT_RECORDED remainsseparate.",
+  "limitations": [
+    "Unrestricted old oracle17/32 is different contract; do notcompareasmatchedimprovement",
+    "No paired scanOFFcohort; canceledbeforestart onuser0% priorunit",
+    "CurrentClaude routeWIP different source; do nottransferperformance",
+    "Only20bars;205barteacherqualificationNOT_RUN",
+    "ConcurrentCPUhost; no latency claim"
+  ],
+  "analysis_script": "Python exact sum of eight fixedseed8episode records102..109, sha256/source/plan verified"
+}

@@ -1214,3 +1214,12 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   teacher-performance qualification. The new observed-map R6 teacher cannot inherit the old oracle result.
 - Read alongside: `docs/plans/vnext_design_spec_2026-11-30.md` §23 and the new result above. The updated C1′ draft
   stays outside Git at `/home/fair/motar_tmp/vnext_engineering_20261202/c1prime/` and is not a frozen preregistration.
+
+
+## 2026-12-02 — vnext teacher cohort completion addendum
+
+- Family: `vnext`; dated follow-up in the existing exact member `docs/evidence/vnext_2026-11-30/`:
+  `docs/evidence/vnext_2026-11-30/imitation_engineering/COMPLETION_2026-12-02.md` and
+  `COMPLETION_2026-12-02.json`. Original partial records remain unchanged.
+- Status: complete original64-episode20-bar DEV cohort **NOT_QUALIFIED**; C1′ **NOT_READY / NOT_RUN**.
+  Old-motion observed-map R6 lineage only; repaired-motion and205-bar qualification remain separate.

@@ -29316,3 +29316,18 @@ the authorized remote push.
   publishing vnext/dev to GitHub main stopped on this one file.
 - The file holds only the SHA-256 of the external v3 prereg draft (`60d3b2fe…`). It is renamed without content change.
   The earlier WORKLOG mention of `draft_SHA256.txt` (v3 prereg entry) now refers to `prereg_source_SHA256.txt`.
+
+
+## 2026-12-02 — Complete the inherited 64-episode teacher DEV record
+
+- New session begins at75f6caf on `vnext/dev`; user explicitly reports100% remaining in a new five-hour
+  quota window. This is an observed report, not live telemetry or a wall deadline. All inherited CPU cohorts ended.
+- Eight fixed8-episode cohorts, seeds102–109:13/64 success (20.3125%),3/64 target contact (4.6875%),
+  1/64 obstacle crash (1.5625%),47timeouts. Two-sided Wilson95% lower success bound12.2734%.
+  All four qualification thresholds fail; teacher NOT_QUALIFIED, C1′ NOT_READY / NOT_RUN.
+- Verified exact raw hashes, original source manifest and DEV plan before summing. Original kernel0 and takeover0;
+  the first failed recorder's pre-count remains NOT_RECORDED. Source and raw records are preserved.
+- Follow-up: `docs/evidence/vnext_2026-11-30/imitation_engineering/COMPLETION_2026-12-02.md` and JSON.
+  External continuation: `/home/fair/motar_tmp/vnext_takeover_20261202/teacher64_completion.json`.
+  This is old-motion20-bar DEV only, not a scan-on/off comparison,205-bar qualification or latency result.
+  Next: separately validate the inherited route repair, then qualify the expert on the frozen new source.
