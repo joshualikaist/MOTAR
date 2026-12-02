@@ -29575,3 +29575,20 @@ the authorized remote push.
 - Newinteger/floatpairedactualbenchregressionPASS0.499s; oldintegerfails, oldfloatpositivepasses.
   Independent narrowreviewPASS,1test0.407s. Evidence imitation_engineering/BENCH_TIME_FIX_2026-12-02.json
   andREVIEW_bench_time_r0.md. NoGPU/training/push/main; nextfrozenintegratedteacher8episodeDEV.
+
+
+## 2026-12-02 — Stop at user0%; canonical teacher replay completed, audit pending
+
+- Explicituser0%06:38:55UTC; STOP_AND_HANDOFF. No newexperiments/SEARCHpatches/reviewcompute start.
+- Alreadyrunning canonicald5e8aa73R3endsnormally600steps: observed4success0contact4timeout, kernel0->0;
+  runner/source/plan/rawSHA andnullerror checksPASS. Fresh R3rawauditNOT_RUN atstop, notGO/qualification.
+  EarlierR2prototype4success independentlyaudited; integratedsource replaypendingreview staysseparate.
+- AllownedCPUjobsended, noGPU/training. Sourceeedae527+timingd5e8aa73 committed; no raw/checkpoint changes.
+  Evidence imitation_engineering/TRAILING_CLOSEOUT_2026-12-02.json bindsR3receiptsandpreparedcontinuation.
+- Next afterexplicitquota renewal: fresh R3audit fromexternal teacher_diagnostic_audit/r3/PREPARATION.json;
+  preparedanalyzerpinsd5HEAD, so review/adapt binding for thisdocs-onlycloseoutcommit ratherthanbypassguard.
+  Then measureprivate-teacher searchscores; exhaustion-before-reachmask is onlyahypothesis, instrumentation
+  teacher_trace_search.py prepared/ASTparsedNOT_RUN. Actual searchcruise1.2m/s unchanged;0.45m/s isPPOstd.
+- TeacherNOT_QUALIFIED,C1primeNOT_READY. Mainpublicationfreshsuitechecks/push remainpending; cronunchanged.
+  GitTraceability: vnext/dev base0171bb34; unitcommitsf4ee54a3/86823708/eedae527/d5e8aa73 pluscloseout;
+  focused35+time1PASS,source9controlsPASS, priorraw1899+7PASS; fullPUBLIC_CPUNOT_RUN,no push/mainmerge.

@@ -1,0 +1,39 @@
+{
+  "status": "COMPLETED_PENDING_INDEPENDENT_REVIEW",
+  "scope": "CPU DEV canonical teacher8episodes20barsseed106; notqualification",
+  "source_commit": "d5e8aa73f5cb78b93718d493dc00996909a4c926",
+  "observed_counts": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 4,
+    "safe_miss": 0,
+    "timeout": 4,
+    "final_reached": 0,
+    "running": 0
+  },
+  "steps": 600,
+  "kernel_before": 0,
+  "kernel_after": 0,
+  "basic_receipt_validation": "PASS source/runner/plan/rawdigest and nullerror",
+  "independent_review": "NOT_RUN_STOPPED_ON_USER0PERCENT",
+  "bindings": {
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r3_canonical/PLAN.json": "4e167baef28c698a37a5486bd65b379224b3509815a4f0eb7d603cd09a9a5b9c",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r3_canonical/START.json": "56266463cebfc124d43d9d4313c5bedeaf3fa3b36f65f83fb7ec9b137509bc6d",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r3_canonical/RESULT.json": "1df9bf3e059be09bde7478cfdf91e9307b9c26f53c9552878f2ef97a73964938",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r3_canonical/trace.npz": "828112396518947fc93f04820abcf1ce91ad0934890fc9571b6aa4c4147c521d",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r3_canonical/kernel_before.log": "aa506dddb7fe3f9bae4e27a88f2ad0b5e6f3b4f8b4a59197d92954c3ef30925c",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r3_canonical/kernel_after.log": "e330ec4d2fe69bfcf24ab0107a5b500b27de1569ff95be1f85fe953824ad6a9a",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_diagnostic_audit/r3/PREPARATION.json": "4cb343e0871f347c931b464010879c233265b2cbdd1839db476c10611ca9c20a",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace_search.py": "7d847cc4f1b52f4a79d844ab9d18abd9cd29a0e3e0e86eb2ecfaa3f5421ef17b",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/design_review/SEARCH_DIAGNOSIS_PLAN.md": "23ad4be9cc4a611acaf74a117643777152aa7538566eb5cb9945e4b1e0987b5e"
+  },
+  "next": "After explicit renewedusage, fresh read-only R3audit using preparedscripts with reviewed HEAD-binding adaptation for the docs-onlycloseout successor. Then measure teacherprivate_search exhaustion-mask violation before selecting a SEARCHpatch.",
+  "not_run": [
+    "R3 independent rawaudit",
+    "Prepared teacher_trace_search.py (ASTparseonly, noexecution)",
+    "Any new SEARCHsourcepatch orfullqualification",
+    "GPU/training/newPUBLIC_CPU/publication"
+  ],
+  "running_processes": []
+}
