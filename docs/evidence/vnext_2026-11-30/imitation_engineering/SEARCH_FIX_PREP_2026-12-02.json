@@ -1,0 +1,38 @@
+{
+ "scope": "Rerun preparation only (motar-5la.18). No cohort rerun executed; no outcome claim. Supersedes the next_action of SEARCH_FIX_2026-12-02.json (runner now exists).",
+ "source_commits": {"exhaustion_fix": "271c1736", "fallback_tiebreak_flag_default_off": "09605458"},
+ "planner_a_sha256_at_09605458": "f9b43b372056a753726e2536dc4d381cfd5a712bdba4ab3d8085a711cfc4e9fd",
+ "rotate_before_move": "Unchanged by design. Translation happens only along the camera heading, through a corridor known FREE in the map (no flight into unseen space), so a chosen move commands v = 0 until the heading error is <= fov_move_half_deg (28 deg). Safety invariant, not a stall; its share is measured in the rerun (heading_gated_steps).",
+ "runner": {
+  "path": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace_search_fix.py",
+  "sha256": "347a467ade02555d240a847ba34cd95a1a3c0f025ac569dde86a7239fe27cc46",
+  "derived_from": "teacher_trace_search.py (7d847cc4...); patches the NEW exhausted line",
+  "records_per_teacher_search_recomputation": ["exhausted (code)", "legal_exhausted (valid candidates)", "mismatch = code != legal (expected 0)", "old_condition = all-max >= min_gain and valid-max < min_gain", "fallback_active", "fallback_stay = fallback active and stay chosen while a reachable allowed move exists", "stay_with_move (any mode of choice)", "mode, choice, keep, reach, allowed, raw_score"],
+  "records_per_step": ["move_chosen", "heading_gated (move chosen, heading error > fov_move_half_deg, so v = 0)", "mode"],
+  "limitation": "heading_gated is taken inside _search_command before the pending-env hold in subgoal(); filter SEARCH modes from search_trace/gate_trace mode when analysing.",
+  "switch": "argv[3] --tiebreak=on|off; must equal PLAN.json fallback_tiebreak (assert; mismatch tested: AssertionError before any output)",
+  "dry_check": "ast.parse + compile OK; 20-step smoke 1 env, 20 bars, seed 106, core 0, both flags: error null, steps 20, kernel 0->0, mismatch 0, wall 1.8/1.9 s; folders teacher_search_fix_smoke_on/ and _off/ (bound to 09605458)"
+ },
+ "plan_generator": {
+  "path": "/home/fair/motar_tmp/vnext_continuation_20261202/make_search_fix_plan.py",
+  "sha256": "4c5a2796e0662e6893cece7de82c23b1c7b11861c7c9722642abd70fc942c312",
+  "usage": "make_search_fix_plan.py <repo> <out_dir> <bars> <seed> <on|off> <core> [n=8] [episode_s=60] [timeout_s=600]; refuses a dirty tree and an existing out_dir; commit = HEAD; sources = sha256 of every path in teacher_search_counter_r3/PLAN.json from the clean tree; caps = R3 caps with cores [core], nice 10, threads 1, vm_kib 16777216, kill_after 5, CUDA_VISIBLE_DEVICES ''",
+  "plan_template": {"scope": "DEV_SEARCH_FIX_NOT_QUALIFICATION", "commit": "<HEAD at launch>", "runner_sha256": "347a467a...", "sources": "<regenerated>", "n": 8, "bars": 20, "seed": 106, "episode_s": 60, "behaviour": "canonical_teacher", "filter": "observed_map_R6_target_keepout2.0", "scan_confirm_handoff": true, "fallback_tiebreak": "<true|false>", "caps": {"cores": ["<core>"], "nice": 10, "threads": 1, "vm_kib": 16777216, "timeout_s": 600, "kill_after_s": 5, "cuda_visible_devices": ""}}
+ },
+ "next_action": {
+  "preflight": "clean tree on vnext/dev; journalctl -k -b 0 --no-pager | grep -cE 'Machine check|segfault|general protection' (record); cores 0-3/8-11 only",
+  "env": "D=/home/fair/motar_tmp/vnext_continuation_20261202; R=/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext; PY=/home/fair/miniconda3/envs/aerialgym/bin/python; RUN(){ taskset -c $3 nice -n 10 bash -c \"ulimit -v 16777216; export CUDA_VISIBLE_DEVICES= PYTHONNOUSERSITE=1; cd $D; timeout -k 5 ${4:-600} $PY -B teacher_trace_search_fix.py $R $1 --tiebreak=$2\" > $D/$1/run.log 2>&1 & echo $! > $D/$1/pid; }",
+  "r3_cohort_arms": {
+   "baseline_old_code": "already measured: teacher_search_counter_r3 (f5b9521b/d5e8aa73 bytes): 4 success/0 contact/0 crash/4 timeout, counter 505/960; not rerun",
+   "fix_only": "cd $D && $PY -B make_search_fix_plan.py $R teacher_search_fix_r3 20 106 off 0 && RUN teacher_search_fix_r3 off 0",
+   "fix_tiebreak": "cd $D && $PY -B make_search_fix_plan.py $R teacher_search_fix_tb_r3 20 106 on 1 && RUN teacher_search_fix_tb_r3 on 1"
+  },
+  "dev_retest": {
+   "label": "DEV, not qualification; arm chosen after the R3 arms (default fix_only = off)",
+   "b20": "for i in 0 1 2 3; do s=$((102+i)); $PY -B make_search_fix_plan.py $R teacher_search_fix_dev/b20_s$s 20 $s off $i && RUN teacher_search_fix_dev/b20_s$s off $i; done",
+   "b205": "for i in 0 1 2 3; do s=$((201+i)); c=$((8+i)); $PY -B make_search_fix_plan.py $R teacher_search_fix_dev/b205_s$s 205 $s off $c 8 60 1800 && RUN teacher_search_fix_dev/b205_s$s off $c 1800; done",
+   "note": "mkdir -p $D/teacher_search_fix_dev first; 205-bar wall time NOT_MEASURED, so timeout 1800 s is set in the plan before launch; wait on each recorded PID (never pgrep -f); kernel count before/after"
+  },
+  "report": "per arm/density: mismatch (expect 0), old_condition, fallback_stay, heading_gated share, SEARCH zero-request share and longest stationary stretch per env, first detection per env, success/contact/crash/timeout vs R3 4/0/0/4, detection rate, kernel before/after"
+ }
+}

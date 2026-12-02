@@ -29646,3 +29646,15 @@ the authorized remote push.
   route_lookahead 11, filter_v2 19, experiment_index+search_exhaustion+teacher_trailing+bench_time 20. Full PUBLIC_CPU
   NOT_RUN. Logs `~/motar_tmp/vnext_continuation_20261202/teacher_search_fix_tests_r2/`.
 - No closed-loop run. Rerun preparation follows in the next commit.
+
+## 2026-12-02 — Search-fix rerun preparation (runner, plan generator, smoke); no cohort run (motar-5la.18)
+- External runner `~/motar_tmp/vnext_continuation_20261202/teacher_trace_search_fix.py` (sha256 347a467a…), derived from
+  `teacher_trace_search.py`, patches the new exhausted line and records per teacher search recomputation: code
+  exhausted, valid-candidate exhausted (mismatch counter, expected 0), old condition, fallback active, fallback_stay;
+  per step: heading-gated v = 0 of a chosen move. Switch `--tiebreak=on|off` must equal PLAN `fallback_tiebreak`.
+- Plan generator `make_search_fix_plan.py` (4c5a2796…): commit = HEAD, sources regenerated from the clean tree, R3 caps.
+- Dry check: AST/compile OK; 20-step smoke (1 env, 20 bars, seed 106, core 0) both flags: error null, kernel 0 → 0,
+  mismatch 0, 1.8/1.9 s; CLI/plan mismatch refused. Smoke folders `teacher_search_fix_smoke_{on,off}/`.
+- Next (needs no code change): arms fix-only (off, core 0) and fix+tiebreak (on, core 1) on the R3 cohort, baseline =
+  existing counter run; then DEV 20 bars s102–105 (cores 0–3) and 205 bars s201–204 (cores 8–11, timeout 1800 s).
+  Exact commands in `imitation_engineering/SEARCH_FIX_PREP_2026-12-02.json` (`next_action`).
