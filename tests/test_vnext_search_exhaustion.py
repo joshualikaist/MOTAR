@@ -12,6 +12,7 @@ import pathlib
 import sys
 import textwrap
 import unittest
+from dataclasses import replace
 
 import torch
 
@@ -24,6 +25,20 @@ from motar_vnext import planner_a as PA  # noqa: E402
 OLD_LINE = "exhausted = score.reshape(N, -1).amax(-1) < cfg.min_gain"
 NEW_LINE = ("exhausted = torch.where(valid, score, torch.full_like(score, -1.0)).reshape(N, -1).amax(-1) "
             "< cfg.min_gain")
+
+
+TIEBREAK_BLOCK = ("        if cfg.fallback_tiebreak:           # strictly positive, same order (alignment with the mass direction)\n"
+                  "            fb[:, 1:, :] = fb[:, 1:, :] + 1e-6\n")
+
+
+def _no_tiebreak_search():
+    """_search of 271c1736 (fix only): the current source without the tie-break block."""
+    src = textwrap.dedent(inspect.getsource(PA.LocalMotionA._search))
+    blk = TIEBREAK_BLOCK.replace("        if", "    if", 1).replace("            fb", "        fb", 1)   # dedented
+    assert src.count(blk) == 1
+    ns = dict(PA.__dict__)
+    exec(src.replace(blk, ""), ns)
+    return ns["_search"]
 
 
 def _old_search():
@@ -58,8 +73,8 @@ class _Occ:
         return out
 
 
-def _run(fn, lmap, occ, yaw, cxy, prob):
-    m = PA.LocalMotionA(1, PA.PlannerConfig())
+def _run(fn, lmap, occ, yaw, cxy, prob, cfg=None):
+    m = PA.LocalMotionA(1, cfg or PA.PlannerConfig())
     p = torch.tensor([[0.0, 0.0, 1.5]])
     v, h = fn(m, 0.0, p, torch.tensor([yaw]), prob, cxy, None, lmap, math.radians(86.0), occluder=occ,
               blk=torch.zeros(1), update_futility=False)
@@ -106,6 +121,68 @@ class SearchExhaustionTest(unittest.TestCase):
             m, _, v, _ = _run(PA.LocalMotionA._search, lmap, occ, yaw, self.cxy, self.prob)
             self.assertEqual(int(m.prev_choice[0]) // Hn, 0)
             self.assertEqual(float(v.norm()), 0.0)
+
+
+class FallbackTiebreakTest(unittest.TestCase):
+    """PlannerConfig.fallback_tiebreak (default False): strictly positive fallback for every reachable allowed move."""
+    cxy = torch.tensor([[4.0, 0.0]])          # mass exactly along +x: heading pi (index 6) is exactly opposite
+    prob = torch.tensor([[1.0]])
+    Hn = PA.PlannerConfig().n_headings
+
+    def _cfg(self, on):
+        return replace(PA.PlannerConfig(), fallback_tiebreak=on)
+
+    def test_only_opposite_heading_reachable(self):
+        lmap = _Map(lambda xy: ~((xy[..., 0] < -0.1) & (xy[..., 1].abs() < 0.1)))   # only the -x corridor free
+        occ = _Occ(clear_from=[])                                                   # no viewpoint has gain
+        m0, _, v0, _ = _run(PA.LocalMotionA._search, lmap, occ, math.pi, self.cxy, self.prob, self._cfg(False))
+        self.assertEqual(int(m0.prev_choice[0]) // self.Hn, 0)                     # flag off: tie -> stay
+        self.assertEqual(float(v0.norm()), 0.0)
+        m1, p, v1, h1 = _run(PA.LocalMotionA._search, lmap, occ, math.pi, self.cxy, self.prob, self._cfg(True))
+        pi = int(m1.prev_choice[0]) // self.Hn
+        self.assertGreater(pi, 0)                                                   # flag on: moves
+        self.assertFalse(bool(lmap.f(p[0, :2] + m1.offs[pi])))                    # along the reachable heading
+        self.assertLess(float(v1[0, 0]), 0.0)
+
+    def test_positive_control_gain_unchanged(self):
+        lmap = _Map(lambda xy: torch.zeros(xy.shape[:-1], dtype=torch.bool))
+        occ = _Occ(clear_from=[1])
+        a = _run(PA.LocalMotionA._search, lmap, occ, 0.0, self.cxy, self.prob, self._cfg(False))
+        b = _run(PA.LocalMotionA._search, lmap, occ, 0.0, self.cxy, self.prob, self._cfg(True))
+        self.assertEqual(int(b[0].prev_choice[0]), 1 * self.Hn + 0)
+        self.assertTrue(torch.equal(a[0].prev_choice, b[0].prev_choice) and torch.equal(a[2], b[2]))
+
+    def test_negative_control_nothing_reachable(self):
+        lmap = _Map(lambda xy: xy.norm(dim=-1) > 0.05)
+        occ = _Occ(clear_from=[])
+        for yaw in (0.0, math.pi):
+            m, _, v, _ = _run(PA.LocalMotionA._search, lmap, occ, yaw, self.cxy, self.prob, self._cfg(True))
+            self.assertEqual(int(m.prev_choice[0]) // self.Hn, 0)
+            self.assertEqual(float(v.norm()), 0.0)
+
+    def test_flag_off_identical_to_fix_only_source(self):
+        ref = _no_tiebreak_search()
+        g = torch.Generator().manual_seed(5)
+        differ_on = 0
+        for k in range(41):
+            cx = torch.rand(6, 2, generator=g) * 16 - 8
+            pr = torch.rand(1, 6, generator=g) * (k % 3 != 0)                       # a third: zero mass
+            th = float(torch.rand(1, generator=g)) * 6.28
+            r = float(torch.rand(1, generator=g)) * 2.0
+            lmap = _Map(lambda xy, th=th, r=r: (xy[..., 0] * math.cos(th) + xy[..., 1] * math.sin(th)) > -r + 1.0)
+            occ = _Occ(clear_from=[int(j) for j in torch.randint(0, 13, (k % 4,), generator=g)])
+            yaw = float(torch.rand(1, generator=g)) * 6.28
+            if k == 40:                                                             # the exactly-opposite world
+                cx, pr, yaw, occ = self.cxy, self.prob, math.pi, _Occ(clear_from=[])
+                lmap = _Map(lambda xy: ~((xy[..., 0] < -0.1) & (xy[..., 1].abs() < 0.1)))
+            a = _run(ref, lmap, occ, yaw, cx, pr, self._cfg(False))
+            b = _run(PA.LocalMotionA._search, lmap, occ, yaw, cx, pr, self._cfg(False))
+            c = _run(PA.LocalMotionA._search, lmap, occ, yaw, cx, pr, self._cfg(True))
+            for x, y in ((a[0].prev_choice, b[0].prev_choice), (a[0].commit_until, b[0].commit_until), (a[2], b[2]),
+                         (a[3], b[3])):
+                self.assertTrue(torch.equal(x, y), msg="case %d" % k)
+            differ_on += int(not torch.equal(a[0].prev_choice, c[0].prev_choice))
+        self.assertGreater(differ_on, 0)                                            # non-vacuous: the flag matters
 
 
 if __name__ == "__main__":

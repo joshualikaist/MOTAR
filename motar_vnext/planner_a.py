@@ -185,6 +185,8 @@ class PlannerConfig:
     hysteresis: float = 1.1
     fov_move_half_deg: float = 28.0     # move only along the camera heading (HFOV/2 - 5 deg, spec 21.6)
     min_gain: float = 1e-4              # below this every viewpoint is 'exhausted' -> frontier fallback
+    fallback_tiebreak: bool = False     # True: every reachable allowed move gets a strictly positive fallback score, so
+                                        # the move exactly opposite the belief mass no longer ties with 'stay' (motar-5la.18)
     search_every_steps: int = 5         # viewpoint choice recomputed every k steps (port plan: scaling)
     search_pool_m: float = 1.0          # belief pooled to this cell size for the viewpoint choice
     reach_check: bool = True            # False: E_A's own map reachability test off (X2-F requester, review r2 N-P2-7)
@@ -646,6 +648,8 @@ class LocalMotionA:
         to_c = torch.atan2(cen[:, 1] - p[:, 1], cen[:, 0] - p[:, 0])
         fb = torch.zeros_like(score)
         fb[:, 1:, :] = (1.0 + torch.cos(heads[None, :] - to_c[:, None]))[:, :, None].expand(N, Hn, Hn) * 1e-3
+        if cfg.fallback_tiebreak:           # strictly positive, same order (alignment with the mass direction)
+            fb[:, 1:, :] = fb[:, 1:, :] + 1e-6
         # exhaustion is judged on the valid (reachable and allowed) candidates only: an unreachable high-gain viewpoint
         # must not suppress the fallback, or the searcher hovers in place (SEARCH_COUNTER_2026-12-02, motar-5la.18)
         valid = reach[:, :, None] & allowed[None]
@@ -679,6 +683,8 @@ class LocalMotionA:
         nrm = vxy.norm(dim=-1, keepdim=True)
         vxy = vxy / nrm.clamp(min=1e-6) * torch.minimum(nrm, torch.full_like(nrm, cfg.v_search_mps))
         herr = torch.atan2(torch.sin(h_sel - yaw), torch.cos(h_sel - yaw)).abs()
+        # safety invariant: translate only along the camera heading, through a corridor known FREE in the map (no flight
+        # into unseen space); v = 0 while turning toward a chosen move is therefore by design, not a stall
         go = (pi > 0) & (herr <= math.radians(cfg.fov_move_half_deg))
         if reach_ok is not None:
             go = go & reach_ok

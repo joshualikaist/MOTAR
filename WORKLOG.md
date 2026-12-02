@@ -29632,3 +29632,17 @@ the authorized remote push.
   Exact next commands, plan fields and core map are in `imitation_engineering/SEARCH_FIX_2026-12-02.json`
   (`next_action`). The old runner's needle line no longer exists: copy it to `teacher_trace_search_fix.py` with the
   new line as needle and counter = (code exhausted != legal exhausted), then plan commit = HEAD at launch.
+
+## 2026-12-02 — Optional search-fallback tie-break flag (default off) and rotate-before-move noted as invariant (motar-5la.18)
+- `PlannerConfig.fallback_tiebreak` (default False): when True, every reachable allowed move gets a fallback score of
+  1e-3·(1+cos) + 1e-6, so the move exactly opposite the belief mass no longer ties with "stay". Default False keeps the
+  271c1736 behaviour: the flag is a Python branch; the equivalence test compares 41 worlds against the source with the
+  block removed (prev_choice, commit_until, v, heading byte-equal) and finds the flag changes the choice in ≥ 1 world.
+- Rotate-before-move unchanged; comment added: translation only along the camera heading through known-free corridors is
+  a safety invariant (no flight into unseen space), so v = 0 while turning is by design. Its share is measured in reruns.
+- Tests (`test_vnext_search_exhaustion.py` now 7): only-opposite-heading-reachable → flag off stays / on moves;
+  positive control (reachable gain) identical on/off; negative control (nothing reachable) → stay, v = 0.
+  Related suites OK: pipeline 38, imitation+handoff 29, requester+warmstart+privacy 21, c1_prereqs 27, moving_target 8,
+  route_lookahead 11, filter_v2 19, experiment_index+search_exhaustion+teacher_trailing+bench_time 20. Full PUBLIC_CPU
+  NOT_RUN. Logs `~/motar_tmp/vnext_continuation_20261202/teacher_search_fix_tests_r2/`.
+- No closed-loop run. Rerun preparation follows in the next commit.
