@@ -1,0 +1,88 @@
+{
+  "WM0A_dispatcher_finished": true,
+  "ALL_DONE_marker": true,
+  "families": {
+    "goal": {
+      "expected": 400,
+      "successful": 400,
+      "errors": 0,
+      "error_seeds": [],
+      "missing_seeds": [],
+      "duplicate_seeds": [],
+      "path": "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_goal.jsonl",
+      "sha256": "96c07b92619a88cd60ddef410e438a31ebc10691c2629e0e722931a5ef4d301f"
+    },
+    "wander": {
+      "expected": 200,
+      "successful": 200,
+      "errors": 0,
+      "error_seeds": [],
+      "missing_seeds": [],
+      "duplicate_seeds": [],
+      "path": "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_wander.jsonl",
+      "sha256": "609541905d240cec26ec239bd23a77c97f5343e8331bf3d94ef8c92897d141d7"
+    },
+    "patrol": {
+      "expected": 200,
+      "successful": 189,
+      "errors": 11,
+      "error_seeds": [
+        22,
+        34,
+        51,
+        56,
+        58,
+        78,
+        98,
+        105,
+        126,
+        153,
+        190
+      ],
+      "missing_seeds": [],
+      "duplicate_seeds": [],
+      "path": "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_patrol.jsonl",
+      "sha256": "bea15792ad29babd49785e6cd229c8c9e0ca5775df7b919b2904075ed74a6f0f"
+    },
+    "wall": {
+      "expected": 200,
+      "successful": 200,
+      "errors": 0,
+      "error_seeds": [],
+      "missing_seeds": [],
+      "duplicate_seeds": [],
+      "path": "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_wall.jsonl",
+      "sha256": "21e23084ce1bbaa9746cb3d112cdab91887adbf6a2169a73353f2b9c0a07723b"
+    },
+    "eth": {
+      "expected": 200,
+      "successful": 200,
+      "errors": 0,
+      "error_seeds": [],
+      "missing_seeds": [],
+      "duplicate_seeds": [],
+      "path": "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_eth.jsonl",
+      "sha256": "9cb4eb2981af835f7c72fdf8f04fb9e4c0131bfcc53c3eee10221f98a1b53a4d"
+    },
+    "mixture": {
+      "expected": 200,
+      "successful": 200,
+      "errors": 0,
+      "error_seeds": [],
+      "missing_seeds": [],
+      "duplicate_seeds": [],
+      "path": "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_mixture.jsonl",
+      "sha256": "31b7639f1a6755a5006659a76aa4daf62938dbfe740dc7ad379466b9584e293c"
+    }
+  },
+  "kernel_after": 0,
+  "main_publish": {
+    "time": "2026-12-02T13:08:49+0900",
+    "verdict": "CHECKS_FAILED",
+    "branch": "vnext/dev",
+    "local": "75f6caf731e3f8832f7395968739759eada8a648",
+    "remote": "7d3d281740619a86dd55708b2f82f78bf70d1b61",
+    "detail": "commits=47 failed: public_cpu_suite_incomplete log=/home/fair/motar_tmp/vnext_20261202_claude/publish_dryrun_state/checks_75f6caf731e3.log"
+  },
+  "note": "Counts/inventory only at closeout, no new complete-case effect analysis. ALL_DONE does not imply all seeds passed."
+}

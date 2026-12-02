@@ -1,0 +1,42 @@
+{
+  "status": "USER_EXHAUSTED_USAGE_CLOSEOUT; NO_MAIN_PUSH; C1PRIME_NOT_READY",
+  "artifact_sha256": {
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_read/REPORT.md": "618a15068adcc16adf2f385b895d6e67c1e2c6aaf6ef8e48d125d1a18b242bb3",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_read/STATUS.json": "a46db175aa933d99289d7743b9f17f73b69d787ee4c07751c28887df8394c1e3",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_candidate_r0/DESIGN.md": "9c384109ebbe35e31063a0a41f8afc8e31390270b9da569329807fcea42ea97c",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_candidate_r0/REPORT.md": "662df46beb6c51ce5fd102efdbce7473aa3cda625ac6ea46660261b77ac3abb2",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_candidate_r0/VALIDATION.json": "aa4339e76ff349a498414d901961a050aa9bc7aa9ba5d73450d89eebafff3be6",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_candidate_r0/CANDIDATE_SHA256.json": "e93be6f6b5c2a3e56e8803410280a5739a25d4039815bc23bf364c9dbf13cf58",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_probe_r0_goal1001/PLAN.json": "63aded91706f4f62a44405c7cd87ae845bbb70a858cc38022e19863ad7676d91",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_probe_r0_goal1001/REPORT.md": "cebd684f626d99144b6a6f08828008a9401ca77dd0357f2db86fc8e4430631a7",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_probe_r0_goal1001/STATUS.json": "bbac70a79ca06fb19233d4bb80da0cffcca2dd80767c5e090c2113ff27a75604",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wm_factorial_probe_r0_goal1001/NATIVE_ADAPTER_PROPOSAL.md": "dcd6137c4c4a891afc20e54e42325e6d1731902d7c2d1f51da125730e1ac8095",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/run_route_cohort_r1.py": "83c9fac8bb81792213c49cf8626540ed393092255386f261db244e6648d06e7a",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/route_cohort_r3/PLAN.json": "a34af481938b3478590dab744ed6bdd86a1fb69a5df92c631d482b438b847c50",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/route_cohort_r3/ATTEMPT_POSTMORTEM.json": "a2c264d2455d1c1e10b59d51c812b8a3aa6ed72d39fbd098a2a867568c8686ca",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/wrapper_placement_closeout.json": "48b84be3dc1d8e079dd7b2a80f53bc5629011ab525d50d93922d94e494312924",
+    "/home/fair/motar_tmp/vnext_takeover_20261202/publish_audit/REPORT.md": "63af11e7706ce0259c352360c421dd76cb37c9a949707edce7b3370e973467b4",
+    "/home/fair/motar_tmp/vnext_20261202_claude/publish_dryrun_state/last.json": "81086812ce536b238fe4a488d15fdd226bf47520d0f37f56053d9f84dc960336",
+    "/home/fair/motar_tmp/vnext_20261202_claude/publish_dryrun_state/suite_75f6caf731e3.log": "4deb0c806a5378462eb592aa806f3cd7e866060705170e324ceb2cf50ab98ae2",
+    "/home/fair/motar_tmp/vnext_20261202_claude/publish_dryrun_state/checks_75f6caf731e3.log": "0599cfef50da1a3fe0767e47d61efcf89a6e7f7b7cd535b7e0e0ea32a7da4f56"
+  },
+  "final_index_tests": {
+    "count": 9,
+    "result": "PASS",
+    "seconds": 0.169
+  },
+  "next_steps_in_order": [
+    "Renew actual quota observation; read shared latest handoff and audit current R4 placement plus corrected external driver with positive/negative failure controls",
+    "Run new frozen full-geometry20/205bar224episodes each60s cohort, including explicit treatment of2movingobstacles; do notreuseR3passing-onlycells",
+    "ResolvePUBLIC_CPU3000s incompleteness, use freshcandidateANDbaselinechecks at intendedpublicationSHA, thenalready-authorizedplainFFmain; cronunchanged",
+    "Analyse completedWM0A to newdatedfiles, retainpatrol11errors andTM-v1lineage; donotoverwriteoldtables",
+    "Implementmatchedrepresentation andpersistentlatentstateM1adapter before reviewedboundedr1probe and400-per-family study; exactoracleclaimunsupported"
+  ],
+  "not_done": [
+    "R4fullqualification/independentreview",
+    "GitHubmainpublication",
+    "WM0Afinaleffectanalysis",
+    "M1factorialmeasurement",
+    "Teacherqualification/C1prime/GPU"
+  ]
+}

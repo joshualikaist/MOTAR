@@ -29413,3 +29413,13 @@ the authorized remote push.
 - Teacher complete64 remains13success/3contact/1crash/47timeout, NOT_QUALIFIED; C1′ NOT_READY/NOT_RUN.
   NoGPU/training/flight/checkpoint modification. Next after an actual renewed quota signal: independently audit
   current R4+placement+correcteddriver before new frozen full-geometry route qualification.
+
+
+## 2026-12-02 — Final closeout bindings and continuation
+
+- Route candidate committed5fd4ea3; final experiment-index9tests PASS0.169s, tracked tree clean before this record.
+- `wm_factorial/TAKEOVER_INVENTORY_2026-12-02.json` preserves completed WM0A counts/raw hashes and exact failed
+  publication verdict; `CLOSEOUT_BINDINGS_2026-12-02.json` binds external reports, failed attempts, corrected
+  unqualified driver and native-adapter proposal. No new source work or long run after user exhaustion.
+- Shared helper closeout JSON names one first action and all open gates. No research job remains running.
+  Main publication remains unperformed; no force push, remote branch, cron edit, GPU or checkpoint change.

@@ -1255,3 +1255,10 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `ROUTE_FIX_VALIDATION_2026-12-02.json`, `REVIEW_route_r0.md`, `REVIEW_route_r1.md`.
 - Status: R3 broad cohort FAIL preserved; R4 focused engineering PASS, full qualification HOLD/NOT_RUN.
   Placement eligibility changes form a new repaired-motion lineage; no teacher, WM or TM-v2 adoption GO.
+
+
+## 2026-12-02 — vnext takeover closeout inventory
+
+- Family `vnext`, `docs/evidence/vnext_2026-11-30/wm_factorial/`: `TAKEOVER_INVENTORY_2026-12-02.json`
+  and `CLOSEOUT_BINDINGS_2026-12-02.json` bind final WM0A raw counts/hashes, negative prototype timeout,
+  publication-check failure and exact external continuation artifacts. Inventory is not a new effect analysis.
