@@ -998,3 +998,34 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     - real target-drone flight logs are sought if available.
 - **Limits:** WM-0 is a 2-D grid with a noiseless sensor and one viewpoint rule. The generator oracle knows the
   simulator's own rules. The decomposition arms were not run (usage limit).
+
+## D-2026-12-02-7 — Main method: a hybrid structured–learned network for hidden-target motion (goal-conditioned neural motion filter)
+
+- **Source (user, 2026-12-02).** The user asked: "A와 B를 일정 부분 섞어서 새로운 신경망을 만들 수는없나?" ("Can't we mix
+  A and B to some extent and build a new neural network?") The assistant proposed a goal-conditioned neural motion filter.
+  The user: "어어 주력 방법으로 가자. 진행해줘" ("Yes, let's make it the main method. Go ahead.")
+- **Decision: the main method is a network with three parts.**
+  1. A learned goal-prediction network gives a goal heatmap from the vehicle's own map, the belief and the recent track.
+  2. A differentiable route-planning layer turns each goal into obstacle-aware motion on the own map (the structure of
+     method A, made differentiable). A learned behaviour residual covers deviations from the shortest path (wander,
+     patrol, wall-following).
+  3. The exact null-detection Bayes update is kept, not learned, so the output stays a calibrated probability for
+     viewpoint selection.
+
+  It is trained end to end on simulated rollouts. The loss is the probability given to the true target position over a
+  horizon after loss.
+- **Comparisons that carry the claim:**
+  - A, structure only, no learning;
+  - C, a pure network without structure;
+  - the hybrid;
+  - all on held-out maps and held-out target behaviour families;
+  - the true-generator oracle as the upper reference.
+
+  The claim is supported only if the hybrid beats both A and C on unseen maps and behaviours, with collisions unchanged.
+- **Order:**
+  1. Method A as the baseline and the skeleton of parts 2 and 3.
+  2. Target behaviour families.
+  3. The hybrid in the WM-0 2-D environment (CPU).
+  4. A prior-work check of the combination. Differentiable filters and differentiable planners exist separately; the
+     combination for hidden moving-target search under null observations on a self-built map was not found so far.
+     It needs a dedicated check before any novelty claim.
