@@ -29700,3 +29700,9 @@ the authorized remote push.
   centroid vs target) to identify the acquisition bottleneck.
 - Evidence `imitation_engineering/SEARCH_FIX_R3_DEV_2026-12-02.json`; analyzer `analyze_search_fix.py` (99cad0ff…),
   validated by reproducing the baseline profile.
+
+## 2026-12-02 — Traceability note: 70e382b8 also carries the publication check repair
+- The publication check repair recorded above (design `outcome_hold_s` record, order-tool `rglob` pins, Placement
+  fixture, evidence `open_issues/PUBLISH_CHECK_REPAIR_2026-12-02.md`) was staged by one session and committed inside
+  the concurrent session's commit 70e382b8 (shared index). Content verified identical; no history rewrite.
+  Lesson: concurrent sessions should commit with `git commit -o <paths>` so another session's staged files are not swept in.
