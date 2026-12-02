@@ -29423,3 +29423,19 @@ the authorized remote push.
   unqualified driver and native-adapter proposal. No new source work or long run after user exhaustion.
 - Shared helper closeout JSON names one first action and all open gates. No research job remains running.
   Main publication remains unperformed; no force push, remote branch, cron edit, GPU or checkpoint change.
+
+
+## 2026-12-02 — Resume at user100% and complete the WM0A descriptive analysis
+
+- User explicitly reports renewed100% remaining; helper successor65781f61 starts ata58b1f2b. No elapsed-time quota
+  inference or GPU approval. Main publication approval/manual cron choice remain recorded.
+- Read-only WM analysis preserves old TM-v1 source/raw/tables:1389/1400 successful records, patrol189+11errors.
+  Paired A-opt M1 intervals contain0 in5/6 families; selected patrol difference does not establish intended200-scene
+  benefit (missing-outcome bounds cross0). M2 intervals exclude0 for goal/wander only. OLmass rises but logp/support
+  loss worsen across families, so no calibration or generalization GO. No posthoc seed replacement.
+- Records contradict a universal no-collision assertion: orc_gen goal55/M2 andETH55/M1 each record1 occupied-cell
+  frame. These are frames, not deduplicated physical events. No outcome or old README bytes changed.
+- Exact16-seed scalar/OL reproduction and400-goal shared metadata/M2 merge checks PASS;7966 direct-raw algebra/hash
+  checks PASS, kernel0->0. Launch hashes NOT_RECORDED; current hashes remain read snapshots.
+- New evidence `wm0a_followup/RESULT_2026-12-02.md` and compact machine summary bind full external analysis at
+  `/home/fair/motar_tmp/vnext_revalidate_20261202/wm_analysis/`. Factorial/M1claim/TMv2 remain unfinished.

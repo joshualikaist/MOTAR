@@ -1,0 +1,211 @@
+{
+  "created_at": "2026-12-02T05:02:03.221028+00:00",
+  "launch_source_hash": "NOT_RECORDED",
+  "hash_scope": "Captured current bytes, verified unchanged after analysis; not retroactive launch proof",
+  "inputs": {
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/__init__.py": {
+      "sha256": "01df7848d3c3fc2068ba025ff87ff87f21f1329e1e002640c81d8eb951850b5b",
+      "bytes": 843
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/belief.py": {
+      "sha256": "ad9f8f6b5bf0df6ca27ba05ce0b34166a266c21a25137781190534bcc77d5a2e",
+      "bytes": 22834
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/bench.py": {
+      "sha256": "b3d2d51f58fa7a4c8d00bd97b3c4660181a4b3b1617b4ba82612ca648145d009",
+      "bytes": 48102
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/detector_emulator.py": {
+      "sha256": "91095fe27d9067444feaf85eccb1461fbd4bada2a28c48bb3997bb42fa72f806",
+      "bytes": 12144
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/geometry.py": {
+      "sha256": "bfdcbf0a99799903df41e5efb3ff85aace569811a019ce660d6536f178065563",
+      "bytes": 6397
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/local_map.py": {
+      "sha256": "69114c761ad78bf1e218c4bf05eb1c0e26b0d4a9f1535e90aeaf015289276439",
+      "bytes": 16058
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/moving_target.py": {
+      "sha256": "d678ea6e6abe52c40cd6d1099023eb37d2d6852aac8593d65605f234bf12e6cf",
+      "bytes": 18938
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/obs_builder.py": {
+      "sha256": "0322d8cc25f0cdcd9a330f0e13cc2b8a1eca1796998240c62169926d345ceb0d",
+      "bytes": 17949
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/outcome_reward.py": {
+      "sha256": "73e83f66562c5ab60cc469176c322be15c4dc0c82af7fe3d5399170e13a26548",
+      "bytes": 14833
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/pipeline.py": {
+      "sha256": "c31f011b8eed62e6a1e0b4324f1e44ef4d9f3690aedbd060701d28e83e58d06c",
+      "bytes": 35333
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/planner_a.py": {
+      "sha256": "021d6e0ca552a0962100fd61d238641e12f19418b6552a6368b54e255a7c8857",
+      "bytes": 55626
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/safety_filter.py": {
+      "sha256": "0d2828b760a4fb77b664c16f514d459aea6edec5dc1791fcddaa00efcf3d7b1e",
+      "bytes": 46388
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/scene.py": {
+      "sha256": "f3a13ae455bf28472fa36f710be479cf5dd309dc0ab17b61af644e8decb6089c",
+      "bytes": 9413
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/warp_integrate.py": {
+      "sha256": "777d84a7d59343baad63a82d05d1eb1691f22e962a2f4ee4332f17f96d075021",
+      "bytes": 12147
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/x1_memory.py": {
+      "sha256": "6d804ac9ec62829de3b0231bc7f42ed1e5e73f4c46b82568d3718109d7a05995",
+      "bytes": 64186
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext/x2f.py": {
+      "sha256": "b19e8c7f7c738a6bfc2a37482141abe167548073580b29df9816c10bd0d30252",
+      "bytes": 26134
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm/__init__.py": {
+      "sha256": "1c438b02bac2bc5dc302b4ac19b881e8453b4e2da6dc695cc19dbe6503e42cfb",
+      "bytes": 279
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm/beliefs.py": {
+      "sha256": "597a00016b2c5389009d96c233e6539562f0ade39184873596afdf2259da2a0c",
+      "bytes": 42647
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm/episodes.py": {
+      "sha256": "082b9c7e6e079c2f1eda65d379e9809aca6e705060b18fa9471d651b8463d7f4",
+      "bytes": 19594
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm/scenes.py": {
+      "sha256": "179b7af9dec230080d90e87f71198d54e14a39ab113ccd8abfd58de64ca808a1",
+      "bytes": 43170
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm/sensing.py": {
+      "sha256": "2dc5c14403342792eefdd702db63a407eb2da5858d2a33c4c58249fee74d963a",
+      "bytes": 6313
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/WM0A_SUMMARY.json": {
+      "sha256": "264763cf12687fe431c942a16eb367b7de22ebcdea10b32a96e6b4c926581acc",
+      "bytes": 186214
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/WM0A_TABLES.md": {
+      "sha256": "634658f894e9a91fc71322d1e2c542a9faf4bd8101e3bbb0185ae1955e6d08b5",
+      "bytes": 7191
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/host_before.txt": {
+      "sha256": "67d378239e7302fd8836e8c35e50554bfa98c39d35158334caaaed93a0132903",
+      "bytes": 43
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0_main.jsonl": {
+      "sha256": "2b4f6ffab04d10f5ed6065180032e7a053cc5c3cae570077ed2dfebeb0054942",
+      "bytes": 2924030
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_eth.jsonl": {
+      "sha256": "9cb4eb2981af835f7c72fdf8f04fb9e4c0131bfcc53c3eee10221f98a1b53a4d",
+      "bytes": 854812
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_goal.jsonl": {
+      "sha256": "96c07b92619a88cd60ddef410e438a31ebc10691c2629e0e722931a5ef4d301f",
+      "bytes": 1068151
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_jobs.log": {
+      "sha256": "cee21a71e09ca63042984ec77a8a9cc6a48343a148d2b211a5eac869b7d1028f",
+      "bytes": 12709
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_mixture.jsonl": {
+      "sha256": "31b7639f1a6755a5006659a76aa4daf62938dbfe740dc7ad379466b9584e293c",
+      "bytes": 953612
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_patrol.jsonl": {
+      "sha256": "bea15792ad29babd49785e6cd229c8c9e0ca5775df7b919b2904075ed74a6f0f",
+      "bytes": 908875
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_repro_goal.jsonl": {
+      "sha256": "8cf6e45110b18c527bacbac35e30511041697815bccc30732a3c6a06dfaf922d",
+      "bytes": 56799
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_wall.jsonl": {
+      "sha256": "21e23084ce1bbaa9746cb3d112cdab91887adbf6a2169a73353f2b9c0a07723b",
+      "bytes": 906363
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/out/wm0a_wander.jsonl": {
+      "sha256": "609541905d240cec26ec239bd23a77c97f5343e8331bf3d94ef8c92897d141d7",
+      "bytes": 826863
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/tools/vnext_wm0_analyse.py": {
+      "sha256": "c1ed869ca074e2bed1a96e7e5a79bee26b799a0d97508a468a45e3c2cc88208f",
+      "bytes": 10163
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/tools/vnext_wm0_readme.py": {
+      "sha256": "a4b0e22c7f5ea75c3522db17420792ef56e31ce97b90c4ebfc206a54a48bf715",
+      "bytes": 4496
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/tools/vnext_wm0_run.py": {
+      "sha256": "8306a99e06f1e4aec6b146eee642b5379eb0eace11da3e61f09df2af22f9cfd4",
+      "bytes": 4832
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/tools/vnext_wm0a_analyse.py": {
+      "sha256": "68e11b12d16f8a7e73a0da05f107fea5ffee210977978e20572339494baa916c",
+      "bytes": 12193
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/tools/wm0_env.sh": {
+      "sha256": "f30efdecfa3118d322468d41f093a4fe642ac39c5d1b6042b40317dcead13aae",
+      "bytes": 425
+    },
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/tools/wm0a_jobs.sh": {
+      "sha256": "928cbfa0d4c8a3575e2d24fcb832e5344f3548310ab9345cb8ac86e1fecf305c",
+      "bytes": 579
+    },
+    "/home/fair/motar_tmp/vnext_takeover_20261202/CLOSEOUT_INVENTORY.json": {
+      "sha256": "6c5d965fffaeabc01632df601ecc619303ccae0c60b86f49a1613a8577191aa8",
+      "bytes": 2800
+    },
+    "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/belief.py": {
+      "sha256": "ad9f8f6b5bf0df6ca27ba05ce0b34166a266c21a25137781190534bcc77d5a2e",
+      "bytes": 22834
+    },
+    "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/moving_target.py": {
+      "sha256": "7298b5924d53e3959dc30bdb3dd8469ce03a7d385fdf4a58e000a2d636feb553",
+      "bytes": 62779
+    },
+    "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/scene.py": {
+      "sha256": "47fb78bbe912706687fb738fd321b955ed8e69d621ecc81e21d2feb7e1424e70",
+      "bytes": 11580
+    }
+  },
+  "analysis_script": {
+    "path": "/home/fair/motar_tmp/vnext_revalidate_20261202/wm_analysis/analyse_complete.py",
+    "sha256": "1cbc78d0f0dcf4459987d8c58d8dab1cb8975a610e3586104b3411901c63ac5c"
+  },
+  "kernel_before": {
+    "count": 0,
+    "returncode": 0,
+    "matching_lines": []
+  },
+  "kernel_after": {
+    "count": 0,
+    "returncode": 0,
+    "matching_lines": []
+  },
+  "inputs_changed": [],
+  "git_branch": "vnext/dev",
+  "git_head": "a58b1f2b2c33eb68e69d2c15c5a89da4ccf9ffe4",
+  "command": "timeout -k 5s 120s taskset -c 8 nice -n 10 env CUDA_VISIBLE_DEVICES= PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B analyse_complete.py; ulimit -v 8388608",
+  "outputs": {
+    "SUMMARY.json": {
+      "sha256": "b3f39d92534d115f2fb0dc990186b895c9d74b046f37e76e3b725adfcf0a84a4",
+      "bytes": 1609728
+    },
+    "TABLES.md": {
+      "sha256": "e960d5fd9feeeaed861d772125d07ea882a6b73e8e3db6a3275f62aff8f02614",
+      "bytes": 23475
+    },
+    "REPORT.md": {
+      "sha256": "2392485135cef0723818c3e8c5616be6f329608762258eee08458f4fe7577c98",
+      "bytes": 9293
+    }
+  }
+}

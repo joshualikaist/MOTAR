@@ -1262,3 +1262,11 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
 - Family `vnext`, `docs/evidence/vnext_2026-11-30/wm_factorial/`: `TAKEOVER_INVENTORY_2026-12-02.json`
   and `CLOSEOUT_BINDINGS_2026-12-02.json` bind final WM0A raw counts/hashes, negative prototype timeout,
   publication-check failure and exact external continuation artifacts. Inventory is not a new effect analysis.
+
+
+## 2026-12-02 — vnext WM0A completed-family descriptive follow-up
+
+- Family `vnext`, exact member `docs/evidence/vnext_2026-11-30/`: `wm0a_followup/RESULT_2026-12-02.md`,
+  `TABLES_2026-12-02.md`, `SUMMARY_2026-12-02.json`, `SOURCE_AND_RAW_MANIFEST_2026-12-02.json`.
+- Status: TM-v1 complete-case descriptive analysis complete; patrol intended sample INCOMPLETE (11 errors).
+  No consistent M1 benefit, no pure information effect, no R4/TM-v2 or safety GO. Original outputs remain unchanged.
