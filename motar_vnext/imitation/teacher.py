@@ -39,6 +39,7 @@ class TeacherConfig:
     vmax: float = AC.VMAX_MPS
     yaw_rate_max: float = AC.YAW_RATE_MAX
     label_clip: float | None = AC.LABEL_CLIP
+    trailing_approach: bool = True            # confirmed moving-target approach; False replays radial-only teacher
 
 
 @dataclass
@@ -144,7 +145,8 @@ class PrivilegedTeacher:
             raise ValueError("GT target allowed only in confirmed OBSERVE/FINAL")
         self.device = pipe.device
         pc = pipe.cfg.planner_cfg
-        self.core = PA.PrivilegedTeacherA(self.N, pc, device=self.device)
+        self.core = PA.PrivilegedTeacherA(self.N, pc, device=self.device,
+                                        trailing_approach=cfg.trailing_approach)
         self.motion = self.core.motion
         self.motion.reach_inflate_m = pipe.motion.reach_inflate_m
         self.motion.reach_free_sphere_m = pipe.motion.reach_free_sphere_m

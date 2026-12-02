@@ -1329,3 +1329,8 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
 fresh raw reviewPASS. Read `moving_repairs/TRANSACTION_RESULT_v2_2026-12-02.json` and
 `moving_repairs/REVIEW_transaction_results_r0.md` under the vNext evidence folder. Original fullv1FAIL unchanged;
 no teacher/C1/GPU qualification or DEV pooling.
+
+
+2026-12-02 teacher trailing approach DEV: existing vnext evidence member adds
+`imitation_engineering/TRAILING_DEV_2026-12-02.json`, paired reviews andbindings. Exploratory8episode
+1success1contact→4success0contact; no qualification, old64negative retained. Integratedsource replay pending.

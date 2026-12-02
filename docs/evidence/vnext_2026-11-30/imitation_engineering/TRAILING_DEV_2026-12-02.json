@@ -1,0 +1,1847 @@
+{
+  "scope": "Exploratory CPU teacher approach, not qualification",
+  "measured_source_commit": "868237085ede8f38aa2197303509e92260e542f5",
+  "canonical_r0": {
+    "n": 8,
+    "filter": "R6",
+    "seed": 106,
+    "counts": {
+      "crash": 0,
+      "contact": 1,
+      "out_of_bounds": 0,
+      "success": 1,
+      "safe_miss": 0,
+      "timeout": 6,
+      "final_reached": 0,
+      "running": 0
+    },
+    "rates": {
+      "crash": 0.0,
+      "contact": 0.125,
+      "out_of_bounds": 0.0,
+      "success": 0.125,
+      "safe_miss": 0.0,
+      "timeout": 0.75,
+      "final_reached": 0.0,
+      "running": 0.0
+    },
+    "detected_share": 0.625,
+    "t_first_det_median_s": 2.299999952316284,
+    "intervention_mean_mps": 0.19964057207107544,
+    "no_feasible_steps_mean": 52.25,
+    "standoff_violation_episode_share": 0.25,
+    "start_occluded_share": 0.5,
+    "steps": 600,
+    "wall_s": 215.59897422790527,
+    "behaviour": "teacher",
+    "return_mean": 2.3405497074127197,
+    "terms_mean": {
+      "info": 3.272923707962036,
+      "first_detect": 1.25,
+      "observe": 0.47499990463256836,
+      "observe_near": -0.6038339138031006,
+      "approach": 0.32711783051490784,
+      "clear": -0.032923489809036255,
+      "blind": -0.14374993741512299,
+      "unknown": 0.0,
+      "filter": -1.0851534605026245,
+      "smooth": -0.4938308596611023,
+      "terminal": -0.625
+    },
+    "reason_steps_total": {
+      "NONE": 3596,
+      "SCALED": 0,
+      "REDIRECTED": 216,
+      "BRAKE": 45,
+      "NO_FEASIBLE": 418,
+      "ESCAPE": 33,
+      "RECOVER": 0
+    },
+    "no_feasible_episode_share": 0.75,
+    "escape_steps_mean": 4.125,
+    "recover_time_s_mean": 0.0,
+    "hold_time_s_mean": 0.0,
+    "recover_entries_total": 0,
+    "scan_handoffs_total": 3,
+    "recover_exits_total": 0,
+    "recover_timeouts_total": 0,
+    "intervention_share_mean": 0.1762995719909668,
+    "intervention_share_pre_final_mean": 0.2251186966896057,
+    "inside_hard_steps_total": 0,
+    "inside_soft_steps_total": 37,
+    "min_clear_quantiles": {
+      "q0": 0.33923572301864624,
+      "q10": 0.4386538565158844,
+      "q25": 0.5918534398078918,
+      "q50": 0.7389892339706421,
+      "q75": 1.5,
+      "q100": 1.5
+    },
+    "min_clear_per_env": [
+      1.5,
+      0.6515,
+      1.5,
+      0.4813,
+      0.8265,
+      1.5,
+      0.6287,
+      0.3392
+    ],
+    "final_entered_share": 0.5,
+    "deadlock_episode_share": 0.0,
+    "deadlock_run_max_s_mean": 2.0375001430511475,
+    "scan_time_s_mean": 3.2875001430511475
+  },
+  "prototype_r2": {
+    "n": 8,
+    "filter": "R6",
+    "seed": 106,
+    "counts": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 4,
+      "safe_miss": 0,
+      "timeout": 4,
+      "final_reached": 0,
+      "running": 0
+    },
+    "rates": {
+      "crash": 0.0,
+      "contact": 0.0,
+      "out_of_bounds": 0.0,
+      "success": 0.5,
+      "safe_miss": 0.0,
+      "timeout": 0.5,
+      "final_reached": 0.0,
+      "running": 0.0
+    },
+    "detected_share": 0.625,
+    "t_first_det_median_s": 2.299999952316284,
+    "intervention_mean_mps": 0.046739596873521805,
+    "no_feasible_steps_mean": 9.75,
+    "standoff_violation_episode_share": 0.0,
+    "start_occluded_share": 0.5,
+    "steps": 600,
+    "wall_s": 222.32594990730286,
+    "behaviour": "teacher",
+    "return_mean": 8.6178617477417,
+    "terms_mean": {
+      "info": 2.361644983291626,
+      "first_detect": 1.25,
+      "observe": 0.13750000298023224,
+      "observe_near": 0.0,
+      "approach": 0.405535489320755,
+      "clear": -0.0016457701567560434,
+      "blind": -0.06687498092651367,
+      "unknown": 0.0,
+      "filter": -0.1894524097442627,
+      "smooth": -0.2788460850715637,
+      "terminal": 5.0
+    },
+    "reason_steps_total": {
+      "NONE": 3325,
+      "SCALED": 0,
+      "REDIRECTED": 79,
+      "BRAKE": 0,
+      "NO_FEASIBLE": 78,
+      "ESCAPE": 11,
+      "RECOVER": 0
+    },
+    "no_feasible_episode_share": 0.625,
+    "escape_steps_mean": 1.375,
+    "recover_time_s_mean": 0.0,
+    "hold_time_s_mean": 0.0,
+    "recover_entries_total": 0,
+    "scan_handoffs_total": 3,
+    "recover_exits_total": 0,
+    "recover_timeouts_total": 0,
+    "intervention_share_mean": 0.056698452681303024,
+    "intervention_share_pre_final_mean": 0.056245431303977966,
+    "inside_hard_steps_total": 0,
+    "inside_soft_steps_total": 13,
+    "min_clear_quantiles": {
+      "q0": 0.4109507203102112,
+      "q10": 0.563387393951416,
+      "q25": 0.7770336866378784,
+      "q50": 1.2158985137939453,
+      "q75": 1.5,
+      "q100": 1.5
+    },
+    "min_clear_per_env": [
+      1.5,
+      1.5,
+      1.5,
+      0.411,
+      0.8265,
+      1.5,
+      0.6287,
+      0.9318
+    ],
+    "final_entered_share": 0.625,
+    "deadlock_episode_share": 0.0,
+    "deadlock_run_max_s_mean": 0.38750001788139343,
+    "scan_time_s_mean": 3.2875001430511475
+  },
+  "independent_raw_audit": {
+    "reviewer": "Codex delegated fresh-context /root/teacher_diagnostic_audit",
+    "model": "UNKNOWN: exact runtime model identifier not exposed",
+    "scope": "CPU DEV diagnostic raw-array and source interpretation audit only; no qualification/GO/training",
+    "head": "868237085ede8f38aa2197303509e92260e542f5",
+    "usage_snapshot": {
+      "remaining_percent": 44,
+      "source": "Root inherited explicit user report 2026-12-02T06:06:15.474642+00:00",
+      "status": "LAST_OBSERVED_NOT_LIVE"
+    },
+    "checks_passed": 1899,
+    "checks_total": 1899,
+    "failed_checks": [],
+    "raw_integrity_audit": "PASS",
+    "cohorts": {
+      "teacher_dev_r0": {
+        "steps": 600,
+        "n": 8,
+        "counts": {
+          "crash": 0,
+          "contact": 1,
+          "out_of_bounds": 0,
+          "success": 1,
+          "safe_miss": 0,
+          "timeout": 6,
+          "final_reached": 0
+        },
+        "first_detect_pre_s": [
+          null,
+          0.7000000000000001,
+          null,
+          6.5,
+          null,
+          2.3000000000000003,
+          43.1,
+          1.4000000000000001
+        ],
+        "first_final_pre_s": [
+          null,
+          null,
+          null,
+          13.4,
+          null,
+          10.3,
+          48.5,
+          5.7
+        ],
+        "terminal_steps_zero_based": [
+          599,
+          599,
+          599,
+          599,
+          599,
+          195,
+          511,
+          599
+        ],
+        "terminal_post_s": [
+          60.0,
+          60.0,
+          60.0,
+          60.0,
+          60.0,
+          19.6,
+          51.2,
+          60.0
+        ],
+        "recorded_t_end": [
+          60,
+          60,
+          60,
+          60,
+          60,
+          19,
+          51,
+          60
+        ],
+        "t_end_mismatches": [
+          5,
+          6
+        ],
+        "max_hold_per_env": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0
+        ],
+        "hold_entry_counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          22,
+          0,
+          0
+        ],
+        "hold_follow_counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          24,
+          0,
+          0
+        ],
+        "alive_steps": [
+          600,
+          600,
+          600,
+          600,
+          600,
+          196,
+          512,
+          600
+        ],
+        "mode_steps_alive": {
+          "0": [
+            558,
+            499,
+            558,
+            22,
+            558,
+            0,
+            388,
+            0
+          ],
+          "1": [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            2,
+            3
+          ],
+          "2": [
+            0,
+            42,
+            0,
+            162,
+            0,
+            78,
+            52,
+            355
+          ],
+          "3": [
+            0,
+            0,
+            0,
+            370,
+            0,
+            93,
+            27,
+            203
+          ],
+          "4": [
+            0,
+            50,
+            0,
+            0,
+            0,
+            0,
+            0,
+            22
+          ],
+          "7": [
+            42,
+            9,
+            42,
+            43,
+            42,
+            25,
+            43,
+            17
+          ]
+        },
+        "detected_steps_alive": [
+          0,
+          28,
+          0,
+          432,
+          0,
+          141,
+          65,
+          447
+        ],
+        "latch_steps_alive": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          28,
+          0,
+          0
+        ],
+        "filter_reason_steps_alive": {
+          "0": [
+            600,
+            554,
+            600,
+            421,
+            578,
+            159,
+            461,
+            223
+          ],
+          "2": [
+            0,
+            4,
+            0,
+            87,
+            10,
+            24,
+            5,
+            86
+          ],
+          "3": [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            41
+          ],
+          "4": [
+            0,
+            38,
+            0,
+            92,
+            3,
+            13,
+            46,
+            226
+          ],
+          "5": [
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            24
+          ]
+        },
+        "distance_min_alive": [
+          3.6409647464752197,
+          9.082528114318848,
+          1.9194791316986084,
+          0.5902698636054993,
+          14.084760665893555,
+          0.5654130578041077,
+          0.3613360524177551,
+          0.43617936968803406
+        ],
+        "judge_timing_max_distance_abs_error": 1.7864272159329175e-06,
+        "judge_timing_max_speed_abs_error": 1.779277778446442e-07,
+        "latched_lowradial_highnorm_alive_count": 4,
+        "events": [
+          {
+            "env": 0,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 13.216185569763184,
+            "post_relative_speed": 0.8417538404464722,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 13.299766475339945,
+            "pre_radial_relative": 0.8758600276645971,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              2.2420775429197073e-44
+            ]
+          },
+          {
+            "env": 1,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 17.776268005371094,
+            "post_relative_speed": 1.299841046333313,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 17.746966511068145,
+            "pre_radial_relative": -0.3329628967171171,
+            "request": [
+              -0.6000000834465027,
+              1.039230465888977,
+              0.0
+            ],
+            "filtered": [
+              -0.6000000834465027,
+              1.039230465888977,
+              0.0
+            ],
+            "applied_H": [
+              1.198978304862976,
+              -0.04950767755508423,
+              0.0,
+              -0.08253622055053711
+            ]
+          },
+          {
+            "env": 2,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 4.805930137634277,
+            "post_relative_speed": 1.1551496982574463,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 4.700253173011979,
+            "pre_radial_relative": -1.0647574021242554,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "env": 3,
+            "step": 599,
+            "outcome": 5,
+            "mode": 3,
+            "post_distance": 0.6023374199867249,
+            "post_relative_speed": 0.2062954306602478,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 0.603522130867971,
+            "pre_radial_relative": 0.01114635731108389,
+            "request": [
+              -1.040215253829956,
+              -0.48915547132492065,
+              0.0
+            ],
+            "filtered": [
+              -1.040215253829956,
+              -0.48915547132492065,
+              0.0
+            ],
+            "applied_H": [
+              0.8825739622116089,
+              -0.4227503538131714,
+              0.0,
+              -0.06392119079828262
+            ]
+          },
+          {
+            "env": 4,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 26.300758361816406,
+            "post_relative_speed": 0.3961823582649231,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 26.29870228191406,
+            "pre_radial_relative": -0.04816552673035257,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              7.538815925689502e-12
+            ]
+          },
+          {
+            "env": 5,
+            "step": 195,
+            "outcome": 3,
+            "mode": 3,
+            "post_distance": 0.5668575763702393,
+            "post_relative_speed": 0.038466937839984894,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": true,
+            "filter_reason": 0,
+            "pre_distance": 0.5654130253443355,
+            "pre_radial_relative": -0.024453989900141408,
+            "request": [
+              -0.35728275775909424,
+              -0.6654693484306335,
+              0.0
+            ],
+            "filtered": [
+              -0.35728275775909424,
+              -0.6654693484306335,
+              0.0
+            ],
+            "applied_H": [
+              0.7675858736038208,
+              0.1678178608417511,
+              0.0,
+              -0.06746848672628403
+            ]
+          },
+          {
+            "env": 6,
+            "step": 511,
+            "outcome": 1,
+            "mode": 3,
+            "post_distance": 0.3613360524177551,
+            "post_relative_speed": 1.0683335065841675,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 4,
+            "pre_distance": 0.4592007873363311,
+            "pre_radial_relative": 1.0124578206815515,
+            "request": [
+              -1.2023624181747437,
+              0.7386156320571899,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              -0.28306248784065247
+            ]
+          },
+          {
+            "env": 7,
+            "step": 599,
+            "outcome": 5,
+            "mode": 1,
+            "post_distance": 7.118265628814697,
+            "post_relative_speed": 0.9019549489021301,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 4,
+            "pre_distance": 7.0711517211393815,
+            "pre_radial_relative": -0.5140679731911063,
+            "request": [
+              1.2219958305358887,
+              0.3475731611251831,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.6160669922828674,
+              -0.15486018359661102,
+              0.0,
+              -0.9696603417396545
+            ]
+          }
+        ]
+      },
+      "teacher_dev_r1": {
+        "steps": 512,
+        "n": 8,
+        "counts": {
+          "crash": 0,
+          "contact": 1,
+          "out_of_bounds": 0,
+          "success": 1,
+          "safe_miss": 0,
+          "timeout": 6,
+          "final_reached": 0
+        },
+        "first_detect_pre_s": [
+          null,
+          0.7000000000000001,
+          null,
+          6.5,
+          null,
+          2.3000000000000003,
+          43.1,
+          1.4000000000000001
+        ],
+        "first_final_pre_s": [
+          null,
+          null,
+          null,
+          13.4,
+          null,
+          10.3,
+          48.5,
+          5.7
+        ],
+        "terminal_steps_zero_based": [
+          511,
+          511,
+          511,
+          511,
+          511,
+          195,
+          511,
+          511
+        ],
+        "terminal_post_s": [
+          51.2,
+          51.2,
+          51.2,
+          51.2,
+          51.2,
+          19.6,
+          51.2,
+          51.2
+        ],
+        "recorded_t_end": [
+          51,
+          51,
+          51,
+          51,
+          51,
+          19,
+          51,
+          51
+        ],
+        "t_end_mismatches": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "max_hold_per_env": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0
+        ],
+        "hold_entry_counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          22,
+          0,
+          0
+        ],
+        "hold_follow_counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          24,
+          0,
+          0
+        ],
+        "alive_steps": [
+          512,
+          512,
+          512,
+          512,
+          512,
+          196,
+          512,
+          512
+        ],
+        "mode_steps_alive": {
+          "0": [
+            470,
+            411,
+            470,
+            22,
+            470,
+            0,
+            388,
+            0
+          ],
+          "1": [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            2,
+            0
+          ],
+          "2": [
+            0,
+            42,
+            0,
+            162,
+            0,
+            78,
+            52,
+            292
+          ],
+          "3": [
+            0,
+            0,
+            0,
+            282,
+            0,
+            93,
+            27,
+            203
+          ],
+          "4": [
+            0,
+            50,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "7": [
+            42,
+            9,
+            42,
+            43,
+            42,
+            25,
+            43,
+            17
+          ]
+        },
+        "detected_steps_alive": [
+          0,
+          28,
+          0,
+          360,
+          0,
+          141,
+          65,
+          400
+        ],
+        "latch_steps_alive": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          28,
+          0,
+          0
+        ],
+        "filter_reason_steps_alive": {
+          "0": [
+            512,
+            466,
+            512,
+            355,
+            490,
+            159,
+            461,
+            204
+          ],
+          "2": [
+            0,
+            4,
+            0,
+            79,
+            10,
+            24,
+            5,
+            67
+          ],
+          "3": [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            39
+          ],
+          "4": [
+            0,
+            38,
+            0,
+            78,
+            3,
+            13,
+            46,
+            202
+          ],
+          "5": [
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            0
+          ]
+        },
+        "distance_min_alive": [
+          3.6409647464752197,
+          9.082528114318848,
+          6.406543254852295,
+          0.5902698636054993,
+          14.084760665893555,
+          0.5654130578041077,
+          0.3613360524177551,
+          0.43617936968803406
+        ],
+        "judge_timing_max_distance_abs_error": 1.7864272159329175e-06,
+        "judge_timing_max_speed_abs_error": 1.779277778446442e-07,
+        "latched_lowradial_highnorm_alive_count": 4,
+        "events": [
+          {
+            "env": 0,
+            "step": 511,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 22.885652542114258,
+            "post_relative_speed": 1.184480905532837,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 23.00183280476423,
+            "pre_radial_relative": 1.1655354916447755,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              2.2420775429197073e-44
+            ]
+          },
+          {
+            "env": 1,
+            "step": 511,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 14.498602867126465,
+            "post_relative_speed": 2.2590277194976807,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 14.558096139561437,
+            "pre_radial_relative": 0.5853320792741403,
+            "request": [
+              -1.0392305850982666,
+              0.6000000238418579,
+              0.0
+            ],
+            "filtered": [
+              -1.0392305850982666,
+              0.6000000238418579,
+              0.0
+            ],
+            "applied_H": [
+              1.1999973058700562,
+              0.002599477767944336,
+              0.0,
+              0.004332542419433594
+            ]
+          },
+          {
+            "env": 2,
+            "step": 511,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 6.406543254852295,
+            "post_relative_speed": 1.1664376258850098,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 6.522320846018041,
+            "pre_radial_relative": 1.157930472507214,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              9.528829557408756e-44
+            ]
+          },
+          {
+            "env": 3,
+            "step": 511,
+            "outcome": 5,
+            "mode": 3,
+            "post_distance": 1.8793301582336426,
+            "post_relative_speed": 0.5580168962478638,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 1.9341934621130943,
+            "pre_radial_relative": 0.5341725692994391,
+            "request": [
+              0.37562990188598633,
+              -1.1628429889678955,
+              0.0
+            ],
+            "filtered": [
+              0.37562990188598633,
+              -1.1628429889678955,
+              0.0
+            ],
+            "applied_H": [
+              1.1820276975631714,
+              -0.396597683429718,
+              0.0,
+              0.04130535200238228
+            ]
+          },
+          {
+            "env": 4,
+            "step": 511,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 26.051111221313477,
+            "post_relative_speed": 1.1509008407592773,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 26.018486368055814,
+            "pre_radial_relative": -0.35167326310944264,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              -0.0,
+              0.0,
+              -1.5707999467849731
+            ]
+          },
+          {
+            "env": 5,
+            "step": 195,
+            "outcome": 3,
+            "mode": 3,
+            "post_distance": 0.5668575763702393,
+            "post_relative_speed": 0.038466937839984894,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": true,
+            "filter_reason": 0,
+            "pre_distance": 0.5654130253443355,
+            "pre_radial_relative": -0.024453989900141408,
+            "request": [
+              -0.35728275775909424,
+              -0.6654693484306335,
+              0.0
+            ],
+            "filtered": [
+              -0.35728275775909424,
+              -0.6654693484306335,
+              0.0
+            ],
+            "applied_H": [
+              0.7675858736038208,
+              0.1678178608417511,
+              0.0,
+              -0.06746848672628403
+            ]
+          },
+          {
+            "env": 6,
+            "step": 511,
+            "outcome": 1,
+            "mode": 3,
+            "post_distance": 0.3613360524177551,
+            "post_relative_speed": 1.0683335065841675,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 4,
+            "pre_distance": 0.4592007873363311,
+            "pre_radial_relative": 1.0124578206815515,
+            "request": [
+              -1.2023624181747437,
+              0.7386156320571899,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              -0.28306248784065247
+            ]
+          },
+          {
+            "env": 7,
+            "step": 511,
+            "outcome": 5,
+            "mode": 2,
+            "post_distance": 6.8739542961120605,
+            "post_relative_speed": 0.9776616096496582,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 3,
+            "pre_distance": 6.80392680688972,
+            "pre_radial_relative": -0.7325017068218967,
+            "request": [
+              -0.25106438994407654,
+              -1.6508663892745972,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              -0.0,
+              0.0,
+              0.0,
+              0.09814850240945816
+            ]
+          }
+        ]
+      },
+      "teacher_dev_r2_trailing": {
+        "steps": 600,
+        "n": 8,
+        "counts": {
+          "crash": 0,
+          "contact": 0,
+          "out_of_bounds": 0,
+          "success": 4,
+          "safe_miss": 0,
+          "timeout": 4,
+          "final_reached": 0
+        },
+        "first_detect_pre_s": [
+          null,
+          0.7000000000000001,
+          null,
+          6.5,
+          null,
+          2.3000000000000003,
+          43.0,
+          1.4000000000000001
+        ],
+        "first_final_pre_s": [
+          null,
+          7.2,
+          null,
+          16.6,
+          null,
+          6.800000000000001,
+          50.300000000000004,
+          7.0
+        ],
+        "terminal_steps_zero_based": [
+          599,
+          188,
+          599,
+          341,
+          599,
+          153,
+          599,
+          407
+        ],
+        "terminal_post_s": [
+          60.0,
+          18.900000000000002,
+          60.0,
+          34.2,
+          60.0,
+          15.4,
+          60.0,
+          40.800000000000004
+        ],
+        "recorded_t_end": [
+          60,
+          18,
+          60,
+          34,
+          60,
+          15,
+          60,
+          40
+        ],
+        "t_end_mismatches": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "max_hold_per_env": [
+          0,
+          10,
+          0,
+          10,
+          0,
+          10,
+          0,
+          10
+        ],
+        "hold_entry_counts": [
+          0,
+          12,
+          0,
+          23,
+          0,
+          8,
+          0,
+          23
+        ],
+        "hold_follow_counts": [
+          0,
+          17,
+          0,
+          39,
+          0,
+          10,
+          0,
+          61
+        ],
+        "alive_steps": [
+          600,
+          189,
+          600,
+          342,
+          600,
+          154,
+          600,
+          408
+        ],
+        "mode_steps_alive": {
+          "0": [
+            558,
+            0,
+            558,
+            22,
+            558,
+            0,
+            387,
+            0
+          ],
+          "1": [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            2,
+            0
+          ],
+          "2": [
+            0,
+            63,
+            0,
+            98,
+            0,
+            43,
+            71,
+            53
+          ],
+          "3": [
+            0,
+            117,
+            0,
+            176,
+            0,
+            86,
+            97,
+            338
+          ],
+          "4": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "7": [
+            42,
+            9,
+            42,
+            43,
+            42,
+            25,
+            43,
+            17
+          ]
+        },
+        "detected_steps_alive": [
+          0,
+          154,
+          0,
+          228,
+          0,
+          110,
+          153,
+          333
+        ],
+        "latch_steps_alive": [
+          0,
+          34,
+          0,
+          94,
+          0,
+          10,
+          0,
+          192
+        ],
+        "filter_reason_steps_alive": {
+          "0": [
+            600,
+            185,
+            600,
+            302,
+            578,
+            151,
+            576,
+            333
+          ],
+          "2": [
+            0,
+            4,
+            0,
+            28,
+            10,
+            2,
+            9,
+            26
+          ],
+          "4": [
+            0,
+            0,
+            0,
+            10,
+            3,
+            1,
+            15,
+            49
+          ],
+          "5": [
+            0,
+            0,
+            0,
+            2,
+            9,
+            0,
+            0,
+            0
+          ]
+        },
+        "distance_min_alive": [
+          3.6409647464752197,
+          0.579052209854126,
+          6.502462387084961,
+          0.5089625120162964,
+          14.084760665893555,
+          0.5820653438568115,
+          0.9948292374610901,
+          0.5823755860328674
+        ],
+        "judge_timing_max_distance_abs_error": 2.814158158059854e-06,
+        "judge_timing_max_speed_abs_error": 1.779277778446442e-07,
+        "latched_lowradial_highnorm_alive_count": 94,
+        "events": [
+          {
+            "env": 0,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 32.23310089111328,
+            "post_relative_speed": 0.8633696436882019,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 32.23766653812382,
+            "pre_radial_relative": 0.04421434999639423,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              2.2420775429197073e-44
+            ]
+          },
+          {
+            "env": 1,
+            "step": 188,
+            "outcome": 3,
+            "mode": 3,
+            "post_distance": 0.5827714204788208,
+            "post_relative_speed": 0.06573183834552765,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": true,
+            "filter_reason": 0,
+            "pre_distance": 0.5841198232266036,
+            "pre_radial_relative": 0.013250104717940182,
+            "request": [
+              -1.2116737365722656,
+              0.45568332076072693,
+              0.0
+            ],
+            "filtered": [
+              -1.2116737365722656,
+              0.45568332076072693,
+              0.0
+            ],
+            "applied_H": [
+              1.295332908630371,
+              -0.01383545994758606,
+              0.0,
+              0.01253129169344902
+            ]
+          },
+          {
+            "env": 2,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 11.006279945373535,
+            "post_relative_speed": 1.166439414024353,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 10.943923079087847,
+            "pre_radial_relative": -0.619147044559599,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "env": 3,
+            "step": 341,
+            "outcome": 3,
+            "mode": 3,
+            "post_distance": 0.5425077080726624,
+            "post_relative_speed": 0.14932318031787872,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": true,
+            "filter_reason": 0,
+            "pre_distance": 0.5588203583430881,
+            "pre_radial_relative": 0.14641222797672415,
+            "request": [
+              0.24729526042938232,
+              -0.8242633938789368,
+              0.0
+            ],
+            "filtered": [
+              0.24729526042938232,
+              -0.8242633938789368,
+              0.0
+            ],
+            "applied_H": [
+              1.106341004371643,
+              0.10582748055458069,
+              0.0,
+              0.5342438220977783
+            ]
+          },
+          {
+            "env": 4,
+            "step": 599,
+            "outcome": 5,
+            "mode": 0,
+            "post_distance": 17.537967681884766,
+            "post_relative_speed": 1.1584795713424683,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 17.63343814267652,
+            "pre_radial_relative": 0.9559242929368411,
+            "request": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "filtered": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "applied_H": [
+              0.0,
+              0.0,
+              0.0,
+              7.538815925689502e-12
+            ]
+          },
+          {
+            "env": 5,
+            "step": 153,
+            "outcome": 3,
+            "mode": 3,
+            "post_distance": 0.5820653438568115,
+            "post_relative_speed": 0.011062626726925373,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": true,
+            "filter_reason": 0,
+            "pre_distance": 0.5832084919268383,
+            "pre_radial_relative": 0.012083990223843702,
+            "request": [
+              -0.6526007652282715,
+              -1.0308655500411987,
+              0.0
+            ],
+            "filtered": [
+              -0.6526007652282715,
+              -1.0308655500411987,
+              0.0
+            ],
+            "applied_H": [
+              1.2209582328796387,
+              -0.0012971758842468262,
+              0.0,
+              -0.0010998868383467197
+            ]
+          },
+          {
+            "env": 6,
+            "step": 599,
+            "outcome": 5,
+            "mode": 3,
+            "post_distance": 0.9948292374610901,
+            "post_relative_speed": 0.4782561659812927,
+            "detected_pre": true,
+            "clipped_pre": false,
+            "latched_pre": false,
+            "filter_reason": 0,
+            "pre_distance": 1.0424461366669873,
+            "pre_radial_relative": 0.4918893190601358,
+            "request": [
+              -0.49408698081970215,
+              1.5184882879257202,
+              0.0
+            ],
+            "filtered": [
+              -0.49408698081970215,
+              1.5184882879257202,
+              0.0
+            ],
+            "applied_H": [
+              1.6960583925247192,
+              -0.25445348024368286,
+              0.0,
+              -0.10213232785463333
+            ]
+          },
+          {
+            "env": 7,
+            "step": 407,
+            "outcome": 3,
+            "mode": 3,
+            "post_distance": 0.5823755860328674,
+            "post_relative_speed": 0.011703656986355782,
+            "detected_pre": false,
+            "clipped_pre": false,
+            "latched_pre": true,
+            "filter_reason": 0,
+            "pre_distance": 0.5835534242002918,
+            "pre_radial_relative": 0.012464824922746318,
+            "request": [
+              -1.4115101099014282,
+              -0.47210434079170227,
+              0.0
+            ],
+            "filtered": [
+              -1.4115101099014282,
+              -0.47210434079170227,
+              0.0
+            ],
+            "applied_H": [
+              1.48917818069458,
+              -0.006372779607772827,
+              0.0,
+              -0.003408038755878806
+            ]
+          }
+        ]
+      }
+    },
+    "repeat_first511": {
+      "pre_p_true": true,
+      "pre_v_true": true,
+      "pre_yaw_true": true,
+      "pre_target_p": true,
+      "pre_target_v": true,
+      "pre_target_acc": true,
+      "pre_k_delay": true,
+      "alive": true,
+      "mode": true,
+      "confirmed": true,
+      "track_active": true,
+      "track": true,
+      "p_est": true,
+      "detected": true,
+      "clipped": true,
+      "v_requested": true,
+      "yaw_requested": true,
+      "teacher_latch": true,
+      "known": true,
+      "priv": true,
+      "gate_observe": true,
+      "gate_dwell": true,
+      "gate_distance": true,
+      "gate_recent_detection": true,
+      "gate_target_speed": true,
+      "gate_unclipped": true,
+      "gate_active": true,
+      "v_filtered": true,
+      "yaw_filtered": true,
+      "d_latch": true,
+      "d_override": true,
+      "scan": true,
+      "reason": true,
+      "u_f_in": true,
+      "u_f_out": true,
+      "applied": true,
+      "post_p": true,
+      "post_v": true,
+      "post_yaw": true,
+      "judge_crash": true,
+      "judge_contact": true,
+      "judge_oob": true,
+      "judge_final": true,
+      "judge_distance": true,
+      "judge_relative_speed": true,
+      "judge_judged_detection": true,
+      "judge_target_visible": true,
+      "judge_stop_latched": true,
+      "judge_box_clipped": true,
+      "hold": true,
+      "hold_det": true,
+      "outcome_step": true
+    },
+    "analytic_controls": {
+      "valid_entry": true,
+      "no_entry_at_point65": true,
+      "follow_point65": true,
+      "reject_high_norm": true,
+      "reject_contact": true
+    },
+    "bindings": {
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/ANALYSIS.json": "2e7fa4679c62ef5432a3a801209b7f0de3c6e4cd9f7c42027fd6875ff85e16d0",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/PLAN.json": "d5054b496756f978196e4c71a3ad48e4023c1416515017da3233208286cdd672",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/RESULT.json": "c9cd55356ec8b64796021c37f4fb31cfd7228b781e06cc8dbd1384eeb139b436",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/START.json": "46f4c72061042443bbd58efc9eab07c8dbd426d5fcfcfc5f51653345304a3ab4",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/kernel_after.log": "bcdbd35cd1fc004c41c92be64358ca566a0fbfd1e1ad07b061ea116a4fa48b49",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/kernel_before.log": "466fcb8afabc05448c413b0497f905208e02760787507516ff51147166f443ae",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/run.log": "adcd115adbbd541f27ad9557ae61a32df73d00f0dddd69bf450ab34c79aab45c",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r0/trace.npz": "96c2285bf3167908114d46660e3fa62a921a67d28392459e725022b4c976c4ba",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace.py": "5467330a1f013a1c616b0af5215f849c58481546358939c32f45c13b47eab47c",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/scene.py": "47fb78bbe912706687fb738fd321b955ed8e69d621ecc81e21d2feb7e1424e70",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/x2f.py": "b19e8c7f7c738a6bfc2a37482141abe167548073580b29df9816c10bd0d30252",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/moving_target.py": "0136d20a8bd4fec3ff3d59edf44f7684611295bd5ac6b37617b72d859571db34",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/local_map.py": "69114c761ad78bf1e218c4bf05eb1c0e26b0d4a9f1535e90aeaf015289276439",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/pipeline.py": "d956e2e436207d7a25edd1b73e10d1fa68f5851adac10e99a3bcb98b4b2b1899",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/outcome_reward.py": "e6ef8d2eaebef68fb5bf9a2a6ae801225ac7863784431dc3b8d31de31f347a16",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/realism.py": "ce9cad4edffc392de6310b2519db3d825cfbe92c1cd1cc830ca064af1c2fa635",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/safety_filter.py": "b1c6c9c5918ca688cd4f19c747269510fad64b0f6baf94341f2da57aadee3b0a",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/detector_emulator.py": "f9c2da3115f72addb2bf9388775543dc3680c4c136feb6a5c7c0dfc96d0870ab",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/geometry.py": "bfdcbf0a99799903df41e5efb3ff85aace569811a019ce660d6536f178065563",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/belief.py": "ad9f8f6b5bf0df6ca27ba05ce0b34166a266c21a25137781190534bcc77d5a2e",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/warp_integrate.py": "777d84a7d59343baad63a82d05d1eb1691f22e962a2f4ee4332f17f96d075021",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/obs_builder.py": "0322d8cc25f0cdcd9a330f0e13cc2b8a1eca1796998240c62169926d345ceb0d",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/__init__.py": "01df7848d3c3fc2068ba025ff87ff87f21f1329e1e002640c81d8eb951850b5b",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/planner_a.py": "440dd03cff855dc7d4b694d8d0a5f1c8a064e3d8c01180618833cf271eca1f2b",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/x1_memory.py": "6d804ac9ec62829de3b0231bc7f42ed1e5e73f4c46b82568d3718109d7a05995",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/bench.py": "3c08a6d57bdcfe8c33db2ebf4c38b1340a040203e817d8791bffdb0855097046",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/privilege.py": "51f016a8090bbb88337659d26780610bbd6fdefbb10a0c57661eb63e5f2b97e8",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/dataset.py": "098f7e508d543cdd134fa059c3bda98e805cfe97547066893ea1a21b44caa5b9",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/actions.py": "027332313d64a67212b701f3072a1fefd6dea3d32472eb97291e7c5088a8b3cc",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/student.py": "04f0318549fad7eeb88432af3532c8e73e4c293a664add8218e8e1dce178ef5a",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/__init__.py": "6c7e7c82409421794ebf50fb46dfc782615eff41fdcae9400bbcd6e5b9a9219e",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/teacher.py": "87ed8b6441993076fe4a15f02bd57ad5b0810897b19fb27776c6935bde080275",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/bc.py": "b752b15e3a663052a7f897522cdfa8a885afd3fbb1a55f6609c67dd40f815178",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/imitation/dagger.py": "a40a5d2291ab8d590332174736c34bdf7d9904ea861428af498818583f04aa61",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/aerial_gym/task/navrl_task/target_route_planner.py": "57dc09da319ffc065c5bd5ac140b468df6c7c1f2df951cfa5761da112cf07fff",
+      "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/aerial_gym/task/navrl_task/target_route_geometry.py": "68d6b7a59db12fb21c7cd2c861eb1d8e0d054fce7d43f4309b9b2aa476b226da",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/EXPLANATION.json": "9b32573883e130f994a3f5419ae9599e853591e5256dae4a523c6aa9374d4a71",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/PLAN.json": "7e887d097f7b2f9d70a0ce6cb3a9d805e583a36f9db4da2fcbaefac59fb1e7a1",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/REPLAY.json": "7aaa48a5ebe2e4b23e3ac811c63d7b6cdbaea2c43ab887c1f96ad79d23afd57d",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/RESULT.json": "7d8be5b1773e0b802bc815ef54c0576c7515eefdf695e365cd7f8a452add3e39",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/START.json": "0f5022e6e46f85c4be46b4633c1ccaa5e15eecd1d3a475edb9ae4a44157caf9b",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/explain.log": "e80008559249d8e1aeb147ffd7a3d640b01735e84849fa67820fdf70774cb527",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/filter_step485.pt": "279df26b49d1bd941645e53f18523dc3e1a189e5d9327e5ea898df706042674b",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/filter_step490.pt": "19f635a598e1f42ec5fd31c61b8a43d5e5e6db77f515708b41bf2270b53ce41d",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/filter_step495.pt": "313e3d6241c5c26a396605feb282851246a15c85dfbfd7183243c1ffdee70a40",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/filter_step500.pt": "82c20a5bb25be9321faca97ded7d0cef1d71d94dfe701d04ac8edf6a768e72fb",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/filter_step505.pt": "0eb7da7a7b606f7f8662616550301e32036eb4273e58b3ec59acc7c575683d86",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/kernel_after.log": "069f37e3ff56aa920ed899ba816f2927591140402f5afda144ca90954c4a8707",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/kernel_before.log": "f93394dd69e9bb1eb2c2b351b0b94335ad05170bd9c5bed7860c7eea80c68e5b",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/replay.log": "ee758dc4b749f0ee54094a8328af6f379baf77a7cfae501f236951a8bae8d791",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/run.log": "198bff68104060aa40625e71bf27928c2f3ac640bdc3b89a37f273e96d92772d",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r1/trace.npz": "54bb72b65110234f15e5bfbd5a7190f9fac07328a699151901a0d73a25e91578",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace_snapshots.py": "17d9eb863af2d121fcbcb75a535e73fcf258311b1ef23df75ed382c572578f0a",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/PLAN.json": "b38d31f9372872abe063e91d18230df4d5e441ee87b1a008b3f4d592abc79129",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/RESULT.json": "11a8d194018a09f12c41d6f0124d6b957d7a0bab54080ecb29d502f2a428e4c8",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/START.json": "658edf36972e7e4f34e99cf36e25aaff3e6db6a37a1c04602daf1bac648efe8a",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/kernel_after.log": "6765099ed4f4dcd6716f86a78a13be061718c9194ec6126048ed20a7fd7d3523",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/kernel_before.log": "18cb847dd8ace2d859a41d69d050ed7b77cc9350becb6af43df3027da8dc66b3",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/run.log": "adcd115adbbd541f27ad9557ae61a32df73d00f0dddd69bf450ab34c79aab45c",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_dev_r2_trailing/trace.npz": "079fb7b8333eb8d1e15c96ebc287a13408a950fcdd9efbe7fd2229a3c3ba8cc3",
+      "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_trace_trailing.py": "38e268db2d6f895d1ab652b790e5a63ff086537409168d727d85fc94b89449fa"
+    },
+    "limits": [
+      "No torch/model/checkpoint loads; snapshot bytes hashed only. REPLAY/EXPLANATION mechanism counts are independently unverified text claims.",
+      "Final trace row has no target post-state; distance/speed and swept-contact timing recomputation excludes final row.",
+      "Ground-truth obstacle geometry and post target visibility are not retained in traces; crash/visibility event inputs are audited for bookkeeping but cannot be independently geometrically recomputed.",
+      "Missing per-candidate filter/map fields prohibit proving a general mechanism from raw trace alone.",
+      "Single matched8env20barseed106 exploratory comparison; candidate changes subsequent observations/control and does not identify a single causal component.",
+      "Historical qualification records unchanged; no qualification verdict upgraded.",
+      "episode_s JSON integer passes to torch.full t_end without dtype, truncating fractional terminal times; raw event-step times are authoritative for this diagnosis."
+    ],
+    "terminal_time_metadata_audit": "FAIL: open P2 integer t_end truncation; event-step timestamps authoritative",
+    "audit_scope_verdict": "PASS bounded raw bookkeeping/source bindings; no qualification upgrade",
+    "followup_path": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_diagnostic_audit/FOLLOWUP.json",
+    "followup_sha256": "9e55c154175f4112b0a23a9afb71d640ccf550ce82987feea2a00bb06f46b558",
+    "review_path": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_diagnostic_audit/REVIEW.md",
+    "review_sha256": "a06e2455b053a3a52d01311d3b84bcbe57b637c585c80389b970379e1feab69c"
+  },
+  "source_review": {
+    "status": "SCOPED_PASS",
+    "tests": 9,
+    "source_binding": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_source_review_r0/machine_bindings.json"
+  },
+  "integration_validation": {
+    "focused_tests": 35,
+    "status": "PASS",
+    "duration_s": 5.882,
+    "canonical_closed_loop": "NOT_RUN_AT_COMMIT"
+  },
+  "mechanism": "Root replay of5actualsaved F states:485/490/505 zero candidate feasibility persists without targetconstraint and after adding targetVradialbank. Unknowncommoninflightprefixfails; occupiedhard0fail. Mechanism not independently recomputed by numpy/source reviewers.",
+  "open_findings": [
+    "P2 bench integer episode_s truncates t_end; old records unchanged; repair next independent unit",
+    "Three of eight never detected in both full-horizon DEV runs; acquired env6 still timeout",
+    "Orbit side/map selection and switch continuity not qualified; no held-out or205barqualification"
+  ],
+  "status": "TEACHER_NOT_QUALIFIED_C1_NOT_READY",
+  "external_root": "/home/fair/motar_tmp/vnext_continuation_20261202"
+}

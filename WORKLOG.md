@@ -29548,3 +29548,21 @@ the authorized remote push.
   Next canonicalteacher8envcurrent-source DEV eventtrace todiagnoseFINAL/contact/acquisition, noGPU.
 - Git Traceability: vnext/dev, basef4ee54a36427e01bc70408236d17d0415a9caa38; resultcommit inhistory;
   onlynewreports+currentstate/log/index; fullfrozencohort andfreshrawauditPASS; no push/main/cronchange.
+
+
+## 2026-12-02 — Diagnose teacher contact and integrate trailing approach
+
+- Canonicalcurrent-motion DEV8seed10620bars600steps:1success1contact6timeout,kernel0->0.
+  Instrumentpre/postcontrols,jugdegates,latch,Foutput,delayedHcommand. Snapshotreplay512steps matchesfirst511
+  rows across52fields;5savedFoutputs exactly reproduce. Blocked485/490/505remainblocked withouttargetconstraint
+  orwithtargetVradialbank: sharedqueuedunknownprefix, nooccupiedHARDfailure inthesesamples. Independentmechanism
+  recompute NOT_TESTED; source/rawauditclearlylimits thisclaim.
+- Prospectiveexternaltrailingcandidate DEVsame8seed106:4success0contact4timeout,kernel0->0.
+  Freshnumpy1899+7controlauditPASS confirmsfour1s holds; 5/8detected bothruns,3neverdetect,acquiredenv6timeout.
+  No qualification/statistical/generalization claim; oldteacher64negative remains.
+- Integratedteacher-only boundedtrailingapproach, explicitradialreplayswitch; latchedradialhold retained.
+  GT/actorprivacy/F/target/successcriteria unchanged.35focusedtestsPASS5.882s; freshsource9controlsPASS,
+  noopenP1/P2 inthatdiff. CanonicalintegratedclosedloopNOT_RUNatcommit.
+- Evidence imitation_engineering/TRAILING_DEV_2026-12-02.json andtwoindependentreviews/rawbindings.
+  SeparateP2metadatafinding: integert_end truncatesfractionalterminaltimes; preservedevidence, repairnext.
+  Next frozenintegrated8episodeDEV thenacquisitionrepair; C1primeNOT_READY,noGPU/training/push/main/cronchange.

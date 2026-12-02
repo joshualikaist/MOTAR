@@ -890,9 +890,10 @@ class PrivilegedTeacherA:
     deployable detection in a tracking mode (D-2026-12-02-1). The expert latch is
     kept separate from the student's latch, map, belief and observation state.
     """
-    def __init__(self,num_envs,cfg=PlannerConfig(),device=None):
+    def __init__(self,num_envs,cfg=PlannerConfig(),device=None,*,trailing_approach=False):
         self.motion=LocalMotionA(num_envs,cfg,device=device)
         self.cfg=cfg
+        self.trailing_approach = bool(trailing_approach)
         self.latched=torch.zeros(num_envs,dtype=torch.bool,device=device)
 
     def reset(self, env_ids):
@@ -909,4 +910,27 @@ class PrivilegedTeacherA:
         close=((v[:,:2]-tv[:,:2])*rel[:,:2]/d.clamp(min=1e-6)[:,None]).sum(-1)
         self.latched &= (mode==FINAL)&known
         self.latched |= (mode==FINAL)&known&det_now&~clipped&(d<=self.cfg.final_r_end_m)&(close.abs()<=self.cfg.latch_v_settle)
+        if self.trailing_approach:
+            # Face the target while approaching its trailing side, so following
+            # motion is more compatible with the camera's observed free space.
+            # The measured-map filter still checks every requested maneuver.
+            speed = tv[:, :2].norm(dim=-1)
+            offset = -rel[:, :2] / d.clamp(min=1e-6)[:, None]
+            behind = -tv[:, :2] / speed.clamp(min=1e-6)[:, None]
+            alignment = (offset * behind).sum(-1)
+            cross = offset[:, 0]*behind[:, 1] - offset[:, 1]*behind[:, 0]
+            angle = torch.atan2(cross, alignment)
+            tangent = torch.stack([-offset[:, 1], offset[:, 0]], -1)
+            orbit = (.8*angle).clamp(-1., 1.)
+            arrange = ((mode == OBSERVE) | (alignment < .5)) & ~self.latched
+            standoff = (self.cfg.observe_gain*(d-self.cfg.observe_d_m)).clamp(
+                -self.cfg.observe_vmax, self.cfg.observe_vmax)
+            radial = torch.where(arrange, standoff, final_hold_speed(d, close, self.cfg))
+            trial = (tv[:, :2] - offset*radial[:, None] + tangent*orbit[:, None]
+                     + ta[:, :2]*self.cfg.follow_acc_ff_s)
+            # Once latched, retain the hold radius rather than asking to return
+            # to OBSERVE's standoff. Unconfirmed/slow targets keep the fallback.
+            use = known & (speed > .2)
+            vel = vel.clone()
+            vel[:, :2] = torch.where(use[:, None], trial, vel[:, :2])
         return vel,yr,known
