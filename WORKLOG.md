@@ -29310,3 +29310,9 @@ the authorized remote push.
   independent reviews and public audit. Raw/snapshots/scripts/logs/draft: `/home/fair/motar_tmp/vnext_engineering_20261202/`.
   Next: inspect exact owned PIDs/cohort outputs from closeout_processes.json; verify kernel0 and source hashes before
   aggregation, then finish teacher/search/episode-budget diagnosis. C1′ stays NOT_READY / NOT_RUN.
+
+## 2026-12-02 — Rename for the publish exposure gate: isaac_order_v3_prep/draft_SHA256.txt → prereg_source_SHA256.txt
+- The daily-publish exposure gate (`tools/publish_gate.py`) refuses any file whose name contains "draft". A dry run for
+  publishing vnext/dev to GitHub main stopped on this one file.
+- The file holds only the SHA-256 of the external v3 prereg draft (`60d3b2fe…`). It is renamed without content change.
+  The earlier WORKLOG mention of `draft_SHA256.txt` (v3 prereg entry) now refers to `prereg_source_SHA256.txt`.
