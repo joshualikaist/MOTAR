@@ -1,0 +1,18 @@
+{
+  "finding": "P2 integer episode_s infers integer t_end and truncates fractional terminal times",
+  "fix": "float(cfg.episode_s), dtype=p.dtype for metadata tensor; no control/outcome use",
+  "validation": {
+    "current_regression": "PASS",
+    "independent_regression": "PASS 1test0.407s",
+    "old_integer_duration": "EXPECTED_FAIL",
+    "old_float_duration": "PASS"
+  },
+  "scope": "Future outputs only; historical evidence immutable; not teacher qualification",
+  "bindings": {
+    "/home/fair/motar_tmp/vnext_continuation_20261202/time_fix/old_bench.py": "3c08a6d57bdcfe8c33db2ebf4c38b1340a040203e817d8791bffdb0855097046",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/time_fix/old_regression.log": "656bd560f5848d472fa985de4c69e8ac48538bc473bb8f868d30ebf018e0f93f",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_diagnostic_audit/time_fix_review/REPORT.md": "797d734389b282e47dee0a179313c7c637d8782c874fd4d64a79363d37fb6463",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_diagnostic_audit/time_fix_review/MANIFEST.json": "fc6f51a37b851ac9f470ed62670fc258c8365d4499a58c3cd05a85a5eb623cdc",
+    "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_diagnostic_audit/time_fix_review/test.log": "e3bbaa4971ed708ec987d9d42ed52bc7fbfb70affd7466629a66aafe003c99c8"
+  }
+}

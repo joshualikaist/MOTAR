@@ -29566,3 +29566,12 @@ the authorized remote push.
 - Evidence imitation_engineering/TRAILING_DEV_2026-12-02.json andtwoindependentreviews/rawbindings.
   SeparateP2metadatafinding: integert_end truncatesfractionalterminaltimes; preservedevidence, repairnext.
   Next frozenintegrated8episodeDEV thenacquisitionrepair; C1primeNOT_READY,noGPU/training/push/main/cronchange.
+
+
+## 2026-12-02 — Preserve fractional bench termination timestamps
+
+- FixedP2integer episode_s silentlycreatinginteger t_end. Explicitfloatingdtype preservesfuturemetadata;
+  t_end isnotcontrol/outcomeinput. Original19.6→19/51.2→51records remainimmutable; traceeventtimeauthoritative.
+- Newinteger/floatpairedactualbenchregressionPASS0.499s; oldintegerfails, oldfloatpositivepasses.
+  Independent narrowreviewPASS,1test0.407s. Evidence imitation_engineering/BENCH_TIME_FIX_2026-12-02.json
+  andREVIEW_bench_time_r0.md. NoGPU/training/push/main; nextfrozenintegratedteacher8episodeDEV.

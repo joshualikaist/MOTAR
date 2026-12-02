@@ -1334,3 +1334,8 @@ no teacher/C1/GPU qualification or DEV pooling.
 2026-12-02 teacher trailing approach DEV: existing vnext evidence member adds
 `imitation_engineering/TRAILING_DEV_2026-12-02.json`, paired reviews andbindings. Exploratory8episode
 1success1contact→4success0contact; no qualification, old64negative retained. Integratedsource replay pending.
+
+
+2026-12-02 teacher diagnostic timing correction: existing vnext evidence member adds
+`imitation_engineering/BENCH_TIME_FIX_2026-12-02.json` and`REVIEW_bench_time_r0.md`. Futureterminaltimestamps
+retainfractions forintegerepisode_s; nohistoricalrawchanges orqualificationupgrade.

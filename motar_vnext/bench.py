@@ -431,7 +431,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     # metrics
     alive = torch.ones(N, dtype=torch.bool, device=dev)
     outcome = torch.full((N,), OR.NONE, dtype=torch.long, device=dev)
-    t_end = torch.full((N,), cfg.episode_s, device=dev)
+    t_end = torch.full((N,), float(cfg.episode_s), dtype=p.dtype, device=dev)
     t_first_det = torch.full((N,), float("nan"), device=dev)
     min_clear = torch.full((N,), float("inf"), device=dev)
     min_tdist = torch.full((N,), float("inf"), device=dev)
