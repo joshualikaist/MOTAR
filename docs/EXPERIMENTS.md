@@ -1204,14 +1204,3 @@ Contracts, paper drafts, public-release audits and other reference documents at 
 are outside the test's scope (see the top of this page). Some of them are research records, such as
 the D8c audit and the renderer freeze; the family they belong to names them. Find the rest through
 [`README.md`](README.md).
-
-
-## 2026-12-02 — vnext engineering lineage addendum
-
-- Family: `vnext`; existing exact member `docs/evidence/vnext_2026-11-30/` also contains
-  `docs/evidence/vnext_2026-11-30/imitation_engineering/RESULT.md` and `VALIDATION.json`, with numbered independent
-  reviews. This extends the preserved moving-contract and moving-repair lineage; it does not replace their results.
-- Status: C1′ HOLD / NOT_READY / NOT_RUN. Canonical BC/DAgger and checkpoint engineering are distinct from
-  teacher-performance qualification. The new observed-map R6 teacher cannot inherit the old oracle result.
-- Read alongside: `docs/plans/vnext_design_spec_2026-11-30.md` §23 and the new result above. The updated C1′ draft
-  stays outside Git at `/home/fair/motar_tmp/vnext_engineering_20261202/c1prime/` and is not a frozen preregistration.
