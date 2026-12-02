@@ -1175,6 +1175,7 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_2026-11-30/isaac_order_run3/RESULT.md` (v3 Stage 0: stop rule refused the interpreted stage, 93.5 % < 95 % from 8 obstructed-path S_F crashes; hold law realised 115/115 non-crash; seeds 63101-63103/63111 unspent)
   - → `docs/evidence/vnext_2026-11-30/isaac_order_dev4/RESULT.md` (v4 DEV run under D-2026-12-01-4: FINAL controls 116/116 realised; planner-A fix removes <0.50 m holds but stops early (SAFE_MISS 14.9 %); I4 fails; placement 114-116/128 < 120; DEV_NOT_INTERPRETED)
   - → `docs/evidence/vnext_2026-11-30/moving_contracts/RESULT.md` (Dec2 moving success/belief/route-abort and measured-display projection CPU repairs; fresh source reviews and validation; no moving-task GPU qualification)
+  - → `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_corner_pivot_2026-12-02.md` (OPEN: simulated target nearly stops and pivots at tight corners, 7–17 % of time below 0.3 m/s in WM-0A; mechanism, options and acceptance for discussion)
   - → `docs/evidence/vnext_2026-11-30/moving_repairs/RESULT.md` (Dec2 follow-on candidate; 31 closeout contract tests PASS, D5 dense/integrated timeouts retained; read VALIDATION.json and REVIEW_r1.md through REVIEW_r3.md; no C1 readiness GO)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
@@ -1203,3 +1204,14 @@ Contracts, paper drafts, public-release audits and other reference documents at 
 are outside the test's scope (see the top of this page). Some of them are research records, such as
 the D8c audit and the renderer freeze; the family they belong to names them. Find the rest through
 [`README.md`](README.md).
+
+
+## 2026-12-02 — vnext engineering lineage addendum
+
+- Family: `vnext`; existing exact member `docs/evidence/vnext_2026-11-30/` also contains
+  `docs/evidence/vnext_2026-11-30/imitation_engineering/RESULT.md` and `VALIDATION.json`, with numbered independent
+  reviews. This extends the preserved moving-contract and moving-repair lineage; it does not replace their results.
+- Status: C1′ HOLD / NOT_READY / NOT_RUN. Canonical BC/DAgger and checkpoint engineering are distinct from
+  teacher-performance qualification. The new observed-map R6 teacher cannot inherit the old oracle result.
+- Read alongside: `docs/plans/vnext_design_spec_2026-11-30.md` §23 and the new result above. The updated C1′ draft
+  stays outside Git at `/home/fair/motar_tmp/vnext_engineering_20261202/c1prime/` and is not a frozen preregistration.
