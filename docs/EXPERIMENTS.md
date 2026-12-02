@@ -1231,3 +1231,12 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `imitation_engineering/REVIEW_completion_2026-12-02.md` and `.json` verify the completed64-episode
   record's arithmetic, raw hashes and27-entry source manifest. Audit PASS; teacher remains NOT_QUALIFIED,
   C1′ NOT_READY / NOT_RUN. No performance or readiness GO is granted.
+
+
+## 2026-12-02 — vnext prospective M1 factorial engineering
+
+- Family `vnext`; existing exact member `docs/evidence/vnext_2026-11-30/` gains
+  `wm_factorial/ANALYSIS_PREPARATION_2026-12-02.md` and `ANALYSIS_TOOL_VALIDATION_2026-12-02.json`.
+- Status: analysis tool's six synthetic tests PASS; sampler review and factorial measurement NOT_RUN.
+  Read first: the preparation record. Historical WM-0/WM-0A remains TM-v1 and is preserved separately;
+  no measured information effect, TM-v2 adoption or development-value GO is claimed.

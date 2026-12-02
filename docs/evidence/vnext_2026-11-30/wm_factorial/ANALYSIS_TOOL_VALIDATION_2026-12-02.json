@@ -1,0 +1,21 @@
+{
+  "status": "ANALYSIS_TOOL_TESTS_PASS; FACTORIAL_NOT_RUN",
+  "lineage": "prospective TM-v1; no measured effect",
+  "tests": {
+    "command": "CUDA_VISIBLE_DEVICES= PYTHONNOUSERSITE=1 PYTHONPATH=.. python -B -m unittest test_vnext_wm0_factorial_analysis",
+    "cwd": "tests",
+    "count": 6,
+    "result": "PASS",
+    "seconds_reported_by_unittest": 0.028
+  },
+  "source_sha256": {
+    "tools/vnext_wm0_factorial_analyse.py": "32a61d802420d38a01788b86fb4d0881423d8ba1c551004ad6c66c9f6b18a166",
+    "tests/test_vnext_wm0_factorial_analysis.py": "58c12cb0bff7c92f655bbfc92d1dacd4da92d4108cd6473b64e6967ad88c8076"
+  },
+  "limits": [
+    "No simulator or factorial measurement",
+    "No TM-v2 or held-out replication",
+    "No independent source review yet",
+    "Input source/LOS/oracle isolation requires separate pre-run review"
+  ]
+}

@@ -29359,3 +29359,15 @@ the authorized remote push.
   Teacher stays NOT_QUALIFIED, C1′ NOT_READY / NOT_RUN; no Isaac, GPU, latency or new-motion claim.
 - Existing snapshot differs from final770fa01 only in a later exclusive-shard-write guard; all results remain
   attributed to the actual source manifest. No source/raw/checkpoint bytes were changed by the audit.
+
+
+## 2026-12-02 — Add the prospective paired M1 factorial analysis tool
+
+- Implemented `tools/vnext_wm0_factorial_analyse.py`; six synthetic statistical/inclusion controls PASS0.028s.
+  Fixed expected seed/family sets, paired four-condition main effects and interaction for opt/A,95% bootstrap,
+  strata, censoring, metric denominators and null pre-detection scores; error/missing scenes retain INCOMPLETE.
+- The tool does not issue GO, overwrite old analyses or mix motion lineages. Common pre-detection replay metrics
+  are distinguished from closed-loop endpoints. Historical oracle also changed map/LOS; new A3 will be a separately
+  named same-map rule oracle, subject to source review. No factorial simulation has started.
+- Evidence: `docs/evidence/vnext_2026-11-30/wm_factorial/ANALYSIS_PREPARATION_2026-12-02.md` and validation JSON.
+  Next: finish/review the isolated external sampler and prospective plan before any400-scene study.
