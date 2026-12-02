@@ -29455,3 +29455,19 @@ the authorized remote push.
 - External runner records source hashes, rawP/V/fullgeometry, explicit errors and non-vacuous controls. New driver
   has10tests/31fakeattempts PASS; independent review pending. Plan/runner/driver/source frozen before measurement.
   Evidence: `moving_repairs/FULL_GEOMETRY_PREPARATION_2026-12-02.json` and numbered full-geometry reviews.
+
+
+## 2026-12-02 — Bind independently reviewed full-route CPU preflight at user50%
+
+- User explicitly reports50% remaining; helper records that snapshot, not live telemetry. Work/verification estimate
+  fits the observation while reserving closeout. Priority is full448episode route validation and independent raw review.
+- Driver reviewr0 foundP2: initial host-read failure lost planned-cell accounting. Originalr2/failure preserved.
+  Newr3 persists all14 queued cells before host capture;12tests/33fixtures PASS. Independent reviewr1 PASS, including
+  14-cell positive and initial-host-error14terminalreceipts/0launches,154schema mutations and20boundaries.
+- Frozen external route_full_v1 PLAN binds committed source74041a86,31sourcefiles, runner8cf9e842 anddrivera844de18.
+  Exact matrix is14cells/448episodes; full cohort NOT_RUN at this commit. No old/pilot cell pooling.
+- Evidence: moving_repairs/FULL_GEOMETRY_PREFLIGHT_2026-12-02.json andREVIEW_driver_r0/r1.md.
+  Next execute the frozen matrix sequentially, then independently recompute all retained raw position/geometry checks.
+  NoGPU, training, push, main orcron change. Teacher/C1prime remain NOT_QUALIFIED/NOT_READY.
+- Preflight index check initially found the new plan only in prose outside the parsed Members field; added its
+  literal name to the existing vnext Members field. No test or plan criterion changed; rerun required before launch.

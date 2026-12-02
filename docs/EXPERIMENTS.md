@@ -1183,6 +1183,7 @@ family that is in the test's scope.
   `docs/plans/prereg_vnext_x1_v1_amendment2_2026-11-30.md`, `docs/plans/prereg_vnext_b0_v1_2026-12-01.md`, `docs/plans/prereg_vnext_b0_v1_amendment1_2026-12-01.md`,
   `docs/plans/prereg_vnext_isaac_order_v1_2026-12-01.md`, `docs/plans/prereg_vnext_isaac_order_v2_2026-12-01.md`,
   `docs/plans/prereg_vnext_isaac_order_v3_2026-12-01.md`
+  `docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md`
 
 ## Not yet in the repository
 
@@ -1279,3 +1280,11 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `REVIEW_full_geometry_r0.md`, `REVIEW_full_geometry_r1.md`.
 - Status: two geometry P1 findings repaired, independent source/control review PASS; full448-episode CPU
   matrix NOT_RUN at commitment and independent driver review required. No TM-v2/teacher/C1′ GO.
+
+
+### 2026-12-02 full-route preflight follow-up
+
+- Family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`: exact additions
+  `moving_repairs/FULL_GEOMETRY_PREFLIGHT_2026-12-02.json`, `moving_repairs/REVIEW_driver_r0.md`,
+  `moving_repairs/REVIEW_driver_r1.md`. Source and driver reviews PASS within their scopes; fixed448episode cohort
+  NOT_RUN at preflight commit. Prior failed route attempts remain unchanged; no teacher orC1prime qualification.

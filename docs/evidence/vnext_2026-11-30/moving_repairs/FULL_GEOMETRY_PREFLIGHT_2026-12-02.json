@@ -1,0 +1,27 @@
+{
+  "status": "READY_TO_RUN; NOT_RUN; independent driver/source scope PASS",
+  "source_commit": "74041a869cd161a23e8a0894d5fb047abcf17f05",
+  "run_directory": "/home/fair/motar_tmp/vnext_revalidate_20261202/route_full_v1",
+  "fixed_cells": 14,
+  "fixed_episodes": 448,
+  "plan_path": "/home/fair/motar_tmp/vnext_revalidate_20261202/route_full_v1/PLAN.json",
+  "plan_sha256": "d620cf28ae2e16bca0f6be10eddf54d4427df274851f8dd750e6cb8828a942f4",
+  "driver_sha256": "a844de18ca0ed55db697482da7a748e486f382d4aa1ebcc5d2a72575bb70233d",
+  "runner_sha256": "8cf9e842b97a6d0acc1ee68b9207f6cae3d09c11a45084d4f31c309f8b10e576",
+  "source_snapshot_sha256": "2d7025dbcacf0684385ce415368891255e5f7c96af50ace27dd48a80b5aa88b9",
+  "preregistration_path": "docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md",
+  "preregistration_sha256": "a596aa86238ff0b1c0eeb55400cbae39b6284db3fc27bf686850d248de6ecff1",
+  "driver_review": "REVIEW_driver_r1.md",
+  "preserved_negative_driver_review": "REVIEW_driver_r0.md",
+  "source_review": "REVIEW_full_geometry_r1.md",
+  "driver_controls": "12 tests / 33 fixtures PASS; independent 10 process cases,154 schema mutations,20 boundaries PASS",
+  "external_bindings": {
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_driver_r0/BINDINGS.json": "72835105c3a3556cfd8c6d2310b06e08bb293ea1ac8ea0c82df04c35f78170f7",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_driver_r1/BINDINGS.json": "c1c3fae896b7f5eec052bc2a98efec7a1877056f4f7d564a251b568400ba3efc",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/driver/DRIVER_READY_r3_20261202.json": "e32e2ae735c69670da1690de7339edc65861dfe89cdfbf9bacd7120c1779781d",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_source_r1/SOURCE_FINAL.json": "d63c280a5ad54c21361d688c2eb242fd389b96e5b8030fcd5b5f124b2f47dddf"
+  },
+  "usage_observation": "User reports50% remaining; LAST_OBSERVED_NOT_LIVE; no inference of live quota",
+  "GPU": "NOT_RUN; not authorized",
+  "stop_rule": "First failure stops queued cells; retain all14 statuses, no silent retry"
+}
