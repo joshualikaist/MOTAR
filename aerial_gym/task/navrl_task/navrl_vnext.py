@@ -886,6 +886,20 @@ class VNextRuntime:
             lo, hi = torch.cat([lo,dl],1), torch.cat([hi,dh],1)
         return lo, hi
 
+    def route_boxes(self, task):
+        """Full swept XY geometry shared by placement and target initialization.
+
+        Rendering and measured LOS use instantaneous boxes. This method never
+        changes the underlying obstacle centres or removes an obstacle.
+        """
+        lo, hi = self.boxes(task)
+        lo, hi = lo.clone(), hi.clone()
+        if getattr(self, "dynobs", None) is not None and self.dynobs.count:
+            centre, half = self.dynobs.route_geometry()
+            count = self.dynobs.count
+            lo[:, -count:, :2], hi[:, -count:, :2] = centre-half, centre+half
+        return lo, hi
+
     def render(self, p, q, lo, hi, tgt):
         if not self.s.get("VNEXT_TARGET_QUAD",False):
             return self._render_base(p,q,lo,hi,tgt)
@@ -1300,17 +1314,8 @@ class VNextRuntime:
 
     def _init_routes(self, task, ids):
         torch = _modules().torch
-        lo, hi = self.boxes(task)
+        lo, hi = self.route_boxes(task)
         ctr, half = 0.5 * (lo[ids, :, :2] + hi[ids, :, :2]), 0.5 * (hi[ids, :, :2] - lo[ids, :, :2])
-        if getattr(self,"dynobs",None) is not None and self.dynobs.count:
-            # Route against the full obstacle sweep, not a single phase.
-            dc, dh = self.dynobs.route_geometry()
-            count = self.dynobs.count
-            tp = task.target_position[ids,:2].to(self.dev)
-            sp = task.obs_dict["robot_position"][ids,:2].to(self.dev)
-            bad = ((dc[ids]-tp[:,None]).norm(dim=-1)<2) | ((dc[ids]-sp[:,None]).norm(dim=-1)<2)
-            dc[ids] = torch.where(bad[...,None],torch.full_like(dc[ids],1000),dc[ids])
-            ctr[:,-count:], half[:,-count:] = dc[ids], dh[ids]
         self.mt.reset(ids, task.target_position[ids].to(self.dev, torch.float32), ctr, half, self.b_min[ids, :2],
                       self.b_max[ids, :2], self.mt_support, generator=self.g["tmotion"])
         self.mt_init[ids] = True
@@ -1380,6 +1385,11 @@ class VNextRuntime:
         alt = float(task.task_config.flight_altitude)
         lo_all, hi_all = self.boxes(task)
         lo, hi = lo_all[ids], hi_all[ids]
+        if self.mt is not None:
+            route_lo_all, route_hi_all = self.route_boxes(task)
+            route_lo, route_hi = route_lo_all[ids], route_hi_all[ids]
+        else:
+            route_lo, route_hi = lo, hi
         origin, yaw0 = self._start_camera(task, ids, sp)
         # hidden candidates (bench rule)
         dmin, dmax = float(self.s["VNEXT_TARGET_DIST_MIN_M"]), float(self.s["VNEXT_TARGET_DIST_MAX_M"])
@@ -1391,7 +1401,7 @@ class VNextRuntime:
         rel = cand - origin[:, None, :]
         brg = torch.atan2(rel[..., 1], rel[..., 0]) - yaw0[:, None]
         outfov = torch.atan2(torch.sin(brg), torch.cos(brg)).abs() > self.cam.hfov_rad * 0.5
-        clear = self._clear(cand, lo, hi, b_min, b_max)             # b_min / b_max: the rows of env_ids already
+        clear = self._clear(cand, route_lo, route_hi, b_min, b_max)  # b_min / b_max: rows of env_ids already
         pref = (occl & clear) if self.s["VNEXT_HIDDEN"] == "occluded" else ((occl | outfov) & clear)
         score = pref.float() * 2 + ((occl | outfov) & clear).float() + clear.float() * 0.5
         ar = torch.arange(n, device=self.dev)
@@ -1424,7 +1434,7 @@ class VNextRuntime:
             dv = band[0] + torch.rand(n, kv, generator=g, device=self.dev) * (band[1] - band[0])
             cv = torch.stack([sp[:, None, 0] + dv * torch.cos(b), sp[:, None, 1] + dv * torch.sin(b),
                               torch.full_like(dv, alt)], -1)
-            okv = self._clear(cv, lo, hi, b_min, b_max) & ~segment_blocked(origin, cv, lo, hi, eps_m=0.2)
+            okv = self._clear(cv, route_lo, route_hi, b_min, b_max) & ~segment_blocked(origin, cv, lo, hi, eps_m=0.2)
             if final:                       # v4: straight vehicle path clear of every bar footprint (test-only start)
                 okv = okv & (segment_box_clearance_xy(sp[:, :2], cv[..., :2], lo[..., :2], hi[..., :2])
                              >= FINAL_START_SEG_CLEAR_M)

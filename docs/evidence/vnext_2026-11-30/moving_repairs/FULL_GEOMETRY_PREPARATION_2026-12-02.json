@@ -1,0 +1,36 @@
+{
+  "status": "SOURCE_REVIEW_PASS; CPU_COHORT_NOT_RUN; DRIVER_REVIEW_PENDING",
+  "source_base": "a58b1f2b",
+  "source_sha256": {
+    "motar_vnext/moving_target.py": "7298b5924d53e3959dc30bdb3dd8469ce03a7d385fdf4a58e000a2d636feb553",
+    "motar_vnext/bench.py": "3c08a6d57bdcfe8c33db2ebf4c38b1340a040203e817d8791bffdb0855097046",
+    "motar_vnext/realism.py": "ce9cad4edffc392de6310b2519db3d825cfbe92c1cd1cc830ca064af1c2fa635",
+    "aerial_gym/task/navrl_task/navrl_vnext.py": "14d1cd27d54fc59c73299b685b56bac28e0d1f8cf10a34057dee29e2ce08fec3",
+    "tests/test_vnext_full_route_geometry.py": "a8d37d9462dbc1d80bdd3d35a3406be4cbd02e7fc2c89b319dda3b16b7888760"
+  },
+  "source_review": "REVIEW_full_geometry_r1.md",
+  "earlier_negative_review": "REVIEW_full_geometry_r0.md",
+  "focused_source_tests": {
+    "count": 17,
+    "result": "PASS",
+    "seconds": 31.167,
+    "log": "/home/fair/motar_tmp/vnext_revalidate_20261202/focused_source.log"
+  },
+  "new_geometry_controls": {
+    "count": 4,
+    "result": "PASS"
+  },
+  "external_runner": {
+    "path": "/home/fair/motar_tmp/vnext_revalidate_20261202/measure_full_route.py",
+    "sha256": "8cf9e842b97a6d0acc1ee68b9207f6cae3d09c11a45084d4f31c309f8b10e576"
+  },
+  "external_driver": {
+    "path": "/home/fair/motar_tmp/vnext_revalidate_20261202/driver/run_route_cohort_r2.py",
+    "sha256": "3f2d7bde507e827fd567e39e114b3ff9b2077f5086abd3009a56a65fc650b191"
+  },
+  "driver_controls": "10 tests/31 fakeattempts PASS4.817s, independent review pending",
+  "DEVpilot": "32x60s205/103 full init capture PASS before latest runner receipt/controls hardening; never pooled into qualification",
+  "GPU": "NOT_RUN; unapproved",
+  "kernel_before_source_work": 0,
+  "kernel_after_source_work": 0
+}

@@ -1270,3 +1270,12 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `TABLES_2026-12-02.md`, `SUMMARY_2026-12-02.json`, `SOURCE_AND_RAW_MANIFEST_2026-12-02.json`.
 - Status: TM-v1 complete-case descriptive analysis complete; patrol intended sample INCOMPLETE (11 errors).
   No consistent M1 benefit, no pure information effect, no R4/TM-v2 or safety GO. Original outputs remain unchanged.
+
+
+## 2026-12-02 — vnext full-geometry route validation v1 preparation
+
+- Family `vnext`: exact new plan `docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md`; existing evidence member
+  `docs/evidence/vnext_2026-11-30/` adds `moving_repairs/FULL_GEOMETRY_PREPARATION_2026-12-02.json`,
+  `REVIEW_full_geometry_r0.md`, `REVIEW_full_geometry_r1.md`.
+- Status: two geometry P1 findings repaired, independent source/control review PASS; full448-episode CPU
+  matrix NOT_RUN at commitment and independent driver review required. No TM-v2/teacher/C1′ GO.

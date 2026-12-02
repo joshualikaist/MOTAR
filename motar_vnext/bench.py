@@ -300,14 +300,16 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
 
 
 def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, max_steps: int | None = None,
-              log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None, requester_hook=None):
+              log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None, requester_hook=None,
+              simulation_hook=None):
     """Play cfg.num_envs episodes. requester_hook(step, out, pipe, sim) may return a
     (velocity, yaw-rate) tuple or BenchRequest before the D/F layer. Simulation-side sim is private
     teacher context; students receive only out.actor. Optional
     after_command(step, out, pipe, sim, finfo, request) records actual D overrides.
     Test hooks (default off): scene_hook(scene) may change the scene after the hidden
     placement (e.g. move the target or far bars); det_hook(step, DetectorOutput) -> DetectorOutput may perturb the
-    emulator output; trace (a dict) receives per-step lists 'actor' (packed actor observation, CPU), 'det' (emulator
+    emulator output; simulation_hook(scene, target, moving_obstacles) runs after route initialization with the
+    complete obstacle geometry (simulation-only CPU validation); trace (a dict) receives per-step lists 'actor' (packed actor observation, CPU), 'det' (emulator
     detected), 'target_in_depth' (a valid depth pixel's first hit is the target), 'p' (true position)."""
     dev = torch.device(device)
     g = torch.Generator(device=dev)
@@ -352,6 +354,15 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             bad = (dynobs.centre-start[:,None,:2]).norm(dim=-1)<2
             delta = (dynobs.centre-scene.target_p[:,None,:2]).abs()
             bad |= (delta <= target_extent).all(-1)
+            if moving and not bool(bad.any()):
+                # A point-clear moving obstacle can still seal the target's
+                # connected component. Test the same full envelopes used by reset.
+                xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
+                half = torch.cat([scene.bar_r[..., None].expand(-1, -1, 2),
+                                  torch.full_like(dynobs.centre, .95)], 1)
+                room = MT.route_start_room_mask(scene.target_p[:, None, :2], xy, half,
+                                                -ah, ah, t_sup, cfg=cfg.moving_target_cfg)[:, 0]
+                bad |= ~room[:, None]
             if not bool(bad.any()):
                 break
             if attempt == 128:
@@ -371,6 +382,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
         mtgt.reset(torch.arange(N, device=dev), scene.target_p, scene.bar_xy, scene.bar_r[..., None].expand(-1, -1, 2),
                    -ah, ah, t_sup, generator=g_tgt)
+    if simulation_hook is not None:
+        simulation_hook(scene, mtgt, dynobs)
     t_min_clear = torch.full((N,), float("inf"), device=dev)
     t_coll_steps = torch.zeros(N, dtype=torch.long, device=dev)
     tdist_end = torch.full((N,), float("nan"), device=dev)

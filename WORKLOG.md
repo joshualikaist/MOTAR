@@ -29439,3 +29439,19 @@ the authorized remote push.
   checks PASS, kernel0->0. Launch hashes NOT_RECORDED; current hashes remain read snapshots.
 - New evidence `wm0a_followup/RESULT_2026-12-02.md` and compact machine summary bind full external analysis at
   `/home/fair/motar_tmp/vnext_revalidate_20261202/wm_analysis/`. Factorial/M1claim/TMv2 remain unfinished.
+
+
+## 2026-12-02 — Repair full moving-obstacle geometry and freeze CPU route validation
+
+- Independent R4 review reproduced real obstacle-centre teleport to1000 and placement/reset geometry mismatch.
+  Removed the alias mutation; Isaac placement and reset now share cloned full swept boxes, with instantaneous
+  sensing/LOS retained. Bench bounds dynamic-obstacle resampling and checks topology under final .95 envelopes.
+- Added post-route simulation hook to capture real initialized target+both moving obstacles. Four geometry controls
+  PASS; combined route/failure/geometry17tests PASS31.167s. Independent repaired-source reviewr1 PASS within its
+  bounded scope; kernel0->0. Source MT limits and success/teacher rules unchanged.
+- New fixed CPU plan `docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md`: all7seeds x32 x60s at20/205bars plus
+  2movingobstacles,448episodes; actualP-derived acceleration/heading and independent dynamic/static swept checks.
+  Earlier/pilot cells are excluded. Full matrix NOT_RUN at this commit; fresh driver review is a launch prerequisite.
+- External runner records source hashes, rawP/V/fullgeometry, explicit errors and non-vacuous controls. New driver
+  has10tests/31fakeattempts PASS; independent review pending. Plan/runner/driver/source frozen before measurement.
+  Evidence: `moving_repairs/FULL_GEOMETRY_PREPARATION_2026-12-02.json` and numbered full-geometry reviews.
