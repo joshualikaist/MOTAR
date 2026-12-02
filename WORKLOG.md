@@ -29613,3 +29613,22 @@ the authorized remote push.
   `~/motar_tmp/vnext_continuation_20261202/teacher_search_counter_r3/` and `teacher_diagnostic_audit/r3b/`.
 - D-2026-12-02-10: cron daily publish off; publication on request; now publishing vnext/dev to main through the
   guarded checks with the suite timeout raised from 3,000 s to 7,200 s.
+
+## 2026-12-02 — Search exhaustion judged on valid candidates only (motar-5la.18); reruns deferred
+- Fix in `motar_vnext/planner_a.py` `LocalMotionA._search`: `exhausted` = max over reach&allowed candidates < min_gain
+  (was the max over all candidates before the mask). An unreachable high-gain viewpoint no longer suppresses the frontier
+  fallback. Score formula, fallback weights, speeds, filter, keep-out, success rules and GT privileges unchanged;
+  planner A and the privileged teacher share the path. planner_a.py sha256 020cecdb… → f0d6fe8c….
+- New `tests/test_vnext_search_exhaustion.py` (3): the old line rebuilt from source stays, the new code moves along
+  a reachable heading; positive control (reachable gain) old == new; negative control (all moves blocked) stays, v = 0.
+- Tests (CPU, cores 0-3/8-11, nice 10, ulimit -v 16 GiB): search_exhaustion 3, pipeline 38 (frozen old-search
+  equivalence still holds), imitation+handoff+privacy 34, requester+warmstart 16, c1_prereqs 27, moving_target 8,
+  route_lookahead 11, filter_v2 19, experiment_index+teacher_trailing+bench_time(+new) 16: all OK. Full PUBLIC_CPU NOT_RUN.
+  Logs: `~/motar_tmp/vnext_continuation_20261202/teacher_search_fix_tests/`.
+- Residual (code reading, counts NOT_MEASURED): the fallback can still pick stay when the only reachable headings are
+  exactly opposite the belief centroid (fallback weight 0 tie), and a chosen move commands v = 0 until the heading is
+  within fov_move_half_deg. Not changed.
+- Same-cohort R3 rerun and 20/205-bar DEV retests NOT_RUN (user scope change, tokens limited); no outcome claim.
+  Exact next commands, plan fields and core map are in `imitation_engineering/SEARCH_FIX_2026-12-02.json`
+  (`next_action`). The old runner's needle line no longer exists: copy it to `teacher_trace_search_fix.py` with the
+  new line as needle and counter = (code exhausted != legal exhausted), then plan commit = HEAD at launch.

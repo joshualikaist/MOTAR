@@ -1,0 +1,37 @@
+{
+ "scope": "Source fix + unit tests only (motar-5la.18). Closed-loop same-cohort rerun and DEV retests NOT_RUN (user scope change 2026-12-02: tokens limited); no outcome claim.",
+ "base_sha": "843e55e6",
+ "change": "motar_vnext/planner_a.py LocalMotionA._search: exhausted = max over reach&allowed (valid) candidates < min_gain (was: max over all candidates before the mask). Score formula, fallback weights, speeds, filter, keep-out, success rules and GT privileges unchanged. Planner A and the privileged teacher share this code path.",
+ "planner_a_sha256": {"before": "020cecdbc2780288f0da89d7702fec538916f7a067e1dedc945848c5dcaed214", "after": "f0d6fe8c9294e635149b056742dda2b662d1000a5b684d680402bec6c52969ee"},
+ "new_test": "tests/test_vnext_search_exhaustion.py (old line rebuilt from source for the reproduction: old stays / new moves along a reachable heading; positive control reachable gain chosen identically old==new; negative control all moves blocked -> stay, v=0)",
+ "tests": {
+  "test_vnext_search_exhaustion": "3 OK",
+  "test_vnext_pipeline": "38 OK (incl. frozen old-search equivalence)",
+  "test_vnext_imitation + _handoff + _privacy": "34 OK",
+  "test_vnext_imitation_requester + _warmstart": "16 OK",
+  "test_vnext_c1_prereqs": "27 OK",
+  "test_vnext_moving_target": "8 OK",
+  "test_vnext_route_lookahead": "11 OK",
+  "test_vnext_filter_v2": "19 OK",
+  "test_experiment_index + search_exhaustion + teacher_trailing + bench_time": "16 OK",
+  "full_PUBLIC_CPU": "NOT_RUN",
+  "logs": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_search_fix_tests/"
+ },
+ "fallback_stay_residual": "Code reading only, counts NOT_MEASURED: after the fix the fallback gives stay candidates 0 and reachable moves 1e-3*(1+cos(heading - bearing to belief centroid)) >= 0, so it can still pick stay only when the sole reachable headings are exactly opposite the centroid (tie at 0, argmax takes index 0). A chosen move also commands v=0 until the heading error is <= fov_move_half_deg (turn first), and pending envs hold until the next recomputation. Not changed in this commit.",
+ "runner_adaptation_required": "teacher_trace_search.py asserts its needle 'exhausted = score.reshape(N, -1).amax(-1) < cfg.min_gain' occurs once; that line no longer exists. A copy (teacher_trace_search_fix.py) must use the new line as the needle and record the code's exhausted plus legal_exhausted from the pre-mask score; the counter becomes (code exhausted != legal exhausted) [expected 0] and old-condition engagements (all-max >= min_gain and valid-max < min_gain) are counted separately. Non-perturbation vs R3 does not apply (behaviour changes by design).",
+ "next_action": {
+  "same_cohort": {
+   "folder": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_search_fix_r3/",
+   "plan": "copy teacher_search_counter_r3/PLAN.json; set commit = HEAD at launch (clean tree), runner_sha256 = sha256 of teacher_trace_search_fix.py, regenerate sources map with sha256 of every listed file from the committed tree (planner_a.py -> f0d6fe8c...); keep n 8, bars 20, seed 106, episode_s 60, behaviour canonical_teacher, filter R6 keepout 2.0, scan_confirm_handoff true; caps cores [0], nice 10, threads 1, vm_kib 16777216, timeout_s 600, kill_after_s 5, CUDA_VISIBLE_DEVICES ''",
+   "command": "cd /home/fair/motar_tmp/vnext_continuation_20261202 && taskset -c 0 nice -n 10 bash -c 'ulimit -v 16777216; export CUDA_VISIBLE_DEVICES= PYTHONNOUSERSITE=1; timeout -k 5 600 /home/fair/miniconda3/envs/aerialgym/bin/python -B teacher_trace_search_fix.py /home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext teacher_search_fix_r3' > teacher_search_fix_r3/run.log 2>&1; wait by PID",
+   "report": "counter, SEARCH zero-request share + longest stationary stretch per env, first detection per env, outcomes vs R3 4/0/0/4, kernel before/after"
+  },
+  "dev_retest": {
+   "label": "DEV, not qualification",
+   "folders": "/home/fair/motar_tmp/vnext_continuation_20261202/teacher_search_fix_dev/b20_s{102..105}/ and b205_s{201..204}/",
+   "plan": "same PLAN fields with n 8, episode_s 60, bars 20 seeds 102-105 / bars 205 seeds 201-204, one core each",
+   "cores": "b20 s102..105 -> cores 0,1,2,3; b205 s201..204 -> cores 8,9,10,11 (never 4/5; 6,7,12,13 reserved); one process per core, same ulimit/timeout/nice; 205-bar wall time NOT_MEASURED, raise timeout only in the plan before launch",
+   "report": "per density: success, contact, crash, timeout, detection rate, time to first detection, SEARCH stationary share; kernel fault count before/after"
+  }
+ }
+}

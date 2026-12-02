@@ -646,9 +646,12 @@ class LocalMotionA:
         to_c = torch.atan2(cen[:, 1] - p[:, 1], cen[:, 0] - p[:, 0])
         fb = torch.zeros_like(score)
         fb[:, 1:, :] = (1.0 + torch.cos(heads[None, :] - to_c[:, None]))[:, :, None].expand(N, Hn, Hn) * 1e-3
-        exhausted = score.reshape(N, -1).amax(-1) < cfg.min_gain
+        # exhaustion is judged on the valid (reachable and allowed) candidates only: an unreachable high-gain viewpoint
+        # must not suppress the fallback, or the searcher hovers in place (SEARCH_COUNTER_2026-12-02, motar-5la.18)
+        valid = reach[:, :, None] & allowed[None]
+        exhausted = torch.where(valid, score, torch.full_like(score, -1.0)).reshape(N, -1).amax(-1) < cfg.min_gain
         score = torch.where(exhausted[:, None, None], fb, score)
-        score = torch.where(reach[:, :, None] & allowed[None], score, torch.full_like(score, -1.0))
+        score = torch.where(valid, score, torch.full_like(score, -1.0))
         flat = score.reshape(N, -1)
         flat = flat + (torch.nn.functional.one_hot(self.prev_choice, flat.shape[1]).float()
                        * (cfg.hysteresis - 1.0) * flat.clamp(min=0))
