@@ -962,3 +962,39 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - No hover stop at route ends; straight legs of about 3.5–9 s. These are DEV calibration values from ETH (one flight;
     limits in RESULTS.md).
   - Our vehicle keeps its 90 °/s yaw cap, twice the target's turn rate.
+
+## D-2026-12-02-6 — World-model focus moves from occupancy prediction to hidden-target motion prediction (after WM-0)
+
+- **Source (user, 2026-12-02).** WM-0 DEV result (`~/motar_tmp/vnext_20261202_claude/wm0/out/WM0_TABLES.md`): 400 scenes,
+  0 errors, density and structure hidden. M1 = time to first detection, M2 = time to re-acquisition.
+
+  | Arm | M1 RMST | M2 RMST |
+  |---|---|---|
+  | Optimistic, unknown = free | 43.1 s | 12.8 s |
+  | Exact GT occupancy | 43.5 s | 14.0 s |
+  | Known map | 43.5 s | 13.9 s |
+  | Pessimistic, unknown = blocked | 60.5 s | 24.8 s |
+  | Current-code isotropic diffusion | 43.6 s | 21.0 s |
+  | True target generator | 32.8 s | 9.4 s |
+
+  - Even a perfect occupancy predictor showed no gain over optimistic (M1 contrast +0.5 s [−1.9, +2.8]) in any density or
+    structure stratum.
+  - Knowing where the target goes gave −24 % on M1 and −27 % on M2. Obstacle-gated motion beat isotropic diffusion by
+    8.2 s on M2.
+
+  The user: "숨은 표적의 움직임 예측으로 가." ("Go with predicting the hidden target's motion.")
+- **Decision.**
+  - The claim's learned component becomes hidden-target motion prediction, not occupancy prediction.
+    Unknown-as-free stays the deployed occupancy treatment unless later evidence shows otherwise.
+  - **Proposed method order:**
+    - A. A non-learned goal-inference particle filter: particles carry position, velocity and goal, plan routes on the
+      vehicle's own map under the target motion limits, and use the exact null-detection update.
+    - B. A learned goal/route prior inside A, where real-drone motion imitation enters (D-2026-12-02-1).
+    - C. Direct heatmap forecast, as an alternative.
+    - D. The obstacle-gated heading-persistent chain: the current best baseline, RPF-Search-like.
+  - **Required, to avoid learning our own generator:**
+    - the simulated target gets several behaviour families: goal-directed, patrol, wander, wall-following, ETH-shaped;
+    - evaluation uses held-out behaviour families;
+    - real target-drone flight logs are sought if available.
+- **Limits:** WM-0 is a 2-D grid with a noiseless sensor and one viewpoint rule. The generator oracle knows the
+  simulator's own rules. The decomposition arms were not run (usage limit).
