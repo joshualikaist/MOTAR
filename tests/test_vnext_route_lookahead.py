@@ -18,6 +18,7 @@ import hashlib
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 import torch
@@ -195,6 +196,59 @@ class StartRoomTest(unittest.TestCase):
         self.assertEqual(mask.tolist(), [[True, False], [True, False]])
         torch.testing.assert_close(candidates, original)
         torch.testing.assert_close(torch.get_rng_state(), rng)
+
+
+class RouteProgressTest(unittest.TestCase):
+    def _target(self, legs):
+        mt = MT.GTRouteTarget(1, seed=7)
+        mt.speed[0] = 1.0
+        mt._set_geo(0, np.empty((0, 2)), np.empty((0, 2)), [-20, -20], [20, 20], .15)
+        raw = np.concatenate([legs[0]] + [x[1:] for x in legs[1:]])
+        mt._load_route(0, raw)
+        mt._legs[0] = legs
+        return mt
+
+    def test_return_to_earlier_full_path_is_not_new_growth(self):
+        a = np.array([[0., 0.], [6., 0.]])
+        b = np.array([[6., 0.], [6., 6.]])
+        c = np.array([[6., 6.], [12., 6.], [12., 12.], [0., 12.]])
+        d = np.array([[0., 12.], [-6., 12.]])
+        short = np.array([[6., 6.], [0., 6.]])
+        continuation = np.array([[0., 6.], [-6., 6.]])
+        fresh = np.array([[-6., 6.], [-6., 0.]])
+        mt = self._target([a, b, c])
+        with mock.patch.object(mt, "_plan_from", return_value=d):
+            self.assertEqual(mt._extend_once(0), "growth")
+        longer_length = mt._remaining_m(0)
+        with mock.patch.object(mt, "_plan_from", side_effect=[None, None, short, continuation]):
+            self.assertEqual(mt._extend_once(0), "backtrack")
+        self.assertLess(mt._remaining_m(0), longer_length)
+        before = mt._raw[0].copy()
+        point = mt.carrot().clone()
+        # Returning to the identical earlier longer route has positive relative
+        # gain, but adds no previously unavailable horizon. Preserve rollback.
+        with mock.patch.object(mt, "_plan_from", side_effect=[None, None, c, d, None]):
+            self.assertFalse(mt._extend_once(0))
+        np.testing.assert_array_equal(mt._raw[0], before)
+        torch.testing.assert_close(mt.carrot(), point)
+        self.assertGreater(mt.reject_counts.get("tail_cycle", 0), 0)
+        # A genuinely new extension still succeeds after the rejection.
+        with mock.patch.object(mt, "_plan_from", return_value=fresh):
+            self.assertEqual(mt._extend_once(0), "growth")
+
+    def test_repeated_closed_laps_extend_the_full_future_path(self):
+        lap = [np.array([[0., 0.], [6., 0.]]), np.array([[6., 0.], [6., 6.]]),
+               np.array([[6., 6.], [0., 6.]]), np.array([[0., 6.], [0., 0.]])]
+        mt = self._target(lap[:3])
+        old = mt._remaining_m(0)
+        # Repeated last-three-leg windows are valid when an entire extra lap
+        # is actually appended. Each candidate keeps the current path intact.
+        for i in range(9):
+            with mock.patch.object(mt, "_plan_from", return_value=lap[(i+3) % 4]):
+                self.assertEqual(mt._extend_once(0), "growth")
+            self.assertGreater(mt._remaining_m(0), old)
+            old = mt._remaining_m(0)
+        self.assertEqual(mt.reject_counts.get("tail_cycle", 0), 0)
 
 
 class PlannerEquivalenceTest(unittest.TestCase):

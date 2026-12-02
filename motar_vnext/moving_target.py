@@ -37,6 +37,7 @@ this module reaches the actor; the pipeline never imports it.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import importlib.util
 import math
 import pathlib
@@ -798,6 +799,9 @@ class GTRouteTarget:
                 self.routes[e]=count
                 break
             self._legs[e]=newlegs
+            # A completed leg is physical progress. Rebase cycle history with
+            # the executed prefix, so later legitimate laps remain available.
+            self._tail_seen[e] = [self._route_key(combined)]
 
     def _reserve_m(self, e):
         """Route that must remain ahead: braking distance at a_max/2 from cruise (v^2/a), 3 m and two control steps."""
@@ -811,6 +815,18 @@ class GTRouteTarget:
         legs = self._legs[e]
         tail = sum(float(np.linalg.norm(np.diff(leg,axis=0),axis=1).sum()) for leg in legs[-3:])
         return self._remaining_m(e) > tail+float(self.speed[e])**2/self.cfg.a_max_mps2+3.
+
+    @staticmethod
+    def _route_key(points):
+        """Bounded fingerprint of the complete candidate, at the existing 1e-4 tolerance.
+
+        Last-three-leg keys alias genuine appended laps. Full paths distinguish
+        those from a shorter replacement returning to an earlier longer path.
+        """
+        rounded = np.round(np.asarray(points, dtype=np.float64), 4).astype("<f8")
+        # Numerically identical signed zeros must not evade cycle rejection.
+        rounded[rounded == 0.] = 0.
+        return hashlib.sha256(rounded.tobytes()).digest()
 
     def _extend_once(self, e):
         """Append one goal leg at the tail; if the tail is a dead end, replace its last 1..3 unexecuted legs. The
@@ -855,19 +871,19 @@ class GTRouteTarget:
             need = min(float(self.speed[e]),float(self.path_speed[e])+.1)
             gain = float(self.cum[e, int(self.npts[e])-1]) - old_length
             growth = gain >= min(1.0, .25*self._min_leg_m(e))
-            key = tuple(np.round(np.concatenate(candidate[-3:]), 4).ravel())
+            key = self._route_key(combined)
             seen = key in self._tail_seen[e]
-            if same and cap >= min(old_cap,need)-1e-4 and (growth or (continuation_checked and not seen)):
+            if same and cap >= min(old_cap,need)-1e-4 and not seen and (growth or continuation_checked):
                 self._legs[e] = candidate
                 self.routes[e] = count+1
                 self.floor_relaxed[e] += int(relaxed)
+                self._tail_seen[e] = (self._tail_seen[e] + [key])[-128:]
                 if growth:
                     self.lookahead_growths[e] += 1
                     return "growth"
                 self.tail_backtracks[e] += 1
-                self._tail_seen[e] = (self._tail_seen[e] + [key])[-128:]
                 return "backtrack"
-            if seen and not growth:
+            if seen:
                 self._rej("tail_cycle")
             self._load_route(e,raw,preserve_s=True)
             self.routes[e] = count
@@ -960,6 +976,7 @@ class GTRouteTarget:
                                           "reset exhausted goal draws without a valid route")
             else:
                 self._load_route(e, pts)
+                self._tail_seen[e] = [self._route_key(pts)]
                 self.active[e] = True
                 self._route_failures.pop(e, None)
         self._raise_if_route_failed()

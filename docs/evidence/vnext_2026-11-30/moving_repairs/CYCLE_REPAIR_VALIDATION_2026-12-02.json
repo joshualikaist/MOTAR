@@ -1,0 +1,68 @@
+{
+  "status": "CYCLE_BOOKKEEPING_REPAIR_REVIEW_PASS; ROUTE_NOT_QUALIFIED",
+  "source_base": "f9604d45",
+  "final_source_sha256": "985ca9d3e2bc4ee18549f779e97e3a083b5b9c70c18ae296187ce2d96b7f1315",
+  "tests_sha256": "fd48cd6ec0c56cf3573665fe55dd17bc7e4abacd01217a5180aa1f0969ce4321",
+  "focused_tests": {
+    "count": 19,
+    "verdict": "PASS",
+    "seconds": 30.074,
+    "log": "/home/fair/motar_tmp/vnext_revalidate_20261202/cycle_focused_final.log",
+    "log_sha256": "ca6555b87fc31e07783219aeac02b4392a29866f587cb4e5f82642c68c0671b4"
+  },
+  "independent_controls": {
+    "provided": 2,
+    "additional": 7,
+    "status": "PASS; bounded source scope only",
+    "report": "REVIEW_cycle_source_r0.md",
+    "manifest": "/home/fair/motar_tmp/vnext_revalidate_20261202/review_cycle_source_r0/MANIFEST.json",
+    "manifest_sha256": "4d387f02ccb37c5a084db5a35f6f8752a03acea9bdbd3dab1b48dd098d1af6fd"
+  },
+  "original_gate": "FAIL/INCOMPLETE; see FULL_GEOMETRY_RESULT_v1_2026-12-02.json",
+  "DEV_candidate_result": {
+    "status": "DEV_ROUTE_FAIL; NOT_QUALIFIED; NOT_POOLED",
+    "runner_process_exit": 0,
+    "metric_error": "RuntimeError: moving target route failure (env IDs [26]): env 26: route-end replan exhausted goal draws without a valid route (lookahead_attempts=64); stationary fallback forbidden",
+    "steps_planned": 600,
+    "steps_done": 388,
+    "N": 32,
+    "seed": 203,
+    "bars": 205,
+    "source_unchanged": true,
+    "max_acc_mps2": 0.8517566654648331,
+    "max_velocity_direction_rate_dps": 40.56688160794074,
+    "sampled_contacts": 0,
+    "unsafe_static_sweeps": 0,
+    "unsafe_dynamic_sweeps": 0,
+    "stationary_steps": 0,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "note": "Candidate fullpathcycle exclusion still fails route continuation. Final signedzero canonicalization added after this run; that final variant has not been replayed. No cohort qualification.",
+    "sha256": {
+      "CANDIDATE.patch": "02fab2bb559481cbf0deb7a9ecc2e0293844cad6260516d1db56e3523f979a45",
+      "metrics.json": "52c389c0f19434bda12be3a4e6b43ffba488c70b93c6468b02127a29714c8dec",
+      "kernel_before.log": "8578ce30f6ee66f4f04ed98dc764c961d4ae1b4b56fde44ae126d86e9a89ddfd",
+      "run.log": "0084af74caeadb7d009ccb4434316919007b446324a8b727fc460fbbfc3f4a0a",
+      "PLAN_DEV.json": "925129afd141967ad99f6bf2fe2def2e33d7c789ef852b9e3d4cd85726ad1944",
+      "metrics.npz": "bf5587ed137890efb2951050442da96f679e5ce8b5f86059f213e808693d851b",
+      "kernel_after.log": "e722867aec62a1d34f3b58c1b66876c7be53538c37473c19a7319770ebb327da"
+    }
+  },
+  "normalized_final_variant_full_cohort": "NOT_RUN; no inference from the pre-normalization replay",
+  "refuted_hypothesis": "Fullpath cycle bookkeeping fix alone establishes60s route qualification: rejected by DEV variant env26 failure at388steps. Final normalized source not replayed; no claim of its gate outcome.",
+  "external_evidence": {
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/REPRODUCTION.json": "9de1e9b4c41efc55bf48a298934b36b9d7ffe776c51a9aacef48c029e0846248",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/TRACE_SUMMARY.json": "c455385f98a1f7757eda8f2ec983f7b4c4866b5b770bb05fa0cb2f212c7e605b",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/FAILED_STATE_PROBE.json": "c46b70f114e26d3bc02b39a0c197ffff0a38f8cf71e97379acfce442f659c6c6",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/INPUT_BEFORE.json": "da55f629289b8450b0c6a9698822b34d0c0739d524529a65e377537d5505c6cf",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/INPUT_AFTER.json": "06a7354e29b5169c7ba3a43d530b2e85df20aabc5ff406b39746a01d1f2fe1eb",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/reproduce_r1.py": "f90f53147bc668eaeb811f4b6a794ffe3efd11ba5f7ee906ad0222522bf370a5",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/diagnose_route203/failed_state.pkl": "e5382ab58205a6bebd546c9eb2e4bac09d2004d1d815276b9bc930b1428948bc",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/cycle_dev203_r1/DEV_RESULT.json": "367c73e7500a63c00cbdf591dbb9383f28eab50095fc6ef55dcb4ec24a8417bd",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_cycle_source_r0/controls.py": "9c2dcaa5033075fdb54b2524eac6bf0601c511734d0fc1a64bee2f1c4dbc9cda",
+    "/home/fair/motar_tmp/vnext_revalidate_20261202/review_cycle_source_r0/MANIFEST.json": "4d387f02ccb37c5a084db5a35f6f8752a03acea9bdbd3dab1b48dd098d1af6fd"
+  },
+  "next_action": "Before accepting any future-tail replacement, preserve the executed primitive and construct a genuinely extendable continuation. Diagnose prospectively from reset; any judgement rerun needs committed new source/plan amendment and the full14-cell matrix.",
+  "GPU": "NOT_RUN; unapproved",
+  "raw_checkpoint_integrity": "Old experiments/preregistrations/raw/checkpoints unchanged; external diagnostics/newoutputs only"
+}

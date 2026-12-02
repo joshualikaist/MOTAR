@@ -29486,3 +29486,20 @@ the authorized remote push.
 - Evidence moving_repairs/FULL_GEOMETRY_RESULT_v1_2026-12-02.md +JSON/rawbindings/review. External route_full_v1/
   andindependent review_results_r0/ preserve entire matrix. Bounded exact203DEVtrace starts separately todiagnose
   env26; any repair requires newsource, newplanamendment andall14cells again. Teacher/C1prime/main remain open.
+
+
+## 2026-12-02 — Diagnose dense203 and repair bounded cycle bookkeeping
+
+- Exact32env replay reproduces original339-step positionprefix with0.0difference and25762planner calls. Failure
+  candidates121/121 changecurrentpoint (10also cap); do not loosen executed-path guards. Earlier25growth+seen
+  accepts show a relative-growth/history loophole; no exhaustive no-route proof. Diagnosis/source/RNG frozen outsideGit.
+- Fullpathdigesthistory now remembers allaccepted states, rejects seenpositivegain, seedsreset andrebases onlyafter
+  successfulphysicaltrim;128-keybound retained. Freshreview foundsignedzero escape ininitialdigest variant; normalized
+  zeros, preservednegativecontrol. Finalsource985ca9d3: boundedsource reviewPASS, supplied2+independent7controlsPASS,
+  combined19focusedtestsPASS30.074s. Geometry/kinematics/samepoint/cap/stickyfailure contracts unchanged.
+- DEVvariant79d6e653 fromreset failsagainenv26after388/600steps; no measuredprefixcontact/unsafe/stationary, kernel0->0.
+  Hypothesis cyclehistoryfixalone solves60squalification rejected forDEVvariant. Finalnormalized985ca9d3 fullreplay
+  NOT_RUN. Originalv1gateFAIL remains unchanged; no passing-only orDEVpool. Currentroute/C1prime NOT_READY.
+- Evidence moving_repairs/CYCLE_REPAIR_2026-12-02.md, CYCLE_REPAIR_VALIDATION JSON, DIAGNOSIS_dense203 and
+  REVIEW_cycle_source_r0. Next: preserveexecutedprimitive andvalidate future continuation before tail acceptance,
+  then new committedsource/preregamendment andall14cells. Publicmainfreshsuitechecks/push remain pending; cronunchanged.

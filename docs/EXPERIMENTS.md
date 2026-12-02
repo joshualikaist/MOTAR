@@ -1297,3 +1297,12 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
   `moving_repairs/FULL_GEOMETRY_RAW_BINDINGS_v1_2026-12-02.json`, `moving_repairs/REVIEW_full_geometry_results_r0.md`.
 - Status: FAIL/INCOMPLETE, independent audit PASS confirms it.160/224dense complete,0/224sparse; dense203route-end
   failure stops8queued cells. Recorded-prefix geometry/physical checks pass; they do not qualify the failed matrix.
+
+
+### 2026-12-02 dense203 diagnosis and bounded cycle repair
+
+- Family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`: exact additions
+  `moving_repairs/CYCLE_REPAIR_2026-12-02.md`, `moving_repairs/CYCLE_REPAIR_VALIDATION_2026-12-02.json`,
+  `moving_repairs/DIAGNOSIS_dense203_2026-12-02.md`, `moving_repairs/REVIEW_cycle_source_r0.md`.
+- Status: source/control review PASS only; original fullgate FAIL/INCOMPLETE,DEVvariant388-step routeFAIL,
+  normalizedfinalvariant newfullcohort NOT_RUN. No teacher/C1prime/main/TMv2 GO.

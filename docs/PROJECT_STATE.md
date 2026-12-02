@@ -5,8 +5,16 @@ A short index of where MOTAR stands now. It is not a log; history lives in [`HIS
 [`EVIDENCE.md`](EVIDENCE.md); what the project is lives in [`PROJECT.md`](../PROJECT.md). Every status
 below names its record. Where this file and a record disagree, the record is right.
 
-**Last verified:** 2026-11-28 KST, on `main` after the merge of `camonly/s2b` (unit PUB-2026-11-28).
+**Last verified:** vNext engineering on 2026-12-02 KST, local `vnext/dev`; main publication remains pending.
+The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
+
+Current vNext route gate is **FAIL/INCOMPLETE**: dense160/224 complete, sparse0/224; dense203 fails route
+continuation. Shared moving-obstacle geometry and bounded cycle bookkeeping have scoped source/control review
+PASS, which does not qualify route viability. The normalized cycle candidate has no new full-cohort result.
+Teacher remains NOT_QUALIFIED and C1′ NOT_READY/NOT_RUN; no GPU approved. Read the
+[full route result](evidence/vnext_2026-11-30/moving_repairs/FULL_GEOMETRY_RESULT_v1_2026-12-02.json) and
+[cycle repair limits](evidence/vnext_2026-11-30/moving_repairs/CYCLE_REPAIR_2026-12-02.md).
 
 ## In one line
 
