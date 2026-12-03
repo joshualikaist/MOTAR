@@ -29982,3 +29982,62 @@ the authorized remote push.
   - Or adopt v3 with its limits explicitly.
   - Rebinding the runner needs a new ENV_BINDING, a seed-scan gate adapted to the new summary schema, a runner r5
     freeze, a new phase-1 calibration and review.
+
+## 2026-12-03 — Hybrid NMF GPU port r1: CPU bitwise-equal, CUDA within tolerance, VI arms 5.5-7.4x faster (no training run)
+
+- User decision (direct, 2026-12-03, root session, after the CPU/GPU benchmark): "gpu로 연산했을때 훨씬 빠른거면 그거로
+  진행해야지". GPU use in this unit: tests, equivalence dumps and short timing probes only (~12 GPU-min, RTX 3070, idle
+  before). No phase-2 training, no evaluation. Kernel faults 0 → 0. Frozen source and runners r3/r4 unchanged (hash list
+  re-checked).
+- Port: `~/motar_tmp/vnext_nmf_gpu_20261203/source/` (patch `GPU_PORT_r1.patch`). CPU tensors keep the frozen numpy
+  VI path; other devices use a torch twin with the frozen dtype semantics. Measured (numpy 1.24): the frozen "float32"
+  VI is float64 after iteration 1, because the give-up column promotes it. So the probe's float32 VI would not have
+  matched; the port runs the VI in float64.
+  - The batched convergence check returns the same iterate.
+  - `configure_device("cuda")`: TF32 off and deterministic algorithms on.
+  - Checkpoints are written from host tensors, byte-identical on CPU.
+  - `vnext_nmf_train.py --device` (default cpu) prints device provenance.
+- Equivalence: 12 r4 episodes × 6 arms; loss, per-frame log p, every gradient and the VI iteration counts.
+
+  | comparison | result |
+  | --- | --- |
+  | port CPU vs frozen (and the torch twin forced on CPU) | bitwise equal, all 6 arms |
+  | port CUDA vs frozen | log p ≤ 9.5e-7 nats, loss ≤ 2.1e-7 rel, model gradient ≤ 4.6e-6 rel, iterations equal; v3 PASS 6/6 |
+  | CUDA repeat | default kernels: gradient 6-8e-8 rel; deterministic: bitwise |
+  | controls (params ×1.001; TF32 on) | FAIL 6/6 each |
+
+  Hypothesis "a per-tensor gradient tolerance of 1e-4 rel holds" rejected: it fails on `goalnet.head.bias` and
+  `prior.f.8.bias`. Their exact gradient is 0 (a shift under a softmax), so both devices return float32 noise. The
+  governing rule v3 (written post hoc and disclosed) exempts these two by name. Every other tensor must satisfy
+  ≤ 1e-3·‖g‖ + 1e-7·‖G‖, and the whole model ≤ 1e-4.
+- Tests (CPU / CUDA): core 11/11 / 11/11, GPU port 7/7 / 7/7 (float64 gradcheck plus a 1 %-wrong-backward control),
+  training runtime 12/12, pipeline runtime 9/9.
+- Timing: per training episode including backward, on CPU core 12 vs CUDA, 16 train and 16 val episodes per arm.
+
+  | arm | CPU s/ep | CUDA s/ep | speed-up train / val | PROJECTED B (max) CPU → CUDA s |
+  | --- | ---: | ---: | ---: | ---: |
+  | hyb | 1.921 | 0.351 | 5.5× / 6.6× | 20088 → 3550 |
+  | hyb_unif | 1.959 | 0.354 | 5.5× / 6.9× | 21350 → 3537 |
+  | hyb_nores | 2.165 | 0.354 | 6.1× / 7.6× | 23228 → 3547 |
+  | hyb_mod | 2.870 | 0.390 | 7.4× / 7.7× | 27754 → 3583 |
+  | hyb_conv | 0.135 | 0.165 | 0.8× / 0.8× | 1337 → 1624 |
+  | C | 0.135 | 0.053 | 2.5× / 1.8× | 1376 → 862 |
+
+  - B is the r4 formula with 16-episode maxima. The CPU maxima exceed phase-1's 4-episode calibration (hyb 13226 s).
+  - PROJECTION: the four VI arms run sequentially on the GPU need about 3.0-3.9 h of caps, about 18 min of expected
+    wall time per arm per pass.
+  - Concurrency (hyb, 1/2/3 processes): 0.32 / 0.53 / 0.77 s/ep per process, aggregate 0.32 / 0.27 / 0.26, GPU memory
+    1.36 / 2.15 / 2.94 GB. Sharing the GPU gains only about 1.2×, because the run is launch- and host-bound.
+- Review (fresh-context Claude subagent, Opus 5.5): r1 PASS_WITH_LIMITS, no P1.
+  - Fixed: P2-1 (tolerance v3), P2-3 (provenance), P2-4 (`load_models` configures the device), P3 wording and index.
+  - Open P2-2: Adam turns noise-level gradients into ±lr steps. After one step, the CPU and CUDA weights differ in
+    invariant biases and four `prior.f.6.bias` channels, while validation NLL differs by only 4e-7. GPU and CPU training
+    are not trajectory-identical. A paired CPU/CUDA comparison of 50-200 steps is needed, and arms trained on different
+    devices are never mixed.
+  - Open P2-5: coverage is limited to an untrained model; the restart branch and the lookahead were not compared.
+- Records: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/GPU_PORT_2026-12-03.md` + `.json`, `GPU_PORT_r1.patch`,
+  `GPU_PORT_REVIEW_r1.md`. Raw evidence: `~/motar_tmp/vnext_nmf_gpu_20261203/` (`equiv/`, `timing/`, `tests_logs/`,
+  `smoke/`, `review_r1/`).
+- Next: no runner was built, because the data will first be regenerated with the new target generator. GPU runner r5
+  requirements are listed in `GPU_PORT_2026-12-03.md`: GPU env file, flag and provenance checks, VI arms on CUDA with
+  hyb_conv and C on CPU, budgets from GPU timing, the P2-2 paired step comparison first, and evaluation kept on CPU.

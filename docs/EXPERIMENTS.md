@@ -1399,3 +1399,11 @@ and `hybrid_nmf_runtime/TMV2_WM0V3_REVIEW_r1.md`. Curvature-bounded lattice plan
 0/4104 trajectories below 1.0 m/s (v2: 4027/4104 below 0.3 m/s), limits and 0.20 m clearance hold, 0 failing seeds of
 2052; plan label TM2_REJECT (H9 eth jerk p99 3.4 -> 3.7, H10 relocations 3.1 %), review r1 PASS_WITH_LIMITS with 2 P1
 open. Not adopted; the NMF runner stays on WM-0 v2. No training, evaluation or performance result.
+
+2026-12-03 NMF GPU port r1: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/` adds
+`hybrid_nmf_runtime/GPU_PORT_2026-12-03.md`, `hybrid_nmf_runtime/GPU_PORT_2026-12-03.json`,
+`hybrid_nmf_runtime/GPU_PORT_r1.patch` and `hybrid_nmf_runtime/GPU_PORT_REVIEW_r1.md`. Device-agnostic copy of the
+frozen NMF source (torch SoftVI twin, `--device`): CPU bitwise equal to the frozen source for all six arms; CUDA within
+tolerance v3 (log p 9.5e-7, gradient 4.6e-6 rel); VI arms 5.5-7.4x faster per training episode, hyb_conv slower on
+GPU; review r1 PASS_WITH_LIMITS (P2-2 Adam trajectory divergence open). DEV engineering; no training, evaluation or
+performance result.

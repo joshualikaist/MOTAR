@@ -1,0 +1,862 @@
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/evaluate.py source/motar_vnext/wm/nmf/evaluate.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/evaluate.py	2026-12-02 22:10:41.813358686 +0900
++++ source/motar_vnext/wm/nmf/evaluate.py	2026-12-03 14:33:11.175417109 +0900
+@@ -20,7 +20,7 @@
+ from motar_vnext.wm import scenes as S
+ from motar_vnext.wm.sensing import observe, UNK, FREE, OCC
+ from . import data as D
+-from .model import build, NMF
++from .model import build, NMF, configure_device
+ 
+ WM0_ARMS = ("opt", "A", "vi", "orc_gen")
+ LEARNED_ARMS = ("C", "hyb", "hyb_unif", "hyb_conv", "hyb_nores", "hyb_mod")
+@@ -82,7 +82,7 @@
+             self.m.lookahead(E.LOOKAHEAD_FRAMES, own)
+ 
+     def marginal(self):
+-        return self.m.marginal().detach().numpy().astype(float)
++        return self.m.marginal().detach().cpu().numpy().astype(float)
+ 
+     marginal_raw = marginal
+ 
+@@ -226,8 +226,9 @@
+                 lost=[bool(x) for x in d["lost"]], u=[round(x, 5) for x in d["u"]])
+ 
+ 
+-def load_models(ckpt_dir, arms):
++def load_models(ckpt_dir, arms, device="cpu"):
+     import pathlib
++    configure_device(device)                                          # CUDA: TF32 off, deterministic kernels
+     models = {}
+     for a in arms:
+         if a in LEARNED_ARMS:
+@@ -239,5 +240,5 @@
+             if any(torch.is_tensor(v) and not bool(torch.isfinite(v).all()) for v in state.values()):
+                 raise ValueError("non-finite checkpoint: %s" % p)
+             m.load_state_dict(state)
+-            models[a] = m
++            models[a] = m.to(device)
+     return models
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/model.py source/motar_vnext/wm/nmf/model.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/model.py	2026-12-02 16:36:19.306298195 +0900
++++ source/motar_vnext/wm/nmf/model.py	2026-12-03 14:33:11.175417109 +0900
+@@ -1,4 +1,6 @@
+-"""Hybrid goal-conditioned neural motion filter (NMF), its ablations, and the structure-free baseline C (DEV, CPU).
++"""Hybrid goal-conditioned neural motion filter (NMF), its ablations, and the structure-free baseline C (DEV).
++Device-agnostic since 2026-12-03 (GPU port): parameters and per-episode state live on the module's device; host-side
++inputs (own map, masks) are converted once per use; CPU behaviour is unchanged.
+ 
+ Belief (one target, 2-D grid n x n, 0.5 m cells, frame dt = 0.25 s), two latent motion modes:
+   b_G[m, s]  goal-directed mode, m over M = 25 goal anchors (5 x 5 blocks of 6 m; anchor = the block's own-map
+@@ -80,8 +82,40 @@
+     return cells, ok
+ 
+ 
+-def T_(x):
+-    return torch.as_tensor(np.ascontiguousarray(x), dtype=torch.float32)
++def T_(x, device=None):
++    """float32 tensor from a host array, placed on `device` (default CPU, as in the frozen source)."""
++    t = torch.as_tensor(np.ascontiguousarray(x), dtype=torch.float32)
++    return t if device is None else t.to(device)
++
++
++def B_(x, device=None):
++    """bool tensor from a host array on `device`."""
++    t = torch.as_tensor(x)
++    return t if device is None else t.to(device)
++
++
++def model_device(m: nn.Module) -> torch.device:
++    return next(m.parameters()).device
++
++
++def configure_device(device, deterministic=True) -> torch.device:
++    """Numerics guard for CUDA runs: no TF32 in cuDNN convolutions or matmuls (Ampere defaults allow it in cuDNN;
++    measured 2026-12-03: whole-model gradient error 1e-3..3e-2 relative with it, <= 5e-6 without), and by default
++    deterministic kernels (measured: default CUDA gradients differ run-to-run by ~1e-7 relative; deterministic mode
++    makes repeats bitwise equal at no measured cost). Call before the first CUDA op. CPU is unaffected."""
++    dev = torch.device(device)
++    if dev.type == "cuda":
++        if not torch.cuda.is_available():
++            raise RuntimeError("CUDA requested but not available")
++        torch.backends.cudnn.allow_tf32 = False
++        torch.backends.cuda.matmul.allow_tf32 = False
++        torch.backends.cudnn.benchmark = False
++        if deterministic:
++            import os
++            os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
++            torch.use_deterministic_algorithms(True)
++            torch.backends.cudnn.deterministic = True
++    return dev
+ 
+ 
+ # ------------------------------------------------------------------------------------------------ networks
+@@ -176,6 +210,9 @@
+         sum_a exp(-c(s, a) / T) <= 4 exp(-0.5 / T) + 4 exp(-0.707 / T) < 1 for T < 0.28 m."""
+         return T_MAX * torch.sigmoid(self.T_raw)
+ 
++    def _dev(self):
++        return self.T_raw.device
++
+     def param_report(self):
+         parts = dict(goalnet=self.goalnet, map_encoder=self.enc, prior_head=self.prior, kernel_net=self.kern)
+         r = {k: n_params(v) for k, v in parts.items() if v is not None}
+@@ -185,9 +222,10 @@
+ 
+     # -------------------------------------------------------------- goal prior
+     def _goal_weights(self, own, belief_np, vxy, ok):
+-        okt = torch.as_tensor(ok)
++        dev = self._dev()
++        okt = B_(ok, dev)
+         if self.force_goal is not None:
+-            w = torch.zeros(M)
++            w = torch.zeros(M, device=dev)
+             w[int(self.force_goal)] = 1.0
+             return w, torch.sigmoid(self.a0_raw)
+         if self.goalnet is None:
+@@ -195,7 +233,7 @@
+             return w, torch.sigmoid(self.a0_raw)
+         b = belief_np / max(belief_np.max(), 1e-12)
+         tr = np.zeros((2, N, N), np.float32) if vxy is None else (track_channels(self.st["xy"], vxy)[1:])
+-        x = T_(np.concatenate([map_feats(own), b[None].astype(np.float32), tr]))[None]
++        x = T_(np.concatenate([map_feats(own), b[None].astype(np.float32), tr]), dev)[None]
+         lg, a0 = self.goalnet(x)
+         lg = lg[0].masked_fill(~okt, -1e9)
+         return torch.softmax(lg, 0), torch.sigmoid(a0[0])
+@@ -208,47 +246,49 @@
+             return
+         st["key"], st["last_plan"] = key, st["frame"]
+         pas = own != OCC
+-        vm = torch.as_tensor(valid_moves(pas))
+-        feats = T_(map_feats(own))[None]
++        dev = self._dev()
++        vm = B_(valid_moves(pas), dev)
++        feats = T_(map_feats(own), dev)[None]
+         enc = self.enc(feats)[0]
+         res = self.cfg["residual"]
+-        rho = enc[:8] if res else torch.zeros(8, N, N)
+-        phi = enc[8] if res else torch.zeros(N, N)
++        rho = enc[:8] if res else torch.zeros(8, N, N, device=dev)
++        phi = enc[8] if res else torch.zeros(N, N, device=dev)
+         kappa = 1.0 + F.softplus(enc[9] - 2.0)
+-        P = dict(vm=vm, unif=T_(pas / max(pas.sum(), 1)))
++        P = dict(vm=vm, unif=T_(pas / max(pas.sum(), 1), dev))
+         cells, ok = anchors(pas)
+         ok = ok & st["ok0"]                                              # goals invalid at init stay invalid
+         P["ok"] = ok
+         if self.cfg["prop"] == "conv":
+             gh = torch.repeat_interleave(torch.repeat_interleave(st["w"].reshape(NB, NB), BLK, 0), BLK, 1)
+-            x = torch.cat([feats[0], gh[None] * M, T_(st["b0"] / max(st["b0"].max(), 1e-12))[None],
+-                           T_(st["trk"][1:])], 0)[None]
++            x = torch.cat([feats[0], gh[None] * M, T_(st["b0"] / max(st["b0"].max(), 1e-12), dev)[None],
++                           T_(st["trk"][1:], dev)], 0)[None]
+             lg = self.kern(x)
+-            valid9 = torch.cat([torch.ones(1, N, N, dtype=torch.bool), vm], 0)
++            valid9 = torch.cat([torch.ones(1, N, N, dtype=torch.bool, device=dev), vm], 0)
+             lg = lg.masked_fill(~valid9, -1e9)
+             P["K"] = torch.softmax(lg, 0)
+             self.st["P"] = P
+             return
+         T = self.temperature()
+         goals = cells[ok]
+-        V = torch.full((M, N, N), VBAR)
++        V = torch.full((M, N, N), VBAR, device=dev)
++        okd = B_(ok, dev)
+         if len(goals):
+             Vv = soft_vi(kappa, T, pas, goals, CELL, VBAR)
+-            V = V.index_put((torch.as_tensor(np.flatnonzero(ok)),), Vv)
++            V = V.index_put((torch.as_tensor(np.flatnonzero(ok)).to(dev),), Vv)
+         c = edge_costs_t(kappa, vm, CELL)                                # [8, n, n], inf invalid
+         Q = torch.stack([c[a][None] + shift_t(V, -di, -dj, VBAR) for a, (di, dj) in enumerate(DIRS8)], 1)
+         lg = -(Q - V[:, None]) / T + rho[None]
+         lg = torch.where(vm[None] & torch.isfinite(lg), lg, torch.full_like(lg, -1e9))
+         has = vm.any(0)
+-        pi = torch.softmax(lg, 1) * has[None, None] * torch.as_tensor(ok)[:, None, None, None]
++        pi = torch.softmax(lg, 1) * has[None, None] * okd[:, None, None, None]
+         u = torch.exp(self.log_ug) * torch.sigmoid(phi + 2.0)
+         mu = torch.stack([torch.clamp(u * DT / (CELL * float(LEN8[a])), max=1.0) for a in range(8)])
+         Vd = V.detach()
+-        arrive = (Vd < ARRIVE_M) | ~has[None] | ~torch.as_tensor(ok)[:, None, None]
+-        elig = (Vd >= MIN_GOAL_M) & (Vd < VBAR - 1e-6) & torch.as_tensor(ok)[:, None, None]
++        arrive = (Vd < ARRIVE_M) | ~has[None] | ~okd[:, None, None]
++        elig = (Vd >= MIN_GOAL_M) & (Vd < VBAR - 1e-6) & okd[:, None, None]
+         Hd = st["w"][:, None, None] * elig
+         s = Hd.sum(0, keepdim=True)
+-        wv = st["w"] * torch.as_tensor(ok)
++        wv = st["w"] * okd
+         wv = wv / torch.clamp(wv.sum(), min=1e-12)
+         Hd = torch.where(s > 0, Hd / torch.clamp(s, min=1e-12), wv[:, None, None].expand(M, N, N))
+         P.update(pi=pi, mu=mu, arrive=arrive.float(), Hd=Hd, V=V)
+@@ -259,7 +299,7 @@
+         pas = own != OCC
+         _, ok = anchors(pas)
+         self.st = dict(frame=0, last_plan=-10 ** 9, key=None, ok0=ok, xy=np.asarray(xy, float) if xy is not None
+-                       else np.zeros(2), b0=pos.detach().numpy() if torch.is_tensor(pos) else pos,
++                       else np.zeros(2), b0=pos.detach().cpu().numpy() if torch.is_tensor(pos) else pos,
+                        trk=track_channels(xy, vxy) if vxy is not None else np.zeros((3, N, N), np.float32))
+         w, a0 = self._goal_weights(own, self.st["b0"], vxy, ok)
+         self.st["w"] = w
+@@ -277,15 +317,17 @@
+         th = math.atan2(vxy[1], vxy[0])
+         hb = np.array([math.atan2(dj, di) for di, dj in DIRS8])
+         hw = np.exp(4.0 * np.cos(hb - th)) if math.hypot(*vxy) > 0.2 else np.ones(8)
+-        hw = T_(hw / hw.sum())
+-        pt = T_(pos)
++        hw = T_(hw / hw.sum(), self._dev())
++        pt = T_(pos, self._dev())
+         self._set(self._mode0(w, pt), a0 * hw[:, None, None] * pt[None], (1 - a0))
+         self.st["logp0"] = None
+ 
+     def prior_logits(self, own, a_ij, seen0):
+-        x = T_(np.concatenate([map_feats(own), np.asarray(seen0, np.float32).reshape(1, N, N), agent_channels(a_ij)]))[None]
++        dev = self._dev()
++        x = T_(np.concatenate([map_feats(own), np.asarray(seen0, np.float32).reshape(1, N, N), agent_channels(a_ij)]),
++               dev)[None]
+         lg = self.prior(x)[0]
+-        return lg.masked_fill(~torch.as_tensor(own != OCC), -1e9)
++        return lg.masked_fill(~B_(own != OCC, dev), -1e9)
+ 
+     def init_prior(self, own, a_ij, seen0):
+         lp = torch.log_softmax(self.prior_logits(own, a_ij, seen0).flatten(), 0).reshape(N, N)
+@@ -305,11 +347,12 @@
+     # -------------------------------------------------------------- Bayes (exact, not learned)
+     def observe(self, seen_free_mask: np.ndarray, own: np.ndarray):
+         """Null-detection update for one frame: b(s) *= 1 - p_d for cells seen free; zero in known-occupied cells."""
+-        f = T_((1.0 - P_D * seen_free_mask.reshape(N, N)) * (own != OCC))
++        dev = self._dev()
++        f = T_((1.0 - P_D * seen_free_mask.reshape(N, N)) * (own != OCC), dev)
+         bG, bH = self.st["bG"] * f, self.st["bH"] * f
+         s = bG.sum() + bH.sum()
+         if float(s) <= 1e-30:                                           # every hypothesis refuted: restart uniform
+-            u = T_((own != OCC) / max((own != OCC).sum(), 1))
++            u = T_((own != OCC) / max((own != OCC).sum(), 1), dev)
+             bG, bH, s = self.st["bG"] * 0 + u / bG.shape[0] * 0.5, u[None].expand(8, N, N) / 16.0, 1.0
+         self.st["bG"], self.st["bH"] = bG / s, bH / s
+ 
+@@ -317,7 +360,7 @@
+     def _chain(self, bH, vm):
+         uh = torch.exp(self.log_uh)
+         q = torch.sigmoid(self.q_raw)
+-        out = [torch.zeros(N, N) for _ in range(8)]
++        out = [torch.zeros(N, N, device=bH.device) for _ in range(8)]
+         for h, (di, dj) in enumerate(DIRS8):
+             src = bH[h]
+             mv = src * torch.clamp(uh * DT / (CELL * float(LEN8[h])), max=1.0)
+@@ -371,8 +414,8 @@
+         if self.st.get("vm_key") != key:
+             pas = own != OCC
+             self.st["vm_key"] = key
+-            self.st["vm_now"] = torch.as_tensor(valid_moves(pas))
+-            self.st["unif_now"] = T_(pas / max(pas.sum(), 1))
++            self.st["vm_now"] = B_(valid_moves(pas), self._dev())
++            self.st["unif_now"] = T_(pas / max(pas.sum(), 1), self._dev())
+ 
+     def predict(self, own: np.ndarray):
+         self.st["frame"] += 1
+@@ -388,11 +431,11 @@
+         bG, bH = self.st["bG"], self.st["bH"]
+         for _ in range(k):
+             bG, bH = self._step(bG, bH)
+-        return (bG.sum(0) + bH.sum(0)).numpy().astype(float)
++        return (bG.sum(0) + bH.sum(0)).cpu().numpy().astype(float)
+ 
+     def collapse(self, cell: int):
+         """Teacher forcing (module-wise training): condition the latent modes on the observed true cell."""
+-        m = torch.zeros(N * N)
++        m = torch.zeros(N * N, device=self._dev())
+         m[cell] = 1.0
+         m = m.reshape(N, N)
+         bG, bH = self.st["bG"] * m, self.st["bH"] * m
+@@ -425,7 +468,7 @@
+         st = self.st
+         x = np.concatenate([map_feats(own), mask.reshape(1, N, N).astype(np.float32), st["trk"], st["ag"],
+                             np.full((1, N, N), st["frame"] / 40.0, np.float32)])
+-        return F.avg_pool2d(T_(x)[None], 2)
++        return F.avg_pool2d(T_(x, model_device(self))[None], 2)
+ 
+     def _readout(self, own):
+         lg = F.pixel_shuffle(self.read(self.ctx(self.st["h"])), 2)[0, 0]
+@@ -471,7 +514,7 @@
+             h = self._cell(h, self._x(own, np.zeros(N * N)))
+         self.st["frame"] = fr
+         lg = F.pixel_shuffle(self.read(self.ctx(h)), 2)[0, 0]
+-        return torch.softmax(lg.flatten(), 0).reshape(N, N).numpy().astype(float)
++        return torch.softmax(lg.flatten(), 0).reshape(N, N).cpu().numpy().astype(float)
+ 
+ 
+ VARIANTS = {
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/softvi.py source/motar_vnext/wm/nmf/softvi.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/softvi.py	2026-12-02 16:35:31.374415608 +0900
++++ source/motar_vnext/wm/nmf/softvi.py	2026-12-03 14:33:11.175417109 +0900
+@@ -124,8 +124,115 @@
+     return pi, pg
+ 
+ 
++# ------------------------------------------------------------------------------------------------ torch backend
++# GPU port (2026-12-03). Dtype semantics replicate the numpy path (numpy 1.24). Measured: float32 kappa (the model)
++# with max_iter >= 1 gives bitwise-equal V, dkappa, dT and iteration counts on CPU; float64 kappa (gradcheck only)
++# agrees to ~1e-15 (another reduction order); on CUDA reductions differ at float rounding level:
++#   c is computed in float64 on the host and rounded to npdt (float32 unless kappa is float64); the Dijkstra warm
++#   start is computed on the host from that rounded c and rounded to npdt; iteration 1 forms Q = c + V in npdt, the
++#   give-up column (a float64 array) promotes Z, hence V, to float64, and every later iteration, the policy, the
++#   adjoint sweep and dkappa / dT run in float64. Only the output V is cast to kappa.dtype.
++# Convergence checks are batched without changing the result: up to CHECK_EVERY iterates are kept on the device and
++# the first one whose step change is below tolerance is returned (the iterate the per-step numpy loop stops at).
++VI_BACKEND = "auto"            # "auto": numpy on CPU tensors (bit-identical to the frozen source), torch otherwise
++CHECK_EVERY = 16
++
++
++def _use_torch(kappa):
++    if VI_BACKEND == "numpy":
++        return False
++    return VI_BACKEND == "torch" or kappa.device.type != "cpu"
++
++
++def _shift_fill(x, di, dj, fill):
++    """shift_np for torch tensors (out[..., i+di, j+dj] = x[..., i, j], fill elsewhere); no autograd needed."""
++    out = torch.full_like(x, fill)
++    n0, n1 = x.shape[-2:]
++    out[..., max(di, 0):n0 + min(di, 0), max(dj, 0):n1 + min(dj, 0)] = \
++        x[..., max(-di, 0):n0 - max(di, 0), max(-dj, 0):n1 - max(dj, 0)]
++    return out
++
++
++def _soft_q_t(V, c):
++    """Q[g, a, s] = c[a, s] + V[g, s+a]; dtype follows torch promotion of (c, V) exactly as numpy's."""
++    return torch.stack([c[a][None] + _shift_fill(V, -di, -dj, math.inf) for a, (di, dj) in enumerate(DIRS8)], 1)
++
++
++def _first_below(ds, thr):
++    """Index of the first entry of the stacked step changes below thr, or None (one device sync)."""
++    hit = (torch.stack(ds) < thr).cpu().numpy()
++    k = np.flatnonzero(hit)
++    return int(k[0]) if len(k) else None
++
++
++def soft_vi_forward_t(c, V0, gmask, passable, T, vbar, tol, max_iter):
++    """Torch twin of soft_vi_forward. c [8, n, n] (npdt, inf invalid), V0 [M, n, n] (npdt, warm start already masked),
++    gmask [M, n, n] bool, passable [n, n] bool, all on one device."""
++    M = V0.shape[0]
++    give = torch.full((M, 1) + tuple(c.shape[1:]), vbar, dtype=torch.float64, device=c.device)
++    V = V0
++    Vs, ds = [], []
++    it = 0
++    for it in range(max_iter):
++        Q = _soft_q_t(V, c)
++        Z = torch.cat([Q.to(torch.float64), give], 1)
++        m = Z.min(1).values
++        Vn = m - T * torch.log(torch.exp(-(Z - m[:, None]) / T).sum(1))
++        Vn[gmask] = 0.0
++        Vn[:, ~passable] = vbar
++        ds.append((Vn - V).abs().max())
++        Vs.append(Vn)
++        V = Vn
++        if len(ds) == CHECK_EVERY or it == max_iter - 1:
++            k = _first_below(ds, tol)
++            if k is not None:
++                return Vs[k], it - (len(ds) - 1 - k) + 1
++            Vs, ds = [], []
++    return V, it + 1
++
++
++def soft_policy_t(V, c, T, vbar):
++    Q = _soft_q_t(V, c)
++    pi = torch.exp(-(Q - V[:, None]) / T)
++    pg = torch.exp(-(vbar - V) / T)
++    pi = torch.where(torch.isfinite(pi), pi, torch.zeros_like(pi))
++    return pi, pg
++
++
++def adjoint_t(pi, pg, G, live, cell, adj_tol, max_iter):
++    """Torch twin of the backward sweep: returns (dkappa [n, n], dT float) in pi.dtype (float64)."""
++    G = torch.where(live, G, torch.zeros_like(G))
++    mu = G.clone()
++    scale = max(float(G.abs().max()), 1e-30)
++    mus, ds = [], []
++    for it in range(max_iter):
++        inflow = torch.zeros_like(mu)
++        for a, (di, dj) in enumerate(DIRS8):
++            inflow += _shift_fill(mu * pi[:, a], di, dj, 0.0)
++        mun = torch.where(live, G + inflow, torch.zeros_like(G))
++        ds.append((mun - mu).abs().max())
++        mus.append(mun)
++        mu = mun
++        if len(ds) == CHECK_EVERY or it == max_iter - 1:
++            k = _first_below(ds, adj_tol * scale)
++            if k is not None:
++                mu = mus[k]
++                break
++            mus, ds = [], []
++    dk = torch.zeros(pi.shape[-2:], dtype=pi.dtype, device=pi.device)
++    for a, (di, dj) in enumerate(DIRS8):
++        dc = (mu * pi[:, a]).sum(0) * cell * float(LEN8[a]) * 0.5
++        dk += dc + _shift_fill(dc, di, dj, 0.0)
++    zero = torch.zeros((), dtype=pi.dtype, device=pi.device)
++    H = -(torch.where(pi > 0, pi * torch.log(pi), zero).sum(1) + torch.where(pg > 0, pg * torch.log(pg), zero))
++    dT = float(-(mu * torch.where(live, H, zero)).sum())
++    return dk, dT
++
++
+ class SoftVI(torch.autograd.Function):
+-    """V = SoftVI.apply(kappa [n, n], T [], passable np bool, goals np int, cell, vbar, tol, adj_tol, max_iter)."""
++    """V = SoftVI.apply(kappa [n, n], T [], passable np bool, goals np int, cell, vbar, tol, adj_tol, max_iter).
++    CPU tensors use the frozen numpy path unchanged; tensors on another device use the torch twin on that device
++    (Dijkstra warm start and the cost rounding stay on the host, as in the numpy path)."""
+ 
+     @staticmethod
+     def forward(ctx, kappa, T, passable, goals, cell, vbar, tol, adj_tol, max_iter):
+@@ -134,15 +241,38 @@
+         Tv = float(T.detach())
+         valid = valid_moves(passable)
+         c = edge_costs_np(k, valid, cell).astype(npdt)
+-        V, gmask, iters = soft_vi_forward(c, goals, passable, Tv, vbar, tol, max_iter)
+-        pi, pg = soft_policy_np(V, c, Tv, vbar)
+-        ctx.save = (pi, pg, gmask, passable, cell, Tv, adj_tol, max_iter, kappa.dtype)
++        if not _use_torch(kappa):
++            V, gmask, iters = soft_vi_forward(c, goals, passable, Tv, vbar, tol, max_iter)
++            pi, pg = soft_policy_np(V, c, Tv, vbar)
++            ctx.save = (pi, pg, gmask, passable, cell, Tv, adj_tol, max_iter, kappa.dtype)
++            ctx.torch_path = False
++            ctx.iters = iters
++            return torch.from_numpy(np.ascontiguousarray(V)).to(kappa.dtype)
++        dev = kappa.device
++        n = c.shape[-1]
++        M = len(goals)
++        gmask = np.zeros((M,) + c.shape[1:], bool)
++        gmask[np.arange(M), goals // n, goals % n] = True
++        V0 = hard_values(c.astype(np.float64), goals, vbar).astype(c.dtype)
++        V0[:, ~passable] = vbar
++        ct = torch.from_numpy(c).to(dev)
++        gm = torch.from_numpy(gmask).to(dev)
++        pas = torch.from_numpy(np.ascontiguousarray(passable)).to(dev)
++        V, iters = soft_vi_forward_t(ct, torch.from_numpy(V0).to(dev), gm, pas, Tv, vbar, tol, max_iter)
++        pi, pg = soft_policy_t(V, ct, Tv, vbar)
++        ctx.save = (pi, pg, gm, pas, cell, Tv, adj_tol, max_iter, kappa.dtype)
++        ctx.torch_path = True
+         ctx.iters = iters
+-        return torch.from_numpy(np.ascontiguousarray(V)).to(kappa.dtype)
++        return V.to(kappa.dtype)
+ 
+     @staticmethod
+     def backward(ctx, gV):
+         pi, pg, gmask, passable, cell, Tv, adj_tol, max_iter, dtype = ctx.save
++        if ctx.torch_path:
++            live = (~gmask) & passable[None]
++            dk, dT = adjoint_t(pi, pg, gV.detach().to(pi.dtype), live, cell, adj_tol, max_iter)
++            return (dk.to(dtype), torch.tensor(dT, dtype=dtype, device=dk.device), None, None, None, None, None,
++                    None, None)
+         G = gV.detach().cpu().numpy().astype(pi.dtype)
+         live = (~gmask) & passable[None]
+         G = np.where(live, G, 0.0)
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/train.py source/motar_vnext/wm/nmf/train.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/train.py	2026-12-02 22:15:59.693064781 +0900
++++ source/motar_vnext/wm/nmf/train.py	2026-12-03 14:09:11.538752358 +0900
+@@ -64,7 +64,7 @@
+         p = model.marginal()
+         out.append(torch.log(p.flatten()[int(fr["tcell"])] + EPS_LOGP))
+         if keep_beliefs:
+-            bel.append(p.detach().numpy().astype(np.float32))
++            bel.append(p.detach().cpu().numpy().astype(np.float32))
+         if teacher:
+             model.collapse(int(fr["tcell"]))
+     return out, lp0, bel
+@@ -121,8 +121,12 @@
+     path.parent.mkdir(parents=True, exist_ok=True)
+     fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=path.parent)
+     try:
++        state = model.state_dict()                                     # keeps the OrderedDict metadata
++        for k, v in state.items():
++            if v.device.type != "cpu":                                  # device-independent file; CPU unchanged
++                state[k] = v.cpu()
+         with os.fdopen(fd, "wb") as f:
+-            torch.save(model.state_dict(), f)
++            torch.save(state, f)
+             f.flush()
+             os.fsync(f.fileno())
+         os.replace(tmp, path)
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/tests/test_nmf_gpu_port.py source/tests/test_nmf_gpu_port.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/tests/test_nmf_gpu_port.py	1970-01-01 09:00:00.000000000 +0900
++++ source/tests/test_nmf_gpu_port.py	2026-12-03 14:19:48.966489289 +0900
+@@ -0,0 +1,179 @@
++"""GPU port (2026-12-03) unit tests: the torch SoftVI twin against the frozen numpy path, its implicit gradient
++(float64 gradcheck with a positive control), the batched convergence check, and device-independent checkpoints.
++Every negative check is paired with a positive control that must fire.
++
++  CUDA_VISIBLE_DEVICES="" python -B tests/test_nmf_gpu_port.py -v      (torch twin on the CPU)
++  NMF_TEST_DEVICE=cuda python -B tests/test_nmf_gpu_port.py -v
++"""
++import io
++import os
++import pathlib
++import sys
++import tempfile
++import unittest
++
++import numpy as np
++import torch
++
++sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
++import _boot  # noqa: E402,F401
++
++from motar_vnext.wm.nmf import softvi as SV, model as Mo, train as T  # noqa: E402
++
++torch.set_num_threads(1)
++DEV = Mo.configure_device(os.environ.get("NMF_TEST_DEVICE", "cpu"))
++
++
++def problem(n=7, seed=0, dtype=torch.float64):
++    pas = np.ones((n, n), bool)
++    pas[3, 1:5] = False
++    goals = np.array([0, 6 * n + 5])
++    kap = torch.tensor(1.0 + np.random.default_rng(seed).random((n, n)), dtype=dtype, device=DEV, requires_grad=True)
++    return pas, goals, kap
++
++
++def real_problem(dtype=torch.float32):
++    """60 x 60 own map with clutter, 25 anchors: the size the model uses."""
++    rng = np.random.default_rng(3)
++    pas = rng.random((60, 60)) > 0.15
++    cells, ok = Mo.anchors(pas)
++    kap = torch.tensor(1.0 + np.log1p(np.exp(rng.normal(-2, 1, (60, 60)))), dtype=dtype, device=DEV,
++                       requires_grad=True)
++    return pas, cells[ok], kap
++
++
++def run(kap, T0, pas, goals, backend, tol, adj_tol, it, w):
++    old = SV.VI_BACKEND
++    SV.VI_BACKEND = backend
++    try:
++        k = kap.detach().cpu().requires_grad_() if backend == "numpy" else kap.detach().clone().requires_grad_()
++        t = T0.detach().to(k.device).requires_grad_()
++        V = SV.SoftVI.apply(k, t, pas, goals, 0.5, 60.0, tol, adj_tol, it)
++        (V * w.to(V.device, V.dtype)).sum().backward()
++        return V.detach().cpu().double(), k.grad.cpu().double(), float(t.grad)
++    finally:
++        SV.VI_BACKEND = old
++
++
++class WrongGrad(SV.SoftVI):
++    @staticmethod
++    def backward(ctx, gV):
++        g = SV.SoftVI.backward(ctx, gV)
++        return (g[0] * 1.01,) + tuple(g[1:])                             # 1 % error must be detected
++
++
++class TestTorchTwin(unittest.TestCase):
++    def test_gradcheck_float64(self):
++        old = SV.VI_BACKEND
++        SV.VI_BACKEND = "torch"
++        try:
++            pas, goals, kap = problem()
++            T0 = torch.tensor(0.2, dtype=torch.float64, device=DEV, requires_grad=True)
++            w = torch.tensor(np.random.default_rng(1).random((2, 7, 7)) * pas, dtype=torch.float64, device=DEV)
++
++            def f(k, t):
++                return (SV.SoftVI.apply(k, t, pas, goals, 0.5, 60.0, 1e-13, 1e-13, 50000) * w).sum()
++            self.assertTrue(torch.autograd.gradcheck(f, (kap, T0), eps=1e-6, atol=1e-5, rtol=1e-4))
++
++            def g(k, t):
++                return (WrongGrad.apply(k, t, pas, goals, 0.5, 60.0, 1e-13, 1e-13, 50000) * w).sum()
++            self.assertFalse(torch.autograd.gradcheck(g, (kap, T0), eps=1e-6, atol=1e-5, rtol=1e-4,
++                                                      raise_exception=False))
++        finally:
++            SV.VI_BACKEND = old
++
++    def _compare(self, dtype, tolV, tolG):
++        pas, goals, kap = real_problem(dtype)
++        T0 = torch.tensor(0.2, dtype=dtype)
++        w = torch.tensor(np.random.default_rng(5).random((len(goals), 60, 60)), dtype=torch.float64)
++        Vn, gn, tn = run(kap, T0, pas, goals, "numpy", 1e-3, 1e-4, 1500, w)
++        Vt, gt, tt = run(kap, T0, pas, goals, "torch", 1e-3, 1e-4, 1500, w)
++        self.assertLessEqual(float((Vn - Vt).abs().max()), tolV)
++        self.assertLessEqual(float((gn - gt).abs().max() / gn.abs().max()), tolG)
++        self.assertLessEqual(abs(tn - tt) / abs(tn), tolG)
++        # positive control: the same comparison detects a 1e-4 change of the temperature
++        Vc, gc, tc = run(kap, T0 * (1 + 1e-4), pas, goals, "torch", 1e-3, 1e-4, 1500, w)
++        self.assertGreater(float((Vn - Vc).abs().max()), tolV)
++        return float((Vn - Vt).abs().max())
++
++    def test_forward_backward_match_numpy_float32_semantics(self):
++        # model precision: kappa float32 -> V cast to float32 at the end, float64 inside (as the numpy path)
++        self._compare(torch.float32, 1e-5, 1e-5)
++
++    def test_forward_backward_match_numpy_float64(self):
++        self._compare(torch.float64, 1e-9, 1e-7)
++
++    def test_batched_check_returns_the_per_step_iterate(self):
++        pas, goals, kap = real_problem(torch.float64)
++        old, oldk = SV.VI_BACKEND, SV.CHECK_EVERY
++        out = {}
++        try:
++            SV.VI_BACKEND = "torch"
++            for k in (1, 7, 16):
++                SV.CHECK_EVERY = k
++                V = SV.soft_vi(kap.detach(), torch.tensor(0.2, dtype=torch.float64), pas, goals)
++                out[k] = V.cpu()
++            self.assertTrue(torch.equal(out[1], out[7]) and torch.equal(out[1], out[16]))
++            V_loose = SV.soft_vi(kap.detach(), torch.tensor(0.2, dtype=torch.float64), pas, goals, tol=1e-1)
++            self.assertFalse(torch.equal(out[1], V_loose.cpu()))                 # control: tolerance matters
++        finally:
++            SV.VI_BACKEND, SV.CHECK_EVERY = old, oldk
++
++    def test_iteration_count_matches_numpy(self):
++        pas, goals, kap = real_problem(torch.float32)
++        its = {}
++        orig = SV.SoftVI.forward
++        for backend in ("numpy", "torch"):
++            SV.VI_BACKEND = backend
++            got = []
++
++            def fwd(ctx, *a):
++                out = orig(ctx, *a)
++                got.append(ctx.iters)
++                return out
++            SV.SoftVI.forward = staticmethod(fwd)
++            try:
++                k = kap.detach().cpu() if backend == "numpy" else kap.detach()
++                SV.soft_vi(k, torch.tensor(0.2), pas, goals)
++            finally:
++                SV.SoftVI.forward = orig
++                SV.VI_BACKEND = "auto"
++            its[backend] = got[0]
++        self.assertEqual(its["numpy"], its["torch"])
++        self.assertGreater(its["numpy"], 1)
++
++
++class TestConfigureDevice(unittest.TestCase):
++    def test_cuda_guards(self):
++        if DEV.type != "cuda":
++            self.assertFalse(torch.are_deterministic_algorithms_enabled())   # CPU runs keep torch defaults
++            return
++        self.assertFalse(torch.backends.cudnn.allow_tf32)
++        self.assertFalse(torch.backends.cuda.matmul.allow_tf32)
++        self.assertTrue(torch.are_deterministic_algorithms_enabled())
++        self.assertTrue(torch.backends.cudnn.deterministic)
++
++
++class TestCheckpointDevice(unittest.TestCase):
++    def test_saved_weights_are_host_tensors_and_cpu_bytes_unchanged(self):
++        torch.manual_seed(0)
++        m = Mo.build("hyb")
++        ref = io.BytesIO()
++        torch.save(m.state_dict(), ref)                                     # the frozen source's save
++        with tempfile.TemporaryDirectory() as td:
++            p = pathlib.Path(td) / "a.pt"
++            T._atomic_save_weights(m, p)
++            self.assertEqual(p.read_bytes(), ref.getvalue())                # CPU: byte-identical
++            m.to(DEV)
++            q = pathlib.Path(td) / "b.pt"
++            T._atomic_save_weights(m, q)
++            st = torch.load(q, weights_only=True)
++            self.assertTrue(all(v.device.type == "cpu" for v in st.values()))
++            self.assertEqual(q.read_bytes(), ref.getvalue())                # device-independent file
++            self.assertEqual(next(m.parameters()).device.type, DEV.type)    # the live model is not moved
++            m2 = Mo.build("hyb")
++            m2.load_state_dict(st)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/tests/test_vnext_nmf_core.py source/tests/test_vnext_nmf_core.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/tests/test_vnext_nmf_core.py	2026-12-02 16:35:31.374415608 +0900
++++ source/tests/test_vnext_nmf_core.py	2026-12-03 14:10:38.418695708 +0900
+@@ -1,8 +1,10 @@
+ """Hybrid NMF unit tests (DEV, CPU). Every negative check is paired with a positive control that must fire.
+ 
+   CUDA_VISIBLE_DEVICES="" python -B tests/test_vnext_nmf_core.py -v
++  NMF_TEST_DEVICE=cuda python -B tests/test_vnext_nmf_core.py -v      (GPU port, 2026-12-03: same tests on CUDA)
+ """
+ import copy
++import os
+ import pathlib
+ import sys
+ import unittest
+@@ -17,9 +19,14 @@
+ from motar_vnext.wm.sensing import OCC, FREE  # noqa: E402
+ 
+ torch.set_num_threads(1)
++DEV = Mo.configure_device(os.environ.get("NMF_TEST_DEVICE", "cpu"))
+ _EPS = {}
+ 
+ 
++def build(arm):
++    return Mo.build(arm).to(DEV)
++
++
+ def episodes():
+     if not _EPS:
+         _EPS["e"] = D.scene_episodes(100003, "train")
+@@ -30,7 +37,8 @@
+     pas = np.ones((n, n), bool)
+     pas[3, 1:5] = False                                                  # a wall
+     goals = np.array([0 * n + 0, 6 * n + 5])
+-    kap = torch.tensor(1.0 + np.random.default_rng(0).random((n, n)), dtype=torch.float64, requires_grad=True)
++    kap = torch.tensor(1.0 + np.random.default_rng(0).random((n, n)), dtype=torch.float64, device=DEV,
++                       requires_grad=True)
+     return pas, goals, kap
+ 
+ 
+@@ -45,8 +53,8 @@
+     def test_fixed_point_and_goal(self):
+         pas, goals, kap = small_problem()
+         V = SV.SoftVI.apply(kap, torch.tensor(0.2, dtype=torch.float64), pas, goals, 0.5, 60.0, 1e-12, 1e-12, 20000)
+-        V = V.detach().numpy()
+-        c = SV.edge_costs_np(kap.detach().numpy(), SV.valid_moves(pas), 0.5)
++        V = V.detach().cpu().numpy()
++        c = SV.edge_costs_np(kap.detach().cpu().numpy(), SV.valid_moves(pas), 0.5)
+         Q = SV._soft_q(V, c)
+         Z = np.concatenate([Q, np.full((2, 1) + pas.shape, 60.0)], 1)
+         B = -0.2 * np.log(np.exp(-Z / 0.2).sum(1))
+@@ -59,8 +67,8 @@
+ 
+     def test_gradcheck(self):
+         pas, goals, kap = small_problem()
+-        T0 = torch.tensor(0.2, dtype=torch.float64, requires_grad=True)
+-        w = torch.tensor(np.random.default_rng(1).random((2, 7, 7)) * pas, dtype=torch.float64)
++        T0 = torch.tensor(0.2, dtype=torch.float64, device=DEV, requires_grad=True)
++        w = torch.tensor(np.random.default_rng(1).random((2, 7, 7)) * pas, dtype=torch.float64, device=DEV)
+ 
+         def f(k, t):
+             return (SV.SoftVI.apply(k, t, pas, goals, 0.5, 60.0, 1e-13, 1e-13, 50000) * w).sum()
+@@ -71,7 +79,7 @@
+         self.assertFalse(torch.autograd.gradcheck(g, (kap, T0), eps=1e-6, atol=1e-5, rtol=1e-4, raise_exception=False))
+ 
+     def test_contraction_cap(self):
+-        m = Mo.build("hyb")
++        m = build("hyb")
+         T = float(m.temperature())
+         self.assertLess(T, 0.28)
+         s = 4 * np.exp(-0.5 / Mo.T_MAX) + 4 * np.exp(-0.5 * np.sqrt(2) / Mo.T_MAX)
+@@ -84,13 +92,13 @@
+     g = torch.Generator().manual_seed(seed)
+     with torch.no_grad():
+         for p in m.enc.out.parameters():
+-            p.add_(0.3 * torch.randn(p.shape, generator=g))
++            p.add_((0.3 * torch.randn(p.shape, generator=g)).to(p.device))
+ 
+ 
+ class TestFilter(unittest.TestCase):
+     def test_null_update_exact(self):
+         ep = episodes()[1]
+-        m = Mo.build("hyb")
++        m = build("hyb")
+         best = 0.0
+         with torch.no_grad():
+             T.start_filter(m, ep)
+@@ -99,12 +107,12 @@
+                 mask = D.unpack_mask(fr["sf"]).reshape(60, 60)
+                 bG0, bH0 = m.st["bG"].clone(), m.st["bH"].clone()
+                 m.observe(mask, own)
+-                lik = torch.tensor((1 - Mo.P_D * mask) * (own != OCC), dtype=torch.float32)
++                lik = torch.tensor((1 - Mo.P_D * mask) * (own != OCC), dtype=torch.float32, device=DEV)
+                 refG, refH = bG0 * lik, bH0 * lik
+                 s = refG.sum() + refH.sum()
+                 self.assertLess(float((m.st["bG"] - refG / s).abs().max()), 1e-7)
+                 self.assertLess(float((m.st["bH"] - refH / s).abs().max()), 1e-7)
+-                mk = torch.tensor(mask)
++                mk = torch.tensor(mask, device=DEV)
+                 before = float((bG0.sum(0) + bH0.sum(0))[mk].sum())
+                 after = float(m.marginal()[mk].sum())
+                 if before > 1e-6:
+@@ -115,7 +123,7 @@
+ 
+     def _occ_mass(self, arm, perturb=True):
+         torch.manual_seed(0)
+-        m = Mo.build(arm)
++        m = build(arm)
+         if perturb and arm != "C":
+             _perturb(m)
+         worst = 0.0
+@@ -127,7 +135,7 @@
+                     m.observe(D.unpack_mask(fr["sf"]), own)
+                     m.predict(own)
+                     if (own == OCC).any():
+-                        worst = max(worst, float(m.marginal()[torch.tensor(own == OCC)].max()))
++                        worst = max(worst, float(m.marginal()[torch.tensor(own == OCC, device=DEV)].max()))
+         return worst
+ 
+     def test_mass_never_in_known_obstacles(self):
+@@ -137,7 +145,7 @@
+ 
+     def test_gradients_reach_all_learned_parts(self):
+         torch.manual_seed(0)
+-        m = Mo.build("hyb")
++        m = build("hyb")
+         for ep in episodes():
+             loss, _ = T.episode_loss(m, ep)
+             loss.backward()
+@@ -160,7 +168,7 @@
+         out = []
+         for _ in range(2):
+             torch.manual_seed(5)
+-            m = Mo.build("hyb")
++            m = build("hyb")
+             loss, _ = T.episode_loss(m, episodes()[1])
+             out.append(float(loss))
+         self.assertEqual(out[0], out[1])
+@@ -173,7 +181,7 @@
+     def test_no_gt_in_model_inputs(self):
+         for arm in ("hyb", "C"):
+             torch.manual_seed(0)
+-            m = Mo.build(arm)
++            m = build(arm)
+             for ep in episodes():
+                 b0 = self._beliefs(m, ep)
+                 e2 = copy.deepcopy(ep)                                   # perturb every GT field (labels only)
+@@ -194,7 +202,7 @@
+     def test_eval_arm_ignores_scene_gt(self):
+         sc = D.make_split_scene(100003, "train")
+         ep = episodes()[0]
+-        m = Mo.build("hyb")
++        m = build("hyb")
+         a = EV.run_open(sc, "hyb", {"hyb": m}, ep)["logp"]
+         sc2 = copy.deepcopy(sc)
+         sc2.occ[:] = False                                              # GT map and trajectories wiped
+diff -ruN -x __pycache__ /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/tools/vnext_nmf_train.py source/tools/vnext_nmf_train.py
+--- /home/fair/motar_tmp/vnext_nmf_repair_20261202/source/tools/vnext_nmf_train.py	2026-12-02 22:12:43.777200249 +0900
++++ source/tools/vnext_nmf_train.py	2026-12-03 14:33:11.175417109 +0900
+@@ -2,11 +2,12 @@
+ """Train one learned arm (hyb, hyb_unif, hyb_conv, hyb_nores, hyb_mod [module-wise], C) on generated episodes.
+ 
+   python -B tools/vnext_nmf_train.py --arm hyb --train out/data/train.pkl.gz --val out/data/val.pkl.gz \
+-      --epochs 2 --time-budget-s 4200 --ckpt ckpt/hyb.pt --log out/train_hyb.jsonl
++      --epochs 2 --time-budget-s 4200 --ckpt ckpt/hyb.pt --log out/train_hyb.jsonl [--device cuda]
+ """
+ import argparse
+ import gzip
+ import json
++import os
+ import pickle
+ from pathlib import Path
+ import signal
+@@ -39,6 +40,8 @@
+     ap.add_argument("--ckpt", required=True)
+     ap.add_argument("--log", required=True)
+     ap.add_argument("--checkpoint-every-steps", type=int, default=25)
++    ap.add_argument("--device", default="cpu",
++                    help="cpu (default, frozen behaviour) or cuda[:k]; CUDA disables TF32 (model.configure_device)")
+     a = ap.parse_args(argv)
+     latest, status = T.checkpoint_paths(a.ckpt)
+     # A new invocation is a new run: avoid destroying or mixing existing artifacts.
+@@ -47,9 +50,19 @@
+             ap.error("output already exists; use fresh paths: " + str(output))
+     Path(a.log).parent.mkdir(parents=True, exist_ok=True)
+     torch.set_num_threads(1)
++    try:
++        dev = Mo.configure_device(a.device)
++    except (RuntimeError, ValueError) as e:
++        ap.error("device: " + str(e))
+     torch.manual_seed(a.seed)
+-    m = Mo.build(a.arm)
+-    print(json.dumps(dict(arm=a.arm, params=m.param_report())))
++    m = Mo.build(a.arm).to(dev)                                     # initialised on the host: same weights as CPU
++    prov = dict(device=str(dev), torch=torch.__version__, cuda=torch.version.cuda,
++                cudnn=torch.backends.cudnn.version() if dev.type == "cuda" else None,
++                gpu=torch.cuda.get_device_name(dev) if dev.type == "cuda" else None,
++                deterministic=torch.are_deterministic_algorithms_enabled(),
++                cudnn_tf32=torch.backends.cudnn.allow_tf32, matmul_tf32=torch.backends.cuda.matmul.allow_tf32,
++                cublas_workspace=os.environ.get("CUBLAS_WORKSPACE_CONFIG"), model_module=Mo.__file__)
++    print(json.dumps(dict(arm=a.arm, params=m.param_report(), **prov)))
+     tr = load(a.train, a.limit)
+     va = load(a.val, a.limit and max(8, a.limit // 4)) if a.val else []
+     mode = "mod" if a.arm == "hyb_mod" else "e2e"
