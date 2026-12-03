@@ -29891,3 +29891,43 @@ the authorized remote push.
 - Records: that file, `WM0V2_RUNNER_R4_BINDINGS_2026-12-03.json`, `RUNNER_R4_REVIEW_r1.md`, `RUNNER_R4_REVIEW_r2.md`.
 - Next: on the user's approval, run `phase2_full_dev.py execute --prepared-root
   ~/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2 --budget-sha256 139d5ea1… --execute` (CPU12/14, 86400 s cap).
+
+## 2026-12-03 — NMF collision criterion fixed before phase-2 training: amendment A3 (hyb collisions = 0) and checker (motar-5la.30)
+
+- User decision (direct, 2026-12-03, via the root session): fix the collision criterion before training; the user then
+  agreed to the criterion directly ("1. 동의" to "충돌 기준을 안전 점검으로 두는 것(hyb 충돌 0건이 아니면 기각)에 동의하시는지"). Criterion
+  (root session, under D-2026-11-30-4 "any obstacle collision is CRASH"): **hyb total closed-loop collisions over all
+  test_ho scenes 400000–400299 (M1 + M2 on LOST scenes) = 0**; hyb > 0 ⇒ NOT_SUPPORTED regardless of NLL/RMST.
+  Final verdict = frozen analyzer `claim.verdict` (sha 3107dc08…, unchanged) AND this gate. Other arms reported only.
+- Nature: in the 2-D closed loop the NMF never steers; the shared non-learned searcher moves only on own-map FREE
+  cells (plus its own cell, marked FREE every frame). The gate is a regression/safety sanity check, not a research
+  result and not a learned-avoidance claim. Run label stays DEV (A1).
+- Base rate (checker `baserate`, `~/motar_tmp/vnext_nmf_collision_a3_20261203/WM0_COLLISION_BASERATE.json`):
+
+  | records | M1 / M2(LOST) arm-episodes | collision frames | where |
+  | ---: | ---: | ---: | --- |
+  | 1,836 (10 WM-0/WM-0A files) | 9,561 / 9,005 | 3 | seed 55 only: `known` M1 + `orc_gen` M2 (wm0_main), `orc_gen` M1 (wm0a_eth); non-oracle arms 0 |
+
+  Hypothesis "own-FREE motion makes collisions impossible" rejected: measured 2 `orc_gen` frames under own-FREE
+  motion. Cause UNEXPLAINED (not replayed); candidate: 0.1 m reachability sampling vs 0.375 m frame positions. The
+  brief's "1 in `known` over 400 scenes" was corrected to these counts.
+- Checker `tools/vnext_nmf_collision_gate.py` (stdlib; analyzer not edited): reads records (exact integer counts) and
+  the analyzer summary; refuses (exit 2) on scope/seed/split/errors/missing or malformed fields; ties the summary to
+  the records (per-arm endpoint means, claim parts vs contrasts, contrast mean and n). Tests
+  `tests/test_vnext_nmf_collision_gate.py` 27/27 PASS (cores 12,14), incl. real frozen analyzer on synthetic data
+  (0 → PASS/SUPPORTED; one hyb M2 collision → analyzer SUPPORTED but final NOT_SUPPORTED; mixed-run summary refused).
+- Review (fresh-context Claude subagent, Opus 5.5): r1 FAIL (P1-1 summary not tied to records; P2 JSON missing,
+  own-cell rule) → fixed; r2 PASS_WITH_LIMITS, no P1/P2 (same reviewer); P3-A (claim vs contrasts) fixed after r2, not
+  re-reviewed; CI bounds not recomputed (stated limit).
+- PUBLIC_CPU suite (cores 12,14, nice 10, 1388 s, kernel faults 0→0; started before the last checker/test edits, the
+  new file was rerun alone afterwards 27/27): 5138 tests, failures 27, errors 12, skipped 39; none in the new test or
+  the experiment index. The 27 failures match the recorded pre-existing count; the 12 errors (missing `results/`
+  files, OMP/MKL thread env, BOIA/SITL runners) are in unrelated modules; an error baseline at HEAD is NOT_TESTED.
+  Log: `~/motar_tmp/vnext_nmf_collision_a3_20261203/public_cpu_suite.log`.
+- Timing: phase-2 execute NOT_RUN; r4 prepared root holds only its 12 prepare files; original eval files 0 bytes.
+  Runner r4, BUDGET.json 139d5ea1… and the execute command are unchanged; training is unaffected.
+- Records: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/NMF_COLLISION_CRITERION_A3_2026-12-03.md` + `.json`,
+  `COLLISION_A3_REVIEW_r1.md`, `COLLISION_A3_REVIEW_r2.md`; status notes appended to `PREPARATION_2026-12-03.md` and
+  `WM0V2_RUNNER_R4_PREPARE_2026-12-03.md`.
+- Next: on the user's approval, phase-2 execute (command in `WM0V2_RUNNER_R4_PREPARE_2026-12-03.md` §5); after it, run
+  the frozen analyzer on `eval_test_ho.jsonl`, then `tools/vnext_nmf_collision_gate.py gate` (A3 §5).

@@ -1383,3 +1383,11 @@ PASS_WITH_LIMITS. Phase 1 on v2 prepared NOT_RUN; phase 2 NOT_RUN. No training, 
 BUDGET_EXCEEDS_CEILING (hyb_mod 15152 s > 14400 s); user-decided amendment A2 raises the per-arm ceiling to 16200 s;
 runner r4 PASS_WITH_LIMITS; phase-2 prepare AWAITING_APPROVAL; phase-2 execute NOT_RUN. No training result,
 evaluation or performance result.
+
+2026-12-03 NMF collision criterion amendment A3: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/NMF_COLLISION_CRITERION_A3_2026-12-03.md`,
+`hybrid_nmf_runtime/NMF_COLLISION_CRITERION_A3_2026-12-03.json` and `hybrid_nmf_runtime/COLLISION_A3_REVIEW_r1.md`,
+`hybrid_nmf_runtime/COLLISION_A3_REVIEW_r2.md`. Fixes, before any phase-2 output, the gate hyb total test_ho
+collisions (M1 + M2 LOST) = 0; final verdict = frozen analyzer claim.verdict AND gate; checker
+`tools/vnext_nmf_collision_gate.py`. Sanity check of the shared searcher, not a research result. No training,
+evaluation or performance result.

@@ -1,0 +1,92 @@
+{
+ "amendment_id": "NMF_COLLISION_CRITERION_A3_2026-12-03",
+ "amends": {
+  "files_unchanged": true,
+  "on_top_of": [
+   "RUN_PLAN_r1.json",
+   "A1",
+   "A2"
+  ],
+  "preparation_record": "PREPARATION_2026-12-03.md section 5 (collision criterion NOT_FIXED -> fixed here)",
+  "readme_plan": "collisions secondary endpoint (no number)"
+ },
+ "base_rate_wm0": {
+  "cause": "UNEXPLAINED (not replayed); candidate: 0.1 m reachability sampling vs 0.375 m frame positions (corner clip)",
+  "colliding": [
+   {
+    "arm": "known",
+    "collisions": 1,
+    "file": "wm0_main.jsonl",
+    "phase": "M1",
+    "seed": 55
+   },
+   {
+    "arm": "orc_gen",
+    "collisions": 1,
+    "file": "wm0_main.jsonl",
+    "phase": "M2",
+    "seed": 55
+   },
+   {
+    "arm": "orc_gen",
+    "collisions": 1,
+    "file": "wm0a_eth.jsonl",
+    "phase": "M1",
+    "seed": 55
+   }
+  ],
+  "collision_frames": 3,
+  "files": 10,
+  "m1_arm_episodes": 9561,
+  "m2_lost_arm_episodes": 9005,
+  "scene_records": 1836
+ },
+ "base_sha": "c126567ea74afa577e0b9961df010181284a1109",
+ "bead": "motar-5la.30",
+ "branch": "vnext/dev",
+ "checker": {
+  "analyzer_sha256_pinned": "3107dc0802ade9ad26a175a8da71c2cb9a1aa0d3fe282d0e678429ca832838b8",
+  "path": "tools/vnext_nmf_collision_gate.py",
+  "tests": "tests/test_vnext_nmf_collision_gate.py"
+ },
+ "criterion": {
+  "final_verdict": "SUPPORTED iff analyzer claim.verdict == SUPPORTED and gate PASS; else NOT_SUPPORTED; malformed/missing input -> REFUSED (no verdict)",
+  "gated_arm": "hyb",
+  "nature": "regression/safety sanity check of the shared non-learned searcher driven by the arm's belief; not a research result, not a claim about learned obstacle avoidance",
+  "reported_not_gated": "every other arm (A, C, hyb_unif, hyb_conv, hyb_nores, hyb_mod, opt, vi, orc_gen)",
+  "rule": "== 0 -> PASS; > 0 -> FAIL",
+  "seeds": [
+   400000,
+   400299
+  ],
+  "split": "test_ho",
+  "statistic": "sum of m1[hyb].collisions over all scenes + m2[hyb].collisions over scenes with m2_status == LOST"
+ },
+ "date": "2026-12-03",
+ "external_sha256": {
+  "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/README.md": "1f455713072ee42966f79f42b0341b9ecf6b14063c85a3b7309347b207b8d6fe",
+  "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/out/eval_test_ho.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/out/eval_test_id.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/tools/vnext_nmf_analyse.py": "3107dc0802ade9ad26a175a8da71c2cb9a1aa0d3fe282d0e678429ca832838b8",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/episodes.py": "082b9c7e6e079c2f1eda65d379e9809aca6e705060b18fa9471d651b8463d7f4",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/sensing.py": "2dc5c14403342792eefdd702db63a407eb2da5858d2a33c4c58249fee74d963a",
+  "/home/fair/motar_tmp/vnext_nmf_collision_a3_20261203/WM0_COLLISION_BASERATE.json": "fdedb58e7992ac90638fbf99b79afe25a85ec67944226ac4ddbb36f1cc088977",
+  "/home/fair/motar_tmp/vnext_nmf_collision_a3_20261203/public_cpu_suite.log": "fc44c0d10f38db1eaaf9a7c93f722f926f8b88c8554201fe44c6bc6871fa261f",
+  "/home/fair/motar_tmp/vnext_nmf_collision_a3_20261203/review_r1/REVIEW.md": "a06b17d20d6776b0ddc7105d209d71c10c5d992132e137ba66117fcf05ada36f",
+  "/home/fair/motar_tmp/vnext_nmf_collision_a3_20261203/review_r2/REVIEW.md": "a7c69e11b7d67a512b02df0d938b34e77748626cee65cc95117429c032de2c9e",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/BUDGET.json": "139d5ea1c7672874ae3d3ae30bf0adaa33532ea5dfe2fa57c3c5f2ce3c2dcaa1",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A1_2026-12-03.json": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A2_2026-12-03.json": "2292aedbb4989c81fcb5c0a29029eea87e0d0ad0dbcb4871a8bf938c4847afcd",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/RUNNER_FROZEN_r4.json": "d9637c9a2e7626edcfc0eda8d3e3d4dd6d65a1f98eac00a085b7c003c9123d2c",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm/nmf/evaluate.py": "bea2f208579f966e9bc02e65b5253b1be00deb688f76fa1ca3fa2d69487f0131"
+ },
+ "label": "DEV (A1); not judgment evidence",
+ "phase2_output_exists_at_fixing": false,
+ "repo_sha256": {
+  "tests/test_vnext_nmf_collision_gate.py": "df241889e6f6d93681349a69a933b847be87db5befc69821e5a6e528a5c55f18",
+  "tools/vnext_nmf_collision_gate.py": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+ },
+ "training_affected": false,
+ "user_decision": "direct, 2026-12-03, via root session: fix the collision criterion before training; criterion chosen by the root session under D-2026-11-30-4 (any obstacle collision is CRASH); user agreement (direct, 2026-12-03): \"1. \ub3d9\uc758\" to \"\ucda9\ub3cc \uae30\uc900\uc744 \uc548\uc804 \uc810\uac80\uc73c\ub85c \ub450\ub294 \uac83(hyb \ucda9\ub3cc 0\uac74\uc774 \uc544\ub2c8\uba74 \uae30\uac01)\uc5d0 \ub3d9\uc758\ud558\uc2dc\ub294\uc9c0\"; no training or evaluation approved"
+}

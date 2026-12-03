@@ -212,3 +212,13 @@ M2 NLL over 0–10 s and on M2 RMST capped at 30 s. Collisions do not enter the 
   entry and a WORKLOG entry.
 - External runner, data, receipts and reviews are bound by path and SHA-256.
 - No push and no main merge. Original raw data and checkpoints are unchanged.
+
+## Status note appended 2026-12-03 (amendment A3)
+
+The collision criterion that this record calls NOT_FIXED is now fixed by
+`NMF_COLLISION_CRITERION_A3_2026-12-03.md` (JSON `NMF_COLLISION_CRITERION_A3_2026-12-03.json`), before any phase-2
+training or evaluation output exists: the `hyb` total closed-loop collisions over all test_ho scenes (M1, plus M2 on
+LOST scenes) must be 0; final verdict = analyzer `claim.verdict` AND that gate, applied by
+`tools/vnext_nmf_collision_gate.py`. It is a sanity check of the shared non-learned searcher, not a research result.
+The text above is unchanged. Runner r4, BUDGET.json and the phase-2 execute command are unaffected; execute is still
+NOT_RUN and needs the user's approval.
