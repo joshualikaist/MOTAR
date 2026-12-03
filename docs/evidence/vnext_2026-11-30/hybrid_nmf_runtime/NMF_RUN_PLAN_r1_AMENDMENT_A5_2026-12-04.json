@@ -1,0 +1,127 @@
+{
+ "amendment_id": "NMF_RECOVERY_DEV_R1_2026-12-04/A5",
+ "date": "2026-12-04",
+ "kind": "DEV_recovery_amendment_not_judgment_preregistration",
+ "label": "DEV",
+ "bead": "motar-5la.31",
+ "status": "FIXED_BEFORE_ANY_RUNNER_R5_V5_RUN (no runner_r5_v5 phase-1, phase-2, GPU timing or training output exists when this file is written; the runner_r5_v5 independent runner review is still pending)",
+ "amends": {
+  "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json",
+  "sha256": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+  "plan_file_unchanged": true
+ },
+ "applies_on_top_of": {
+  "A1": {
+   "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A1_2026-12-03.json",
+   "sha256": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689"
+  },
+  "A2": {
+   "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A2_2026-12-03.json",
+   "sha256": "2292aedbb4989c81fcb5c0a29029eea87e0d0ad0dbcb4871a8bf938c4847afcd"
+  },
+  "A3": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/NMF_COLLISION_CRITERION_A3_2026-12-03.json (vnext/dev, commit 35698887)",
+   "sha256": "578fb74bf29d4719e5bf0523d89ed1ff7ab0e8941615676b7a587259279d1122"
+  },
+  "A4": {
+   "path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/RUN_PLAN_r1_AMENDMENT_A4_2026-12-03.json",
+   "sha256": "a7afc7971083d27fefc66a4598ced24aea49f546311420f5352c7cb04cac3931"
+  },
+  "earlier_files_unchanged": true,
+  "superseded_by_this_amendment": "A4 'intended: WM-0 v4 (TM-v3) once accepted', A4 runner path 'runner_r5' and A4 source 'GPU port r1 .../source' as the active source; nothing else of A1, A2, A3 or A4"
+ },
+ "user_decisions": [
+  {
+   "date": "2026-12-04",
+   "id": "D-2026-12-04-1",
+   "quote": "(b)로 진행하고 너가 진행해",
+   "meaning": "adopt WM-0 v5 under the scope-limited option (b); the agent carries it out (docs/DECISIONS.md)"
+  },
+  {
+   "date": "2026-12-04",
+   "id": "D-2026-12-04-2",
+   "quote": "실제 표적 드론의 비행 방식은 정해진 경로를 부드럽게 나는게 일단. 나중 추후에 곡예비행은 생각해놓는걸로.",
+   "meaning": "generator v5 is adopted for NMF training (docs/DECISIONS.md, commit cc729aad)"
+  },
+  {
+   "date": "2026-12-03",
+   "id": "D-2026-12-03-1",
+   "meaning": "GPU runs need no per-run user approval. A DEV run still needs a run plan written before launch (this plan: RUN_PLAN_r1 + A1-A5) and its results are labelled DEV; one GPU job at a time, memory caps, timeout -k, kernel fault counts before/after, verified launch (PID and log), tree freeze"
+  }
+ ],
+ "runner": {
+  "path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5_v5",
+  "manifest_sha256": "10cb562a4ebd0377212c0b162481c36c8da887ffd3b858550475b0963a5d9ca7",
+  "parent": "runner_r5_r3 (manifest c9896c535dfe5a33f2c154a8a1fae46757b8d37602d8580f468336e43ec5c81b), code files byte-identical; runner_r4, runner_r5, r5_r1, r5_r2, r5_r3 unchanged",
+  "precondition": "a fresh independent runner review of runner_r5_v5 with verdict PASS or PASS_WITH_LIMITS exists before phase 1; its synthetic suite recorded 104 PASS 2 FAIL 1 SKIP (both failures assume the placeholder state; record hybrid_nmf_runtime/RUNNER_R5_V5_REBIND_2026-12-04.md) and the reviewer decides whether that is acceptable"
+ },
+ "changes": {
+  "generator": {
+   "from": "the generator named by runner_r5/GENERATOR_BINDING.json, intended WM-0 v4 (A4); runner_r5's binding was a placeholder",
+   "to": "WM-0 v5 (lineage TM-v4) = WM-0 v4 generator bytes unchanged + reviewed H1 data-only repair of motar_vnext/wm/nmf/data.py",
+   "binding": {
+    "path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5_v5/GENERATOR_BINDING.json",
+    "sha256": "589e0e57b40526532eb22f81e671a2f1f04a6b1b432fda810e7eaf0439b3ef2b",
+    "placeholder": false,
+    "wm0_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v4",
+    "wm0_tree_sha256": "abf736ac4f391e46ac76475246c47fcc4c582b08194221ac1aad258ef3ddf689",
+    "scenes_sha256": "9ee28a8a527c7159e65202a0d2ecbca9f6b88f3ca2d5b2b0ff6c31ee8858c0f1",
+    "seed_scan": "TMV4_SCAN_SUMMARY.json 651115607197632a1eeb5917c009425c0e30d4198b7171b3983b7ac0cc03bb13, TM3_ACCEPTANCE_SCAN tag v5, 2052 seeds, 0 failing, scan_files_sha256 0119c0acdd86d676f7cc70872899b99585655eae29eea8ef00d3646017dd843b"
+   },
+   "evidence": {
+    "acceptance": "~/motar_tmp/vnext_tmv4_20261204/adoption/ACCEPTANCE.json 55562dd625111d9de04df7ede959e962f9cdfd83a61a4a7758e412dc43353a9b (ACCEPT_WITH_LIMITS)",
+    "review": "~/motar_tmp/vnext_tmv4_20261204/adoption/REVIEW.json 9538c52584457923e65962ea72aeeae241655fe023f7b81d633df510a640f3b2 (independent, PASS_WITH_LIMITS)",
+    "adoption": "~/motar_tmp/vnext_tmv4_20261204/adoption/ADOPTION.json e39cf231fc6fc6df65f69e4a697c2e542d81f7614e6678b5d970e2da0faedfe7 (NMF_GENERATOR_ONLY)"
+   }
+  },
+  "source": {
+   "from": "GPU port r1 /home/fair/motar_tmp/vnext_nmf_gpu_20261203/source (PORT_SOURCE_SHA256.txt 8efbe0aa...)",
+   "to": "H1 source root /home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1, manifest H1_SOURCE_SHA256.txt 58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a, tree 78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b",
+   "difference": "only motar_vnext/wm/nmf/data.py (sha 834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d); the other 21 port files, including model/training/evaluation, are byte-identical to the reviewed GPU port (independent DATA_ONLY_H1 review 9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576)",
+   "environment_binding": "runner_r5_v5/ENV_BINDING_r5.json 62f0d43e8f926452ffaf15eab8f9eae19d18eab09e54f6fb3ad332dd84d503fe (real CPU bind_env PASS, no imports outside the roots, no source mismatches)"
+  },
+  "data": {
+   "rule": "all phase-1 and phase-2 shards are regenerated fresh from WM-0 v5 with the H1 data.py inside new, non-existing output roots; no shard, checkpoint or timing from an earlier generator (v2, v3, v4) is reused",
+   "seeds": "unchanged (see 'unchanged.data_and_seeds')",
+   "phase_1_root": "a new directory that does not exist at launch (runner default /home/fair/motar_tmp/vnext_nmf_gpu_r5_phase1, absent when this file is written)",
+   "phase_2_root": "a new directory that does not exist at prepare time"
+  },
+  "disclosed_v5_limits": [
+   "L-H11 goal-mass retention: corr=C 0.615, corr=I 0.847 (no threshold; a disclosed limit, not a gate, D-2026-12-04-1). Retention is not a measure of corr=C factor strength, and the selection works against the factor: C - I density contrast 0.110 -> 0.079 (-29 %)",
+   "Named risk: the most-occluded goals are under-represented. The deepest, most enclosed pockets are never goals; the target only passes through them in about 3 % of frames in dense scenes, so a hidden-target predictor trained on v5 data rarely sees the target in the most occluded places. Effect size NOT_TESTED",
+   "Scope is generator-relative: corr=C covers the goals WM-0 v4's lattice can enter and leave under the motion rules (speed >= 0.525 m/s in dense zones, <= 45 deg/s, <= 1.0 m/s^2, clearance >= 0.20 m), not every goal a never-stopping target could reach",
+   "D2 tortuosity FAIL in the eth family; D3 speed CV FAIL_BY_SPEC; ETH KS worse than v2 in 4/4 tests; sample_size informational FALSE",
+   "Inherited open v4 review findings (TMV4_WM0V5_AMENDMENT_2026-12-04.md A3) and runner adapter gap review r1 P2-4 (check_hard does not require declared hard ids)",
+   "Every result of this unit is DEV on WM-0 v5 and is reported with these limits; it is not compared with WM-0 v2 hybrid-NMF results as if the data were the same"
+  ],
+  "disk": {
+   "observed_free_at_writing": "12 GiB free on / (df -h, 2026-12-04, 90 % used)",
+   "rule": "record df / before phase-1 data, phase-1 train, phase-2 prepare and phase-2 execute; do not start a phase with less than 5 GiB free; never free space by deleting evidence, results or datasets (deletions need the user)",
+   "reference": "the earlier WM-0 v2 hybrid-NMF output directory held about 530 MB, of which 521 MB was one training log; not a prediction of this run's size"
+  }
+ },
+ "unchanged": {
+  "arms": "six learned arms trained fresh (hyb, hyb_mod, hyb_unif, hyb_nores on CUDA; C and hyb_conv on CPU); ten evaluation arms as in RUN_PLAN_r1/A4",
+  "data_and_seeds": "phase 1: train 101500-101507, val 200150-200153, limit 8; phase 2: train 100000-101499, val 200000-200149; evaluation test_ho 300 (400000-400299), test_id 90 (300000-300089)",
+  "training_flags": "phase 2: --epochs 1 --lr 0.003 --accum 4 --seed 0 --checkpoint-every-steps 25; phase 1: --epochs 1 --limit 8 --lr 0.003 --accum 4 --seed 0 --time-budget-s 120 --checkpoint-every-steps 1",
+  "termination": "one completed epoch per arm (status completed, epochs_completed 1, best_validated); --time-budget-s B and the outer cap B+300 are safety limits, not the stop rule",
+  "metrics_and_claim_test": "primary split test_ho; primary endpoints OL_m2_nll over 0-10 s (floor 1e-8) and M2_rmst (cap 30 s, LOST scenes); paired contrasts hyb-A and hyb-C; condition: all four upper bounds of the paired scene-bootstrap 95 % CIs < 0; 2000 resamples, bootstrap seed 0; marginal intervals, no multiplicity adjustment; M1 descriptive only",
+  "a3_collision_gate": "final verdict SUPPORTED iff analyzer claim.verdict == SUPPORTED and the A3 gate PASSES (sum of hyb collisions over m1 on all test_ho scenes + m2 on LOST scenes == 0); else NOT_SUPPORTED; malformed or missing input REFUSED; other arms reported, not gated; frozen analyzer 3107dc08..., gate vnext_nmf_collision_gate.py committed 35698887",
+  "budget": "B = ceil(1.5*(N_train*max(t_train_m1,t_train_m2) + N_val*max(t_val_m1,t_val_m2) + t_warmup) + 600) per arm from phase-1 calibration on v5; ceilings 16200 s per arm, 44100 s for the longest lane (sum of B+300), 86400 s for the unit; refuse if exceeded; no automatic budget increase",
+  "lanes_and_cores": "gpu0 on CPU12 (hyb -> hyb_mod -> hyb_unif -> hyb_nores, one CUDA process at a time), cpu_c on CPU14 (C), cpu_conv on CPU10 (hyb_conv); data core 14; SMT siblings idle; no foreign pinned task; CPUs 4/5 forbidden",
+  "evaluation": "CPU only (fork Pool), workers 2 on CPU12+14, caps test_ho 18000 s and test_id 7200 s, then the frozen analyzer on each split and the A3 gate on test_ho",
+  "host_and_numerics": "GPU precheck, device probe before training (TF32 off, deterministic algorithms, cuDNN deterministic, benchmark off, CUBLAS_WORKSPACE_CONFIG=:4096:8), per-process VM caps (cpu 12 GiB, cuda 32 GiB), timeout -k 10 s, kernel fault count before and after every phase",
+  "paired_check_gate": "P22_RESULT.json b6adc6429324b28d98cf9f4d2a96a7420bf06188cc16754ba811493994fc4cb6 only; LIMITED_VALIDITY; hyb_unif and hyb_nores not covered (disclosed)",
+  "mixed_devices": "as A4: contrasts across CPU- and CUDA-trained arms carry the device disclosure",
+  "stop_rules": "first failure (nonzero return, missing checkpoint, incomplete validation, drift, seed mismatch, per-scene error, timeout, kernel fault) stops the unit; preserve all files; no seed replacement, no retry into the same output, no test-set tuning",
+  "scientific_contract": "unchanged; label DEV_NOT_INTERPRETED_AS_JUDGMENT; no judgment claim without a separate committed, independently reviewed preregistration"
+ },
+ "launch_sequence": [
+  "phase1_calibration.py data --out-root NEW_ROOT --execute",
+  "phase1_calibration.py train --root NEW_ROOT --data-receipt-sha256 H --paired-check /home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/P22_RESULT.json --paired-check-sha256 b6adc6429324b28d98cf9f4d2a96a7420bf06188cc16754ba811493994fc4cb6 --execute",
+  "phase2_full_dev.py prepare --phase1-receipt NEW_ROOT/calib/TIMING_RECEIPT.json --phase1-receipt-sha256 H --paired-check (same) --paired-check-sha256 (same) --out-root NEW_X --execute (stops BUDGET_READY, exit 10)",
+  "phase2_full_dev.py execute --prepared-root NEW_X --budget-sha256 H --paired-check (same) --paired-check-sha256 (same) --execute"
+ ],
+ "semantics": "A DEV amendment written before any runner_r5_v5 output exists and before its runner review. It authorises nothing by itself; GPU runs need no per-run approval (D-2026-12-03-1) but follow this plan. Ceilings are proposed hard limits, not measured durations. Usage USAGE_UNKNOWN.",
+ "producer": "Claude Code (Opus 5.5) producer subagent, NMF v5 adoption Phase B, 2026-12-04"
+}

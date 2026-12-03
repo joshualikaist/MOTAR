@@ -30455,3 +30455,21 @@ unchanged); tests 51/51.
   the test's remaining lines pass, diagnostic D2). Record: `hybrid_nmf_runtime/RUNNER_R5_V5_REBIND_2026-12-04.md`.
 - Next: fresh independent runner review of `runner_r5_v5` (it must judge the 2 FAILs, stale r5_r3 manifest fields,
   P2-4, P22 limits, untested CUDA probe); only then phase-1 calibration. No GPU, training, evaluation, push or merge here.
+
+## 2026-12-04 — Hybrid-NMF DEV run-plan amendment A5 for WM-0 v5 written and pinned (no phase launched)
+- External `/home/fair/motar_tmp/vnext_nmf_gpu_20261203/RUN_PLAN_r1_AMENDMENT_A5_2026-12-04.json` sha
+  `6eb83c37bdc05262d633ec5df5df407dc6305bcc683185c16868269101dc72f6`, pin/time file `….pin` sha `c5a5158f…`
+  (pinned 2026-12-03T18:00:50Z UTC; no runner_r5_v5 phase output existed). Byte copy
+  `hybrid_nmf_runtime/NMF_RUN_PLAN_r1_AMENDMENT_A5_2026-12-04.json`. RUN_PLAN_r1 and A1-A4 unchanged (shas listed in A5).
+- Changes for v5: generator binding `589e0e57…` (WM-0 v5, placeholder false), H1 source root `source_h1_r1` (only
+  data.py differs from the reviewed GPU port), all shards regenerated fresh from v5 into new roots, runner
+  `runner_r5_v5` (manifest `10cb562a…`) after its independent review. Disclosed v5 limits: corr=C retention 0.615
+  (corr=I 0.847; C − I contrast −29 %), most-occluded goals under-represented (effect NOT_TESTED), generator-relative
+  scope, D2/D3/ETH KS/sample_size, inherited v4 findings, adapter gap P2-4.
+- Unchanged: six learned arms / ten evaluation arms, seeds, flags; claim test on test_ho (OL_m2_nll and M2_rmst,
+  hyb−A and hyb−C, all four paired-bootstrap 95 % CI upper bounds < 0); A3 final verdict = analyzer SUPPORTED AND hyb
+  collisions 0 on test_ho; budget caps 16200 / 44100 / 86400 s; lanes gpu0 CPU12, C CPU14, hyb_conv CPU10; CPU
+  evaluation; P22 gate; stop rules; label DEV_NOT_INTERPRETED_AS_JUDGMENT.
+- Disk: 12 GiB free at writing; df recorded before each phase, no phase starts below 5 GiB free. GPU runs need no
+  per-run approval (D-2026-12-03-1) but follow this plan.
+- Next: independent runner review of `runner_r5_v5`, then phase-1 data per A5. Nothing launched here.

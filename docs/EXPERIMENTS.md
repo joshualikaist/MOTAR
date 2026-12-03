@@ -1524,3 +1524,9 @@ check_acceptance ACCEPTED (13/13 negative controls refused, incl. 5 review-conte
 rebind from r5_r3 created new generation `runner_r5_v5` (prior generations byte-identical). Synthetic suite 104 PASS
 2 FAIL 1 SKIP (both failures assume the placeholder state; diagnosed, not relabelled). Runner review pending; no GPU,
 training or evaluation.
+
+2026-12-04 hybrid-NMF DEV run-plan amendment A5 for WM-0 v5: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/NMF_RUN_PLAN_r1_AMENDMENT_A5_2026-12-04.json` (byte copy of
+the external pinned A5 on top of RUN_PLAN_r1 + A1-A4). Changes only the generator binding (v5), H1 source root, fresh
+v5 data and disclosed v5 limits; arms, metrics, claim test, A3 gate, budget caps, lanes and CPU evaluation unchanged.
+Written before any runner_r5_v5 output and before its runner review; no phase launched.
