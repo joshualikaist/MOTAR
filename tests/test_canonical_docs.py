@@ -53,7 +53,7 @@ class CanonicalFilesTest(unittest.TestCase):
 
     def test_agents_md_states_the_research_and_git_rules(self):
         agents = read("AGENTS.md")
-        for rule in ("Never auto-start PPO training or GPU evaluation",
+        for rule in ("GPU runs without per-run approval (D-2026-12-03-1)",
                      "Never silently change a frozen experiment",
                      "Never rewrite a negative result",
                      "Never promote NOT_TESTED",

@@ -1068,3 +1068,15 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - **Publication now:** authorised. The PUBLIC_CPU suite timeout in the operator copy of the script is raised from
     3,000 s to 7,200 s, because the vnext suite exceeded 3,000 s at 75f6caf (`public_cpu_suite_incomplete`, not a
     test failure). All other checks are unchanged.
+
+## D-2026-12-03-1 — GPU runs no longer need a per-run user approval
+
+- **Source (user, 2026-12-03).** "승인. gpu승인 내가 꼭 해야된다는 조항 agents에서 삭제해줘" ("Approved. Delete the clause in
+  AGENTS that says I must approve GPU runs"). The same message approved the hybrid-NMF GPU training on the accepted
+  WM-0 v4 data.
+- **Decision.** AGENTS.md no longer reserves GPU training or evaluation for a per-run user approval. Supersedes the
+  per-run GPU approval in D-2026-11-04-1 and D-2026-12-01-4 (the experiment classes of D-2026-12-01-4 stay).
+- **Kept.** Judgement runs need a committed preregistration and an independent review before execution; DEV runs need
+  a run plan before launch and are labelled DEV; caps, `timeout -k`, kernel fault counts, verified launch, tree freeze;
+  every GPU run is reported. Push, main merge, changing Frozen Policy F or checkpoints, entering the next gate of a
+  staged plan and real flight stay reserved for the user.

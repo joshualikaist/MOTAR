@@ -30081,3 +30081,12 @@ the authorized remote push.
   at 1.0-1.5 m/s, and search at 1.2 m/s with a 2.0 m/s cap. The gap is search information.
 - Next (user decision): either improve the deployable search (prior or belief motion model, search speed,
   coverage), or change the scene/start rule. 205 bars is NOT_RUN.
+
+## 2026-12-03 — AGENTS.md: GPU runs no longer need per-run user approval (D-2026-12-03-1)
+
+- User request: remove the AGENTS clause that every GPU run needs the user's approval. Done in AGENTS.md ("What needs
+  the user" and "Research rules"); `tests/test_canonical_docs.py` now pins the new rule text instead of "Never
+  auto-start PPO training or GPU evaluation". Decision record D-2026-12-03-1.
+- Kept: preregistration + independent review for judgement runs, run plan for DEV runs, caps/timeout/kernel counts,
+  tree freeze, reporting; push/merge/F/checkpoints/gates/real flight stay with the user.
+- Scope: this worktree's AGENTS.md (vnext/dev). Other worktrees' AGENTS.md are unchanged.

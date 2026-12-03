@@ -28,10 +28,10 @@ For operations and commands see [`docs/OPERATIONS.md`](docs/OPERATIONS.md); for 
 The user reserves these decisions. Ask each time. Never infer approval from an earlier approval or
 from a recommended next step.
 
-- Any GPU run, training or evaluation. New PPO training is allowed again since D-2026-11-04-1
-  (which superseded the ban D-2026-10-14-0); each run still needs the user's approval. A committed
-  preregistration is required for judgement runs (results cited as evidence); development runs (debugging,
-  sanity checks, smokes) need approval and a short run plan only, and their results are labelled DEV (D-2026-12-01-4).
+- GPU runs (training or evaluation) no longer need a per-run user approval (D-2026-12-03-1, user request; supersedes
+  the per-run GPU approval of D-2026-11-04-1 and D-2026-12-01-4). A judgement run (results cited as evidence) still
+  needs a committed preregistration and an independent review before execution; a development run needs a short run
+  plan written before launch, and its results are labelled DEV.
 - Entering the next gate of a staged plan (for example G4 → G5, or R2 → R3).
 - Changing Frozen Policy F or a checkpoint. Committed preregistrations, existing results, raw data
   and recorded failure evidence are never edited, even with approval (see "Research rules" and
@@ -64,9 +64,11 @@ or a host fault.
   with F and never substituted for it. Classical baselines and planners are comparisons. A
   correction or observer is an opt-in layer that defaults to OFF. Before measuring it ON, show that
   OFF reproduces the native run.
-- **Never auto-start PPO training or GPU evaluation.** Every GPU run needs the user's explicit approval
-  for that run; judgement runs also need a preregistration committed before execution (development runs:
-  D-2026-12-01-4).
+- **GPU runs without per-run approval (D-2026-12-03-1).** An agent may start GPU training or evaluation inside the
+  current research plan without asking. Conditions: a run plan (DEV) or a committed, reviewed preregistration
+  (judgement) exists before launch; one GPU job at a time unless the plan says otherwise; memory caps,
+  `timeout -k`, kernel fault counts before and after, verified launch (PID and log); the tree freeze below. Report
+  every GPU run in the WORKLOG and to the user.
 - **Never silently change a frozen experiment.** Do not edit rewards, the controller, target-motion
   definitions, termination values, observation schemas, checkpoints or safety-filter settings to
   change a recorded outcome.
