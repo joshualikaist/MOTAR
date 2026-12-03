@@ -1,0 +1,99 @@
+{
+  "scope": "EXPERIENCE_MEMORY_CODE_PREPARATION_ONLY",
+  "verdict": "PASS_SCOPED_CODE_PREPARATION",
+  "actual_data_acceptance": "BLOCKED_NO_TRUSTED_REAL_RUN_RECEIPTS",
+  "historical_shards": "NOT_ACCEPTED_FOR_TRAINING_UNMODIFIED",
+  "model_integration": "NOT_RUN",
+  "new_shards": "NOT_RUN",
+  "training": "NOT_RUN",
+  "base_sha": "c445453c0a3811dce9e45bc1ad2e9d656e18e19a",
+  "source_root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2",
+  "producer_tests": {
+    "scope": "SYNTHETIC_REGRESSION_ONLY_NO_SHARD_WRITING_OR_SCIENTIFIC_RESULT",
+    "tests": 24,
+    "failures": 0,
+    "exit_code": 0,
+    "kernel_fault_counts": {
+      "kernel_before.log": 0,
+      "kernel_after.log": 0
+    },
+    "command": "CUDA_VISIBLE_DEVICES='' PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; ulimit -v 8388608; timeout -k 5 120 nice -n 10 taskset -c 3 /home/fair/miniconda3/envs/aerialgym/bin/python -B tests/test_expmem_r1_synthetic.py",
+    "usage": "USAGE_UNKNOWN",
+    "parent_r1_preserved_hashes": true
+  },
+  "independent_controls": {
+    "census": {
+      "requested_runs": 3,
+      "source_envs": 5,
+      "emitted": 2,
+      "allzero_source_envs": 2,
+      "omission_identity_duplicate_controls_rejected": 4,
+      "shard_files_written": 0
+    },
+    "terminal_outcome_controls": {
+      "parser_accepted": 7,
+      "true_terminals_train_accepted": 6,
+      "stage_train_rejected": true,
+      "stage_weight_none_even_misflagged": true
+    },
+    "r1_package_unchanged_files": 9
+  },
+  "independent_reviewer": "Codex /root/memory_review",
+  "reviewer_model": "UNKNOWN",
+  "kernel_faults": [
+    0,
+    0
+  ],
+  "closed_findings": [
+    "r0 inactive bars and unbound editable PLAN provenance",
+    "r1 FINAL_REACHED stage weighted as completed mission",
+    "r1 zero-output requested-run census missing lineage"
+  ],
+  "source_patch_reconstruction": {
+    "scope": "EXACT_SOURCE_AND_TEST_TREE_PATCH_RECONSTRUCTION",
+    "files_checked": 9,
+    "mismatches": [],
+    "patch_sha256": "832521f4aaa26d6f2349570b93cd6c87df800059be87483be2458e8706b6fbb9",
+    "raw_shards": "NOT_READ_OR_WRITTEN"
+  },
+  "external_sha256": {
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/EXPERIENCE_MEMORY_PLAN_wip_r0.md": "c097f08a131c6898329393d99a57e06b4cf05892694a502b2b8c6a2ba6cc0a12",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r1/SOURCE_SHA256.txt": "a476312001d83b6a014c1b567169593df60902a16365c963759680d774ed0061",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/SOURCE_SHA256.txt": "7c153b479196bd8265c592836e3db29976093de033d6a534d3e7d187163952fc",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/PARENT_PACKAGE_SHA256.txt": "a6af5ea10d4a93f727e410429217301749ec7fe7585cb6c33dc164a0b0ae90bc",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/REPORT.md": "8bafeec78be580de70e5a3d0553bcc589968016782db288dc90eeff0de030492",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/RECEIPT_CONTRACT.md": "83e26926f5059999e6555bd46dffd6c7a9682fd12757136b9529265d43b87fe5",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/TEST_RESULT.json": "fed5e898c6909284fece9c3c611d5b25b509568113b7f82f2877ac8500f64555",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/TEST_SYNTHETIC_r2_final.log": "cf44c3dc7ee7619481d81b02a6f9cbf6aaf99beb15ef070b02bec9989b02b411",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/SOURCE_FULL.patch": "8d4777f4f253622e3f16041d225b43cb0b23a8cda6b0dc2c272f70047b91343d",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_r2/SOURCE_FROM_R1.patch": "7bef0ff4c5429c7e6184fa9dbca6a839a959781e518d0c1b5303255a4b665264",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_review_r1/REVIEW_r1.md": "8d4fadc866c59e80e4c8423e6a6d96098a7421bf89e9ea1f1a3d8ba707aa6fac",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_review_r1/BINDINGS.json": "089543ab24fdc7675ba90f6e94316d4f4567fcded5f6eecb3a0bef8c7ff363b2",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_review_r1/independent_controls.json": "5749f28d44b80f197d02fc757f82c4f7e015d18c01088b9aefe415c93d050444",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_review_r2/REVIEW_r2.md": "12b71c1d4b59a24738830db4e34d7be3a81769b934a6af73e0c323f1f4b16a36",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_review_r2/BINDINGS.json": "efec7f14ba74b2764ebe59594251473a1f8466621bde61a89fd8b4a699171987",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/expmem_review_r2/independent_controls.json": "27faea9f5507192cdb0a84a538e628036f21f159f45b29db80dbc93817a575fa",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/EXPMEM_SOURCE_r2.patch": "832521f4aaa26d6f2349570b93cd6c87df800059be87483be2458e8706b6fbb9",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/EXPMEM_PATCH_CHECK_r2.json": "82841311a63dda7e2b2b14b00047fa166edb5de52423169166957c2e8d74d0bb",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/MEMORY_RECORD_CHECK.json": "dea237caa3bdc7b86c74eaaeeb867a02ccde17b22f2c92795e4f7ce1e6ef977a",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/memory_index.log": "7a2d8726af2b9021372b80bcbc7327eb93e0f69b8d609f9dabf6618036da8625",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/memory_patch_whitespace.log": "7ce90adb78414ed3374a8bec11e659db282fce7e1f3bd5811a95d4938d2b3681"
+  },
+  "plan_sha256": "3a14c123bb8465fbc01e763943792f0908f8ce98d037625a2c6dc770685e4b9b",
+  "limits": [
+    "Mode R is true-pose/static-GT synthetic sensing, not measured online replay; privileged teacher path and sensor/censoring selection disclosed.",
+    "Mode L full conversion/resampling unsupported; M2 not produced.",
+    "No scientific data receipt is created by trusting a JSON label; independent real-run audit remains mandatory.",
+    "24 synthetic tests and own census/terminal controls do not validate old shards or prove WM0/model integration/learning benefit.",
+    "Stage6 parses but gets no training weight; complete true mission outcomes0..5 only.",
+    "All source runs/census rows retained even if no episode emitted; exact run/density/receipt identity required."
+  ],
+  "raw_checkpoint_integrity": "Original converter/shards/trace/checkpoints untouched; repairs external new derivatives.",
+  "new_source_full_patch_note": "Root regenerated standard /dev/null deletion headers; exact9file source/test reconstruction verified. Producer original patch and initial failed reconstruction receipt retained externally.",
+  "record_checks": {
+    "experiment_index": 9,
+    "non_patch_diff_check": "PASS",
+    "patch_blank_context_markers": 31,
+    "all_warnings_required_blank_context": true
+  }
+}

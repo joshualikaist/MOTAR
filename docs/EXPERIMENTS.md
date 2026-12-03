@@ -1440,3 +1440,11 @@ launch provenance/scored-count/exit-status gaps. No speed, statistical equivalen
 `imitation_engineering/REVIEW_NMF_SEARCH_ADAPTER_r1_2026-12-03.md`.
 Guarded DEV preparation source PASS_WITH_LIMITS; default OFF, current bench OOD rejected, learned
 integration/qualification NOT_RUN. Broader imitation timeout retained; no full-suite claim.
+
+2026-12-03 stopped experience-memory converter repair: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/EXPERIENCE_MEMORY_PLAN_2026-12-03.md`,
+`hybrid_nmf_runtime/EXPERIENCE_MEMORY_2026-12-03.json`, `hybrid_nmf_runtime/EXPERIENCE_MEMORY_SRC_r2.patch`,
+`hybrid_nmf_runtime/REVIEW_EXPERIENCE_MEMORY_r1_2026-12-03.md` and
+`hybrid_nmf_runtime/REVIEW_EXPERIENCE_MEMORY_r2_2026-12-03.md`. Fresh r1 FAIL retained; corrected r2 source
+preparation PASS with24 synthetic tests and separate controls. Actual data/shard acceptance and training
+BLOCKED/NOT_RUN; true-pose/static-GT synthetic re-sensing disclosed, no measured-online fidelity claim.

@@ -1,0 +1,1519 @@
+--- a/src/expmem_convert.py
++++ b/src/expmem_convert.py
+@@ -21,12 +21,17 @@
+             is always blocked). The two moving obstacles are not in the 2-D world (NMF has none).
+   detector  teacher detector (3-D camera, confirmation) vs NMF p_d 0.85 per frame on seen cells. Inputs and the
+             censoring must come from one sensor model, so det = target cell in the re-sensed seen set and u < 0.85
+-            (u from a fixed RNG keyed by seed/env). The teacher's det_valid is kept only as metadata/weighting.
++            (u from a fixed RNG keyed by seed/env). The teacher's det_valid also sets a conservative first-native-detection cutoff.
+   privilege the normal teacher uses the GT target in OBSERVE/FINAL (priv bit 4). A pose produced by a GT-target action
+             would leak the target through the viewpoint, so the stream ends before the first such pose (counted).
+             The gt_search arm (GT target in SEARCH) is refused outright.
+   kind      only m1 (hidden start). m2 needs a track at loss; every current loss follows GT-target OBSERVE motion, so
+             m2 events are not produced from these records (NOT_PRODUCED, see plan).
++Mode R is SYNTHETIC re-sensing from simulator TRUE pose and GT static geometry, NOT measured online replay.
++The GT-map-assisted teacher may influence pose history. No deployable/online GT-independence claim is made.
++The stream also stops at the first native detection to avoid pretending native and synthetic nulls agree.
++Historical shards are unchanged and not accepted. A separately reviewed run receipt is mandatory.
++Mode L is withdrawn pending frame-transform implementation; M2 remains NOT_PRODUCED.
+ Ground truth target positions are read ONLY to build labels (tcell0, frames[].tcell/txy), the detection simulation
+ (det, a sensor output, as in WM-0), truncation and the sampling weight. Never into own/sf/a_ij/yaw/seen0/own0.
+ """
+@@ -35,6 +40,7 @@
+ import hashlib
+ import json
+ import math
++import re
+ from pathlib import Path
+ 
+ import numpy as np
+@@ -84,7 +90,9 @@
+         raise ValueError("seed %d belongs to a training/validation block" % seed)
+ 
+ 
+-def weight_of(outcome: int, t_first_det) -> int:
++def weight_of(outcome: int, t_first_det, *, mission_complete: bool):
++    if not mission_complete or not 0 <= int(outcome) <= 5:
++        return None  # short smoke/incomplete missions are not failure-weight evidence
+     fail = int(outcome) != SUCCESS
+     late = t_first_det is None or not math.isfinite(float(t_first_det)) or float(t_first_det) > LATE_S
+     return min(W_CAP, W_FAIL if fail else (W_LATE if late else W_BASE))
+@@ -93,9 +101,21 @@
+ def expand_weighted(exp_eps, n_base: int, seed: int = 0):
+     """Replicate each experience episode `weight` times; cap the replicas at MIX_SHARE_CAP of the combined list
+     (E <= n_base * cap / (1 - cap)) by a seeded subsample. Returns a list (references, not copies)."""
+-    rep = [ep for ep in exp_eps for _ in range(int(ep["expmem"]["weight"]))]
+-    if any(ep["expmem"]["split"] != "train" for ep in exp_eps):
+-        raise ValueError("only split 'train' episodes may enter the training list")
++    if n_base < 0:
++        raise ValueError("negative base count")
++    rep = []
++    for ep in exp_eps:
++        x = ep["expmem"]
++        source = x["source"]
++        check_split(source["seed"], x["split"])
++        if (x["split"] != "train" or not x.get("training_eligible")
++                or not x["teacher"].get("mission_complete")
++                or not source.get("verified_receipt_sha256")):
++            raise ValueError("only verified complete-mission training episodes may be replicated")
++        expected = weight_of(x["teacher"]["outcome"], x["teacher"]["t_first_det"], mission_complete=True)
++        if expected is None or x["weight"] != expected:
++            raise ValueError("weight differs from complete-mission rule")
++        rep.extend([ep] * expected)
+     cap = int(math.floor(n_base * MIX_SHARE_CAP / (1.0 - MIX_SHARE_CAP)))
+     if len(rep) > cap:
+         idx = np.sort(np.random.default_rng([seed, 5003]).permutation(len(rep))[:cap])
+@@ -117,26 +137,50 @@
+ 
+ 
+ def window_centre(p0_xy):
+-    """Fixed per-episode window centre: drone start only (deployable odometry), never the target."""
++    """Fixed per-episode window centre: drone start only (simulator true pose in mode R), never the target."""
+     return np.clip(np.asarray(p0_xy, float), -CENTRE_CLIP, CENTRE_CLIP)
+ 
+ 
+-def bar_raster(bar_xy, centre):
+-    """Static bars -> 60 x 60 occupancy (bar centre cell) in the window frame."""
++def bar_raster(bar_xy, bar_r, centre):
++    """Active static bars (r > 0) -> 60 x 60 occupancy (bar centre cell); inactive r=0 bars are absent."""
+     occ = np.zeros((N, N), bool)
+-    for xy in np.asarray(bar_xy, float):
++    xy_all, radii = np.asarray(bar_xy, float), np.asarray(bar_r, float)
++    if xy_all.shape != (len(radii), 2) or not np.isfinite(xy_all).all() or not np.isfinite(radii).all() or (radii < 0).any():
++        raise ValueError("invalid static bar geometry")
++    for xy in xy_all[radii > 0]:
+         ij = xy_to_ij(xy - centre)
+         if in_window(ij):
+             occ[ij[0], ij[1]] = True
+     return occ
+ 
+ 
++def canonical_times(t):
++    """Validate float32 logger timestamps, then use the fixed index-based 10 Hz clock."""
++    t = np.asarray(t, float)
++    exact = np.arange(len(t)) * DT_TEACHER
++    if t.ndim != 1 or len(t) < 2 or not np.isfinite(t).all() or not np.allclose(t, exact, rtol=0, atol=1e-5):
++        raise ValueError("unsupported timestamp cadence")
++    return exact
++
++
++def interp_index(t, x, tau):
++    """Interpolate by logger index; 0.25s frames become exact integer/half-index samples."""
++    canonical_times(t)
++    q = float(tau) * 10.0
++    if not math.isfinite(q) or q < 0 or q > len(t) - 1:
++        raise ValueError("interpolation outside record")
++    lo = int(math.floor(q))
++    hi = min(lo + 1, len(t) - 1)
++    frac = q - lo
++    return (1.0 - frac) * np.asarray(x[lo], float) + frac * np.asarray(x[hi], float)
++
++
+ def interp_series(t, x, tau):
+-    return np.array([np.interp(tau, t, x[:, d]) for d in range(x.shape[1])])
++    return interp_index(t, x, tau)
+ 
+ 
+ def interp_yaw(t, yaw, tau):
+-    y = float(np.interp(tau, t, np.unwrap(yaw.astype(float))))
++    y = float(interp_index(t, np.unwrap(yaw.astype(float)), tau))
+     return math.atan2(math.sin(y), math.cos(y))
+ 
+ 
+@@ -161,52 +205,134 @@
+ 
+ # --- sources ----------------------------------------------------------------------------------------------------------
+ class TeacherRun:
+-    """One recorded bench run (search_failure_runner output). Hashes are checked against RESULT.json."""
+-
+-    def __init__(self, run_dir):
+-        self.dir = Path(run_dir)
++    """Read-only run checked against a caller-supplied independently reviewed trust receipt.
++
++    Receipt bytes are an external trust anchor, never inferred/generated from the run.
++    Copying hashes from the same editable run does NOT constitute independent review.
++    No historical run currently has such a converter acceptance receipt in this derivative.
++    """
++    FILES = ("PLAN.json", "RESULT.json", "START.json", "trace.npz", "extra.npz",
++             "kernel_before.log", "kernel_after.log")
++
++    def __init__(self, run_dir, *, receipt):
++        self.dir = Path(run_dir).resolve()
++        receipt_path = Path(receipt).resolve()
++        if receipt_path.parent == self.dir or self.dir in receipt_path.parents:
++            raise ValueError("trust receipt must be external to editable run")
++        self.receipt_sha = sha256(receipt_path)
++        trust = json.loads(receipt_path.read_text())
++        if trust.get("schema") != "EXPMEM_REVIEWED_RUN_V1" or not trust.get("reviewer"):
++            raise ValueError("missing independently reviewed receipt")
++        if trust["run_dir"] != str(self.dir):
++            raise ValueError("receipt path differs")
++        self.bindings = {name: sha256(self.dir / name) for name in self.FILES}
++        if self.bindings != trust["files"]:
++            raise ValueError("run bytes differ from trusted receipt")
+         self.plan = json.loads((self.dir / "PLAN.json").read_text())
+         self.result = json.loads((self.dir / "RESULT.json").read_text())
+-        if self.result.get("error") is not None or not self.result.get("valid_host", False):
+-            raise ValueError("run %s is void (error or host fault)" % run_dir)
+-        self.trace_sha, self.extra_sha = sha256(self.dir / "trace.npz"), sha256(self.dir / "extra.npz")
++        start = json.loads((self.dir / "START.json").read_text())
++        plan_sha = self.bindings["PLAN.json"]
++        if self.result.get("plan_sha256") != plan_sha or start.get("plan_sha256") != plan_sha:
++            raise ValueError("PLAN bytes are not launch/result-bound")
++        identity = {k: self.plan[k] for k in ("arm", "seed", "n", "bars", "episode_s", "commit",
++                                                       "runner_sha256", "analysis_plan_sha256", "sources")}
++        if identity != trust["identity"] or not identity["sources"]:
++            raise ValueError("source/run contract differs from reviewed identity")
++        self.arm, self.seed = identity["arm"], int(identity["seed"])
++        if self.arm != "normal" or self.result.get("arm") != self.arm or start.get("arm") != self.arm:
++            raise ValueError("GT-search/arm mismatch refused")
++        if self.result.get("error") is not None or self.result.get("valid_host") is not True:
++            raise ValueError("invalid run")
++        counts = []
++        for when in ("before", "after"):
++            log = (self.dir / ("kernel_" + when + ".log")).read_text()
++            if not log.strip() or "kernel:" not in log:
++                raise ValueError("missing usable kernel log")
++            count = sum(bool(re.search("Machine check|segfault|general protection", line)) for line in log.splitlines())
++            if self.result.get("kernel_" + when) != count:
++                raise ValueError("kernel count disagrees with bound log")
++            counts.append(count)
++        if counts[0] != counts[1]:
++            raise ValueError("host fault")
++        self.trace_sha, self.extra_sha = self.bindings["trace.npz"], self.bindings["extra.npz"]
+         if self.trace_sha != self.result["trace_sha256"] or self.extra_sha != self.result["extra_sha256"]:
+-            raise ValueError("trace/extra hash differs from RESULT.json in %s" % run_dir)
+-        self.arm, self.seed = self.plan["arm"], int(self.plan["seed"])
+-        self.extra = {k: v for k, v in np.load(self.dir / "extra.npz").items()}
+-        tr = np.load(self.dir / "trace.npz")
+-        self.trace = {k: tr[k] for k in ("priv", "alive", "mode", "detected")}
+-        self.n_env = int(self.extra["p"].shape[1])
++            raise ValueError("trace/extra not result-bound")
++        with np.load(self.dir / "extra.npz", allow_pickle=False) as x:
++            self.extra = {k: x[k] for k in ("t", "p", "yaw", "target_p", "bar_xy", "bar_r", "alive", "mode", "det_valid")}
++        with np.load(self.dir / "trace.npz", allow_pickle=False) as x:
++            self.trace = {k: x[k] for k in ("priv", "alive", "mode", "detected", "pre_p_true", "pre_yaw_true", "pre_target_p")}
++        x, tr = self.extra, self.trace
++        self.n_env, steps = int(identity["n"]), int(self.result["steps"])
++        n, b = self.n_env, int(identity["bars"])
++        if n <= 0 or b < 0 or steps < 2 or x["t"].shape != (steps,):
++            raise ValueError("invalid run dimensions")
++        canonical_times(x["t"])
++        for k in ("p", "target_p"):
++            if x[k].shape != (steps, n, 3) or not np.isfinite(x[k]).all():
++                raise ValueError("invalid state shape/value")
++        for k in ("yaw", "alive", "mode", "det_valid"):
++            if x[k].shape != (steps, n) or not np.isfinite(x[k]).all():
++                raise ValueError("invalid per-step shape/value")
++        if x["bar_xy"].shape != (n, b, 2) or x["bar_r"].shape != (n, b):
++            raise ValueError("density/bar shape mismatch")
++        for k, other in (("alive", "alive"), ("mode", "mode"), ("detected", "det_valid"),
++                         ("pre_p_true", "p"), ("pre_yaw_true", "yaw"), ("pre_target_p", "target_p")):
++            if not np.array_equal(tr[k], x[other]):
++                raise ValueError("trace/extra time alignment mismatch: " + k)
++        if tr["priv"].shape != (steps, n) or not np.issubdtype(tr["priv"].dtype, np.integer):
++            raise ValueError("invalid privilege shape/type")
++        if np.any((tr["priv"] & PRIV_GT_TARGET != 0) & ~np.isin(tr["mode"], [2, 3])):
++            raise ValueError("GT target used during SEARCH")
++        summary = self.result["summary"]
++        if summary["seed"] != self.seed or summary["n"] != n or summary["steps"] != steps:
++            raise ValueError("RESULT identity differs")
++        res = self.result["result"]
++        for k in ("outcome", "t_first_det", "t_end"):
++            if len(res[k]) != n:
++                raise ValueError("result env count differs")
++        if not np.isfinite(float(identity["episode_s"])) or float(identity["episode_s"]) <= 0:
++            raise ValueError("invalid mission duration")
+ 
+     def provenance(self):
+-        return dict(run_dir=str(self.dir), arm=self.arm, seed=self.seed, plan_commit=self.plan.get("commit"),
+-                    trace_sha256=self.trace_sha, extra_sha256=self.extra_sha,
+-                    plan_sha256=self.result.get("plan_sha256"))
++        identity = dict(run_dir=str(self.dir), bars=int(self.plan["bars"]), verified_receipt_sha256=self.receipt_sha)
++        run_id = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
++        return dict(run_id=run_id, run_dir=str(self.dir), arm=self.arm, seed=self.seed, bars=int(self.plan["bars"]),
++                    plan_commit=self.plan["commit"], files=self.bindings,
++                    source_manifest=self.plan["sources"], runner_sha256=self.plan["runner_sha256"],
++                    verified_receipt_sha256=self.receipt_sha,
++                    source_protocol="privileged_teacher_true_pose_static_GT_synthetic_resensing",
++                    measured_online_replay=False)
+ 
+ 
+ def env_series(run: TeacherRun, e: int):
+     """Per-env arrays. `inputs` may feed own/sf/pose; `labels` (GT target) may feed labels/det/truncation/weight only."""
+     x, tr = run.extra, run.trace
+-    t = x["t"].astype(float)
++    t = canonical_times(x["t"])
+     alive = x["alive"][:, e].astype(bool)
+     dead = np.flatnonzero(~alive)
+     last = (dead[0] - 1) if dead.size else len(t) - 1
+     priv = tr["priv"][:, e].astype(int)
+     gt_steps = np.flatnonzero(((priv & PRIV_GT_TARGET) != 0) & alive)
+     inputs = dict(t=t, p=x["p"][:, e, :2].astype(float), yaw=x["yaw"][:, e].astype(float),
+-                  bar_xy=x["bar_xy"][e].astype(float), t_end=float(t[last]) if last >= 0 else -1.0,
+-                  first_gt_step=int(gt_steps[0]) if gt_steps.size else len(t))
++                  bar_xy=x["bar_xy"][e].astype(float), bar_r=x["bar_r"][e].astype(float), t_end=float(t[last]) if last >= 0 else -1.0,
++                  first_gt_step=int(gt_steps[0]) if gt_steps.size else len(t),
++                  first_native_det=float(t[np.flatnonzero(x["det_valid"][:, e])[0]]) if x["det_valid"][:, e].any() else math.inf)
+     labels = dict(target=x["target_p"][:, e, :2].astype(float))
+     res = run.result["result"]
+     teacher = dict(outcome=int(res["outcome"][e]), t_first_det=res["t_first_det"][e], t_end=res["t_end"][e],
+                    det_valid_steps=int(x["det_valid"][:, e].sum()))
++    end = float(teacher["t_end"])
++    outcome = teacher["outcome"]
++    teacher["mission_complete"] = bool(float(run.plan["episode_s"]) == 60.0 and
++        0 <= outcome <= 5 and math.isfinite(end) and 0 < end <= 60.0 + 1e-5 and
++        (outcome != 5 or abs(end - 60.0) <= 1e-5) and t[-1] + DT_TEACHER >= end - 1e-5)
+     return inputs, labels, teacher
+ 
+ 
+ def pose_clean(tau: float, first_gt_step: int) -> bool:
+     """The interpolated pose at tau uses the record at step ceil(tau/dt); that pose is the result of the actions at
+     steps < ceil(tau/dt). Clean iff none of those actions used the GT target."""
+-    i_hi = int(math.ceil(tau / DT_TEACHER - 1e-6))
++    i_hi = int(math.ceil(tau * 10.0))
+     return first_gt_step >= i_hi
+ 
+ 
+@@ -216,7 +342,7 @@
+         raster, observe = wm0_sensing()
+     t, p, yaw = inputs["t"], inputs["p"], inputs["yaw"]
+     centre = window_centre(p[0])
+-    occ = bar_raster(inputs["bar_xy"], centre)
++    occ = bar_raster(inputs["bar_xy"], inputs["bar_r"], centre)
+     own = np.zeros((N, N), np.int8)
+     u = np.random.default_rng([int(seed), int(env), 10]).random(10000)
+     ep, info = None, dict(stop="horizon", frames=0, detected=False, target_cell_occupied=0)
+@@ -224,6 +350,9 @@
+         tau = k * DT_NMF
+         if tau + DT_NMF > inputs["t_end"] + 1e-6:
+             info["stop"] = "episode_end"
++            break
++        if tau >= inputs["first_native_det"]:
++            info["stop"] = "native_detection_protocol_cutoff"
+             break
+         if not pose_clean(tau, inputs["first_gt_step"]):
+             info["stop"] = "teacher_gt_privilege"
+@@ -283,54 +412,54 @@
+         from motar_vnext.wm.sensing import observe, PolarRaster
+         from motar_vnext.wm import sensing as SN
+         assert (SN.UNK, SN.FREE, SN.OCC) == (UNK, FREE, OCC)
+-        _WM0.update(raster=PolarRaster(N, CELL), observe=observe)
++        # Bind exact converter sensing dependencies used by future conversions.
++        _WM0.update(raster=PolarRaster(N, CELL), observe=observe,
++                    source_sha256={str(Path(m.__file__).resolve()): sha256(m.__file__) for m in (_paths, SN)})
+     return _WM0["raster"], _WM0["observe"]
+ 
+ 
+-def convert_run(run_dir, split, horizon=H_DEFAULT):
+-    run = TeacherRun(run_dir)
++def convert_run(run_dir, split, horizon=H_DEFAULT, *, receipt):
++    run = TeacherRun(run_dir, receipt=receipt)
+     if run.arm != "normal":
+         raise ValueError("arm %r refused: its viewpoints used the GT target in SEARCH" % run.arm)
+     check_split(run.seed, split)
++    # Refuse short missions before constructing a sensing dependency or converting any episode.
++    series = [env_series(run, e) for e in range(run.n_env)]
++    if split in ("train", "val") and any(not teacher["mission_complete"] for _, _, teacher in series):
++        raise ValueError("short/incomplete missions are non-training")
+     raster, observe = wm0_sensing()
+     eps, infos = [], []
+     for e in range(run.n_env):
+-        inputs, labels, teacher = env_series(run, e)
++        inputs, labels, teacher = series[e]
+         ep, info = convert_m1(inputs, labels, seed=run.seed, env=e, horizon=horizon, raster=raster, observe=observe)
+-        w = weight_of(teacher["outcome"], teacher["t_first_det"])
+-        info.update(seed=run.seed, env=e, weight=w, teacher=teacher)
++        w = weight_of(teacher["outcome"], teacher["t_first_det"], mission_complete=teacher["mission_complete"])
++        source = run.provenance()
++        info.update(seed=run.seed, env=e, weight=w, teacher=teacher, source=source,
++                    run_id=source["run_id"], run_dir=source["run_dir"], bars=source["bars"],
++                    verified_receipt_sha256=source["verified_receipt_sha256"],
++                    mission_complete=teacher["mission_complete"], t_end=teacher["t_end"],
++                    converted=ep is not None,
++                    scored_frames=sum(not fr["det"] for fr in ep["frames"]) if ep is not None else 0)
+         infos.append(info)
+         if ep is None:
+             continue
+-        ep["meta"] = dict(seed=ep["seed"], kind="bars20", corr=None, structure=None, density=None, heterogeneity=None,
++        ep["meta"] = dict(seed=ep["seed"], kind="teacher_synthetic", corr=None, structure=None, density=None, heterogeneity=None,
+                           family="teacher_exp", split=split, start_rule="teacher", kind_seen=False, family_seen=False)
+         ep["expmem"] = dict(source=run.provenance(), env=e, split=split, weight=w, teacher=teacher,
+-                            stop=info["stop"], window_centre=info["window_centre"], mode="R_resense",
+-                            horizon=horizon)
++                            stop=info["stop"], window_centre=info["window_centre"], mode="R_synthetic_true_pose_static_GT", measured_online_replay=False,
++                            training_eligible=bool(split == "train" and teacher["mission_complete"]),
++                            privilege="GT-map-assisted teacher; cut before direct GT-target pose and native detection",
++                            horizon=horizon, sensing_source_sha256=dict(_WM0.get("source_sha256", {})))
+         eps.append(ep)
+     return eps, infos
+ 
+ 
+ # --- mode L helpers (runner copy with EXPMEM_LOG=1): teacher-native perception resampled to the NMF grid -------------
+ def seen_1m_to_05(seen_1m_flat, centre):
+-    """Teacher belief seen mask (40 x 40 at 1 m over +-20 m) -> NMF 60 x 60 at 0.5 m in the window: each 0.5 m cell
+-    takes the 1 m cell that contains its centre."""
+-    s = np.asarray(seen_1m_flat, bool).reshape(40, 40)
+-    c = (np.arange(N) + 0.5) * CELL - HALF
+-    gx = np.floor((c[:, None] + centre[0] + ARENA_HALF) / 1.0).astype(int).clip(0, 39)
+-    gy = np.floor((c[None, :] + centre[1] + ARENA_HALF) / 1.0).astype(int).clip(0, 39)
+-    return s[gx, gy]
++    """Unsupported: native estimated/true frame transform is not recorded/implemented."""
++    raise NotImplementedError("mode L requires estimated/true map frame transform; helper withdrawn")
+ 
+ 
+ def occ_025_to_05(occ_025_flat, centre):
+-    """Teacher occluder map (160 x 160 at 0.25 m) -> 0.5 m window cells, occupied if any 0.25 m child is."""
+-    o = np.asarray(occ_025_flat, bool).reshape(160, 160)
+-    out = np.zeros((N, N), bool)
+-    c = (np.arange(N) + 0.5) * CELL - HALF
+-    for di in (-0.125, 0.125):
+-        for dj in (-0.125, 0.125):
+-            gx = np.floor((c[:, None] + di + centre[0] + ARENA_HALF) / 0.25).astype(int)
+-            gy = np.floor((c[None, :] + dj + centre[1] + ARENA_HALF) / 0.25).astype(int)
+-            ok = (gx >= 0) & (gx < 160) & (gy >= 0) & (gy < 160)
+-            out |= np.where(ok, o[gx.clip(0, 159), gy.clip(0, 159)], False)
+-    return out
++    """Unsupported: native estimated/true frame transform is not recorded/implemented."""
++    raise NotImplementedError("mode L requires estimated/true map frame transform; helper withdrawn")
+--- a/src/make_shard.py
++++ b/src/make_shard.py
+@@ -1,5 +1,7 @@
+-"""Convert recorded teacher runs into one NMF episode shard + manifest (DEV, CPU, read-only on the sources).
+-Usage: make_shard.py <out_dir> <split> <run_dir> [<run_dir> ...]   (out_dir must not exist)"""
++"""Verified source-complete census and optional NMF shard writer (DEV, read-only on sources).
++Usage: make_shard.py <out_dir> <split> <reviewed_receipts.json> <run_dir> [<run_dir> ...]
++The collection/manifest functions do not write a shard. Actual shard generation is separately scoped.
++"""
+ import collections
+ import json
+ import pickle
+@@ -11,39 +13,107 @@
+ import expmem_convert as C
+ 
+ 
+-def main(out, split, runs):
++def collect_runs(split, receipt_map, runs):
++    """Convert each distinct requested source once, retaining verified zero-output sources too."""
++    paths = [str(Path(r).resolve()) for r in runs]
++    if not paths or len(paths) != len(set(paths)):
++        raise ValueError("request must contain nonempty distinct resolved run paths")
++    eps, infos, sources = [], [], []
++    for path in paths:
++        e, i = C.convert_run(path, split, receipt=receipt_map[path])
++        # TeacherRun requires n>0: a verified run must leave at least one census row.
++        if not i:
++            raise ValueError("verified source lacks source-episode census")
++        source = i[0]["source"]
++        if source["run_dir"] != path or any(row["source"] != source for row in i):
++            raise ValueError("ambiguous source identity")
++        sources.append(source)
++        eps.extend(e)
++        infos.extend(i)
++    return eps, infos, sources
++
++
++def build_manifest(eps, infos, sources, split):
++    """Build a complete in-memory census; no shard/raw output is written by this function."""
++    ids = [source["run_id"] for source in sources]
++    if len(ids) != len(set(ids)) or len({s["run_dir"] for s in sources}) != len(sources):
++        raise ValueError("duplicate source identity/path")
++    by_id = {source["run_id"]: source for source in sources}
++    for row in infos:
++        source = by_id.get(row["run_id"])
++        if source is None or row["source"] != source:
++            raise ValueError("census row has unknown source")
++        for key in ("run_dir", "bars", "verified_receipt_sha256"):
++            if row[key] != source[key]:
++                raise ValueError("census row source identity mismatch")
++    row_ids = [(row["run_id"], row["env"]) for row in infos]
++    if len(row_ids) != len(set(row_ids)):
++        raise ValueError("duplicate source episode")
++    emitted_ids = [(ep["expmem"]["source"]["run_id"], ep["expmem"]["env"]) for ep in eps]
++    converted_ids = [(row["run_id"], row["env"]) for row in infos if row["converted"]]
++    if len(emitted_ids) != len(set(emitted_ids)) or set(emitted_ids) != set(converted_ids):
++        raise ValueError("emitted episode coverage differs from census")
++    per_episode = [dict(run_id=i["run_id"], run_dir=i["run_dir"], bars=i["bars"],
++                        verified_receipt_sha256=i["verified_receipt_sha256"],
++                        seed=i["seed"], env=i["env"], stop=i["stop"], frames=i["frames"], weight=i["weight"],
++                        scored_frames=i["scored_frames"], converted=i["converted"],
++                        mission_complete=i["mission_complete"], t_end=i["t_end"],
++                        detected=i["detected"], teacher_outcome=i["teacher"]["outcome"],
++                        teacher_t_first_det=i["teacher"]["t_first_det"]) for i in infos]
++    run_census = []
++    for source in sources:
++        rows = [row for row in infos if row["run_id"] == source["run_id"]]
++        if not rows:
++            raise ValueError("requested source omitted from census")
++        run_census.append(dict(source, n_source_episodes=len(rows), n_episodes=sum(row["converted"] for row in rows),
++                               mission_complete_source_episodes=sum(row["mission_complete"] for row in rows),
++                               frames_total=sum(row["frames"] for row in rows),
++                               scored_frames_total=sum(row["scored_frames"] for row in rows)))
++    frames = [len(ep["frames"]) for ep in eps]
++    scored = [sum(not fr["det"] for fr in ep["frames"]) for ep in eps]
++    if sum(frames) != sum(row["frames"] for row in infos) or sum(scored) != sum(row["scored_frames"] for row in infos):
++        raise ValueError("frame counts differ from census")
++    return dict(scope="DEV_EXPERIENCE_MEMORY_SHARD", split=split, converter_sha256=C.sha256(C.__file__),
++                mode="R_synthetic_true_pose_static_GT", measured_online_replay=False, horizon=C.H_DEFAULT,
++                n_requested_runs=len(sources), n_source_episodes=len(infos), n_episodes=len(eps),
++                mission_complete_source_episodes=sum(i["mission_complete"] for i in infos),
++                stop_reasons=dict(collections.Counter(i["stop"] for i in infos)),
++                weights=dict(sorted(collections.Counter(str(ep["expmem"]["weight"]) for ep in eps).items())),
++                frames_total=int(sum(frames)), scored_frames_total=int(sum(scored)),
++                frames_median=float(np.median(frames)) if frames else None,
++                resensed_detected=int(sum(i["detected"] for i in infos)),
++                teacher_failures=int(sum(i["mission_complete"] and i["teacher"]["outcome"] != C.SUCCESS for i in infos)),
++                teacher_failures_converted=int(sum(ep["expmem"]["teacher"]["mission_complete"] and
++                                                  ep["expmem"]["teacher"]["outcome"] != C.SUCCESS for ep in eps)),
++                runs=run_census, per_episode=per_episode)
++
++
++def unique_json_object(pairs):
++    """Repeated receipt-map keys are ambiguous, including identical repeated spellings."""
++    out = {}
++    for key, value in pairs:
++        if key in out:
++            raise ValueError("duplicate receipt-map key")
++        out[key] = value
++    return out
++
++
++def main(out, split, receipts, runs):
+     out = Path(out)
++    receipt_map = json.loads(Path(receipts).read_text(), object_pairs_hook=unique_json_object)
++    eps, infos, sources = collect_runs(split, receipt_map, runs)
++    man = build_manifest(eps, infos, sources, split)
+     out.mkdir(parents=True, exist_ok=False)
+-    eps, infos = [], []
+-    for r in runs:
+-        e, i = C.convert_run(r, split)
+-        eps += e
+-        infos += i
+     with (out / "episodes.pkl").open("xb") as f:
+         pickle.dump(eps, f, protocol=4)
+-    stops = collections.Counter(i["stop"] for i in infos)
+-    wts = collections.Counter(int(ep["expmem"]["weight"]) for ep in eps)
+-    frames = [len(ep["frames"]) for ep in eps]
+-    scored = [sum(1 for fr in ep["frames"] if not fr["det"]) for ep in eps]
+-    man = dict(scope="DEV_EXPERIENCE_MEMORY_SHARD", split=split, converter_sha256=C.sha256(C.__file__),
+-               mode="R_resense", horizon=C.H_DEFAULT, n_source_episodes=len(infos), n_episodes=len(eps),
+-               stop_reasons=dict(stops), weights=dict(sorted(wts.items())), frames_total=int(sum(frames)),
+-               scored_frames_total=int(sum(scored)), frames_median=float(np.median(frames)) if frames else None,
+-               resensed_detected=int(sum(i["detected"] for i in infos)),
+-               teacher_failures=int(sum(i["teacher"]["outcome"] != C.SUCCESS for i in infos)),
+-               teacher_failures_converted=int(sum(ep["expmem"]["teacher"]["outcome"] != C.SUCCESS for ep in eps)),
+-               runs=sorted(set(json.dumps(ep["expmem"]["source"], sort_keys=True) for ep in eps)),
+-               per_episode=[dict(seed=i["seed"], env=i["env"], stop=i["stop"], frames=i["frames"], weight=i["weight"],
+-                                 detected=i["detected"], teacher_outcome=i["teacher"]["outcome"],
+-                                 teacher_t_first_det=i["teacher"]["t_first_det"]) for i in infos],
+-               shard_sha256=C.sha256(out / "episodes.pkl"))
+-    man["runs"] = [json.loads(s) for s in man.pop("runs")]
++    man["shard_sha256"] = C.sha256(out / "episodes.pkl")
+     with (out / "MANIFEST.json").open("x") as f:
+         json.dump(man, f, indent=1, allow_nan=False)
+-    print(json.dumps({k: man[k] for k in ("split", "n_source_episodes", "n_episodes", "stop_reasons", "weights",
+-                                          "frames_total", "scored_frames_total", "resensed_detected",
+-                                          "teacher_failures", "teacher_failures_converted", "shard_sha256")}))
++    print(json.dumps({k: man[k] for k in ("split", "n_requested_runs", "n_source_episodes", "n_episodes",
++                                         "stop_reasons", "weights", "frames_total", "scored_frames_total",
++                                         "resensed_detected", "teacher_failures", "teacher_failures_converted",
++                                         "shard_sha256")}))
+ 
+ 
+ if __name__ == "__main__":
+-    main(sys.argv[1], sys.argv[2], sys.argv[3:])
++    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:])
+--- /dev/null
++++ b/tests/LEGACY_test_expmem.py.NOT_RUN
+@@ -0,0 +1,304 @@
++"""Tests for the experience-memory converter (DEV, CPU). Run: run_py.sh -m pytest -q tests/test_expmem.py
++Every negative check is paired with a positive control that must change / accept (non-vacuous)."""
++import copy
++import math
++import sys
++from pathlib import Path
++
++import contextlib
++import inspect
++import tempfile
++
++import numpy as np
++
++
++class pytest:  # minimal stand-in (the aerialgym env has no pytest)
++    @staticmethod
++    @contextlib.contextmanager
++    def raises(exc):
++        try:
++            yield
++        except exc:
++            return
++        raise AssertionError("expected %s" % exc.__name__)
++
++SRC = Path(__file__).resolve().parents[1] / "src"
++sys.path.insert(0, str(SRC))
++import expmem_convert as C  # noqa: E402
++
++RUNS = Path("/home/fair/motar_tmp/vnext_search_failure_20261203/runs")
++INPUT_KEYS_EP = ("own0", "a_ij0", "seen0")
++INPUT_KEYS_FR = ("own", "sf", "a_ij", "yaw")
++
++
++def _synthetic(T=200, seed=0):
++    """Synthetic teacher record at 0.1 s: drone spins slowly at the origin, target walks along +x far away."""
++    t = np.arange(T) * 0.1
++    p = np.zeros((T, 2))
++    p[:, 1] = 0.02 * t
++    yaw = 0.3 * t
++    tgt = np.stack([-12.0 + 0.0 * t, 8.0 + 0.4 * t], -1)
++    bars = np.array([[3.0, 3.0], [-4.0, 2.0], [6.0, -5.0], [-12.0, 5.0]])
++    inputs = dict(t=t, p=p, yaw=yaw, bar_xy=bars, t_end=float(t[-1]), first_gt_step=T)
++    return inputs, dict(target=tgt)
++
++
++def _inputs_of(ep):
++    a = [np.asarray(ep[k][0] if isinstance(ep[k], tuple) else ep[k]).tobytes() for k in INPUT_KEYS_EP]
++    for k in ("own0",):
++        a.append(np.asarray(ep[k][1]).tobytes())
++    for fr in ep["frames"]:
++        a += [np.asarray(fr["own"][0]).tobytes(), np.asarray(fr["own"][1]).tobytes(), fr["sf"].tobytes(),
++              np.asarray(fr["a_ij"]).tobytes(), np.float64(fr["yaw"]).tobytes()]
++    return a
++
++
++def _inputs_prefix(ep, k):
++    """Input bytes of the first k frames."""
++    e = dict(ep, frames=ep["frames"][:k])
++    return _inputs_of(e)
++
++
++# ---------------------------------------------------------------------------------------- time / position pairing
++def test_interp_exact_at_shared_instants():
++    t = np.arange(50) * 0.1
++    x = np.stack([np.sin(t), np.cos(t)], -1)
++    for k in range(0, 18):
++        tau = k * 0.25
++        if abs(tau / 0.1 - round(tau / 0.1)) < 1e-9:          # 0.0, 0.5, 1.0, ... coincide with a record
++            assert np.allclose(C.interp_series(t, x, tau), x[int(round(tau / 0.1))], atol=1e-12)
++        else:                                                   # 0.25 = midpoint of records 2 and 3
++            i = int(math.floor(tau / 0.1 + 1e-9))
++            w = (tau - t[i]) / 0.1
++            assert np.allclose(C.interp_series(t, x, tau), (1 - w) * x[i] + w * x[i + 1], atol=1e-12)
++
++
++def test_yaw_interp_wraps():
++    t = np.array([0.0, 0.1])
++    y = np.array([math.pi - 0.05, -math.pi + 0.05])               # crosses the +-pi seam
++    m = C.interp_yaw(t, y, 0.05)
++    assert abs(abs(m) - math.pi) < 1e-9
++
++
++def test_label_is_next_frame_target_and_cells_match_nmf():
++    inputs, labels = _synthetic()
++    ep, info = C.convert_m1(inputs, labels, seed=5001, env=0)
++    assert ep is not None and len(ep["frames"]) > 5
++    for k, fr in enumerate(ep["frames"]):
++        txy = C.interp_series(inputs["t"], labels["target"], (k + 1) * 0.25) - info["window_centre"]
++        assert np.allclose(fr["txy"], txy)
++        ij = np.floor((txy + 15.0) / 0.5).astype(int)
++        assert fr["tcell"] == ij[0] * 60 + ij[1]
++        ap = C.interp_series(inputs["t"], inputs["p"], k * 0.25) - info["window_centre"]
++        assert np.array_equal(fr["a_ij"], np.floor((ap + 15.0) / 0.5).astype(int))
++    t0 = labels["target"][0] - info["window_centre"]
++    ij0 = np.floor((t0 + 15.0) / 0.5).astype(int)
++    assert ep["tcell0"] == ij0[0] * 60 + ij0[1]
++
++
++def test_nmf_cell_convention_matches_model_centres():
++    sys.path.insert(0, "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")
++    from motar_vnext.wm.nmf import _paths
++    _paths.setup()
++    from motar_vnext.wm.nmf import model as M
++    assert (M.N, M.CELL, M.DT, M.P_D, M.HALF) == (C.N, C.CELL, C.DT_NMF, C.P_D, C.HALF)
++    for i in (0, 7, 59):
++        xy = np.array([M._c[i], M._c[59 - i]])
++        assert tuple(C.xy_to_ij(xy)) == (i, 59 - i)
++
++
++# ---------------------------------------------------------------------------------------- GT only in labels
++def test_target_perturbation_never_changes_inputs_and_control_changes_labels():
++    inputs, labels = _synthetic()
++    ep, _ = C.convert_m1(inputs, labels, seed=5001, env=0)
++    assert ep is not None and not any(fr["det"] for fr in ep["frames"])
++    n = len(ep["frames"])
++    pert = copy.deepcopy(labels)
++    pert["target"] = pert["target"] + np.array([0.0, -1.7])       # stays hidden and in the window
++    ep2, _ = C.convert_m1(inputs, pert, seed=5001, env=0)
++    k = min(n, len(ep2["frames"]))
++    assert k > 5
++    assert _inputs_prefix(ep, k) == _inputs_prefix(ep2, k)         # inputs bit-identical
++    changed = sum(a["tcell"] != b["tcell"] for a, b in zip(ep["frames"][:k], ep2["frames"][:k]))
++    assert changed > 0 and ep["tcell0"] != ep2["tcell0"]           # control: labels did change
++
++
++def test_positive_control_pose_perturbation_changes_inputs():
++    inputs, labels = _synthetic()
++    ep, _ = C.convert_m1(inputs, labels, seed=5001, env=0)
++    pin = copy.deepcopy(inputs)
++    pin["yaw"] = pin["yaw"] + 1.0
++    ep2, _ = C.convert_m1(pin, labels, seed=5001, env=0)
++    k = min(len(ep["frames"]), len(ep2["frames"]))
++    assert _inputs_prefix(ep, k) != _inputs_prefix(ep2, k)
++
++
++def test_real_trace_target_perturbation_inputs_identical():
++    """On a recorded failure (seed 106 env 0, hidden for the whole horizon): shifting the GT target leaves every
++    input byte unchanged up to the shorter stream; a pose shift (control) changes them."""
++    run = C.TeacherRun(RUNS / "normal_s106")
++    inputs, labels, _ = C.env_series(run, 0)
++    ep, info = C.convert_m1(inputs, labels, seed=106, env=0)
++    assert ep is not None and info["stop"] == "horizon"
++    pert = dict(target=labels["target"] + np.array([0.75, 0.0]))
++    ep2, _ = C.convert_m1(inputs, pert, seed=106, env=0)
++    k = min(len(ep["frames"]), len(ep2["frames"]))
++    assert k >= 10
++    assert sum(fr["det"] for fr in ep2["frames"][:k]) == 0      # the shifted target stays undetected
++    assert _inputs_prefix(ep, k) == _inputs_prefix(ep2, k)
++    assert sum(a["tcell"] != b["tcell"] for a, b in zip(ep["frames"][:k], ep2["frames"][:k])) > 0
++    pin = dict(inputs, p=inputs["p"] + np.array([0.6, 0.0]))
++    ep3, _ = C.convert_m1(pin, labels, seed=106, env=0)
++    assert _inputs_prefix(ep, min(k, len(ep3["frames"]))) != _inputs_prefix(ep3, min(k, len(ep3["frames"])))
++
++
++def test_detection_is_the_only_target_dependent_signal_and_censors():
++    """Moving the target into view must change det (a sensor output), and the stream must end at that frame."""
++    inputs, labels = _synthetic()
++    near = dict(target=np.stack([np.full(200, 0.5), np.full(200, 4.0)], -1))   # 4 m away, enters the FOV ~3 s
++    ep, info = C.convert_m1(inputs, near, seed=5001, env=3)
++    assert info["stop"] == "detected" and ep is not None and len(ep["frames"]) >= 2
++    assert ep["frames"][-1]["det"] and not any(fr["det"] for fr in ep["frames"][:-1])
++
++
++def test_gt_privilege_truncates_before_tainted_pose():
++    inputs, labels = _synthetic()
++    full, _ = C.convert_m1(inputs, labels, seed=5001, env=0)
++    tainted = dict(inputs, first_gt_step=11)                       # action at step 11 (t = 1.1 s) used GT
++    ep, info = C.convert_m1(tainted, labels, seed=5001, env=0)
++    assert info["stop"] == "teacher_gt_privilege"
++    # poses at tau <= 1.0 s depend on actions < step 11; tau = 1.25 s uses the record at step 13 -> excluded
++    assert len(ep["frames"]) == 5 and len(full["frames"]) > 5
++    assert C.pose_clean(1.0, 11) and C.pose_clean(1.1, 11) and not C.pose_clean(1.25, 11)
++
++
++def test_gt_search_arm_refused_and_normal_accepted():
++    with pytest.raises(ValueError):
++        C.convert_run(RUNS / "gt_search_s106", "eval_experience")
++    eps, infos = C.convert_run(RUNS / "normal_s106", "eval_experience")
++    assert len(infos) == 8 and len(eps) > 0
++
++
++def test_tampered_trace_hash_refused(tmp_path):
++    import shutil
++    d = tmp_path / "r"
++    shutil.copytree(RUNS / "normal_s106", d)
++    with open(d / "trace.npz", "ab") as f:
++        f.write(b"\0")
++    with pytest.raises(ValueError):
++        C.TeacherRun(d)
++    C.TeacherRun(RUNS / "normal_s106")                              # control: the original loads
++
++
++# ---------------------------------------------------------------------------------------- split separation
++def test_split_rule():
++    for s in list(range(102, 110)) + [0, 106, 61001, 69101, 100000, 200150]:
++        assert C.is_reserved(s)
++        with pytest.raises(ValueError):
++            C.check_split(s, "train")
++        with pytest.raises(ValueError):
++            C.check_split(s, "val")
++        C.check_split(s, "eval_experience")                         # positive control
++    for s in (5001, 5500, 5899):
++        C.check_split(s, "train")                                   # positive control
++        assert not C.is_reserved(s)
++        with pytest.raises(ValueError):
++            C.check_split(s, "val")
++        with pytest.raises(ValueError):
++            C.check_split(s, "eval_experience")
++    C.check_split(5950, "val")
++    with pytest.raises(ValueError):
++        C.check_split(5950, "train")
++    with pytest.raises(ValueError):
++        C.check_split(1234, "train")                                # not whitelisted
++    assert not set(C.EXP_TRAIN_SEEDS) & set(C.EXP_VAL_SEEDS)
++    assert not any(C.is_reserved(s) for s in list(C.EXP_TRAIN_SEEDS) + list(C.EXP_VAL_SEEDS))
++
++
++def test_convert_run_refuses_eval_seed_as_train():
++    with pytest.raises(ValueError):
++        C.convert_run(RUNS / "normal_s102", "train")
++
++
++def test_expand_weighted_rejects_non_train_and_caps_share():
++    eps, _ = C.convert_run(RUNS / "normal_s106", "eval_experience")
++    with pytest.raises(ValueError):
++        C.expand_weighted(eps, n_base=1000)
++    tr = [dict(e, expmem=dict(e["expmem"], split="train")) for e in eps]
++    full = C.expand_weighted(tr, n_base=10000)
++    assert len(full) == sum(e["expmem"]["weight"] for e in tr) > len(tr)   # replicas applied
++    small = C.expand_weighted(tr, n_base=12)
++    assert len(small) == 4                                          # floor(12 * 0.25 / 0.75)
++    assert len(small) / (len(small) + 12) <= C.MIX_SHARE_CAP
++
++
++def test_weight_rule():
++    assert C.weight_of(5, None) == 3 and C.weight_of(0, 1.0) == 3   # failure (timeout / crash)
++    assert C.weight_of(3, None) == 2 and C.weight_of(3, 10.5) == 2  # success, late detection
++    assert C.weight_of(3, 10.0) == 1 and C.weight_of(3, 0.7) == 1   # success, on time
++    assert max(C.weight_of(o, d) for o in range(7) for d in (None, 0.1, 50.0)) == C.W_CAP
++
++
++# ---------------------------------------------------------------------------------------- round trip / shapes
++def test_round_trip_shapes_and_nmf_training_code_consumes_episodes():
++    sys.path.insert(0, "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")
++    from motar_vnext.wm.nmf import _paths
++    _paths.setup()
++    import torch
++    from motar_vnext.wm.nmf.data import unpack_map, unpack_mask
++    from motar_vnext.wm.nmf import model as M, train as TR
++    eps, _ = C.convert_run(RUNS / "normal_s106", "eval_experience")
++    for ep in eps:
++        assert ep["kind"] == "m1" and 0 <= ep["tcell0"] < 3600
++        own0 = unpack_map(*ep["own0"])
++        assert own0.shape == (60, 60) and unpack_mask(ep["seen0"]).shape == (3600,)
++        assert unpack_mask(ep["seen0"]).sum() > 0
++        assert 1 <= len(ep["frames"]) <= C.H_DEFAULT
++        for fr in ep["frames"]:
++            own = unpack_map(*fr["own"])
++            sf = unpack_mask(fr["sf"])
++            assert own.shape == (60, 60) and sf.shape == (3600,) and 0 <= fr["tcell"] < 3600
++            assert not (sf & (own.ravel() == 0)).any()               # seen-free cells are FREE in the own map
++            assert own.ravel()[fr["tcell"]] != 2                     # label cell never known-occupied
++    torch.manual_seed(0)
++    model = M.build("C")
++    nmf = M.build("hyb")
++    with torch.no_grad():
++        for mdl in (model, nmf):
++            loss, nf = TR.episode_loss(mdl, eps[0])
++            assert loss is not None and torch.isfinite(loss) and nf == sum(1 for f in eps[0]["frames"] if not f["det"])
++
++
++# ---------------------------------------------------------------------------------------- mode L resampling
++def test_mode_l_resampling():
++    s = np.zeros(1600, bool)
++    s[20 * 40 + 20] = True                                          # 1 m cell [0, 1) x [0, 1)
++    out = C.seen_1m_to_05(s, np.zeros(2))
++    assert out.sum() == 4 and out[30:32, 30:32].all()
++    o = np.zeros(160 * 160, bool)
++    o[80 * 160 + 80] = True                                         # 0.25 m cell [0, .25)^2
++    m = C.occ_025_to_05(o, np.zeros(2))
++    assert m.sum() == 1 and m[30, 30]
++    m2 = C.occ_025_to_05(o, np.array([1.0, 0.0]))                   # window shifted by +1 m in x
++    assert m2.sum() == 1 and m2[28, 30]
++
++
++if __name__ == "__main__":
++    fails = 0
++    names = [n for n in sorted(globals()) if n.startswith("test_")]
++    for n in names:
++        f = globals()[n]
++        try:
++            if "tmp_path" in inspect.signature(f).parameters:
++                with tempfile.TemporaryDirectory(dir=str(Path(__file__).resolve().parents[1] / "smoke")) as d:
++                    f(Path(d))
++            else:
++                f()
++            print("PASS", n)
++        except Exception as e:  # noqa: BLE001
++            fails += 1
++            import traceback
++            traceback.print_exc()
++            print("FAIL", n, repr(e))
++    print("%d/%d passed" % (len(names) - fails, len(names)))
++    sys.exit(1 if fails else 0)
+--- /dev/null
++++ b/tests/README.txt
+@@ -0,0 +1,2 @@
++Run only test_expmem_r1_synthetic.py in this derivative.
++LEGACY_test_expmem.py.NOT_RUN preserves the original tests byte-for-byte, including old API calls and actual raw/model computations. They are not the current suite and were NOT_RUN. Actual integration requires a separately reviewed trusted receipt and later authorization; no legacy result is adopted.
+--- a/tests/test_expmem.py
++++ /dev/null
+@@ -1,304 +0,0 @@
+-"""Tests for the experience-memory converter (DEV, CPU). Run: run_py.sh -m pytest -q tests/test_expmem.py
+-Every negative check is paired with a positive control that must change / accept (non-vacuous)."""
+-import copy
+-import math
+-import sys
+-from pathlib import Path
+-
+-import contextlib
+-import inspect
+-import tempfile
+-
+-import numpy as np
+-
+-
+-class pytest:  # minimal stand-in (the aerialgym env has no pytest)
+-    @staticmethod
+-    @contextlib.contextmanager
+-    def raises(exc):
+-        try:
+-            yield
+-        except exc:
+-            return
+-        raise AssertionError("expected %s" % exc.__name__)
+-
+-SRC = Path(__file__).resolve().parents[1] / "src"
+-sys.path.insert(0, str(SRC))
+-import expmem_convert as C  # noqa: E402
+-
+-RUNS = Path("/home/fair/motar_tmp/vnext_search_failure_20261203/runs")
+-INPUT_KEYS_EP = ("own0", "a_ij0", "seen0")
+-INPUT_KEYS_FR = ("own", "sf", "a_ij", "yaw")
+-
+-
+-def _synthetic(T=200, seed=0):
+-    """Synthetic teacher record at 0.1 s: drone spins slowly at the origin, target walks along +x far away."""
+-    t = np.arange(T) * 0.1
+-    p = np.zeros((T, 2))
+-    p[:, 1] = 0.02 * t
+-    yaw = 0.3 * t
+-    tgt = np.stack([-12.0 + 0.0 * t, 8.0 + 0.4 * t], -1)
+-    bars = np.array([[3.0, 3.0], [-4.0, 2.0], [6.0, -5.0], [-12.0, 5.0]])
+-    inputs = dict(t=t, p=p, yaw=yaw, bar_xy=bars, t_end=float(t[-1]), first_gt_step=T)
+-    return inputs, dict(target=tgt)
+-
+-
+-def _inputs_of(ep):
+-    a = [np.asarray(ep[k][0] if isinstance(ep[k], tuple) else ep[k]).tobytes() for k in INPUT_KEYS_EP]
+-    for k in ("own0",):
+-        a.append(np.asarray(ep[k][1]).tobytes())
+-    for fr in ep["frames"]:
+-        a += [np.asarray(fr["own"][0]).tobytes(), np.asarray(fr["own"][1]).tobytes(), fr["sf"].tobytes(),
+-              np.asarray(fr["a_ij"]).tobytes(), np.float64(fr["yaw"]).tobytes()]
+-    return a
+-
+-
+-def _inputs_prefix(ep, k):
+-    """Input bytes of the first k frames."""
+-    e = dict(ep, frames=ep["frames"][:k])
+-    return _inputs_of(e)
+-
+-
+-# ---------------------------------------------------------------------------------------- time / position pairing
+-def test_interp_exact_at_shared_instants():
+-    t = np.arange(50) * 0.1
+-    x = np.stack([np.sin(t), np.cos(t)], -1)
+-    for k in range(0, 18):
+-        tau = k * 0.25
+-        if abs(tau / 0.1 - round(tau / 0.1)) < 1e-9:          # 0.0, 0.5, 1.0, ... coincide with a record
+-            assert np.allclose(C.interp_series(t, x, tau), x[int(round(tau / 0.1))], atol=1e-12)
+-        else:                                                   # 0.25 = midpoint of records 2 and 3
+-            i = int(math.floor(tau / 0.1 + 1e-9))
+-            w = (tau - t[i]) / 0.1
+-            assert np.allclose(C.interp_series(t, x, tau), (1 - w) * x[i] + w * x[i + 1], atol=1e-12)
+-
+-
+-def test_yaw_interp_wraps():
+-    t = np.array([0.0, 0.1])
+-    y = np.array([math.pi - 0.05, -math.pi + 0.05])               # crosses the +-pi seam
+-    m = C.interp_yaw(t, y, 0.05)
+-    assert abs(abs(m) - math.pi) < 1e-9
+-
+-
+-def test_label_is_next_frame_target_and_cells_match_nmf():
+-    inputs, labels = _synthetic()
+-    ep, info = C.convert_m1(inputs, labels, seed=5001, env=0)
+-    assert ep is not None and len(ep["frames"]) > 5
+-    for k, fr in enumerate(ep["frames"]):
+-        txy = C.interp_series(inputs["t"], labels["target"], (k + 1) * 0.25) - info["window_centre"]
+-        assert np.allclose(fr["txy"], txy)
+-        ij = np.floor((txy + 15.0) / 0.5).astype(int)
+-        assert fr["tcell"] == ij[0] * 60 + ij[1]
+-        ap = C.interp_series(inputs["t"], inputs["p"], k * 0.25) - info["window_centre"]
+-        assert np.array_equal(fr["a_ij"], np.floor((ap + 15.0) / 0.5).astype(int))
+-    t0 = labels["target"][0] - info["window_centre"]
+-    ij0 = np.floor((t0 + 15.0) / 0.5).astype(int)
+-    assert ep["tcell0"] == ij0[0] * 60 + ij0[1]
+-
+-
+-def test_nmf_cell_convention_matches_model_centres():
+-    sys.path.insert(0, "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")
+-    from motar_vnext.wm.nmf import _paths
+-    _paths.setup()
+-    from motar_vnext.wm.nmf import model as M
+-    assert (M.N, M.CELL, M.DT, M.P_D, M.HALF) == (C.N, C.CELL, C.DT_NMF, C.P_D, C.HALF)
+-    for i in (0, 7, 59):
+-        xy = np.array([M._c[i], M._c[59 - i]])
+-        assert tuple(C.xy_to_ij(xy)) == (i, 59 - i)
+-
+-
+-# ---------------------------------------------------------------------------------------- GT only in labels
+-def test_target_perturbation_never_changes_inputs_and_control_changes_labels():
+-    inputs, labels = _synthetic()
+-    ep, _ = C.convert_m1(inputs, labels, seed=5001, env=0)
+-    assert ep is not None and not any(fr["det"] for fr in ep["frames"])
+-    n = len(ep["frames"])
+-    pert = copy.deepcopy(labels)
+-    pert["target"] = pert["target"] + np.array([0.0, -1.7])       # stays hidden and in the window
+-    ep2, _ = C.convert_m1(inputs, pert, seed=5001, env=0)
+-    k = min(n, len(ep2["frames"]))
+-    assert k > 5
+-    assert _inputs_prefix(ep, k) == _inputs_prefix(ep2, k)         # inputs bit-identical
+-    changed = sum(a["tcell"] != b["tcell"] for a, b in zip(ep["frames"][:k], ep2["frames"][:k]))
+-    assert changed > 0 and ep["tcell0"] != ep2["tcell0"]           # control: labels did change
+-
+-
+-def test_positive_control_pose_perturbation_changes_inputs():
+-    inputs, labels = _synthetic()
+-    ep, _ = C.convert_m1(inputs, labels, seed=5001, env=0)
+-    pin = copy.deepcopy(inputs)
+-    pin["yaw"] = pin["yaw"] + 1.0
+-    ep2, _ = C.convert_m1(pin, labels, seed=5001, env=0)
+-    k = min(len(ep["frames"]), len(ep2["frames"]))
+-    assert _inputs_prefix(ep, k) != _inputs_prefix(ep2, k)
+-
+-
+-def test_real_trace_target_perturbation_inputs_identical():
+-    """On a recorded failure (seed 106 env 0, hidden for the whole horizon): shifting the GT target leaves every
+-    input byte unchanged up to the shorter stream; a pose shift (control) changes them."""
+-    run = C.TeacherRun(RUNS / "normal_s106")
+-    inputs, labels, _ = C.env_series(run, 0)
+-    ep, info = C.convert_m1(inputs, labels, seed=106, env=0)
+-    assert ep is not None and info["stop"] == "horizon"
+-    pert = dict(target=labels["target"] + np.array([0.75, 0.0]))
+-    ep2, _ = C.convert_m1(inputs, pert, seed=106, env=0)
+-    k = min(len(ep["frames"]), len(ep2["frames"]))
+-    assert k >= 10
+-    assert sum(fr["det"] for fr in ep2["frames"][:k]) == 0      # the shifted target stays undetected
+-    assert _inputs_prefix(ep, k) == _inputs_prefix(ep2, k)
+-    assert sum(a["tcell"] != b["tcell"] for a, b in zip(ep["frames"][:k], ep2["frames"][:k])) > 0
+-    pin = dict(inputs, p=inputs["p"] + np.array([0.6, 0.0]))
+-    ep3, _ = C.convert_m1(pin, labels, seed=106, env=0)
+-    assert _inputs_prefix(ep, min(k, len(ep3["frames"]))) != _inputs_prefix(ep3, min(k, len(ep3["frames"])))
+-
+-
+-def test_detection_is_the_only_target_dependent_signal_and_censors():
+-    """Moving the target into view must change det (a sensor output), and the stream must end at that frame."""
+-    inputs, labels = _synthetic()
+-    near = dict(target=np.stack([np.full(200, 0.5), np.full(200, 4.0)], -1))   # 4 m away, enters the FOV ~3 s
+-    ep, info = C.convert_m1(inputs, near, seed=5001, env=3)
+-    assert info["stop"] == "detected" and ep is not None and len(ep["frames"]) >= 2
+-    assert ep["frames"][-1]["det"] and not any(fr["det"] for fr in ep["frames"][:-1])
+-
+-
+-def test_gt_privilege_truncates_before_tainted_pose():
+-    inputs, labels = _synthetic()
+-    full, _ = C.convert_m1(inputs, labels, seed=5001, env=0)
+-    tainted = dict(inputs, first_gt_step=11)                       # action at step 11 (t = 1.1 s) used GT
+-    ep, info = C.convert_m1(tainted, labels, seed=5001, env=0)
+-    assert info["stop"] == "teacher_gt_privilege"
+-    # poses at tau <= 1.0 s depend on actions < step 11; tau = 1.25 s uses the record at step 13 -> excluded
+-    assert len(ep["frames"]) == 5 and len(full["frames"]) > 5
+-    assert C.pose_clean(1.0, 11) and C.pose_clean(1.1, 11) and not C.pose_clean(1.25, 11)
+-
+-
+-def test_gt_search_arm_refused_and_normal_accepted():
+-    with pytest.raises(ValueError):
+-        C.convert_run(RUNS / "gt_search_s106", "eval_experience")
+-    eps, infos = C.convert_run(RUNS / "normal_s106", "eval_experience")
+-    assert len(infos) == 8 and len(eps) > 0
+-
+-
+-def test_tampered_trace_hash_refused(tmp_path):
+-    import shutil
+-    d = tmp_path / "r"
+-    shutil.copytree(RUNS / "normal_s106", d)
+-    with open(d / "trace.npz", "ab") as f:
+-        f.write(b"\0")
+-    with pytest.raises(ValueError):
+-        C.TeacherRun(d)
+-    C.TeacherRun(RUNS / "normal_s106")                              # control: the original loads
+-
+-
+-# ---------------------------------------------------------------------------------------- split separation
+-def test_split_rule():
+-    for s in list(range(102, 110)) + [0, 106, 61001, 69101, 100000, 200150]:
+-        assert C.is_reserved(s)
+-        with pytest.raises(ValueError):
+-            C.check_split(s, "train")
+-        with pytest.raises(ValueError):
+-            C.check_split(s, "val")
+-        C.check_split(s, "eval_experience")                         # positive control
+-    for s in (5001, 5500, 5899):
+-        C.check_split(s, "train")                                   # positive control
+-        assert not C.is_reserved(s)
+-        with pytest.raises(ValueError):
+-            C.check_split(s, "val")
+-        with pytest.raises(ValueError):
+-            C.check_split(s, "eval_experience")
+-    C.check_split(5950, "val")
+-    with pytest.raises(ValueError):
+-        C.check_split(5950, "train")
+-    with pytest.raises(ValueError):
+-        C.check_split(1234, "train")                                # not whitelisted
+-    assert not set(C.EXP_TRAIN_SEEDS) & set(C.EXP_VAL_SEEDS)
+-    assert not any(C.is_reserved(s) for s in list(C.EXP_TRAIN_SEEDS) + list(C.EXP_VAL_SEEDS))
+-
+-
+-def test_convert_run_refuses_eval_seed_as_train():
+-    with pytest.raises(ValueError):
+-        C.convert_run(RUNS / "normal_s102", "train")
+-
+-
+-def test_expand_weighted_rejects_non_train_and_caps_share():
+-    eps, _ = C.convert_run(RUNS / "normal_s106", "eval_experience")
+-    with pytest.raises(ValueError):
+-        C.expand_weighted(eps, n_base=1000)
+-    tr = [dict(e, expmem=dict(e["expmem"], split="train")) for e in eps]
+-    full = C.expand_weighted(tr, n_base=10000)
+-    assert len(full) == sum(e["expmem"]["weight"] for e in tr) > len(tr)   # replicas applied
+-    small = C.expand_weighted(tr, n_base=12)
+-    assert len(small) == 4                                          # floor(12 * 0.25 / 0.75)
+-    assert len(small) / (len(small) + 12) <= C.MIX_SHARE_CAP
+-
+-
+-def test_weight_rule():
+-    assert C.weight_of(5, None) == 3 and C.weight_of(0, 1.0) == 3   # failure (timeout / crash)
+-    assert C.weight_of(3, None) == 2 and C.weight_of(3, 10.5) == 2  # success, late detection
+-    assert C.weight_of(3, 10.0) == 1 and C.weight_of(3, 0.7) == 1   # success, on time
+-    assert max(C.weight_of(o, d) for o in range(7) for d in (None, 0.1, 50.0)) == C.W_CAP
+-
+-
+-# ---------------------------------------------------------------------------------------- round trip / shapes
+-def test_round_trip_shapes_and_nmf_training_code_consumes_episodes():
+-    sys.path.insert(0, "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")
+-    from motar_vnext.wm.nmf import _paths
+-    _paths.setup()
+-    import torch
+-    from motar_vnext.wm.nmf.data import unpack_map, unpack_mask
+-    from motar_vnext.wm.nmf import model as M, train as TR
+-    eps, _ = C.convert_run(RUNS / "normal_s106", "eval_experience")
+-    for ep in eps:
+-        assert ep["kind"] == "m1" and 0 <= ep["tcell0"] < 3600
+-        own0 = unpack_map(*ep["own0"])
+-        assert own0.shape == (60, 60) and unpack_mask(ep["seen0"]).shape == (3600,)
+-        assert unpack_mask(ep["seen0"]).sum() > 0
+-        assert 1 <= len(ep["frames"]) <= C.H_DEFAULT
+-        for fr in ep["frames"]:
+-            own = unpack_map(*fr["own"])
+-            sf = unpack_mask(fr["sf"])
+-            assert own.shape == (60, 60) and sf.shape == (3600,) and 0 <= fr["tcell"] < 3600
+-            assert not (sf & (own.ravel() == 0)).any()               # seen-free cells are FREE in the own map
+-            assert own.ravel()[fr["tcell"]] != 2                     # label cell never known-occupied
+-    torch.manual_seed(0)
+-    model = M.build("C")
+-    nmf = M.build("hyb")
+-    with torch.no_grad():
+-        for mdl in (model, nmf):
+-            loss, nf = TR.episode_loss(mdl, eps[0])
+-            assert loss is not None and torch.isfinite(loss) and nf == sum(1 for f in eps[0]["frames"] if not f["det"])
+-
+-
+-# ---------------------------------------------------------------------------------------- mode L resampling
+-def test_mode_l_resampling():
+-    s = np.zeros(1600, bool)
+-    s[20 * 40 + 20] = True                                          # 1 m cell [0, 1) x [0, 1)
+-    out = C.seen_1m_to_05(s, np.zeros(2))
+-    assert out.sum() == 4 and out[30:32, 30:32].all()
+-    o = np.zeros(160 * 160, bool)
+-    o[80 * 160 + 80] = True                                         # 0.25 m cell [0, .25)^2
+-    m = C.occ_025_to_05(o, np.zeros(2))
+-    assert m.sum() == 1 and m[30, 30]
+-    m2 = C.occ_025_to_05(o, np.array([1.0, 0.0]))                   # window shifted by +1 m in x
+-    assert m2.sum() == 1 and m2[28, 30]
+-
+-
+-if __name__ == "__main__":
+-    fails = 0
+-    names = [n for n in sorted(globals()) if n.startswith("test_")]
+-    for n in names:
+-        f = globals()[n]
+-        try:
+-            if "tmp_path" in inspect.signature(f).parameters:
+-                with tempfile.TemporaryDirectory(dir=str(Path(__file__).resolve().parents[1] / "smoke")) as d:
+-                    f(Path(d))
+-            else:
+-                f()
+-            print("PASS", n)
+-        except Exception as e:  # noqa: BLE001
+-            fails += 1
+-            import traceback
+-            traceback.print_exc()
+-            print("FAIL", n, repr(e))
+-    print("%d/%d passed" % (len(names) - fails, len(names)))
+-    sys.exit(1 if fails else 0)
+--- /dev/null
++++ b/tests/test_expmem_r1_synthetic.py
+@@ -0,0 +1,372 @@
++"""Synthetic fixtures only: no raw episode reads, WM0/model imports, training or scientific scoring."""
++import copy
++import json
++import math
++from pathlib import Path
++import sys
++import tempfile
++import unittest
++from unittest.mock import patch
++import numpy as np
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
++import expmem_convert as C
++import make_shard as S
++
++
++def sensor(raster, occ, own, a_ij, yaw, hfov):
++    # Deliberately simple fixture, not evidence of WM0 sensor fidelity.
++    visible = np.array([30 * 60 + 30, 34 * 60 + 34])
++    flat = own.ravel()
++    flat[visible] = np.where(occ.ravel()[visible], C.OCC, C.FREE)
++    return visible[~occ.ravel()[visible]], visible
++
++
++def inputs_fixture(T=600):
++    t = (np.arange(T) * .1).astype(np.float32)
++    p = np.tile([.4, .6], (T, 1))
++    target = np.tile([1.25, -3.0], (T, 1))  # both inside unclipped +/-5 centre region
++    return (dict(t=t, p=p, yaw=np.zeros(T), bar_xy=np.array([[2., 2.], [-2., -2.]]),
++                 bar_r=np.array([.1, 0.]), t_end=float(t[-1]), first_gt_step=T,
++                 first_native_det=math.inf), dict(target=target))
++
++
++def convert(inputs, labels):
++    return C.convert_m1(inputs, labels, seed=5001, env=0, raster=object(), observe=sensor)
++
++
++def digest_inputs(ep):
++    result = [*(x.tobytes() for x in ep['own0']), ep['seen0'].tobytes(), ep['a_ij0'].tobytes()]
++    for fr in ep['frames']:
++        result += [*(x.tobytes() for x in fr['own']), fr['sf'].tobytes(), fr['a_ij'].tobytes(), np.float64(fr['yaw']).tobytes()]
++    return result
++
++
++class SyntheticRun:
++    """Synthetic-only trust issuer used solely to reach each parser check; never inspect real sources."""
++    def __init__(self, root, seed=5001, episode_s=60, arm='normal'):
++        self.d = root / 'run'; self.d.mkdir()
++        self.receipt = root / 'reviewed_synthetic_receipt.json'
++        T = round(episode_s * 10)
++        inp, lab = inputs_fixture(T)
++        p = np.concatenate([inp['p'], np.ones((T, 1))], axis=1)[:, None, :]
++        target = np.concatenate([lab['target'], np.ones((T, 1))], axis=1)[:, None, :]
++        self.extra = dict(t=inp['t'], p=p, target_p=target, yaw=np.zeros((T, 1)),
++                          alive=np.ones((T, 1), bool), mode=np.zeros((T, 1), int), det_valid=np.zeros((T, 1), bool),
++                          bar_xy=inp['bar_xy'][None], bar_r=inp['bar_r'][None])
++        self.trace = dict(priv=np.zeros((T, 1), int), alive=self.extra['alive'].copy(), mode=self.extra['mode'].copy(),
++                          detected=self.extra['det_valid'].copy(), pre_p_true=p.copy(), pre_yaw_true=self.extra['yaw'].copy(),
++                          pre_target_p=target.copy())
++        self.plan = dict(arm=arm, seed=seed, n=1, bars=2, episode_s=episode_s, commit='synthetic_commit',
++                         sources={'synthetic_source.py': 'a' * 64}, runner_sha256='b' * 64, analysis_plan_sha256='c' * 64)
++        self.result = dict(arm=arm, error=None, valid_host=True, kernel_before=0, kernel_after=0, steps=T,
++                           summary=dict(seed=seed, n=1, steps=T),
++                           result=dict(outcome=[5], t_first_det=[None], t_end=[episode_s]))
++        for when in ('before', 'after'):
++            (self.d / ('kernel_' + when + '.log')).write_text('synthetic kernel: healthy\n')
++        self.seal()
++
++    def seal(self):
++        """For synthetic fixtures only. Rebinding allows tests of semantic consistency after hash acceptance."""
++        for name, arrays in (('trace', self.trace), ('extra', self.extra)):
++            np.savez(self.d / (name + '.npz'), **arrays)
++        (self.d / 'PLAN.json').write_text(json.dumps(self.plan))
++        self.result.update(plan_sha256=C.sha256(self.d / 'PLAN.json'), trace_sha256=C.sha256(self.d / 'trace.npz'),
++                           extra_sha256=C.sha256(self.d / 'extra.npz'))
++        (self.d / 'RESULT.json').write_text(json.dumps(self.result))
++        (self.d / 'START.json').write_text(json.dumps(dict(arm=self.result['arm'], plan_sha256=self.result['plan_sha256'])))
++        self.receipt.write_text(json.dumps(dict(schema='EXPMEM_REVIEWED_RUN_V1', reviewer='SYNTHETIC_FIXTURE_ONLY',
++            run_dir=str(self.d.resolve()), files={k: C.sha256(self.d / k) for k in C.TeacherRun.FILES}, identity=self.plan)))
++
++    def load(self):
++        return C.TeacherRun(self.d, receipt=self.receipt)
++
++
++class TestSynthetic(unittest.TestCase):
++    def test_active_bars_nonempty_control(self):
++        xy = np.array([[2., 2.], [3., 3.], [-2., -2.]])
++        occ = C.bar_raster(xy, np.array([.1, 0., .15]), np.zeros(2))
++        self.assertEqual(int(occ.sum()), 2)
++        self.assertTrue(occ[34, 34]); self.assertFalse(occ[36, 36]); self.assertTrue(occ[26, 26])
++        with self.assertRaises(ValueError): C.bar_raster(xy, np.array([.1, -.1, .15]), np.zeros(2))
++
++    def test_receipt_required_positive_accept(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp))
++            run = f.load(); self.assertEqual(run.n_env, 1)
++            self.assertTrue(run.provenance()['verified_receipt_sha256'])
++            self.assertFalse(run.provenance()['measured_online_replay'])
++            with self.assertRaises(TypeError): C.TeacherRun(f.d)
++
++    def test_each_bound_file_mutation_rejected_with_accept_controls(self):
++        for name in C.TeacherRun.FILES:
++            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
++                f = SyntheticRun(Path(tmp)); self.assertEqual(f.load().seed, 5001)
++                with (f.d / name).open('ab') as out: out.write(b' ')
++                with self.assertRaises(ValueError): f.load()
++
++    def test_gt_search_cannot_be_relabelled_by_editing_plan(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp), arm='gt_search')
++            with self.assertRaises(ValueError): f.load()
++            f.plan['arm'] = 'normal'
++            (f.d / 'PLAN.json').write_text(json.dumps(f.plan))
++            with self.assertRaises(ValueError): f.load()
++        with tempfile.TemporaryDirectory() as tmp: self.assertEqual(SyntheticRun(Path(tmp)).load().arm, 'normal')
++
++    def test_semantic_result_seed_arm_and_env_alignment(self):
++        for kind in ('seed', 'arm', 'n', 'steps'):
++            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
++                f = SyntheticRun(Path(tmp)); self.assertEqual(f.load().seed, 5001)
++                if kind == 'arm': f.result['arm'] = 'gt_search'
++                else: f.result['summary'][kind] += 1
++                f.seal()
++                with self.assertRaises(ValueError): f.load()
++
++    def test_density_shape_source_manifest_and_privilege_semantics(self):
++        for kind in ('density', 'source', 'privilege', 'cadence', 'alignment', 'steps'):
++            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
++                f = SyntheticRun(Path(tmp)); f.load()
++                if kind == 'density': f.plan['bars'] = 3
++                elif kind == 'source': f.plan['sources'] = {}
++                elif kind == 'privilege': f.trace['priv'][0, 0] = 4
++                elif kind == 'cadence': f.extra['t'][12] += .025
++                elif kind == 'alignment': f.trace['pre_p_true'][10, 0, 0] += 1
++                else: f.result['steps'] += 1
++                f.seal()
++                with self.assertRaises(ValueError): f.load()
++
++    def test_trusted_identity_source_tamper_rejected(self):
++        for key, value in (('seed', 106), ('bars', 205), ('runner_sha256', 'd' * 64),
++                           ('sources', {'synthetic_source.py': 'e' * 64})):
++            with self.subTest(key=key), tempfile.TemporaryDirectory() as tmp:
++                f = SyntheticRun(Path(tmp)); f.load()
++                f.plan[key] = value
++                (f.d / 'PLAN.json').write_text(json.dumps(f.plan))
++                with self.assertRaises(ValueError): f.load()
++
++    def test_reviewed_identity_is_independent_of_plan(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp)); self.assertEqual(f.load().seed, 5001)
++            trust = json.loads(f.receipt.read_text())
++            trust['identity']['sources']['synthetic_source.py'] = 'f' * 64
++            f.receipt.write_text(json.dumps(trust))
++            with self.assertRaises(ValueError): f.load()
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp)); f.load()
++            trust = json.loads(f.receipt.read_text()); trust['identity']['seed'] = 106
++            f.receipt.write_text(json.dumps(trust))
++            with self.assertRaises(ValueError): f.load()
++
++    def test_launch_plan_binding_even_with_new_synthetic_anchor(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp)); f.load()
++            r = json.loads((f.d / 'RESULT.json').read_text()); r['plan_sha256'] = '0' * 64
++            (f.d / 'RESULT.json').write_text(json.dumps(r))
++            trust = json.loads(f.receipt.read_text()); trust['files']['RESULT.json'] = C.sha256(f.d / 'RESULT.json')
++            f.receipt.write_text(json.dumps(trust))
++            with self.assertRaises(ValueError): f.load()
++
++    def test_kernel_receipt_count_and_fault_rejection(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp)); f.load()
++            (f.d / 'kernel_after.log').write_text('synthetic kernel: segfault\n')
++            f.seal()
++            with self.assertRaises(ValueError): f.load()
++            f.result['kernel_after'] = 1; f.seal()
++            with self.assertRaises(ValueError): f.load()
++
++    def test_split_nonvacuous_whitelists(self):
++        for seed, split in ((5001, 'train'), (5950, 'val'), (106, 'eval_experience')):
++            C.check_split(seed, split)
++        for seed, split in ((106, 'train'), (5001, 'eval_experience'), (5950, 'train'), (1234, 'train')):
++            with self.assertRaises(ValueError): C.check_split(seed, split)
++
++    def test_exact_privilege_boundary(self):
++        self.assertFalse(C.pose_clean(1.2, 11)); self.assertTrue(C.pose_clean(1.2, 12))
++        self.assertFalse(C.pose_clean(1.25, 12)); self.assertTrue(C.pose_clean(1.1, 11))
++        self.assertFalse(C.pose_clean(np.nextafter(1.2, math.inf), 12))
++        inputs, labels = inputs_fixture(); full, _ = convert(inputs, labels)
++        ep, info = convert(dict(inputs, first_gt_step=11), labels)
++        self.assertEqual(info['stop'], 'teacher_gt_privilege'); self.assertEqual(len(ep['frames']), 5)
++        self.assertGreater(len(full['frames']), 5)
++
++    def test_float32_clock_shared_and_midpoint(self):
++        inp, _ = inputs_fixture(); t = inp['t']; x = np.stack([np.arange(len(t)), 2 * np.arange(len(t))], -1)
++        for k in range(40):
++            tau = k * .25
++            np.testing.assert_array_equal(C.interp_series(t, x, tau), [tau * 10, tau * 20])
++        with self.assertRaises(ValueError): C.canonical_times(t + .02)
++
++    def test_unclipped_target_centre_mutation_is_nonvacuous(self):
++        inp, lab = inputs_fixture(); pert = dict(target=lab['target'] + [0.75, .5])
++        ep, _ = convert(inp, lab); other, _ = convert(inp, pert)
++        self.assertGreater(len(ep['frames']), 5); self.assertEqual(digest_inputs(ep), digest_inputs(other))
++        self.assertNotEqual(ep['tcell0'], other['tcell0'])
++        bad_centres = [C.window_centre(x['target'][0]) for x in (lab, pert)]
++        self.assertTrue(np.all(np.abs(bad_centres) < 5))
++        self.assertFalse(np.array_equal(*bad_centres))
++        bad = []
++        for labels in (lab, pert):
++            with patch.object(C, 'window_centre', return_value=C.window_centre(labels['target'][0])), patch.object(C, 'P_D', 0.0):
++                mutant, _ = convert(inp, labels); self.assertIsNotNone(mutant); bad.append(digest_inputs(mutant))
++        self.assertNotEqual(*bad)  # malicious target-dependent centre is actually caught
++
++    def test_pose_positive_control_changes_inputs(self):
++        inp, lab = inputs_fixture(); first, _ = convert(inp, lab)
++        second, _ = convert(dict(inp, yaw=inp['yaw'] + .7), lab)
++        self.assertNotEqual(digest_inputs(first), digest_inputs(second))
++
++    def test_own0_frame0_seen_all_includes_occupied(self):
++        inp, lab = inputs_fixture(); inp['p'][:] = 0  # keep the active bar in fixture-visible cell34,34
++        ep, _ = convert(inp, lab)
++        for a, b in zip(ep['own0'], ep['frames'][0]['own']): np.testing.assert_array_equal(a, b)
++        seen = np.unpackbits(ep['seen0'])[:3600].astype(bool)
++        sf = np.unpackbits(ep['frames'][0]['sf'])[:3600].astype(bool)
++        occ = np.unpackbits(ep['own0'][0])[:3600].astype(bool)
++        self.assertGreater(int((seen & occ).sum()), 0); self.assertGreater(int(sf.sum()), 0)
++        self.assertTrue(np.array_equal(seen, sf | (seen & occ)))
++        self.assertFalse((sf & occ).any())
++
++    def test_native_detection_cuts_synthetic_null_protocol(self):
++        inp, lab = inputs_fixture(); full, _ = convert(inp, lab)
++        ep, info = convert(dict(inp, first_native_det=1.0), lab)
++        self.assertEqual(info['stop'], 'native_detection_protocol_cutoff'); self.assertEqual(len(ep['frames']), 4)
++        self.assertGreater(len(full['frames']), 4)
++
++    def test_short_mission_nontraining_complete_weight_control(self):
++        self.assertIsNone(C.weight_of(5, None, mission_complete=False))
++        self.assertEqual(C.weight_of(5, None, mission_complete=True), 3)
++        self.assertEqual(C.weight_of(3, 10., mission_complete=True), 1)
++        self.assertEqual(C.weight_of(3, 10.1, mission_complete=True), 2)
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp), episode_s=6)
++            self.assertFalse(C.env_series(f.load(), 0)[2]['mission_complete'])
++            with patch.object(C, 'wm0_sensing', side_effect=AssertionError('must refuse before sensing')):
++                with self.assertRaises(ValueError): C.convert_run(f.d, 'train', receipt=f.receipt)
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp), seed=106, episode_s=6)
++            with patch.object(C, 'wm0_sensing', return_value=(object(), sensor)):
++                eps, _ = C.convert_run(f.d, 'eval_experience', receipt=f.receipt)
++            self.assertGreater(len(eps), 0); self.assertIsNone(eps[0]['expmem']['weight'])
++            self.assertFalse(eps[0]['expmem']['training_eligible'])
++
++    def test_complete_mission_replication_and_eval_relabel_refused(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp))
++            with patch.object(C, 'wm0_sensing', return_value=(object(), sensor)):
++                eps, _ = C.convert_run(f.d, 'train', receipt=f.receipt)
++            self.assertTrue(eps[0]['expmem']['teacher']['mission_complete'])
++            self.assertEqual(len(C.expand_weighted(eps, 100)), 3)
++            self.assertEqual(len(C.expand_weighted(eps, 3)), 1)
++            relabel = copy.deepcopy(eps); relabel[0]['expmem']['source']['seed'] = 106
++            with self.assertRaises(ValueError): C.expand_weighted(relabel, 100)
++            stage = copy.deepcopy(eps); stage[0]["expmem"]["teacher"]["outcome"] = 6
++            stage[0]["expmem"]["weight"] = None
++            with self.assertRaises(ValueError): C.expand_weighted(stage, 100)
++            eps[0]['expmem']['weight'] = 2
++            with self.assertRaises(ValueError): C.expand_weighted(eps, 100)
++
++    def test_final_reached_parser_positive_but_nontraining_and_no_weight(self):
++        self.assertIsNone(C.weight_of(6, None, mission_complete=True))
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp)); f.result["result"].update(outcome=[6], t_end=[3.0])
++            f.extra["alive"][30:] = False; f.trace["alive"][30:] = False; f.seal()
++            run = f.load()  # stage-exit records remain parseable, not falsely voided
++            teacher = C.env_series(run, 0)[2]
++            self.assertEqual(teacher["outcome"], 6); self.assertFalse(teacher["mission_complete"])
++            self.assertIsNone(C.weight_of(6, None, mission_complete=teacher["mission_complete"]))
++            with patch.object(C, "wm0_sensing", side_effect=AssertionError("refuse stage exit before sensing")):
++                with self.assertRaises(ValueError): C.convert_run(f.d, "train", receipt=f.receipt)
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp), seed=106); f.result["result"].update(outcome=[6], t_end=[3.0])
++            f.extra["alive"][30:] = False; f.trace["alive"][30:] = False; f.seal()
++            with patch.object(C, "wm0_sensing", return_value=(object(), sensor)):
++                eps, infos = C.convert_run(f.d, "eval_experience", receipt=f.receipt)
++            self.assertGreater(len(eps), 0); self.assertFalse(infos[0]["mission_complete"])
++            self.assertIsNone(infos[0]["weight"]); self.assertIsNone(eps[0]["expmem"]["weight"])
++            self.assertFalse(eps[0]["expmem"]["training_eligible"])
++
++    def test_true_terminal_outcomes_are_still_training_eligible(self):
++        accepted = 0
++        for outcome in range(6):
++            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as tmp:
++                f = SyntheticRun(Path(tmp))
++                f.result["result"].update(outcome=[outcome], t_end=[60.0 if outcome == 5 else 3.0])
++                if outcome != 5:
++                    f.extra["alive"][30:] = False; f.trace["alive"][30:] = False
++                f.seal()
++                with patch.object(C, "wm0_sensing", return_value=(object(), sensor)):
++                    eps, infos = C.convert_run(f.d, "train", receipt=f.receipt)
++                self.assertGreater(len(eps), 0); self.assertTrue(infos[0]["mission_complete"])
++                self.assertTrue(eps[0]["expmem"]["training_eligible"])
++                self.assertEqual(infos[0]["weight"], 2 if outcome == 3 else 3)
++                accepted += 1
++        self.assertEqual(accepted, 6)
++
++    def test_census_retains_zero_and_nonzero_sources_without_shard_writing(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp); (root / "zero").mkdir(); (root / "nonzero").mkdir()
++            zero = SyntheticRun(root / "zero", seed=106)
++            good = SyntheticRun(root / "nonzero", seed=106)
++            # Same seed, distinct requested run/density identities; first produces no usable episode.
++            zero.plan["bars"] = 1
++            zero.extra["bar_xy"] = zero.extra["bar_xy"][:, :1]
++            zero.extra["bar_r"] = zero.extra["bar_r"][:, :1]
++            zero.extra["target_p"][:, :, :2] += 100
++            zero.trace["pre_target_p"] = zero.extra["target_p"].copy(); zero.seal()
++            receipt_map = {str(f.d.resolve()): str(f.receipt) for f in (zero, good)}
++            with patch.object(C, "wm0_sensing", return_value=(object(), sensor)):
++                eps, infos, sources = S.collect_runs("eval_experience", receipt_map, [zero.d, good.d])
++            self.assertEqual(len(eps), 1); self.assertEqual(len(infos), 2); self.assertEqual(len(sources), 2)
++            manifest = S.build_manifest(eps, infos, sources, "eval_experience")
++            self.assertEqual(manifest["n_requested_runs"], 2); self.assertEqual(manifest["n_source_episodes"], 2)
++            self.assertEqual(manifest["n_episodes"], 1)
++            source_ids = {f.load().provenance()["run_id"] for f in (zero, good)}
++            self.assertEqual(len(source_ids), 2)
++            self.assertEqual({s["run_id"] for s in manifest["runs"]}, source_ids)
++            self.assertEqual({row["run_id"] for row in manifest["per_episode"]}, source_ids)
++            for f, converted, bars in ((zero, False, 1), (good, True, 2)):
++                identity = f.load().provenance()
++                row = next(r for r in manifest["per_episode"] if r["run_id"] == identity["run_id"])
++                source = next(r for r in manifest["runs"] if r["run_id"] == identity["run_id"])
++                self.assertEqual(row["run_dir"], str(f.d.resolve())); self.assertEqual(row["bars"], bars)
++                self.assertEqual(row["verified_receipt_sha256"], C.sha256(f.receipt))
++                self.assertEqual(source["verified_receipt_sha256"], C.sha256(f.receipt))
++                self.assertTrue(row["mission_complete"]); self.assertEqual(row["t_end"], 60.0)
++                self.assertEqual(row["converted"], converted); self.assertEqual(source["n_episodes"], int(converted))
++                self.assertEqual(source["n_source_episodes"], 1)
++                self.assertEqual(row["scored_frames"], len(eps[0]["frames"]) if converted else 0)
++                self.assertEqual(source["scored_frames_total"], row["scored_frames"])
++            self.assertEqual(manifest["frames_total"], len(eps[0]["frames"]))
++            self.assertEqual(manifest["scored_frames_total"], sum(row["scored_frames"] for row in manifest["per_episode"]))
++            self.assertNotIn("shard_sha256", manifest)
++            self.assertEqual(list(root.rglob("episodes.pkl")), [])
++            self.assertEqual(list(root.rglob("MANIFEST.json")), [])
++            # All-zero output remains a nonempty, fully attributed source census.
++            with patch.object(C, "wm0_sensing", return_value=(object(), sensor)):
++                e0, i0, s0 = S.collect_runs("eval_experience", receipt_map, [zero.d])
++            m0 = S.build_manifest(e0, i0, s0, "eval_experience")
++            self.assertEqual(m0["n_episodes"], 0); self.assertEqual(m0["n_source_episodes"], 1)
++            self.assertEqual(len(m0["runs"]), 1); self.assertEqual(m0["frames_total"], 0)
++
++    def test_duplicate_census_and_request_ambiguities_reject(self):
++        with self.assertRaises(ValueError): S.unique_json_object([("path", "a"), ("path", "b")])
++        self.assertEqual(S.unique_json_object([("path", "a")]), {"path": "a"})
++        with tempfile.TemporaryDirectory() as tmp:
++            f = SyntheticRun(Path(tmp), seed=106)
++            receipts = {str(f.d.resolve()): str(f.receipt)}
++            with self.assertRaises(ValueError): S.collect_runs("eval_experience", receipts, [f.d, f.d / "."])
++            with patch.object(C, "wm0_sensing", return_value=(object(), sensor)):
++                eps, infos, sources = S.collect_runs("eval_experience", receipts, [f.d])
++            self.assertEqual(S.build_manifest(eps, infos, sources, "eval_experience")["n_episodes"], 1)
++            with self.assertRaises(ValueError): S.build_manifest(eps, infos, sources * 2, "eval_experience")
++            with self.assertRaises(ValueError): S.build_manifest(eps, infos * 2, sources, "eval_experience")
++            with self.assertRaises(ValueError): S.build_manifest([], infos, sources, "eval_experience")
++
++    def test_mode_l_fail_closed(self):
++        with self.assertRaises(NotImplementedError): C.seen_1m_to_05(np.zeros(1600), np.zeros(2))
++        with self.assertRaises(NotImplementedError): C.occ_025_to_05(np.zeros(25600), np.zeros(2))
++
++
++if __name__ == '__main__': unittest.main(verbosity=2)

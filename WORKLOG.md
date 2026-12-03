@@ -30170,3 +30170,25 @@ unchanged); tests 51/51.
 - Memory converter is a separate remaining part of .35: fresh review caught outcome6 partial-stage weighting and
   zero-output census provenance; repaired derivative r2/re-review pending. Its uncommitted plan is excluded from
   this adapter commit. v5 remains NOT_STARTED; source H1 review is separate and not generator adoption.
+
+## 2026-12-03 — Correct stopped experience-memory converter and plan after two independent rounds (motar-5la.35)
+- Initial six Claude WIP paths now handled as five adapter code/test paths in b220d8a9 and the previously
+  uncommitted memory PLAN in this unit. Original WIP plan/source/old shards remain preserved outside Git.
+- New external expmem_r1 repairs excluded inactive radius0 bars, adds trusted external PLAN/RESULT/START/source/
+  runner/kernel/trace receipt checks, synthetic-sensing disclosure and fail-closed train split/mission guards.
+  Independent r1 FAIL additionally reproduced outcome6 FINAL_REACHED being weighted as complete and zero-output
+  requested-run lineage disappearing. r1 negative artifacts unchanged; corrected expmem_r2 fixes both.
+- Fresh independent r2 PASS for code preparation only:24 synthetic tests, own3-run/5-env/2-emitted and all-zero
+  census controls,4 omission/identity/duplicate rejects,7 parser accepts/6 true terminal training accepts and
+  stage6 rejection/no-weight. Full kernel counters0→0; r1 parent package preserved. No actual source-run receipt,
+  scientific shard generation, checkpoint/model integration or training. Historical shards NOT_ACCEPTED_FOR_TRAINING.
+- Corrected PLAN explicitly describes true-pose/static-GT re-sensing, native-detection and privileged-action
+  cutoffs, evaluation-only old seeds, complete terminal0..5 weighting, all-source census, ModeL unsupported and
+  M2 not produced. No claim of measured online fidelity. Source preparation is not data acceptance.
+- Committed exact r2 source/test patch, machine result/bindings, corrected PLAN and numbered independent r1/r2
+  reviews under hybrid_nmf_runtime/EXPERIENCE_MEMORY*. Root code-copy patch reconstruction matches all9files;
+  initial producer diff left an empty legacy-test path, retained externally, then standard deletion headers
+  regenerated for exact reconstruction without changing reviewed source bytes. Original legacy test remains
+  preserved as .NOT_RUN. All patching occurred only in owned code-copy fixtures, no raw deletion.
+- Next memory step needs real independently reviewed run receipts and a separately planned actual conversion;
+  no second training launched. Search improvement remains running/incomplete and is not pooled across densities.
