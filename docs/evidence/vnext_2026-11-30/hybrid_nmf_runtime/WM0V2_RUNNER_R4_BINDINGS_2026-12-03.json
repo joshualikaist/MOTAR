@@ -1,0 +1,42 @@
+{
+ "base_sha": "432c9f0b5fa10c848317754f52c0b5f955d5aa9e",
+ "bead": "motar-5la.30",
+ "branch": "vnext/dev",
+ "external_sha256": {
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r3/DATA_RECEIPT.json": "378eb08449d47b2c5975ec13852aa660bcf00a0e4dd6a2822d95bcc541d0a7a4",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r3/calib/TIMING_RECEIPT.json": "b20c550ae6da7529894c6f871a65d3716b613054b11b84736e2ae2876a6df52e",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r3_phase2/BUDGET.json": "f6ddb0e1a7433ca70c545e156598c27a4e4e9a1c38988b4610e60d48ff8703ac",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/BUDGET.json": "139d5ea1c7672874ae3d3ae30bf0adaa33532ea5dfe2fa57c3c5f2ce3c2dcaa1",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/STATUS_prepare.json": "542cfca9027d96806d28232b7695348067cff00805b4dd16f4e3d3c2136f7e03",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/data/train.pkl.gz": "611e6348d8bea26135028ce54bffa2601042e7f52eb6d491154b51d5261603b7",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/data/val.pkl.gz": "fb135a65dd62573c588574ab31ad9adf74e1b72584d0402a091e102bf2d0d323",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A1_2026-12-03.json": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A2_2026-12-03.json": "2292aedbb4989c81fcb5c0a29029eea87e0d0ad0dbcb4871a8bf938c4847afcd",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/freeze_r4.py": "9bd85e8e58e06bfea76bdac185d77da03a616886f1c3db4bac14905cd7654ec5",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/phase2_r4_prepare.out": "5e4262e9d84406be69b3ca0e2837203d89e051f0443b74c217f78de4b6492a19",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/r3_tests_rerun_20261203.log": "92c513edb6e6cc9bffcf12819caf3d50f518e1381989939325552d056b10e7a8",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/r3_to_r4.diff": "a11ce010b39403c85b41580e8abae89092df8334989a894e6e8765f0f1719244",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/r4_tests_run3.log": "ceced81998e8db1630c0354e86266c749e4823b5502afb3f6c7444d0385c1788",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r4_r1/REVIEW.md": "81cf1491768c3e0945708cde5eb19eae2999d6ef2187e0509de18a0f5af69cdb",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r4_r2/REVIEW.md": "a7baa067a8a3ee3901183f9a74fa34d3260ddaab90c9fed5e75977b3fef4c015",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/run_phase2_r4_prepare.sh": "a7a64452f7f150902d3d16c4557539f8c19b3357dc5f1a987974f57ee266d475",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/RUNNER_FROZEN_r3.json": "19f1e1761784d6080d123a4e9da08cff3dd77d11d43acf22bf562dc4f844edc0",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/ENV_BINDING_r3.json": "0f518a9450dfa105f3978d87445a84c24f314e7ad33b2a29934c589aef34db79",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/RUNNER_FROZEN_r4.json": "d9637c9a2e7626edcfc0eda8d3e3d4dd6d65a1f98eac00a085b7c003c9123d2c",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/bind_env.py": "12ff86b1ac0a0536d07a54a782e8c4b9093f225af078879fe42c8a92510f8fc7",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/nmf_timed_train.py": "5daf020d219daf7ce88a695ee5c53fb9c6cf9f9d823aeb3b2ccc2da4b42c482d",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/phase1_calibration.py": "c4b0c5e14126923ff79c8442c12ae269ef42cd808c8ca0ba55be60ba82bd6c40",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/phase2_full_dev.py": "9e567c66feedb0643640e5596dca6a83e100550974e717e6e2f4f77ebfb34ccf",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/runner_common.py": "ed6386ce308ac958362e2c17d3b2750126dd0be5bc23c7259f924a187f84ce01",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4/test_runner_r4.py": "5a23faaf1efd16732f4e49ca20ed91d5f2a89ee4a65e1963615513ed7763ce2b"
+ },
+ "phase2_execute": "NOT_RUN (needs separate user approval)",
+ "phase2_prepare_r4": {
+  "budget_sha256": "139d5ea1c7672874ae3d3ae30bf0adaa33532ea5dfe2fa57c3c5f2ce3c2dcaa1",
+  "exit_code": 10,
+  "state": "AWAITING_APPROVAL"
+ },
+ "record": "WM0V2_RUNNER_R4_PREPARE_2026-12-03.md"
+}

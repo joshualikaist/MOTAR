@@ -29858,3 +29858,36 @@ the authorized remote push.
 - Next: with the user's approval, run phase 1 step 1 (`phase1_calibration.py data --out-root
   ~/motar_tmp/vnext_nmf_recovery_20261203_r3 --execute`, CPU14, 12 GiB, 1800 s), then step 2 `train` with the printed
   data-receipt sha; then `phase2_full_dev.py prepare` to compute BUDGET.json (separate approval).
+
+## 2026-12-03 — NMF recovery: phase 1 completed, ceiling amendment A2, runner r4 reviewed, phase-2 prepare AWAITING_APPROVAL (motar-5la.30)
+
+- Phase 1 (runner r3, WM-0 v2): CALIBRATION_COMPLETED, CPU14, 102 s, kernel 0→0; timing receipt
+  `~/motar_tmp/vnext_nmf_recovery_20261203_r3/calib/TIMING_RECEIPT.json` (b20c550a…). Timing only, no claim.
+- Phase-2 prepare with r3: BUDGET_EXCEEDS_CEILING (exit 9), hyb_mod B 15152 s > 14400 s; record
+  `~/motar_tmp/vnext_nmf_recovery_20261203_r3_phase2/BUDGET.json` (f6ddb0e1…) kept unchanged.
+- User decision (option A, "A로 진행해", via the root session): amendment A2
+  (`~/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A2_2026-12-03.json`, 2292aedb…) raises only the per-arm
+  ceiling 14400 → 16200 s; formula, data, epochs, sizes, outer cap B+300, 44100/86400 s ceilings and gates unchanged.
+- Runner r4 (`~/motar_tmp/vnext_nmf_repair_20261202/runner_r4/`, manifest d9637c9a…; r3 unchanged): ceiling 16200,
+  A1+A2 pinned, accepts only the pinned r3 phase-1 receipt bound to the unchanged r3 manifest (calibration-relevant
+  files byte-identical), phase-1 execute disabled, execute refuses r3/unbound/over-ceiling budgets. Tests 72/72 PASS
+  (cores 2,3, fake children); unchanged r3 suite 63/64 (expected: its "phase-1 root must not exist yet" check).
+- Review (fresh-context Claude subagent, Opus 5.5): r1 PASS_WITH_LIMITS conditional on P2-1 (receipt not pinned; a
+  forged receipt lowered hyb_mod B to 7876 s) → fixed; r2 PASS_WITH_LIMITS, no P1/P2 (same reviewer). Open P3s: no
+  end-to-end prepare test, bool-as-int nit, the 44100 s train ceiling now binds before 3×16500.
+- Phase-2 prepare with r4 (CPU12/14, siblings idle, 12 GiB, 7200 s, nice 10; 13:08–13:18 KST, kernel 0→0):
+  AWAITING_APPROVAL (exit 10), BUDGET.json sha 139d5ea1…; shards decompress identical to the r3 prepare.
+
+  | pair (CPU12 + CPU14) | B (s) | pair cap (s) |
+  | --- | --- | ---: |
+  | hyb + hyb_mod | 13226 + 15152 | 15452 |
+  | C + hyb_unif | 1332 + 13051 | 13351 |
+  | hyb_conv + hyb_nores | 1341 + 12885 | 13185 |
+
+  Training caps sum 41988 s ≤ 44100; unit caps sum 74388 s ≤ 86400 (upper bounds, not predictions).
+- Not run: phase-2 execute (training + evaluation) — needs the user's approval; exact command in
+  `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/WM0V2_RUNNER_R4_PREPARE_2026-12-03.md` §5. Collision criterion still
+  NOT_FIXED.
+- Records: that file, `WM0V2_RUNNER_R4_BINDINGS_2026-12-03.json`, `RUNNER_R4_REVIEW_r1.md`, `RUNNER_R4_REVIEW_r2.md`.
+- Next: on the user's approval, run `phase2_full_dev.py execute --prepared-root
+  ~/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2 --budget-sha256 139d5ea1… --execute` (CPU12/14, 86400 s cap).
