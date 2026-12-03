@@ -1117,3 +1117,32 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - The excluded goals are the densest, narrowest and most occluded ones; they are never goals but are still traversed.
   The decision itself, the motion rules and the label are unchanged. Details:
   `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_AMENDMENT_2026-12-04.md`.
+
+## D-2026-12-04-2 — vNext success hold uses relative speed ≤ 0.3 m/s; contact is reported, not a failure; target flies smooth pre-planned routes; v5 adopted for the NMF
+
+- **Source (user, 2026-12-04).** After the agent showed that the 0.15 m/s relative-speed hold condition was carried
+  over from the static-target rule (D-2026-11-30-2) and never re-decided for a moving target:
+  - "이거는 수정하자. 상대속도 0.3m/s정도면 충분해."
+  - "접촉 저거는 실패로 안해도 될 것 같아. 만날 수도 있으니까 그 부분은 괜찮은 것 같아."
+  - "실제 표적 드론의 비행 방식은 정해진 경로를 부드럽게 나는게 일단. 나중 추후에 곡예비행은 생각해놓는걸로."
+  - On making the target avoid our vehicle: "표적 드론은 우리 드론이 어떻게 날아오는지 어떻게 알아? 그 부분은 조금
+    어려운 것 같은데."
+- **Decision.**
+  - **Success hold:** after the rule stop (within 0.60 m, target visible with a clear line of sight, D-2026-11-30-7),
+    SUCCESS needs a 1 s hold within 0.70 m centre distance, target visible, with relative speed **≤ 0.30 m/s** (was
+    0.15 m/s). Applies to new runs only; results recorded with 0.15 m/s stay as recorded.
+  - **Contact (centre distance ≤ 0.40 m) is no longer a failure outcome.** It is reported separately on every episode,
+    with who closed the distance (target or our vehicle). Unchanged: nothing may reward or induce contact (standing
+    rule: contact induction is outside the design), the safety filter and the rule stop keep their 0.40 m keep-out,
+    and any obstacle collision is still CRASH, judged first.
+  - **Real target flight:** smooth pre-planned routes at 1.0–1.5 m/s. This is what the current motion rules model
+    (D-2026-12-01-5, D-2026-12-02-5, D-2026-12-02-9), so they stand. Aerobatic / sharp-manoeuvre targets are deferred.
+  - **The target does not avoid our vehicle** (not pursued now; it would need our state to be shared with the target).
+  - **Generator v5 is adopted for NMF training** (D-2026-12-04-1; independent review PASS_WITH_LIMITS,
+    `hybrid_nmf_runtime/TMV4_WM0V5_REVIEW_r1.md`), since the real target flies the smooth routes v5 models.
+- **Reason.** A moving target with a 2-step command delay cannot be matched to 0.15 m/s within 1 s; 7 of 28 dense-scene
+  post-acquisition failures broke the hold at a median 0.18 m/s (motar-5la.39). All three recorded contacts were the
+  target flying into our vehicle.
+- **Impact.** `motar_vnext/outcome_reward.py` and the teacher bench use 0.30 m/s and a CONTACT flag instead of a
+  contact failure for new runs; earlier DEV numbers are not re-labelled in place.
+- **Reversal.** A user decision.
