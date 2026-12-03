@@ -1027,6 +1027,7 @@ def run_episodes(task, vn, behaviour, max_steps, log=print):
         # and the terminal CONTACT outcome it was registered with.
         rt.outc.cfg = replace(rt.outc.cfg,hold_s=2.0,hold_entry_r_m=None,stop_speed_mps=0.15,contact_terminal=True,
                               target_collision_r_m=None)
+        rt.rew.cfg = replace(rt.rew.cfg,k_close=0.0)        # D-2026-12-04-4 penalty: not part of the protocol
     N, dev = rt.N, rt.dev
     OR = vn._modules().OR
     lay, hashes = layout_record(task, rt, vn)

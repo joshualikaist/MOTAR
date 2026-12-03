@@ -39,12 +39,26 @@
    "unit": "m",
    "label": "DECIDED",
    "decimals": 2,
-   "note": "D-2026-11-30-3; CONTACT = target centre distance <= this",
+   "note": "D-2026-11-30-3; contact radius. Since D-2026-12-04-2 a reported flag (and the 0.40 m keep-out basis), not a failure",
    "source": {
     "kind": "py_default",
     "path": "motar_vnext/outcome_reward.py",
     "class": "OutcomeConfig",
     "field": "contact_r_m"
+   }
+  },
+  "outcome_target_collision_r_m": {
+   "value": 0.3,
+   "display": "0.30",
+   "unit": "m",
+   "label": "DECIDED",
+   "decimals": 2,
+   "note": "D-2026-12-04-3; TARGET_COLLISION = target centre distance <= this (provisional, replaced by the measured prop-tip reach); D-2026-12-04-2: (this, contact radius] is a reported contact flag, not a failure",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "target_collision_r_m"
    }
   },
   "outcome_success_r_m": {

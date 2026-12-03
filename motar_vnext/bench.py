@@ -427,7 +427,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
     outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev)
     contact_rec = OR.ContactRecorder(N, device=dev)                  # D-2026-12-04-2: reported, not an outcome
-    rew = OR.RewardComputer(N, cfg.reward_cfg, device=dev)
+    # D-2026-12-04-4 close-approach penalty is not part of the pre-decision rule (contact_terminal replays)
+    rew = OR.RewardComputer(N, replace(cfg.reward_cfg, k_close=0.0) if cfg.outcome_cfg.contact_terminal
+                            else cfg.reward_cfg, device=dev)
     ep_return = torch.zeros(N, device=dev)
     term_sums = {}
     tdist_prev = (start - scene.target_p).norm(dim=-1)

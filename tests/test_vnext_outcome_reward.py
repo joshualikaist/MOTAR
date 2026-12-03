@@ -477,7 +477,7 @@ class TestDecision20261204_3(unittest.TestCase):
 
     def test_named_provisional_constant(self):
         self.assertEqual(OR.TARGET_COLLISION_R_M, 0.30)
-        self.assertEqual(OR.OutcomeConfig().target_collision_r_m, OR.TARGET_COLLISION_R_M)
+        self.assertEqual(OR.OutcomeConfig().target_collision_r_m, OR.TARGET_COLLISION_R_M)   # literal default == constant
         self.assertEqual(OR.OUTCOME_NAMES[OR.TARGET_COLLISION], "target_collision")
         self.assertEqual(OR.TERMINAL_FIELDS[OR.TARGET_COLLISION], "r_target_collision")
 
@@ -547,6 +547,68 @@ class TestDecision20261204_3(unittest.TestCase):
         self.assertEqual(res["alive_steps"].tolist(), [1, 1])
         self.assertEqual(res["target_collision_by"].tolist(), [OR.CONTACT_BY_OWN] * 2)   # hovering, static: tie
         self.assertEqual(BB.summarise(res)["counts"]["target_collision"], 2)
+
+
+class TestDecision20261204_4(unittest.TestCase):
+    """D-2026-12-04-4 item 4: small capped per-step penalty while the centre distance is in (0.30, 0.40] m."""
+
+    @staticmethod
+    def close_term(rw, d):
+        n = len(d)
+        z = torch.zeros(n)
+        _, t = rw.step(outcome=torch.full((n,), OR.NONE), mass_ruled_out=z, confirmed_track=torch.zeros(n, dtype=torch.bool),
+                       track_gt_err_m=z, observe_mode=torch.zeros(n, dtype=torch.bool),
+                       detected=torch.ones(n, dtype=torch.bool), target_dist=F(*d),
+                       final_mode=torch.zeros(n, dtype=torch.bool), target_dist_prev=F(*d), obstacle_clear_m=z + 1.0,
+                       speed_xy=z, move_angle_from_cam_rad=z, unknown_frac=z, u_policy=torch.zeros(n, 4),
+                       u_filtered=torch.zeros(n, 4), du=torch.zeros(n, 4))
+        return t["close"].tolist()
+
+    def test_named_constants_and_scale(self):
+        rc = OR.RewardConfig()
+        self.assertEqual((rc.k_close, rc.cap_close), (0.05, 2.0))
+        self.assertEqual(rc.close_band_m, (OR.TARGET_COLLISION_R_M, OR.OutcomeConfig().contact_r_m))
+        self.assertLess(rc.cap_close, rc.r_success / 2)                    # a success after contact stays positive
+        self.assertLess(rc.cap_close, -rc.r_target_collision)              # colliding is never cheaper than lingering
+        self.assertLessEqual(rc.k_close, rc.r_observe)                     # smallest step magnitude in the table
+
+    def test_band_boundaries(self):
+        got = self.close_term(OR.RewardComputer(5), [0.30, 0.31, 0.40, 0.41, 0.29])
+        self.assertEqual([round(x, 6) for x in got], [0.0, -0.05, -0.05, 0.0, 0.0])
+        # 0.30 itself is TARGET_COLLISION (terminal -15), not the shaping band
+        self.assertEqual(int(OR.OutcomeTracker(1).step(B(False), B(True), B(False), B(True), F(0.30), F(0.0), B(True),
+                                                        B(False), target_visible=B(True), stop_latched=B(True),
+                                                        box_clipped=B(False))[0]), OR.TARGET_COLLISION)
+
+    def test_cap_reset_and_off_switch(self):
+        rw = OR.RewardComputer(2)
+        total = [0.0, 0.0]
+        for _ in range(60):                                                 # 6 s in the band
+            total = [a + b for a, b in zip(total, self.close_term(rw, [0.35, 0.60]))]
+        self.assertAlmostEqual(total[0], -2.0, places=4)                    # capped
+        self.assertEqual(total[1], 0.0)                                     # outside the band: never paid
+        rw.reset(torch.tensor([0]))
+        self.assertAlmostEqual(self.close_term(rw, [0.35, 0.35])[0], -0.05, places=6)
+        off = OR.RewardComputer(1, replace(OR.RewardConfig(), k_close=0.0))
+        self.assertEqual(self.close_term(off, [0.35]), [0.0])
+
+    def test_bench_new_run_pays_it_and_legacy_replay_does_not(self):
+        from motar_vnext import bench as BB
+        prev = torch.get_num_threads()
+        torch.set_num_threads(1)
+        try:
+            got = {}
+            for ct in (False, True):
+                cfg = BB.BenchConfig(num_envs=2, num_bars=1, seed=503, episode_s=1.0, behaviour="hover", hidden="any",
+                                     target_motion="static", moving_obstacles=0, target_dist_range=(0.32, 0.38),
+                                     target_quad=False, sky_false_p=0.0,
+                                     outcome_cfg=replace(OR.OutcomeConfig(), contact_terminal=ct))
+                got[ct] = BB.run_batch(cfg, filter_level="OFF", max_steps=3)
+        finally:
+            torch.set_num_threads(prev)
+        self.assertTrue(bool(((got[False]["min_tdist"] > 0.30) & (got[False]["min_tdist"] <= 0.40)).all()))
+        self.assertEqual([round(x, 5) for x in got[False]["terms"]["close"].tolist()], [-0.15, -0.15])
+        self.assertEqual(got[True]["terms"]["close"].tolist(), [0.0, 0.0])
 
 
 if __name__ == "__main__":

@@ -1194,7 +1194,8 @@ def write_synthetic_batch(out, beh, seed, variant):
             i8[n][:L, i] = x
     # outcomes and rewards with the pinned modules (the 'Isaac' side of the synthetic run)
     tr = OR.OutcomeTracker(E, LEGACY_OUTCOME_CONFIG)
-    rc = OR.RewardComputer(E, OR.RewardConfig())
+    # the historical ordering protocol's reward: without the D-2026-12-04-4 close-approach penalty (as vnext_order_run)
+    rc = OR.RewardComputer(E, OR.RewardConfig(k_close=0.0))
     prev = np.zeros((E, 4), np.float32)
     end = np.full(E, -1)
     terms_sum = {}

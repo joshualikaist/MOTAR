@@ -204,9 +204,10 @@ def fig_mission(D):
     f = Fig('m', 950, 'Mission and outcome rules of MOTAR vNext (schematic)',
             f'Modes SEARCH, CONFIRM ({D("track_confirm_hits")} of {D("track_confirm_window")} frames), OBSERVE '
             f'({D("observe_band_m")} m), FINAL, STOP-HOLD (stop target {D("stop_target_d_star_m")} m). Outcomes '
-            f'in priority order: CRASH (any obstacle), CONTACT (centre distance at most {D("outcome_contact_r_m")} m), '
-            f'OUT_OF_BOUNDS, SUCCESS (stopped at most {D("outcome_success_r_m")} m, held {D("outcome_hold_s")} s, '
-            f'target in view), SAFE_MISS ({D("outcome_success_r_m")} to {D("outcome_safe_miss_r_m")} m), TIMEOUT.')
+            f'in priority order: CRASH (any obstacle), TARGET_COLLISION (centre distance at most '
+            f'{D("outcome_target_collision_r_m")} m), OUT_OF_BOUNDS, SUCCESS (stopped at most {D("outcome_success_r_m")} m, held {D("outcome_hold_s")} s, '
+            f'target in view), SAFE_MISS ({D("outcome_success_r_m")} to {D("outcome_safe_miss_r_m")} m), TIMEOUT. '
+            f'Contact ({D("outcome_target_collision_r_m")} to {D("outcome_contact_r_m")} m) is reported, not a failure.')
     f.text(24, 46, 'Mission and outcome rules', TITLE, bold=True, maxw=912)
     f.text(24, 80, 'One episode, from search to a rule-based stop (schematic)', SUB, fill=MUTED, maxw=912)
     modes = [('SEARCH', ['look behind', 'obstacles']),
@@ -229,8 +230,9 @@ def fig_mission(D):
     X0, S, y = 64, 840.0, 292
     c, s_, m, d = (D.v('outcome_contact_r_m'), D.v('outcome_success_r_m'), D.v('outcome_safe_miss_r_m'),
                    D.v('stop_target_d_star_m'))
-    bands = [(0.0, c, ACCENT_WASH, ACCENT, ['CONTACT'], 'fail'), (c, s_, TEAL_WASH, TEAL, ['SUCCESS'], 'stop + hold'),
-             (s_, m, BLUE_WASH, BLUE, ['SAFE', 'MISS'], None)]
+    tc = D.v('outcome_target_collision_r_m')                 # D-2026-12-04-3; (tc, c] = contact flag (D-2026-12-04-2)
+    bands = [(0.0, tc, ACCENT_WASH, ACCENT, ['COLLISION'], 'fail'), (tc, c, PAPER, EDGE, ['con-', 'tact'], None),
+             (c, s_, TEAL_WASH, TEAL, ['SUCCESS'], 'stop + hold'), (s_, m, BLUE_WASH, BLUE, ['SAFE', 'MISS'], None)]
     for a, b, fill, stroke, words, note in bands:
         xa, xb = X0 + a * S, X0 + b * S
         f.rect(xa, y, xb - xa, 74, fill=fill, stroke=stroke, sw=2.5 if stroke == ACCENT else 2)
@@ -245,7 +247,7 @@ def fig_mission(D):
     f.text((xm + X0 + S) / 2, y + 44, 'too far', 18, fill=MUTED, anchor='middle', maxw=X0 + S - xm - 8)
     quad(f, 34, y + 37, 1.0)
     f.text(34, y + 100, 'target', 18, fill=MUTED, anchor='middle')
-    for key in ('outcome_contact_r_m', 'outcome_success_r_m', 'outcome_safe_miss_r_m'):
+    for key in ('outcome_target_collision_r_m', 'outcome_contact_r_m', 'outcome_success_r_m', 'outcome_safe_miss_r_m'):
         xx = X0 + D.v(key) * S
         f.line(xx, y + 74, xx, y + 86, stroke=INK, sw=2)
         f.text(xx, y + 108, f'{D(key)} m', SMALL, anchor='middle')
@@ -257,7 +259,7 @@ def fig_mission(D):
     # outcome priority
     f.text(24, 478, 'Outcome, judged every step: the first match wins', HEAD, bold=True, maxw=912)
     rows = [('CRASH', 'any obstacle touched', EDGE),
-            ('CONTACT', f'target centre ≤ {D("outcome_contact_r_m")} m', EDGE),
+            ('TARGET_COLLISION', f'target centre ≤ {D("outcome_target_collision_r_m")} m', EDGE),
             ('OUT_OF_BOUNDS', 'left the flight volume', EDGE),
             ('SUCCESS', f'stopped ≤ {D("outcome_success_r_m")} m, held {D("outcome_hold_s")} s, target in view',
              TEAL),

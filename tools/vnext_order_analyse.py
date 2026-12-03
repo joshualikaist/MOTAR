@@ -284,7 +284,14 @@ def reward_config(meta):
     """Explicit per-log contract; records without it retain their historical rule."""
     _,OR,_,_ = _torch_modules()
     raw=meta.get("reward_config")
-    return OR.RewardConfig(first_detect_aligned=False) if raw is None else OR.RewardConfig(**raw)
+    if raw is None:
+        return OR.RewardConfig(first_detect_aligned=False, k_close=0.0)
+    # D-2026-12-04-4 added the close-approach penalty (k_close / cap_close / close_band_m); logs recorded before it
+    # lack the fields and were rewarded without it
+    raw = dict(raw)
+    if "k_close" not in raw:
+        raw["k_close"] = 0.0
+    return OR.RewardConfig(**raw)
 
 
 def recompute_rewards(B, oc_seq, cfg=None, legacy=False):
@@ -481,7 +488,7 @@ def evaluate_items(cfg, batches, R, OR, ret_of, approach_of, possum_of, floors):
         B = batches.get(R.batch_id("FINAL_CYCLE", s))
         if B is None:
             continue
-        c = OR.RewardConfig(first_detect_aligned=False)
+        c = OR.RewardConfig(first_detect_aligned=False, k_close=0.0)
         rows += [r for r in i6_bound(B, approach_of(B), c.d_star_m, c.k_approach) if r is not None]
     n6 = len(rows)
     bound_ok = sum(1 for r in rows if r["holds"])
@@ -501,7 +508,7 @@ def evaluate_items(cfg, batches, R, OR, ret_of, approach_of, possum_of, floors):
 
 # ==== known-bads =======================================================================================================
 def kb_table(OR, cfg=None):
-    c = OR.RewardConfig(first_detect_aligned=False) if cfg is None else cfg
+    c = OR.RewardConfig(first_detect_aligned=False, k_close=0.0) if cfg is None else cfg
     return [
         {"id": "KB1", "change": "legacy approach rule k_a (d_prev - max(d, d*)) on every FINAL step", "legacy": True,
          "cfg": c, "gates": ["I6"]},

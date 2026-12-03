@@ -1572,3 +1572,36 @@ Appended note; amends §24 (D-2026-12-04-2 had made contact a non-failure at any
 - Replays: `contact_terminal=True` (pre-D-2026-12-04-2) or `target_collision_r_m=None` switches the outcome off;
   the order-analysis shim and the historical static ordering protocol set both.
 - Unchanged: safety-filter / rule-stop keep-out, nothing rewards or induces contact, obstacle CRASH first.
+
+## 26. Amendment 2026-12-04: gate wording and close-approach penalty (D-2026-12-04-4)
+
+Appended note; §23.3, §24 and §25 above stay as written. Authority: user decision D-2026-12-04-4. New runs only.
+
+- **§23.3 gate criteria.** Every "target contact ≤2 %" in §23.3 (the engineering teacher DEV gate: success ≥80 %,
+  Wilson lower bound ≥70 %, target contact ≤2 %, zero obstacle crashes per scene; and the student acceptance list:
+  success ≥70 %, obstacle collision ≤5 %, target contact ≤2 %, filter-OFF collision ≤10 %, intervention ≤10 %) now
+  reads **TARGET_COLLISION (centre distance ≤0.30 m) ≤2 %**. The (0.30, 0.40] m contact flag is reported as a rate
+  only (`ContactRecorder`, `bench.summarise()["contacts"]`), never gated. No in-repo code encodes these gate numbers;
+  the C1′ power calculation outside the repository (`~/motar_tmp/vnext_20261202_claude/c1prime/power_calc.py`,
+  criterion label `contact<=0.02`) is an unedited record and must be read as TARGET_COLLISION from now on.
+- **Hold restart on contact** (item 1) and **TARGET_COLLISION terminal −15** (item 3): confirmed as implemented in
+  `ca97ec90` / `120414f8`.
+- **Close-approach shaping** (item 4): while the centre distance is in (0.30, 0.40] m, in any mode, the reward pays
+  −`k_close` per step, at most `cap_close` per episode (`RewardConfig.k_close = 0.05`, `cap_close = 2.0`,
+  `close_band_m = (TARGET_COLLISION_R_M, 0.40)`; reward term `close`).
+
+  | Quantity | Value | Comparison |
+  |---|---|---|
+  | per step | −0.05 | = r_observe, the smallest step-reward magnitude of §21.9; 1 s in the band = −0.5 |
+  | per episode (cap) | −2.0 | < r_success +10 (this term alone can lower a successful episode by at most 2); < \|r_target_collision\| 15 |
+
+  Rationale: the policy should learn to keep out of the band itself (the safety filter stays an auxiliary backstop,
+  user rule 2026-11-25), but the term must stay small next to the outcomes. The cap keeps lingering in the band always
+  cheaper than a collision (−15, episode ends), so the penalty can never make colliding attractive. Inside FINAL the
+  overshoot term k_overshoot·(d* − d) applies in addition. 0.30 m itself is TARGET_COLLISION (terminal), so the band
+  excludes it; 0.40 m is included. Replays: `k_close = 0` (the order-analysis shim for logs without the field, the
+  historical static ordering protocol, and bench runs with `contact_terminal=True`).
+- **Design page.** `docs/status/vnext-design.html` was regenerated with `tools/build_vnext_design_page.py`: the
+  distance ruler shows COLLISION (≤0.30 m, fail) and the contact flag (0.30–0.40 m); the priority list shows
+  TARGET_COLLISION. The value comes from `OutcomeConfig.target_collision_r_m` (record key
+  `outcome_target_collision_r_m`).

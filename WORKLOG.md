@@ -30582,3 +30582,28 @@ unchanged); tests 51/51.
 - P2-1: test_ho evaluation may exceed its 18000 s cap; measure on core 12 with the phase-1 checkpoints on ~6
   out-of-range seeds before phase-2 execute; above 0.7 × 18000 s needs an A6 + new generation + review. P3-3: dated
   launcher copy pointing at runner_r5_v5_r1 and this review; new phase-1 root. CUDA paths NOT_TESTED until phase 1.
+
+## 2026-12-04 — D-2026-12-04-4 implemented: TARGET_COLLISION ≤2 % gate wording, capped 0.30–0.40 m shaping penalty, design page
+- Source: user decision D-2026-12-04-4 (`docs/DECISIONS.md`, commit `5464b0cc`). Producer: Claude Code (Opus 5.5)
+  subagent on coordinator request. Usage USAGE_UNKNOWN. CPU only (core 7, nice 19, no CUDA; headless Chrome
+  `--disable-gpu` once to view the regenerated figure); no GPU, no experiment run, no recorded result touched.
+- Items 1 (hold restart on contact) and 3 (TARGET_COLLISION −15) were already implemented (`ca97ec90`, `120414f8`).
+- Item 2: spec §26 restates every §23.3 "target contact ≤2 %" as TARGET_COLLISION (≤0.30 m) ≤2 %; the contact flag
+  is a reported rate only. No in-repo code encodes these gate numbers. Outside the repository the C1′ power
+  calculation `~/motar_tmp/vnext_20261202_claude/c1prime/power_calc.py` carries the label `contact<=0.02` (record,
+  not edited); no teacher DEV-gate calculator was found under `~/motar_tmp`.
+- Item 4: `RewardConfig.k_close = 0.05` per step, `cap_close = 2.0` per episode, `close_band_m = (0.30, 0.40]` (any
+  mode; term `close`). 0.05 = r_observe (smallest step magnitude); cap 2 < r_success 10 and < 15, so lingering in the
+  band never costs more than a collision. Replays keep k_close = 0 (order-analysis shim, historical static protocol,
+  bench with `contact_terminal=True`).
+- Design page: `OutcomeConfig.target_collision_r_m` default written as the literal 0.30 (= `TARGET_COLLISION_R_M`,
+  tested) so the page record reads it; new record value `outcome_target_collision_r_m`; builder shows COLLISION
+  ≤0.30 m (fail), the 0.30–0.40 m contact flag and TARGET_COLLISION in the priority list; page regenerated.
+- Tests (aerialgym python, unittest per file, CPU core 7, nice 19): PASS outcome_reward 39 (new: band boundaries
+  0.30 excluded / 0.31 / 0.40 penalised / 0.41 not, cap and reset, k_close = 0 switch, bench new run pays −0.15 over
+  3 steps vs legacy 0, scale comparisons), design_page 12, public_docs_consistency 7, canonical_docs 26,
+  experiment_index 9, bench_time 1, isaac_wrapper 29, order_tools 44 (first run 6 FAIL: the synthetic historical
+  ordering run rewarded with the new default; fixed by pinning `k_close = 0` there, as `vnext_order_run` does),
+  c1_prereqs 27, repairs 18, b0_tools 11, modules 13, imitation 26, imitation_requester 9, imitation_handoff 3,
+  imitation_privacy 5, imitation_warmstart 7, teacher_trailing 3, x2f 27; `node tests/test_status_site.js` PASS;
+  `tools/check_public_docs.py` PASS. Full suite not run.

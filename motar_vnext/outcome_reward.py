@@ -18,6 +18,11 @@ overlap) IS a failure, outcome TARGET_COLLISION, judged right after obstacle CRA
 ends the episode with the terminal reward r_target_collision. 0.30 m < distance <= 0.40 m stays the reported CONTACT
 flag (close approach), not a failure.
 
+D-2026-12-04-4 (user 2026-12-04): a small capped per-step shaping penalty applies while the centre distance is in
+(0.30, 0.40] m (RewardConfig.k_close / cap_close / close_band_m), so the policy itself learns not to close in; the
+safety filter stays an auxiliary backstop. A contact step during a hold restarts the hold (as implemented), and the
+TARGET_COLLISION terminal reward stays -15.
+
 Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
 All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
 """
@@ -56,7 +61,7 @@ class OutcomeConfig:
     contact_terminal: bool = False
     # D-2026-12-04-3: centre distance <= this is the TARGET_COLLISION failure (None = no such outcome). Ignored with
     # contact_terminal=True: the pre-decision rule had one CONTACT failure at contact_r_m, which contains it.
-    target_collision_r_m: float | None = TARGET_COLLISION_R_M
+    target_collision_r_m: float | None = 0.30   # = TARGET_COLLISION_R_M (a literal so the design page reads it; tested)
 
 
 # per-episode contact attribution (D-2026-12-04-2): who closed the distance at contact onset
@@ -341,6 +346,15 @@ class RewardConfig:
     k_unknown: float = 0.01
     k_filter: float = 0.01
     k_smooth: float = 0.005
+    # D-2026-12-04-4: close-approach shaping while target_dist is in close_band_m = (TARGET_COLLISION_R_M, contact
+    # radius] = (0.30, 0.40] m, any mode. Per step -k_close, at most cap_close per episode. 0.05 = r_observe, the
+    # smallest step reward magnitude in this table: 1 s in the band costs 0.5. The cap 2.0 (2 s) keeps the episode
+    # total far below r_success (+10) and |r_target_collision| (15), so a success after a brief contact stays clearly
+    # positive and colliding (-15, episode ends) is never cheaper than lingering in the band. Inside FINAL the
+    # overshoot term k_overshoot (d* - d) already applies as well. k_close = 0 = no penalty (pre-decision replays).
+    k_close: float = 0.05
+    cap_close: float = 2.0
+    close_band_m: tuple = (TARGET_COLLISION_R_M, 0.40)
 
     def positive_step_upper_bound(self, final_start_m: float = 2.6) -> float:   # planner_a final_start_d_m
         """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3). The approach
@@ -359,12 +373,14 @@ class RewardComputer:
         self.cfg, self.N = cfg, num_envs
         self.info_sum = torch.zeros(num_envs, device=device)
         self.observe_sum = torch.zeros(num_envs, device=device)
+        self.close_sum = torch.zeros(num_envs, device=device)               # D-2026-12-04-4 penalty paid so far
         self.detect_paid = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self.d_best = torch.full((num_envs,), float("inf"), device=device)   # closest FINAL distance paid so far
 
     def reset(self, env_ids):
         self.info_sum[env_ids] = 0.0
         self.observe_sum[env_ids] = 0.0
+        self.close_sum[env_ids] = 0.0
         self.detect_paid[env_ids] = False
         self.d_best[env_ids] = float("inf")
 
@@ -411,6 +427,12 @@ class RewardComputer:
         terms["unknown"] = -c.k_unknown * unknown_frac.clamp(0.0, 1.0)
         terms["filter"] = -c.k_filter * (u_policy - u_filtered).norm(dim=-1)
         terms["smooth"] = -c.k_smooth * (du ** 2).sum(dim=-1)
+        # D-2026-12-04-4: close approach (0.30, 0.40] m, capped per episode (never on a TARGET_COLLISION step: <= 0.30)
+        lo_c, hi_c = c.close_band_m
+        in_close = (target_dist > lo_c) & (target_dist <= hi_c)
+        close = torch.minimum(in_close.float() * c.k_close, (c.cap_close - self.close_sum).clamp(min=0.0))
+        self.close_sum = self.close_sum + close
+        terms["close"] = -close
         term_r = z.clone()
         for code, field in TERMINAL_FIELDS.items():
             term_r = torch.where(outcome == code, torch.full_like(z, getattr(c, field)), term_r)
