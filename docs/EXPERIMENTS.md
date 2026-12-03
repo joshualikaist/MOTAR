@@ -1400,6 +1400,15 @@ and `hybrid_nmf_runtime/TMV2_WM0V3_REVIEW_r1.md`. Curvature-bounded lattice plan
 2052; plan label TM2_REJECT (H9 eth jerk p99 3.4 -> 3.7, H10 relocations 3.1 %), review r1 PASS_WITH_LIMITS with 2 P1
 open. Not adopted; the NMF runner stays on WM-0 v2. No training, evaluation or performance result.
 
+2026-12-03 target-motion lineage TM-v3 (WM-0 v4, slow-down only near dense goals): family `vnext`, existing evidence
+member `docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV3_WM0V4_RESULT_2026-12-03.md`,
+`hybrid_nmf_runtime/TMV3_WM0V4_ACCEPTANCE_PLAN_2026-12-03.md`, `hybrid_nmf_runtime/TMV3_WM0V4_BINDINGS_2026-12-03.json`
+and `hybrid_nmf_runtime/TMV3_WM0V4_REVIEW_r1.md`. Clothoid turns, 0.5 m/s slow zones only around dense endpoints,
+rule-preserving start redraw: jerk p99 2.8 m/s^3 in every family (v2 3.4-4.5), 0 start-rule violations, slow share
+0.1-4.1 %; plan label TM3_REJECT (H1: 3 start-rule-B seeds fail closed in the consumer; H11 corr=C goal mass 0.616 <
+0.90, review upper bound 0.69). Review r1 PASS_WITH_LIMITS, 2 P1 open. Not adopted; the NMF runner stays on WM-0 v2.
+No training, evaluation or performance result.
+
 2026-12-03 NMF GPU port r1: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/` adds
 `hybrid_nmf_runtime/GPU_PORT_2026-12-03.md`, `hybrid_nmf_runtime/GPU_PORT_2026-12-03.json`,
 `hybrid_nmf_runtime/GPU_PORT_r1.patch` and `hybrid_nmf_runtime/GPU_PORT_REVIEW_r1.md`. Device-agnostic copy of the

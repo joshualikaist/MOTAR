@@ -30090,3 +30090,35 @@ the authorized remote push.
 - Kept: preregistration + independent review for judgement runs, run plan for DEV runs, caps/timeout/kernel counts,
   tree freeze, reporting; push/merge/F/checkpoints/gates/real flight stay with the user.
 - Scope: this worktree's AGENTS.md (vnext/dev). Other worktrees' AGENTS.md are unchanged.
+
+## 2026-12-03 — TM-v3 / WM-0 v4 (slow-down only near dense goals): jerk and starts fixed, plan label TM3_REJECT (H1 rule-B, H11 goal mass)
+
+User decision 2026-12-03 (AskUserQuestion "밀집 목표 근처만 감속 허용"): floor 0.5 m/s only near dense/narrow goals, else
+1.0–1.5 m/s. Plan pinned before v4 existed (`~/motar_tmp/vnext_tmv3_20261203/PLAN_TMV3_ACCEPTANCE.md`, sha e2d2ef0b);
+dev-seed tuning (20000–20059) recorded in DESIGN_TUNING.txt; analysis frozen 16:23:18, scan 16:23:41. CPU only, cores
+3,7-9,13,15-21, nice 10, 4 GiB caps, kernel faults 0 → 0. Code `~/motar_tmp/vnext_20261202_claude/wm0_v4/` (v1/v2/v3
+unchanged); tests 51/51.
+
+| criterion | v2 | v3 | v4 |
+| --- | --- | --- | --- |
+| H1 failing seeds | 0 | 0 | **3** (400028/400041/400289, all start rule B, StartInadmissible) |
+| min speed / frames < 1 m/s outside zone | 0.001 / — | 1.00016 / — | 0.5253 / 0 |
+| slow share per family (≤ 15 %) | 23–56 % | 0 | 0.1–4.1 % |
+| jerk p99 per family | 3.4–4.5 | 3.7–3.8 | 2.8–2.9 (PASS) |
+| max \|a\|, turn, clearance | 0.988, 45.86, 0.001 | 0.787, 43.0004, 0.226 | 0.818, 43.0015, 0.206 |
+| start-rule violations / meta mismatches | — | 15 / stale | 0 / 0 |
+| redraws (HOLD > 3.1 %) | — | 3.1 % relocations | 2.07 %, 0 relocations |
+| H11 goal mass retained C / I (≥ 0.90) | 1 / 1 | 0.529 / 0.786 | **0.616 / 0.847** |
+| D2 eth, D3, ETH KS | — | FAIL, FAIL, FAIL | FAIL (−7.9 %), FAIL_BY_SPEC, FAIL (4/4) |
+
+- Verdict TM3_REJECT (H1, H11). Review r1 (Opus 5.5, fresh context) PASS_WITH_LIMITS; 45 regenerated seeds sha-equal.
+  Open P1-1: H11 is unreachable under the constraints (upper bound, slow turns everywhere at R 0.637 m: C 0.693, I
+  0.871). Open P1-2: data._apply_start_B draws inadmissible B starts. Open P2: M2 agent redraw (4 scenes) undocumented
+  in docstring/README; effective-support test partly vacuous.
+- Refuted: "0.5 m/s near dense goals keeps corr=C goals" (0.616, bound 0.69). Refuted: "σ_fast 0.5 is free" (dense
+  uniform fast-recurrent share 0.28, min 0, dev seeds). Confirmed: clothoids + A_LON 0.4 fix H9; rule-preserving
+  redraw fixes P1-1 of TM-v2.
+- Not adopted; runner r4 stays on WM-0 v2. Scan summary TM3_SCAN_SUMMARY.json sha bbf4e5a5… (contains the 3 failures,
+  not a valid r5 binding). Next: user decision on H11 (redefine/relax vs accept loss vs loosen floor/clearance), then
+  data.py rule-B admissible redraw, re-scan, review, r5 binding.
+- Records: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV3_WM0V4_*`. Raw: `~/motar_tmp/vnext_tmv3_20261203/`.
