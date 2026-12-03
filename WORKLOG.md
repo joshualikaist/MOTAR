@@ -30233,3 +30233,31 @@ unchanged); tests 51/51.
 - Records PUBLIC_CPU_VALIDATION/CLASSIFICATION and REVIEW_PUBLIC_CPU dated2026-12-04 in imitation_engineering.
   Usage window explicitly reset by user; successor session7f76557d records USAGE_UNKNOWN, not invented100percent.
   No new scientific cohort/GPU/v5, push or main merge; raw/checkpoints and frozen historical evidence untouched.
+
+## 2026-12-04 — Complete parameterized GPU runner r5 preparation after three independent rounds (motar-5la.30)
+- User takeover step3: new external runner_r5_r3, preserving original r4/r5 and both failed derivatives. Parameterized
+  WM0 root/scan format/tag plus NMF source/manifest/independent H1-only source review; known TM2/TM3 layouts may use
+  future v5 tag, unknown schemas fail closed. No v5 source, acceptance or adoption created; production placeholder.
+- Independent r1 FAIL found unmanifested model.so import shadow and contradictory scan aliases/hard failures;
+  r2 fixed both but independent actual child reproduced cached runner-helper execution. r3 guards exact approved
+  source bytes in NMF/WM0/snapshot and runner HERE, bootstrap before direct CLI helper imports, and prior-manifest
+  bound staging before new manifest publication. Cache reads bypassed; -B alone is not cache-read protection.
+- Accepted/rejected controls: full2052 synthetic records and actual reviewed H1-only source positive, extension/
+  sourceless/unmanifested/mutated source negatives, conflicting verdict/hard failures, exact P22 metrics/limits.
+  One sequential CUDA VI lane (core12), C CPU14, hyb_conv CPU10, CPU evaluation, per-device caps/timeout-k/process
+  cleanup, SMT/physical-core/foreign-thread guards, CUDA TF32/determinism provenance and immutable atomic rebind.
+- Fresh /root/r5_review (model UNKNOWN) scoped PASS:107tests106PASS1SKIP,17 own actual cache/directCLI controls;
+  old counterexamples refuse, accepted controls nonzero. Kernel0→0 and frozen/current/original hashes unchanged.
+  Rebind uses new exclusive sibling generation with prior-bound staging and atomic no-replace publication; each
+  newly installed generation needs fresh tests/review. No historical failure report or frozen source was edited.
+- Additional planned real CPU import-only DEV smoke: production CPU environment through source_exec, bind_env
+  collect+compare and device_probe(cpu), all3exit0, no mismatches/outside origins/drift, kernel0→0. Independent
+  supplement verifies22source hashes/origins, interpreter and CPU-hidden/thread1 receipts. Uses unchanged old-v2
+  placeholder, no episodes/model/checkpoint/CUDA/new-generator install; CPU flags do not qualify CUDA numerics.
+- Root patch reconstruction from originalr5 matches all16 resulting source/binding/manifest/guide files exactly.
+  Records RUNNER_R5 JSON, REBIND guide, SOURCE_r3.patch and numbered r1FAIL/r2FAIL/r3PASS reviews in existing NMF
+  runtime evidence family. External frozen manifest c9896c535dfe5a33f2c154a8a1fae46757b8d37602d8580f468336e43ec5c81b.
+- Preparation is complete; scientific readiness stays BLOCKED on user's v5/H11 decision, accepted full scan and
+  independent adoption/source review. Actual new-generator/H1 install and CUDA probe NOT_TESTED/NOT_RUN. P22
+  LIMITED_VALIDITY remains, no speed/full-training claim and hyb_unif/hyb_nores numerical coverage not invented.
+  No scientific training/evaluation, GPU use, v5 implementation, push or main merge in this unit.

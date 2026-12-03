@@ -1,0 +1,423 @@
+{
+  "schema": "NMF_RUNNER_R5_PREPARATION_20261204_v1",
+  "verdict": "PASS_WITH_LIMITS_ENGINEERING_ONLY",
+  "readiness": "BLOCKED_PLACEHOLDER_NO_ACCEPTED_GENERATOR",
+  "user_scope": "Parameterized binding and H1 data-only compatibility; v5 not started",
+  "runner_root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3",
+  "frozen_manifest": {
+    "binding_files": [
+      "GENERATOR_BINDING.json",
+      "ENV_BINDING_r5.json"
+    ],
+    "carried_unchanged_from_r4": [
+      "shard_check.py"
+    ],
+    "code_files": [
+      "runner_common.py",
+      "generator_binding.py",
+      "nmf_timed_train.py",
+      "shard_check.py",
+      "bind_env.py",
+      "device_probe.py",
+      "phase1_calibration.py",
+      "phase2_full_dev.py",
+      "rebind.py",
+      "vnext_nmf_collision_gate.py",
+      "test_runner_r5.py",
+      "source_exec.py"
+    ],
+    "derived_from": {
+      "manifest_sha256": "1504a034ab3cce9afb45fe3a1509dadd8a393f8d306023fa726bf7d74006f0bb",
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r2",
+      "review": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r2/REVIEW.md",
+      "verdict": "FAIL"
+    },
+    "files": {
+      "ENV_BINDING_r5.json": "ee2a4f6b0291eae3d8abfb9a68027373f443a19571db7b058f523bdc5b620bd8",
+      "GENERATOR_BINDING.json": "336a2a619147501beebe5b5ac382ae23423956f52ef2db7fe9edc8144371924c",
+      "bind_env.py": "a4b1e7417be5bc9c54bf22775f2db556b5709834909cb43b619013e4bf97a2d7",
+      "device_probe.py": "2e6d8bbf1fa67cc3486aa55d7dd320e9c02447cd2403beaa8ef3e3ac1214d59c",
+      "generator_binding.py": "53f9d287cdb3a47ab5fcde56857368e63abe7a180e99bc40adfeb12b91609395",
+      "nmf_timed_train.py": "4c809cf750de30d586e6ba34714c6fa604d0e2f3f741406f2546e2d2d4c08dab",
+      "phase1_calibration.py": "8b40ef62bd5dfc41b82d2f97a23505fdbabc33a9a036bbf286d80a769c6b065b",
+      "phase2_full_dev.py": "7da94380ae8b77e984ef2e046bff5a4f21a17ba16dfef0e63544676176437fca",
+      "rebind.py": "f0765b6ea7206342dc45b34bd42ff872fd4f09556768b8eec585d0ee42ca03d1",
+      "runner_common.py": "6c9acceccd7e100a159527b0ff6db8477439a05d95b80fe4a8a73653f1c80fd6",
+      "shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+      "source_exec.py": "ba45e113234e00fcb3e2a5c5e53b0b7c6084b86b973fd6a56f6b248c3bbdcbb6",
+      "test_runner_r5.py": "e9c1e5640d4a0cc3fe029824aea449307c09501ed7324794a89e01e00d83d9d1",
+      "vnext_nmf_collision_gate.py": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+    },
+    "frozen_utc": "2026-12-03T16:03:48.715800+00:00",
+    "generator": "PLACEHOLDER: WM-0 v2 (dry runs and tests only; not an accepted generator for r5)",
+    "independent_review": "PENDING_FRESH_R3_REVIEW",
+    "lanes": [
+      {
+        "arms": [
+          "hyb",
+          "hyb_mod",
+          "hyb_unif",
+          "hyb_nores"
+        ],
+        "core": 12,
+        "device": "cuda",
+        "lane": "gpu0"
+      },
+      {
+        "arms": [
+          "C"
+        ],
+        "core": 14,
+        "device": "cpu",
+        "lane": "cpu_c"
+      },
+      {
+        "arms": [
+          "hyb_conv"
+        ],
+        "core": 10,
+        "device": "cpu",
+        "lane": "cpu_conv"
+      }
+    ],
+    "placeholder_binding": true,
+    "plan": {
+      "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json",
+      "sha256": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe"
+    },
+    "plan_amendments": {
+      "A1": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+      "A2": "2292aedbb4989c81fcb5c0a29029eea87e0d0ad0dbcb4871a8bf938c4847afcd",
+      "A3": "578fb74bf29d4719e5bf0523d89ed1ff7ab0e8941615676b7a587259279d1122",
+      "A4": {
+        "path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/RUN_PLAN_r1_AMENDMENT_A4_2026-12-03.json",
+        "sha256": "a7afc7971083d27fefc66a4598ced24aea49f546311420f5352c7cb04cac3931"
+      }
+    },
+    "port_source": {
+      "manifest": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt",
+      "manifest_sha256": "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944",
+      "patch_sha256": "a21bbf1e2c42675e301fafe484dadd9265b13fb12d283605b0780fe789481946",
+      "root": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source"
+    },
+    "rebind_command": "python -B rebind.py install --wm0-root ROOT --scan SUMMARY --scan-format TM3_ACCEPTANCE_SCAN --scan-tag v5 --acceptance ACCEPT.json --review REVIEW.json --adoption ADOPT.json --generator NAME --out-runner NEW --execute",
+    "rebinds": [],
+    "reviewer": null,
+    "reviews": [],
+    "revision": "r5_r3",
+    "schema": "NMF_RUNNER_FROZEN_r5",
+    "test_command": "ulimit -v 8388608; env R5_TEST_CORES=2,2 CUDA_VISIBLE_DEVICES=\"\" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 taskset -c 2 nice -n 10 timeout -k 5 120 python3 -B -m unittest -v test_runner_r5",
+    "test_evidence": {
+      "errors": 0,
+      "failures": 0,
+      "passed": 106,
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/test_results/r3_full1.log",
+      "sha256": "748a5a7414b17957e8c894e0766a8c57b03eff1556c9ea6e216087b92093b5ab",
+      "skipped": 1,
+      "total": 107
+    },
+    "tests": "106_PASS_1_DEFERRED_SYNTHETIC_ONLY",
+    "wm0_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2"
+  },
+  "independent_review": {
+    "schema": "NMF_RUNNER_INDEPENDENT_REVIEW_v1",
+    "verdict": "PASS",
+    "scope": "Bounded engineering audit plus independent existing-placeholder CPU import artifact review",
+    "production_readiness": "BLOCKED_PLACEHOLDER_NO_GENERATOR_ADOPTION",
+    "reviewer": "/root/r5_review",
+    "exact_model": "UNKNOWN",
+    "usage": "USAGE_UNKNOWN",
+    "usage_reset_source": "Explicit user reset/renewal relayed by root; percentage UNKNOWN",
+    "generation": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3",
+    "manifest_sha256": "c9896c535dfe5a33f2c154a8a1fae46757b8d37602d8580f468336e43ec5c81b",
+    "findings": [],
+    "prior_findings": "r1P1/r1P2/r2P1 corrected in tested controls",
+    "suite": {
+      "total": 107,
+      "passed": 106,
+      "skipped": 1,
+      "failures": 0,
+      "errors": 0
+    },
+    "own_actual_cache_CLI_controls": 17,
+    "existing_placeholder_CPU_import": "PASS_INDEPENDENT_ARTIFACT_REVIEW",
+    "real_new_generator_env_install": "NOT_TESTED",
+    "real_GPU_probe": "NOT_RUN",
+    "kernel": [
+      0,
+      0
+    ],
+    "report": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r3/REVIEW.md",
+      "sha256": "46ea230889424aefc12a36f374a7b3b84f86a4f6d5f983f52c6362479840860f"
+    },
+    "evidence": {
+      "suite.log": "11b9bd1de0b4dcf2e0edc3a1686728dc277a32522a9673184f2e498b16f78c60",
+      "cache_cli_controls.py": "8939ba93d2a7ba109e30245c040f2c11075d264901091bf81d1a3dd9144abe47",
+      "cache_cli_controls.json": "c7c10e26dcdc407e8006a9753cf34f19d2975b3a6f5d607d7532b77cc2407ba4",
+      "independent_controls.py": "138eee4087d65df4dbe0ec2859aa5a9a14f8604e0edf8af2a93fdf8044a03512",
+      "independent_controls.json": "947cca5dea9c9fafecf4bb2441bb5d943a907de588d763c49e3a5ccbc74f9870",
+      "source_positive.py": "fcdbdd02c4211f18d310ad2e2e47ebafafcb5812b7c402badf1e2e05c87dff16",
+      "source_positive.json": "61a6847357e0373b6572cf6eeed85b7ff99cd39ecad0814ada05e295398ab878",
+      "integrity_checks.json": "344a64d5c0e02cf1a939d9607532a1f12853afd3f3475598882988d7ecf68a9d",
+      "immutability.json": "8ccb89b6e1c13afee91f78c22d7301552836ef511b98c863a928a33dd85c0b83",
+      "source_bindings.json": "231fbbca03bafc42dd5107a4b6a29d8e3bd6153f0ba72d007eb9766292f5632a",
+      "kernel_before.log": "aa8d115abd6177971e9b7a0731d3496514cbbfd4dedfccd2160f79e9a07b7b31",
+      "kernel_after.log": "ee11a6c4b4306d0f9b0bc99a500d070efedbc94029602082844c92dbc8cc2004",
+      "CPU_IMPORT_SUPPLEMENT.json": "ac3945d6c70c0206f1f7e563f6fd05f1a669d47d7309ff0adb576a8246594a25"
+    }
+  },
+  "cpu_import_smoke": {
+    "scope": "Environment imports and tiny CPU-only device plumbing, not real install/new generator/GPU qualification",
+    "verdict": "PASS",
+    "jobs": [
+      {
+        "step": "environment",
+        "pid": 743324,
+        "command": [
+          "timeout",
+          "-k",
+          "5s",
+          "180s",
+          "taskset",
+          "-c",
+          "12",
+          "nice",
+          "-n",
+          "10",
+          "/home/fair/miniconda3/envs/aerialgym/bin/python",
+          "-B",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/source_exec.py",
+          "--",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/bind_env.py",
+          "--out",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/ENV.json"
+        ],
+        "exit_code": 0,
+        "log_sha256": "90ef95e45a1f15db9bd7235b880eaba8da63934646488fe30bcf376c73715bfc"
+      },
+      {
+        "step": "environment_compare",
+        "pid": 743363,
+        "command": [
+          "timeout",
+          "-k",
+          "5s",
+          "180s",
+          "taskset",
+          "-c",
+          "12",
+          "nice",
+          "-n",
+          "10",
+          "/home/fair/miniconda3/envs/aerialgym/bin/python",
+          "-B",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/source_exec.py",
+          "--",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/bind_env.py",
+          "--compare",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/ENV.json"
+        ],
+        "exit_code": 0,
+        "log_sha256": "0789871a8592ca894a859dd0e070f9febab3f7d8b7ba6f81b053d3087f26bd2f"
+      },
+      {
+        "step": "cpu_probe",
+        "pid": 743412,
+        "command": [
+          "timeout",
+          "-k",
+          "5s",
+          "180s",
+          "taskset",
+          "-c",
+          "12",
+          "nice",
+          "-n",
+          "10",
+          "/home/fair/miniconda3/envs/aerialgym/bin/python",
+          "-B",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/source_exec.py",
+          "--",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/device_probe.py",
+          "--device",
+          "cpu",
+          "--out",
+          "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/CPU_PROBE.json"
+        ],
+        "exit_code": 0,
+        "log_sha256": "0332460cae4adcb95cac060d3a53c4d68555bbd6c81c2b838c0a855842112351"
+      }
+    ],
+    "kernel_before": {
+      "returncode": 0,
+      "faults": 0,
+      "sha256": "7677b2507676ec87eac14f82159ff47c186d5f0356acc198ca9cb37ed9041f49"
+    },
+    "kernel_after": {
+      "returncode": 0,
+      "faults": 0,
+      "sha256": "7677b2507676ec87eac14f82159ff47c186d5f0356acc198ca9cb37ed9041f49"
+    },
+    "frozen_source_unchanged": true,
+    "gpu_hidden": true,
+    "generator_placeholder_unchanged": true,
+    "environment_install_or_adoption": false,
+    "actual_gpu_probe": "NOT_RUN",
+    "ended_utc": "2026-12-03T16:09:47.809864+00:00"
+  },
+  "CPU_IMPORT_SUPPLEMENT": {
+    "verdict": "PASS",
+    "scope": "Independent artifact review of actual existing-placeholder CPU-only import/probe; no re-execution",
+    "checks": {
+      "plan_bound_START": true,
+      "manifest_bound_plan": true,
+      "manifest_current_files": true,
+      "three_exit0": true,
+      "logs_bound_result": true,
+      "structured_PASS_logs": true,
+      "compare_no_drift": true,
+      "CPU_hidden_threads1": true,
+      "expected_python": true,
+      "source_manifest": true,
+      "22_current_files_match": true,
+      "import_origins_hashes": true,
+      "NMF_origins_exact": true,
+      "CPU_probe_model_origin": true,
+      "kernel0to0": true,
+      "placeholder_retained": true
+    },
+    "comparison_to_production_frozen_ENV_fields": [],
+    "artifacts": {
+      "START.json": "295a1a1e47ef81eca333ee867a3633ab0a1c4b71e179b79890d171b709fca537",
+      "PLAN.json": "f988f41cd24ce5835ffe4a1a88ae3aedfad937e5c4d35ffdf4b678edb2534c5b",
+      "ENV.json": "ee2a4f6b0291eae3d8abfb9a68027373f443a19571db7b058f523bdc5b620bd8",
+      "cpu_probe.log": "0332460cae4adcb95cac060d3a53c4d68555bbd6c81c2b838c0a855842112351",
+      "kernel_before.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "CPU_PROBE.json": "8c1561dfbd9ff2b12ab7a06cb172066985c0609b6db41c4e212a0ea2fcac2111",
+      "RESULT.json": "4ea67484b06473a540d73858356417e47ba3d2ec0a0f690fa5fe69e8d271f658",
+      "kernel_before.log": "7677b2507676ec87eac14f82159ff47c186d5f0356acc198ca9cb37ed9041f49",
+      "environment_compare.log": "0789871a8592ca894a859dd0e070f9febab3f7d8b7ba6f81b053d3087f26bd2f",
+      "kernel_after.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "environment.log": "90ef95e45a1f15db9bd7235b880eaba8da63934646488fe30bcf376c73715bfc",
+      "kernel_after.log": "7677b2507676ec87eac14f82159ff47c186d5f0356acc198ca9cb37ed9041f49",
+      "run.py": "714c681ba0689b627c9caa7edcd9f536e5064fea0a7b779149c8abe17d0d8852"
+    },
+    "limits": [
+      "No real new-generator/environment installation or H1 scientific path qualification",
+      "CUDA probe NOT_RUN; no science/model training/evaluation/v5/adoption",
+      "CPU flags do not establish CUDA TF32/determinism runtime qualification"
+    ]
+  },
+  "exact_source_reconstruction": {
+    "schema": "RUNNER_R5_RECONSTRUCTION_v1",
+    "base": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5",
+    "final": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3",
+    "patch": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_package_r3/RUNNER_R5_SOURCE.patch",
+    "patch_sha256": "c7d5141527b888f17916a52f1236b0df4fb66a333ab90be1d60b56de54a492c0",
+    "file_count": 16,
+    "exact_names_and_bytes": true,
+    "final_files": {
+      "ENV_BINDING_r5.json": "ee2a4f6b0291eae3d8abfb9a68027373f443a19571db7b058f523bdc5b620bd8",
+      "GENERATOR_BINDING.json": "336a2a619147501beebe5b5ac382ae23423956f52ef2db7fe9edc8144371924c",
+      "README_REBIND.md": "a820c318f392a4913ffe43ae5e69ed18b78b430da1bffc7aa81f6aa831e4cc3d",
+      "RUNNER_FROZEN_r5.json": "c9896c535dfe5a33f2c154a8a1fae46757b8d37602d8580f468336e43ec5c81b",
+      "bind_env.py": "a4b1e7417be5bc9c54bf22775f2db556b5709834909cb43b619013e4bf97a2d7",
+      "device_probe.py": "2e6d8bbf1fa67cc3486aa55d7dd320e9c02447cd2403beaa8ef3e3ac1214d59c",
+      "generator_binding.py": "53f9d287cdb3a47ab5fcde56857368e63abe7a180e99bc40adfeb12b91609395",
+      "nmf_timed_train.py": "4c809cf750de30d586e6ba34714c6fa604d0e2f3f741406f2546e2d2d4c08dab",
+      "phase1_calibration.py": "8b40ef62bd5dfc41b82d2f97a23505fdbabc33a9a036bbf286d80a769c6b065b",
+      "phase2_full_dev.py": "7da94380ae8b77e984ef2e046bff5a4f21a17ba16dfef0e63544676176437fca",
+      "rebind.py": "f0765b6ea7206342dc45b34bd42ff872fd4f09556768b8eec585d0ee42ca03d1",
+      "runner_common.py": "6c9acceccd7e100a159527b0ff6db8477439a05d95b80fe4a8a73653f1c80fd6",
+      "shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+      "source_exec.py": "ba45e113234e00fcb3e2a5c5e53b0b7c6084b86b973fd6a56f6b248c3bbdcbb6",
+      "test_runner_r5.py": "e9c1e5640d4a0cc3fe029824aea449307c09501ed7324794a89e01e00d83d9d1",
+      "vnext_nmf_collision_gate.py": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+    },
+    "scope": "Owned code-copy reconstruction only; no execution, raw mutation or generator adoption"
+  },
+  "artifacts": {
+    "runner_r5_r3/IMPLEMENTATION_REPORT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/IMPLEMENTATION_REPORT.json",
+      "sha256": "c5cbdbffa34f4124081394635d9f83fa39340832932e477ef247b33066d4ecf4",
+      "bytes": 10357
+    },
+    "runner_r5_r3/RUNNER_FROZEN_r5.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/RUNNER_FROZEN_r5.json",
+      "sha256": "c9896c535dfe5a33f2c154a8a1fae46757b8d37602d8580f468336e43ec5c81b",
+      "bytes": 4582
+    },
+    "runner_r5_r3/README_REBIND.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/README_REBIND.md",
+      "sha256": "a820c318f392a4913ffe43ae5e69ed18b78b430da1bffc7aa81f6aa831e4cc3d",
+      "bytes": 13201
+    },
+    "runner_package_r3/RUNNER_R5_SOURCE.patch": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_package_r3/RUNNER_R5_SOURCE.patch",
+      "sha256": "c7d5141527b888f17916a52f1236b0df4fb66a333ab90be1d60b56de54a492c0",
+      "bytes": 168348
+    },
+    "runner_package_r3/RECONSTRUCTION.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_package_r3/RECONSTRUCTION.json",
+      "sha256": "f30e04232a234dd93d8f4c7919000ade705ea0056d593ab4542839bc6408e4e8",
+      "bytes": 2053
+    },
+    "runner_r5_review_r3/REVIEW.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r3/REVIEW.md",
+      "sha256": "46ea230889424aefc12a36f374a7b3b84f86a4f6d5f983f52c6362479840860f",
+      "bytes": 8852
+    },
+    "runner_r5_review_r3/RECEIPT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r3/RECEIPT.json",
+      "sha256": "e0e6acad065982cf5c6b3e37b67119b2d4e15c9d214ad99b5dfeb419546213ae",
+      "bytes": 2478
+    },
+    "runner_r5_review_r3/CPU_IMPORT_SUPPLEMENT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r3/CPU_IMPORT_SUPPLEMENT.json",
+      "sha256": "ac3945d6c70c0206f1f7e563f6fd05f1a669d47d7309ff0adb576a8246594a25",
+      "bytes": 2164
+    },
+    "runner_r5_review_r1/REVIEW.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r1/REVIEW.md",
+      "sha256": "3d5a55a3739bb74d3d0357b5912ba22afdf30523840d4175291b39d220f02a36",
+      "bytes": 6225
+    },
+    "runner_r5_review_r2/REVIEW.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r2/REVIEW.md",
+      "sha256": "63b46d7d8c40d8232291a2bc8361cfe37bdbe67d19df415dc78fe871c6a9332f",
+      "bytes": 6050
+    },
+    "r5_cpu_import_smoke_r1/PLAN.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/PLAN.json",
+      "sha256": "f988f41cd24ce5835ffe4a1a88ae3aedfad937e5c4d35ffdf4b678edb2534c5b",
+      "bytes": 1010
+    },
+    "r5_cpu_import_smoke_r1/RESULT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/RESULT.json",
+      "sha256": "4ea67484b06473a540d73858356417e47ba3d2ec0a0f690fa5fe69e8d271f658",
+      "bytes": 2914
+    },
+    "r5_cpu_import_smoke_r1/ENV.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/ENV.json",
+      "sha256": "ee2a4f6b0291eae3d8abfb9a68027373f443a19571db7b058f523bdc5b620bd8",
+      "bytes": 80368
+    },
+    "r5_cpu_import_smoke_r1/CPU_PROBE.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/r5_cpu_import_smoke_r1/CPU_PROBE.json",
+      "sha256": "8c1561dfbd9ff2b12ab7a06cb172066985c0609b6db41c4e212a0ea2fcac2111",
+      "bytes": 574
+    }
+  },
+  "remaining": {
+    "generator_v5": "NOT_STARTED_USER_DECISION_REQUIRED",
+    "accepted_generator_scan_adoption": "NOT_PRESENT",
+    "real_new_generator_or_H1_environment_install": "NOT_TESTED",
+    "CUDA_probe": "NOT_RUN",
+    "scientific_generation_training_evaluation": "NOT_RUN",
+    "P22": "LIMITED_VALIDITY; no historical launch proof, speed or full-training claim; hyb_unif/hyb_nores uncovered"
+  },
+  "source_integrity": "Original r4/r5,r1/r2 negative evidence, port and generator unchanged",
+  "push": false,
+  "main_merge": false
+}

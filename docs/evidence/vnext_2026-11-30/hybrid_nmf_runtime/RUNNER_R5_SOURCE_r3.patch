@@ -1,0 +1,2686 @@
+--- a/runner/GENERATOR_BINDING.json
++++ b/runner/GENERATOR_BINDING.json
+@@ -2,6 +2,18 @@
+  "acceptance": {
+   "path": null,
+   "sha256": null
++ },
++ "generation_source": {
++  "compatibility_review": {
++   "path": null,
++   "sha256": null
++  },
++  "data_path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source/motar_vnext/wm/nmf/data.py",
++  "data_sha256": "7f1b2c975e50824ac080b630999b8fdd12a5c60844bf83d664d5087d48c8f7ce",
++  "manifest": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt",
++  "manifest_sha256": "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944",
++  "root": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source",
++  "tree_sha256": "f48e1eaa177aad2b9fc8359f813ea15672a5d9affc128f797db05fbff2345e4a"
+  },
+  "generator": "PLACEHOLDER: WM-0 v2 (dry runs and tests only; not an accepted generator for r5)",
+  "note": "Placeholder frozen 2026-12-03 before WM-0 v4 exists. generator_gate refuses it (placeholder true, no acceptance verdict), so every --execute refuses until rebind.py binds an accepted generator.",
+--- /dev/null
++++ b/runner/README_REBIND.md
+@@ -0,0 +1,77 @@
++# Runner r5_r1: prepared, blocked on a genuinely accepted generator
++
++This derivative preserves `/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5` and r4 byte-for-byte. It is producer work pending independent runner review. Its real `GENERATOR_BINDING.json` remains a placeholder, so scientific execution refuses. No generator v5, scientific scan, training, evaluation, or GPU work was performed in this unit. Usage is USAGE_UNKNOWN.
++
++The runner retains one sequential CUDA lane for hyb, hyb_mod, hyb_unif and hyb_nores; C and hyb_conv use CPU lanes. Evaluation uses CPU. Host preflight checks physical-core layout, forbidden CPUs4/5, SMT siblings, foreign pinned threads, core idleness, load, memory and GPU occupancy. Child provenance requires TF32 off, deterministic algorithms, deterministic cuDNN, benchmark off and CUBLAS configuration. Per-process VM/time caps, process groups, timeout -k, peer cancellation, signal cleanup, peak RSS and kernel checks are retained. Synthetic controls do not qualify actual GPU execution or performance.
++
++## Future one-step rebind
++
++After the user decides v5, its source and generator scan are completed, and genuine acceptance/review/adoption artifacts exist, run the following from this frozen generation, replacing the uppercase evidence placeholders. This command is documentation only; it has not been executed against an accepted real generator:
++
++```bash
++/home/fair/miniconda3/envs/aerialgym/bin/python -B rebind.py install \
++  --wm0-root /ABSOLUTE/ACCEPTED_GENERATOR \
++  --scan /ABSOLUTE/NEW_SCAN_SUMMARY.json \
++  --scan-format TM3_ACCEPTANCE_SCAN --scan-tag v5 \
++  --nmf-source-root /home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1 \
++  --nmf-source-manifest /home/fair/motar_tmp/vnext_codex_takeover_20261203/H1_SOURCE_SHA256.txt \
++  --source-review /ABSOLUTE/INDEPENDENT_DATA_ONLY_H1_REVIEW.json \
++  --acceptance /ABSOLUTE/ACCEPTANCE.json \
++  --review /ABSOLUTE/INDEPENDENT_GENERATOR_REVIEW.json \
++  --adoption /ABSOLUTE/EXPLICIT_GENERATOR_ADOPTION.json \
++  --generator 'future accepted generator v5' \
++  --out-runner /ABSOLUTE/NEW_RUNNER_GENERATION --execute
++```
++
++Omit `--execute` for validation only. Source arguments default to the original reviewed GPU port when no data change is needed. `make --out NEW_BINDING.json` and `apply --binding NEW_BINDING.json --out-runner NEW` are also available. They never authorize adoption. A real install computes environment/import provenance; that actual import step was mocked in synthetic tests and remains NOT_TESTED under the current scope.
++
++Known scan adapters: TM2_ACCEPTANCE_SCAN and TM3_ACCEPTANCE_SCAN accept a parameterized nonempty tag, including v5, provided the documented JSONL layout is identical. Unknown schemas (e.g. a new TM4 schema) refuse until an explicit code adapter and independent review are supplied. WM0_V2_SEED_SCAN is readable for historical context but cannot be newly adopted because its summary does not prove full source/JSONL coverage. This implementation does not claim compatibility with arbitrary future formats.
++
++## Required evidence
++
++`generator_binding.make_binding` computes only integrity bindings. It cannot create acceptance/review/adoption decisions. Use `check_tree`, `check_scan` and `evidence_context` to obtain the context that independently produced evidence must bind:
++
++- scan_summary_sha256, scan_format, scan_tag;
++- wm0_tree_sha256, scenes_sha256;
++- generation_source_tree_sha256, generation_source_manifest_sha256, data_sha256, source_review_sha256;
++- scan_files_sha256 (canonical digest over the full JSONL file hashes/ranges).
++
++Acceptance JSON: a supported ACCEPT label, adopted_for_nmf exactly true, nonempty producer, and every context field. Conflicting REJECT/HOLD/FAIL/CONDITIONAL verdict fields refuse. The scan's own rejected/held verdict or hard failures cannot be overruled by success text. Review JSON: schema NMF_GENERATOR_REVIEW_v1, independent true, verdict PASS/PASS_WITH_LIMITS, distinct nonempty reviewer, acceptance_sha256, all context fields, report {path,sha256}. Adoption JSON: schema NMF_GENERATOR_ADOPTION_v1, adopted_for_nmf true, scope NMF_GENERATOR_ONLY, nonempty decision_source, acceptance_sha256, review_sha256, and all context fields. These are integrity/documentary checks; they do not authenticate a person's identity or replace independent review.
++
++Full scan validation reads all records: exactly 2052 unique required seeds (train100000–101507, val200000–200153, test_id300000–300089, test_ho400000–400299), ordered within each header's exact range, ok true, no omissions/duplicates/extra seeds; summary and file headers bind generator root/scenes and actual generation data.py bytes. File hashes prevent an unchanged summary from hiding later record edits.
++
++Source compatibility: the exact original 22-file GPU port is accepted as the reviewed baseline. A new root/manifest may change only motar_vnext/wm/nmf/data.py, with a separate NMF_SOURCE_COMPATIBILITY_REVIEW_v1 record: independent true, verdict PASS/PASS_WITH_LIMITS, scope DATA_ONLY_H1, distinct producer/reviewer, baseline_manifest_sha256, source_manifest_sha256, source_tree_sha256 (sorted *.py relpath/hash rule), changed_files, data_sha256, report {path,sha256}. All 22 paths and every unchanged file are checked against the original port manifest. Any GPU/model/other change refuses and requires a new explicit port adapter/review. A generator root cannot shadow the source's NMF implementation. Runtime source root/manifest are read from the installed frozen binding and propagated to environment collection and the timed wrapper. Source compatibility does not adopt the generator or its data.
++
++## P22 scope
++
++Only P22_RESULT.json sha b6adc6429324b28d98cf9f4d2a96a7420bf06188cc16754ba811493994fc4cb6 is allowed, with the exact plan and independent audit receipt/hash manifest. Numeric differences are recomputed, all scalar metrics must be finite, and both fixed numeric inequalities must pass for hyb, hyb_mod and C at step150. Caller-provided alternative success files refuse. hyb_unif and hyb_nores remain explicitly uncovered. H1-only source rebinding preserves the exact reviewed model/training/evaluation port bytes.
++
++The audit verdict remains LIMITED_VALIDITY: current hashes do not prove historical launch-time bytes; status/kernel and checkpoint evidence have the limitations in the independent P22 report. The gate returns those limits and historical_launch_proof false. It provides no speed, full-training qualification, trajectory/bitwise/statistical equivalence claim.
++
++## Immutable publication and crash behavior
++
++Rebind validates prior code AND bindings against its manifest, builds new code/bindings/manifest in a sibling hidden staging directory, recomputes environment provenance, rechecks source/evidence/prior manifest, fsyncs every file/directory, and publishes using Linux renameat2(RENAME_NOREPLACE). The old directory is never written. Existing destinations, symlink aliases into the old runner, and races refuse. A crash before publication leaves the old generation and no new selected destination; a crash after publication leaves a complete new generation. Failed hidden staging directories are retained as evidence. No pointer is silently advanced. Run outputs are untouched.
++
++Every newly installed generation is marked NOT_RUN_FOR_NEW_GENERATION, with no carried-forward independent runner review. Run its synthetic suite and obtain fresh independent runner review before scientific execution. Original r4/r5 manifests and results remain immutable.
++
++## r2 correction after r1 independent FAIL
++
++r1 remains immutable with its FAIL review. r2 does not claim independent approval. Its producer tests now include the actual independent counterexamples and paired accepted controls.
++
++The NMF source boundary is the exact 22-file manifest inventory, rather than just a Python-file count. Extra `.so`, `.pyd`, legacy/sourceless `.pyc`, other unmanifested files and symlinks refuse. WM0 importable extensions and legacy bytecode refuse as well. Existing `__pycache__/*.pyc` files are tolerated only as inert files: `-B` does not disable reads, so all runner Python children now enter through `source_exec.py`. The protected NMF/WM0/snapshot finder verifies the selected origin is an approved `.py` file and compiles its hashed source bytes directly, bypassing bytecode cache reads. A synthetic valid-but-wrong cache demonstrates that the ordinary loader would read it while the exact source loader returns the approved source. Any selected protected extension/sourceless/unapproved file fails before its loader executes. NMF/tool import provenance in `bind_env.py` must match the exact single manifest file and hash, including `_boot` and `_paths`, rather than merely residing somewhere under the source root. Production environment/install imports and GPU execution remain NOT_TESTED under this scope; the protected loader was exercised with inert Python fixtures only. Third-party interpreter/package imports outside protected project roots retain their normal environment provenance contract.
++
++All recognized scan verdict aliases (`verdict_final`, `verdict`, `verdict_plan_label`, `verdict_pre_review`, `verdict_reportable`) reject REJECT/HOLD/FAIL/CONDITIONAL and malformed labels. Acceptance applies the same normalization. Supported adapters inspect declared `hard` criteria: each substantive supported H criterion needs a boolean PASS, and nested PASS/failed flags must not contradict it. A failed H11 cannot disappear by omitting `failed_hard`. Malformed/unknown substantive hard criteria require an explicit adapter review. `sample_size` is explicitly informational for these schemas and remains disclosed even when false; it is not silently reclassified as a passing hard criterion. This validates recorded criteria and documentary consistency, without recomputing scientific trajectory metrics.
++
++No original source, r4, r5, r1 or rejection evidence was changed. The H1 source compatibility review does not adopt a generator. The real production binding remains a placeholder. No actual v5 implementation, scientific scan, model training/evaluation or GPU use occurred.
++
++## r3 correction after r2 independent FAIL — 2026-12-04 client date
++
++r2 remains immutable with its FAIL review. The runner's own imported helpers now use the same exact-source contract as protected project modules. `source_exec.py` verifies the manifest's named code bytes and installs a HERE finder before importing `generator_binding`, `runner_common` or another runner helper. It uses the manifest's explicit code list, without recursively walking test/results trees. Unmanifested runner `.py`, extension and sourceless module files refuse before helper loading; unapproved package origins refuse through the finder. Cached helper bytecode is bypassed, including a recursive `import source_exec`.
++
++Direct public CLI entrypoints phase1_calibration, phase2_full_dev and rebind now perform a stdlib-only exact-source bootstrap before normal helper imports. The directly callable bind_env, device_probe and timed wrapper use that bootstrap too. Runner-directory entries are temporarily removed from stdlib bootstrap lookup; the source_exec.py bytes must match the frozen manifest before they are compiled and registered in sys.modules. The helper then verifies every approved runner source hash and installs the exact-source finder before the original import path is restored. A valid-but-wrong helper cache cannot replace this bootstrap. As with all frozen source contracts here, the manifest itself remains an integrity record rather than an authenticated digital signature.
++
++A sibling entry is executable through source_exec only when explicitly approved in its manifest; self-computing a new hash for an arbitrary sibling file is no longer permitted. The original reviewer's unmanifested inert entry therefore refuses both before and after adding a poisoned source_exec cache. A separately explicitly manifested inert entry prints SOURCE under the same cache poison. Existing manifest-approved device_probe `--help`, and direct phase1/phase2/rebind `--help`, all pass without importing the scientific model, evaluating a device or reading scientific data.
++
++Before a new rebind manifest exists, STAGING_CODE_BINDING.json binds the staging code map to the unchanged prior manifest path/SHA, its exact code hashes, and the new generator binding SHA. Staged helper loading verifies that prior approval before any runner helper import. No unaudited self-hash fallback exists. The staging proof is retained as provenance when the complete new generation is atomically published. A real compute_env_binding/source_exec path was exercised with an explicitly synthetic prior-approved binder importing only stdlib and runner helpers; it is not a real environment/device qualification or generator adoption.
++
++Final producer validation is synthetic-only; fresh independent r3 review is still required. No GPU, real scientific environment probe, v5 implementation, scientific scan/training/evaluation or accepted production binding was created. Current usage is USAGE_UNKNOWN after the user's renewal with no numeric percentage supplied.
+--- a/runner/RUNNER_FROZEN_r5.json
++++ b/runner/RUNNER_FROZEN_r5.json
+@@ -17,26 +17,34 @@
+   "phase2_full_dev.py",
+   "rebind.py",
+   "vnext_nmf_collision_gate.py",
+-  "test_runner_r5.py"
++  "test_runner_r5.py",
++  "source_exec.py"
+  ],
+- "derived_from": "runner_r4 (/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r4, RUNNER_FROZEN_r4.json d9637c9a..., unchanged)",
++ "derived_from": {
++  "manifest_sha256": "1504a034ab3cce9afb45fe3a1509dadd8a393f8d306023fa726bf7d74006f0bb",
++  "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r2",
++  "review": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_review_r2/REVIEW.md",
++  "verdict": "FAIL"
++ },
+  "files": {
+   "ENV_BINDING_r5.json": "ee2a4f6b0291eae3d8abfb9a68027373f443a19571db7b058f523bdc5b620bd8",
+-  "GENERATOR_BINDING.json": "4415642d5a23c20df2c84761dd14973e9d8603008845fd532972b1c0a3e4c0a3",
+-  "bind_env.py": "eae4e8d332cfefa49c89a8917e3302dbb5d2b23e4748d74685531327e56530db",
+-  "device_probe.py": "b80399c8fdef23025789e595f988203ca0d2b0573d47aa9dc7d18dd508776857",
+-  "generator_binding.py": "4387a677fad93264e49ac84e19cce54248b10e012f4bb73f18e8344ac28bc241",
+-  "nmf_timed_train.py": "7ac30044059fe4dde94855a3018556e07b529e630ea34907f297a1752b37d578",
+-  "phase1_calibration.py": "e947b6b8569f5e42dbf757ba647607130beaa816a16530c68ca278937771e664",
+-  "phase2_full_dev.py": "d0a60863abcb17110979d3b082af20ed43b5767c627adbe509697b65a25008b2",
+-  "rebind.py": "22a632e3b39b55f611674b7211781c34ab77442d45efbc869825d4771f98e448",
+-  "runner_common.py": "4e68da0dc3b110785776d3fe6e9d5534f664f86efeab1d169f891c3458b5e454",
++  "GENERATOR_BINDING.json": "336a2a619147501beebe5b5ac382ae23423956f52ef2db7fe9edc8144371924c",
++  "bind_env.py": "a4b1e7417be5bc9c54bf22775f2db556b5709834909cb43b619013e4bf97a2d7",
++  "device_probe.py": "2e6d8bbf1fa67cc3486aa55d7dd320e9c02447cd2403beaa8ef3e3ac1214d59c",
++  "generator_binding.py": "53f9d287cdb3a47ab5fcde56857368e63abe7a180e99bc40adfeb12b91609395",
++  "nmf_timed_train.py": "4c809cf750de30d586e6ba34714c6fa604d0e2f3f741406f2546e2d2d4c08dab",
++  "phase1_calibration.py": "8b40ef62bd5dfc41b82d2f97a23505fdbabc33a9a036bbf286d80a769c6b065b",
++  "phase2_full_dev.py": "7da94380ae8b77e984ef2e046bff5a4f21a17ba16dfef0e63544676176437fca",
++  "rebind.py": "f0765b6ea7206342dc45b34bd42ff872fd4f09556768b8eec585d0ee42ca03d1",
++  "runner_common.py": "6c9acceccd7e100a159527b0ff6db8477439a05d95b80fe4a8a73653f1c80fd6",
+   "shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+-  "test_runner_r5.py": "08c38b8929597aaf6f406d1816c6d9984876cbadfc759fd081725a4dc9c65332",
++  "source_exec.py": "ba45e113234e00fcb3e2a5c5e53b0b7c6084b86b973fd6a56f6b248c3bbdcbb6",
++  "test_runner_r5.py": "e9c1e5640d4a0cc3fe029824aea449307c09501ed7324794a89e01e00d83d9d1",
+   "vnext_nmf_collision_gate.py": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+  },
+- "frozen_utc": "2026-12-03T07:59:13Z",
++ "frozen_utc": "2026-12-03T16:03:48.715800+00:00",
+  "generator": "PLACEHOLDER: WM-0 v2 (dry runs and tests only; not an accepted generator for r5)",
++ "independent_review": "PENDING_FRESH_R3_REVIEW",
+  "lanes": [
+   {
+    "arms": [
+@@ -86,12 +94,22 @@
+   "patch_sha256": "a21bbf1e2c42675e301fafe484dadd9265b13fb12d283605b0780fe789481946",
+   "root": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source"
+  },
+- "rebind_command": "python -B rebind.py make ... --out NEW.json; python -B rebind.py apply --binding NEW.json --execute  (then rerun the test suite)",
++ "rebind_command": "python -B rebind.py install --wm0-root ROOT --scan SUMMARY --scan-format TM3_ACCEPTANCE_SCAN --scan-tag v5 --acceptance ACCEPT.json --review REVIEW.json --adoption ADOPT.json --generator NAME --out-runner NEW --execute",
+  "rebinds": [],
+- "reviewer": "fresh-context Claude subagent, model Opus 5.5",
++ "reviewer": null,
+  "reviews": [],
++ "revision": "r5_r3",
+  "schema": "NMF_RUNNER_FROZEN_r5",
+- "test_command": "cd runner_r5 && R5_TEST_CORES=2,3 PYTHONNOUSERSITE=1 taskset -c 2,3 nice -n 10 timeout -k 10 1200 /home/fair/miniconda3/envs/aerialgym/bin/python -B -m unittest test_runner_r5",
+- "tests": "NOT_RUN",
++ "test_command": "ulimit -v 8388608; env R5_TEST_CORES=2,2 CUDA_VISIBLE_DEVICES=\"\" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 taskset -c 2 nice -n 10 timeout -k 5 120 python3 -B -m unittest -v test_runner_r5",
++ "test_evidence": {
++  "errors": 0,
++  "failures": 0,
++  "passed": 106,
++  "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/test_results/r3_full1.log",
++  "sha256": "748a5a7414b17957e8c894e0766a8c57b03eff1556c9ea6e216087b92093b5ab",
++  "skipped": 1,
++  "total": 107
++ },
++ "tests": "106_PASS_1_DEFERRED_SYNTHETIC_ONLY",
+  "wm0_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2"
+ }
+--- a/runner/bind_env.py
++++ b/runner/bind_env.py
+@@ -14,6 +14,42 @@
+   python -B bind_env.py --out ENV_BINDING.json            # write a binding (refuses an existing path)
+   python -B bind_env.py --compare ENV_BINDING_r5.json     # recompute and compare; exit 3 on drift
+ """
++
++# Exact source bootstrap: do not import a cached runner helper before approval.
++import sys as _bsys
++_bpath = list(_bsys.path)
++_bdir = __file__.rsplit('/', 1)[0] if '/' in __file__ else _bsys.path[0]
++_bsys.path[:] = [p for p in _bsys.path if p not in ('', _bdir)]
++import json as _bjson
++import hashlib as _bhash
++from pathlib import Path as _BPath
++import types as _btypes
++_bhere = _BPath(__file__).resolve().parent
++_bmanifest = _bhere / 'RUNNER_FROZEN_r5.json'
++if _bmanifest.is_file():
++    _bdoc = _bjson.loads(_bmanifest.read_text())
++else:
++    _bstage = _bjson.loads((_bhere/'STAGING_CODE_BINDING.json').read_text())
++    _bprior_bytes = _BPath(_bstage['prior_manifest']).read_bytes()
++    _bprior = _bjson.loads(_bprior_bytes)
++    _bexpected = {name: _bprior['files'][name] for name in _bprior['code_files']}
++    if (_bstage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or
++        _bhash.sha256(_bprior_bytes).hexdigest() != _bstage.get('prior_manifest_sha256') or
++        _bstage.get('code_files') != _bexpected or
++        _bhash.sha256((_bhere/'GENERATOR_BINDING.json').read_bytes()).hexdigest() != _bstage.get('binding_sha256')):
++        raise RuntimeError('direct bootstrap staging approval differs from prior manifest')
++    _bdoc = {'files': _bexpected}
++
++_bfile = _bhere / 'source_exec.py'
++_bbytes = _bfile.read_bytes()
++if _bhash.sha256(_bbytes).hexdigest() != _bdoc.get('files', {}).get('source_exec.py'):
++    raise RuntimeError('bootstrap source_exec.py differs from frozen manifest')
++_bmod = _btypes.ModuleType('source_exec')
++_bmod.__file__ = str(_bfile)
++_bsys.modules['source_exec'] = _bmod
++exec(compile(_bbytes, str(_bfile), 'exec', dont_inherit=True), _bmod.__dict__)
++_bsys.path[:] = _bpath
++
+ import argparse
+ import hashlib
+ import importlib
+@@ -23,9 +59,9 @@
+ import platform
+ import sys
+ 
+-SOURCE_ROOT = Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")
+-SOURCE_MANIFEST = Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt")
+-SOURCE_MANIFEST_SHA256 = "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944"
++SOURCE_ROOT = Path(os.environ.get("NMF_ROOT", "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source"))
++SOURCE_MANIFEST = Path(os.environ.get("NMF_SOURCE_MANIFEST", "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt"))
++SOURCE_MANIFEST_SHA256 = os.environ.get("NMF_SOURCE_MANIFEST_SHA256", "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944")
+ SNAPSHOT_ROOT = Path("/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot")
+ EXPECTED_PYTHON = "/home/fair/miniconda3/envs/aerialgym/bin/python"
+ IMPORTS = ("motar_vnext.wm.nmf.data", "motar_vnext.wm.nmf.model", "motar_vnext.wm.nmf.train",
+@@ -62,7 +98,32 @@
+     return out
+ 
+ 
++def source_origin_problem(name, origin, frozen):
++    """Every protected NMF/tool import must be the exact manifest .py file/hash."""
++    if name.startswith('motar_vnext.wm.nmf'):
++        base = name.replace('.', '/')
++        choices = [base + '.py', base + '/__init__.py']
++    elif name == '_paths':
++        choices = ['motar_vnext/wm/nmf/_paths.py']
++    elif name == '_boot' or name in IMPORTS and not name.startswith('motar_vnext'):
++        choices = ['tools/' + name + '.py']
++    else:
++        return None
++    allowed = [rel for rel in choices if rel in frozen]
++    if len(allowed) != 1:
++        return 'protected module has no unique approved manifest file: ' + name
++    expected = SOURCE_ROOT / allowed[0]
++    if not origin:
++        return "protected module has no source origin: " + name
++    actual = Path(origin).resolve()
++    if actual != expected.resolve() or actual.suffix != '.py' or not actual.is_file() or sha256(actual) != frozen[allowed[0]]:
++        return 'protected module origin/hash differs from exact manifest file: ' + name
++    return None
++
++
+ def collect():
++    from source_exec import install_guard
++    install_guard()  # source-only loader bypasses protected __pycache__ reads before project imports
+     if sha256(SOURCE_MANIFEST) != SOURCE_MANIFEST_SHA256:
+         raise SystemExit("port source manifest drifted: " + str(SOURCE_MANIFEST))
+     wm0 = os.environ.get("WM0_ROOT")
+@@ -86,6 +147,8 @@
+     for name, mod in sorted(sys.modules.items()):
+         f = getattr(mod, "__file__", None)
+         if not f:
++            if source_origin_problem(name, None, frozen) is not None:
++                outside.append((name, None))
+             if name.startswith("motar_vnext"):
+                 origins[name] = dict(root=None, file=None, path=[str(x) for x in getattr(mod, "__path__", [])])
+             continue
+@@ -95,6 +158,8 @@
+             if name.startswith("motar_vnext") or name in IMPORTS or name == "_boot":
+                 outside.append((name, str(rp)))
+             continue
++        if source_origin_problem(name, rp, frozen) is not None:
++            outside.append((name, str(rp)))
+         origins[name] = dict(root=root, file=str(rp), sha256=sha256(rp))
+     import motar_vnext
+     import motar_vnext.wm as wm
+--- a/runner/device_probe.py
++++ b/runner/device_probe.py
+@@ -9,6 +9,42 @@
+ CUDA_VISIBLE_DEVICES. Exit 0 if runner_common.check_cuda_provenance accepts it, 3 if not, 2 on usage errors.
+ No model is built, no data is read, no checkpoint is written.
+ """
++
++# Exact source bootstrap: do not import a cached runner helper before approval.
++import sys as _bsys
++_bpath = list(_bsys.path)
++_bdir = __file__.rsplit('/', 1)[0] if '/' in __file__ else _bsys.path[0]
++_bsys.path[:] = [p for p in _bsys.path if p not in ('', _bdir)]
++import json as _bjson
++import hashlib as _bhash
++from pathlib import Path as _BPath
++import types as _btypes
++_bhere = _BPath(__file__).resolve().parent
++_bmanifest = _bhere / 'RUNNER_FROZEN_r5.json'
++if _bmanifest.is_file():
++    _bdoc = _bjson.loads(_bmanifest.read_text())
++else:
++    _bstage = _bjson.loads((_bhere/'STAGING_CODE_BINDING.json').read_text())
++    _bprior_bytes = _BPath(_bstage['prior_manifest']).read_bytes()
++    _bprior = _bjson.loads(_bprior_bytes)
++    _bexpected = {name: _bprior['files'][name] for name in _bprior['code_files']}
++    if (_bstage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or
++        _bhash.sha256(_bprior_bytes).hexdigest() != _bstage.get('prior_manifest_sha256') or
++        _bstage.get('code_files') != _bexpected or
++        _bhash.sha256((_bhere/'GENERATOR_BINDING.json').read_bytes()).hexdigest() != _bstage.get('binding_sha256')):
++        raise RuntimeError('direct bootstrap staging approval differs from prior manifest')
++    _bdoc = {'files': _bexpected}
++
++_bfile = _bhere / 'source_exec.py'
++_bbytes = _bfile.read_bytes()
++if _bhash.sha256(_bbytes).hexdigest() != _bdoc.get('files', {}).get('source_exec.py'):
++    raise RuntimeError('bootstrap source_exec.py differs from frozen manifest')
++_bmod = _btypes.ModuleType('source_exec')
++_bmod.__file__ = str(_bfile)
++_bsys.modules['source_exec'] = _bmod
++exec(compile(_bbytes, str(_bfile), 'exec', dont_inherit=True), _bmod.__dict__)
++_bsys.path[:] = _bpath
++
+ import argparse
+ import json
+ import os
+--- a/runner/generator_binding.py
++++ b/runner/generator_binding.py
+@@ -1,45 +1,29 @@
+-"""Target-generator binding for runner r5 (stdlib only).
+-
+-The runner no longer hard-codes a WM-0 root. GENERATOR_BINDING.json (a frozen runner file, replaced only by rebind.py)
+-names the generator and three pieces of evidence; generator_gate() accepts it only if all of them hold:
+-
+-  {"schema": "NMF_GENERATOR_BINDING_r5",
+-   "placeholder": false,
+-   "generator": "WM-0 v4 (TM-v3)",
+-   "wm0_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v4",
+-   "wm0_tree_sha256": "<tree digest of <wm0_root>/motar_vnext/**/*.py, bind_env.tree() rule>",
+-   "scenes_sha256": "<sha256 of <wm0_root>/motar_vnext/wm/scenes.py>",
+-   "seed_scan": {"path": ".../TM3_SCAN_SUMMARY.json", "sha256": "...", "format": "TM3_ACCEPTANCE_SCAN", "tag": "v4"},
+-   "acceptance": {"path": ".../<verdict file>.json", "sha256": "..."}}
+-
+-1. Tree: the WM-0 package bytes equal the bound tree digest and scenes.py sha.
+-2. Seed scan (two formats):
+-   * WM0_V2_SEED_SCAN (WM-0 v2 scan, tag "v2"): failing[tag] == [], wm0_dir[tag] == [root/motar_vnext/wm],
+-     scenes_sha[tag] == [scenes sha], n_seeds == 2052, `ranges` cover every planned and calibration range;
+-   * TM2_ACCEPTANCE_SCAN / TM3_ACCEPTANCE_SCAN (TM-v2 / TM-v3 acceptance scans, tag "v3" / "v4"): failing[tag] == [],
+-     n_seeds == 2052, every headers[tag] entry names this wm0_dir and scenes sha, and the per-file JSONL headers in
+-     <scan dir>/full/<file> (split, start, n; same wm0_dir and scenes sha) cover every required range.
+-   The binding's `format` must equal the file's `schema`.
+-3. Acceptance: the verdict file's label (`verdict_final`, else `verdict`, else `verdict_plan_label`) is one of
+-   ACCEPT_LABELS and contains no CONDITIONAL, `adopted_for_nmf` is exactly true, and `scan_summary_sha256` equals
+-   the bound seed-scan sha. TM2_REJECT (WM-0 v3), HOLD, TM3_REJECT or a pending review are refused.
+-A placeholder binding (`placeholder: true`) is refused by generator_gate; it only lets the dry run and the tests run.
++"""Fail-closed accepted-generator bindings, with explicit scan schema adapters.
++
++TM2/TM3 share a reviewed JSONL layout, with a caller-selected tag (including a
++future v5). New schema names require a code adapter and fresh review. This tool
++checks evidence integrity; it does not create an acceptance or adoption decision.
+ """
+ import hashlib
+ import json
++import importlib.machinery
+ from pathlib import Path
+ 
+ N_SEEDS = 2052
+ SEED_BASE = dict(train=100000, val=200000, test_id=300000, test_ho=400000)
+-# Every seed range the r5 unit draws: phase-2 data (train 0..1499, val 0..149), phase-1 calibration (train
+-# 1500..1507, val 150..153) and evaluation (test_id 0..89, test_ho 0..299), as split offsets [lo, hi] inclusive.
+ REQUIRED = dict(train=(0, 1507), val=(0, 153), test_id=(0, 89), test_ho=(0, 299))
+ V2_RANGES = dict(planned=dict(train=[100000, 101499], val=[200000, 200149], test_id=[300000, 300089],
+                               test_ho=[400000, 400299]),
+                  phase1_calibration=dict(train=[101500, 101507], val=[200150, 200153]))
+-ACCEPT_LABELS = frozenset({"ACCEPT", "TM3_ACCEPT", "TM3_ACCEPT_WITH_LIMITS"})
+-TM_FORMATS = {"TM2_ACCEPTANCE_SCAN": "v3", "TM3_ACCEPTANCE_SCAN": "v4"}
+-FORMATS = frozenset({"WM0_V2_SEED_SCAN"}) | frozenset(TM_FORMATS)
++ACCEPT_LABELS = frozenset({'ACCEPT', 'ACCEPT_WITH_LIMITS', 'TM2_ACCEPT', 'TM2_ACCEPT_WITH_LIMITS',
++                           'TM3_ACCEPT', 'TM3_ACCEPT_WITH_LIMITS'})
++TM_FORMATS = frozenset({'TM2_ACCEPTANCE_SCAN', 'TM3_ACCEPTANCE_SCAN'})
++FORMATS = frozenset({'WM0_V2_SEED_SCAN'}) | TM_FORMATS
++SOURCE_ROOT = Path('/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source')
++DATA_SOURCE = SOURCE_ROOT / 'motar_vnext/wm/nmf/data.py'
++SOURCE_MANIFEST = Path('/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt')
++SOURCE_MANIFEST_SHA256 = '8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944'
++DATA_REL = 'motar_vnext/wm/nmf/data.py'
+ 
+ 
+ class BindingRefusal(Exception):
+@@ -48,24 +32,20 @@
+ 
+ def sha256(path):
+     h = hashlib.sha256()
+-    with open(path, "rb") as f:
+-        for chunk in iter(lambda: f.read(1 << 20), b""):
++    with open(path, 'rb') as f:
++        for chunk in iter(lambda: f.read(1 << 20), b''):
+             h.update(chunk)
+     return h.hexdigest()
+ 
+ 
+-def tree_digest(root, pattern="*.py"):
+-    """Same rule as bind_env.tree(): sorted 'relpath sha\\n' lines of every *.py outside __pycache__."""
+-    files = {}
+-    for p in sorted(Path(root).rglob(pattern)):
+-        if "__pycache__" in p.parts or not p.is_file():
+-            continue
+-        files[str(p.relative_to(root))] = sha256(p)
+-    return hashlib.sha256("".join("%s %s\n" % kv for kv in sorted(files.items())).encode()).hexdigest(), len(files)
+-
+-
+-def _wm_dir(root):
+-    return str(Path(root, "motar_vnext", "wm").resolve())
++def tree_digest(root, pattern='*.py'):
++    files = {str(p.relative_to(root)): sha256(p) for p in sorted(Path(root).rglob(pattern))
++             if '__pycache__' not in p.parts and p.is_file()}
++    return hashlib.sha256(''.join('%s %s\n' % kv for kv in sorted(files.items())).encode()).hexdigest(), len(files)
++
++
++def _digest(obj):
++    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+ 
+ 
+ def _need(cond, msg):
+@@ -73,26 +53,182 @@
+         raise BindingRefusal(msg)
+ 
+ 
++def _wm_dir(root):
++    return str(Path(root, 'motar_vnext', 'wm').resolve())
++
++
++def _record(spec, what):
++    path = spec.get('path')
++    _need(isinstance(path, str) and Path(path).is_file() and sha256(path) == spec.get('sha256'),
++          '%s missing or sha differs: %s' % (what, path))
++    doc = json.loads(Path(path).read_text())
++    _need(isinstance(doc, dict), '%s is not an object' % what)
++    return doc
++
++
+ def load(path):
+     d = json.loads(Path(path).read_text())
+-    _need(isinstance(d, dict) and d.get("schema") == "NMF_GENERATOR_BINDING_r5", "binding schema is not r5")
++    _need(isinstance(d, dict) and d.get('schema') == 'NMF_GENERATOR_BINDING_r5', 'binding schema is not r5')
+     return d
+ 
+ 
++def _manifest(path):
++    files = {}
++    for line in Path(path).read_text().splitlines():
++        if not line.strip():
++            continue
++        digest, name = line.split(None, 1)
++        name = name.strip()
++        if name.startswith('./'):
++            name = name[2:]
++        _need(len(digest) == 64 and all(c in '0123456789abcdef' for c in digest) and
++              not Path(name).is_absolute() and '..' not in Path(name).parts and name not in files,
++              'unsafe/duplicate source manifest entry')
++        files[name] = digest
++    return files
++
++
++def _report(spec, what):
++    path = spec.get('path')
++    _need(isinstance(path, str) and Path(path).is_file() and sha256(path) == spec.get('sha256'),
++          '%s report missing or changed' % what)
++
++
++def is_cache_file(path):
++    """Only __pycache__ bytecode is tolerated as inert input; guarded imports never read it."""
++    return '__pycache__' in path.parts and path.suffix == '.pyc'
++
++
++def source_inventory(root, expected):
++    actual = set()
++    for p in Path(root).rglob('*'):
++        _need(not p.is_symlink(), 'source symlink not permitted: %s' % p)
++        if not p.is_file():
++            continue
++        rel = p.relative_to(root)
++        if is_cache_file(rel):
++            # Cache contents are deliberately not trusted or imported.
++            continue
++        actual.add(str(rel))
++    _need(actual == set(expected), 'NMF source exact file inventory differs: extra=%s missing=%s' %
++          (sorted(actual - set(expected)), sorted(set(expected) - actual)))
++
++
++def check_generator_importables(root):
++    """Only source modules may be imported from WM0; reject extension/legacy bytecode shadows."""
++    for p in Path(root).rglob('*'):
++        _need(not p.is_symlink(), 'generator symlink not permitted: %s' % p)
++        if not p.is_file():
++            continue
++        rel = p.relative_to(root)
++        if is_cache_file(rel):
++            continue
++        bad = p.name.endswith(tuple(importlib.machinery.EXTENSION_SUFFIXES + ['.pyd', '.so', '.pyc', '.pyo']))
++        _need(not bad, 'generator importable non-source file refused: %s' % p)
++    _need(not any(Path(root, 'motar_vnext/wm/nmf').rglob('*.py')),
++          'generator root shadows the reviewed NMF implementation; use explicit NMF source binding')
++
++
++VERDICT_KEYS = ('verdict_final', 'verdict', 'verdict_plan_label', 'verdict_pre_review', 'verdict_reportable')
++HARD_KEYS = {
++    'TM2_ACCEPTANCE_SCAN': frozenset(['H1', 'H2', 'H2b', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H10']),
++    'TM3_ACCEPTANCE_SCAN': frozenset(['H1', 'H2', 'H2b', 'H2c', 'H2d', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8',
++                                   'H9', 'H10a', 'H10b', 'H10c', 'H11'])}
++
++
++def check_verdict_fields(doc, what):
++    for key in VERDICT_KEYS:
++        if key not in doc:
++            continue
++        val = doc[key]
++        _need(isinstance(val, str) and val.strip(), '%s malformed verdict field %s' % (what, key))
++        _need(not any(x in val.upper() for x in ('REJECT', 'HOLD', 'FAIL', 'CONDITIONAL')),
++              '%s rejected/held/conditional verdict: %s=%r' % (what, key, val))
++
++
++def check_hard(sc, fmt):
++    if 'failed_hard' in sc:
++        _need(type(sc['failed_hard']) is list and not sc['failed_hard'], 'seed scan failed/malformed hard acceptance criteria')
++    if 'hard' not in sc:
++        return {}
++    hard = sc['hard']
++    _need(isinstance(hard, dict), 'seed scan hard criteria malformed')
++    informational = {}
++    def flags(value, location):
++        if isinstance(value, dict):
++            for key, child in value.items():
++                lower = str(key).lower()
++                if lower in ('pass', 'passed'):
++                    _need(type(child) is bool and child is True, 'seed scan hard failure/malformed flag at %s.%s' % (location, key))
++                elif lower in ('fail', 'failed'):
++                    _need(type(child) is bool and child is False, 'seed scan hard failure/malformed flag at %s.%s' % (location, key))
++                else:
++                    flags(child, location + '.' + str(key))
++        elif isinstance(value, list):
++            for i, child in enumerate(value): flags(child, location + '[%d]' % i)
++    for name, criterion in hard.items():
++        _need(isinstance(criterion, dict) and type(criterion.get('PASS')) is bool,
++              'seed scan hard criterion %s lacks boolean PASS' % name)
++        if name == 'sample_size':
++            # Explicitly informational in these adapters: preserve, never silently call it PASS.
++            informational[name] = criterion
++            continue
++        _need(name in HARD_KEYS.get(fmt, ()), 'unsupported substantive hard criterion %s; adapter review required' % name)
++        flags(criterion, 'hard.' + name)
++    return informational
++
++
++def check_source(source):
++    """Keep the reviewed GPU/model port; allow only independently reviewed H1 data edits."""
++    _need(sha256(SOURCE_MANIFEST) == SOURCE_MANIFEST_SHA256, 'baseline GPU port manifest drift')
++    baseline = _manifest(SOURCE_MANIFEST)
++    _need(len(baseline) == 22, 'baseline port file count differs')
++    root, manifest = source.get('root'), source.get('manifest')
++    _need(isinstance(root, str) and Path(root).is_absolute() and Path(root).is_dir(), 'NMF source root missing')
++    _need(isinstance(manifest, str) and Path(manifest).is_file() and
++          sha256(manifest) == source.get('manifest_sha256'), 'NMF source manifest missing or changed')
++    files = _manifest(manifest)
++    _need(set(files) == set(baseline), 'NMF source file set differs from reviewed 22-file port')
++    source_inventory(root, files)
++    for name, digest in files.items():
++        _need((Path(root)/name).is_file() and sha256(Path(root)/name) == digest, 'NMF source file drift: %s' % name)
++    digest, n = tree_digest(root)
++    _need(n == sum(name.endswith('.py') for name in baseline) and digest == source.get('tree_sha256'), 'NMF source full tree differs or has extra Python files')
++    _need(source.get('data_path') == str(Path(root)/DATA_REL) and source.get('data_sha256') == files[DATA_REL],
++          'NMF data source path/hash differs')
++    changed = sorted(name for name in files if files[name] != baseline[name])
++    _need(not (set(changed) - {DATA_REL}), 'unsupported GPU/model port change; new explicit port adapter/review required')
++    if changed:
++        review = _record(source.get('compatibility_review') or {}, 'NMF source compatibility review')
++        _need(review.get('schema') == 'NMF_SOURCE_COMPATIBILITY_REVIEW_v1' and review.get('independent') is True and
++              review.get('verdict') in ('PASS', 'PASS_WITH_LIMITS') and review.get('scope') == 'DATA_ONLY_H1' and
++              isinstance(review.get('reviewer'), str) and review['reviewer'].strip() and
++              review.get('reviewer') != review.get('producer') and isinstance(review.get('producer'), str) and
++              review['producer'].strip(), 'NMF source compatibility review not independently accepted')
++        for field, want in (('baseline_manifest_sha256', SOURCE_MANIFEST_SHA256),
++                            ('source_manifest_sha256', source['manifest_sha256']),
++                            ('source_tree_sha256', digest), ('changed_files', changed),
++                            ('data_sha256', files[DATA_REL])):
++            _need(review.get(field) == want, 'NMF source review %s mismatch' % field)
++        _report(review.get('report') or {}, 'NMF source compatibility review')
++    return dict(source, changed_files=changed, model_port_unchanged=True,
++                baseline_manifest_sha256=SOURCE_MANIFEST_SHA256)
++
++
+ def check_tree(b):
+-    root = b.get("wm0_root")
+-    _need(isinstance(root, str) and Path(root, "motar_vnext", "wm", "scenes.py").is_file(),
+-          "WM-0 root missing or without wm/scenes.py: %s" % root)
+-    digest, n = tree_digest(Path(root) / "motar_vnext")
+-    _need(digest == b.get("wm0_tree_sha256"), "WM-0 tree digest %s differs from the bound %s" %
+-          (digest, b.get("wm0_tree_sha256")))
+-    scenes = sha256(Path(_wm_dir(root)) / "scenes.py")
+-    _need(scenes == b.get("scenes_sha256"), "scenes.py sha %s differs from the bound %s" % (scenes, b.get("scenes_sha256")))
+-    return dict(wm0_root=root, wm_dir=_wm_dir(root), tree_sha256=digest, tree_files=n, scenes_sha256=scenes)
++    root = b.get('wm0_root')
++    _need(isinstance(root, str) and Path(root, 'motar_vnext/wm/scenes.py').is_file(), 'WM-0 root missing')
++    digest, n = tree_digest(Path(root) / 'motar_vnext')
++    _need(n > 0 and digest == b.get('wm0_tree_sha256'), 'WM-0 tree digest differs from the bound tree')
++    scenes = sha256(Path(_wm_dir(root)) / 'scenes.py')
++    _need(scenes == b.get('scenes_sha256'), 'scenes.py sha differs from binding')
++    check_generator_importables(root)
++    source = check_source(b.get('generation_source') or {})
++    return dict(wm0_root=root, wm_dir=_wm_dir(root), tree_sha256=digest, tree_files=n, scenes_sha256=scenes,
++                generation_source=source)
+ 
+ 
+ def _covers(intervals, lo, hi):
+-    """[lo, hi] inclusive covered by the union of half-open [start, start+n) intervals."""
+     x = lo
+     for s, e in sorted(intervals):
+         if s > x:
+@@ -103,117 +239,165 @@
+     return x > hi
+ 
+ 
+-def _scan_v2(sc, tag, wm, scenes):
+-    _need(tag == "v2", "WM0_V2_SEED_SCAN supports tag v2 only, got %r" % tag)
+-    _need(sc.get("failing", {}).get(tag) == [], "seed scan lists failing %s seeds: %s" %
+-          (tag, sc.get("failing", {}).get(tag)))
+-    _need(sc.get("wm0_dir", {}).get(tag) == [wm] and sc.get("scenes_sha", {}).get(tag) == [scenes],
+-          "seed scan not bound to this WM-0 root / scenes.py")
+-    _need(sc.get("n_seeds") == N_SEEDS and sc.get("identical_all_v1_ok") == sc.get("v1_ok"),
+-          "seed scan counts differ from the frozen v2 scan")
++def _scan_v2(sc, tag, tree):
++    _need(tag == 'v2', 'legacy WM0_V2_SEED_SCAN supports tag v2 only')
++    _need(sc.get('failing', {}).get(tag) == [], 'seed scan lists failing %s seeds' % tag)
++    _need(sc.get('wm0_dir', {}).get(tag) == [tree['wm_dir']] and
++          sc.get('scenes_sha', {}).get(tag) == [tree['scenes_sha256']], 'legacy scan root/scenes mismatch')
++    _need(sc.get('n_seeds') == N_SEEDS and sc.get('identical_all_v1_ok') == sc.get('v1_ok'),
++          'legacy scan counts differ')
+     for group, ranges in V2_RANGES.items():
+         for split, want in ranges.items():
+-            _need(sc.get("ranges", {}).get(group, {}).get(split) == want,
+-                  "seed scan does not cover %s %s %s" % (group, split, want))
+-    return dict(coverage="ranges field", files=None)
+-
+-
+-def _scan_tm(sc, tag, wm, scenes, scan_path):
+-    _need(sc.get("failing", {}).get(tag) == [], "seed scan lists failing %s seeds: %s" %
+-          (tag, sc.get("failing", {}).get(tag)))
+-    _need(sc.get("n_seeds") == N_SEEDS, "seed scan n_seeds %s != %d" % (sc.get("n_seeds"), N_SEEDS))
+-    heads = sc.get("headers", {}).get(tag)
+-    _need(isinstance(heads, list) and heads, "seed scan has no %s headers" % tag)
+-    cover, files = {}, {}
++            _need(sc.get('ranges', {}).get(group, {}).get(split) == want, 'legacy scan range missing')
++    # Legacy summary has no full source or record proof. It is readable, but cannot be newly adopted.
++    return dict(coverage='legacy summary only', files=None, full_record_proof=False)
++
++
++def _scan_tm(sc, tag, tree, scan_path):
++    _need(isinstance(tag, str) and tag.strip() == tag and bool(tag), 'scan tag must be nonempty')
++    _need(sc.get('failing', {}).get(tag) == [], 'seed scan lists failing %s seeds' % tag)
++    _need(sc.get('n_seeds') == N_SEEDS, 'seed scan n_seeds != 2052')
++    heads = sc.get('headers', {}).get(tag)
++    _need(isinstance(heads, list) and heads, 'seed scan has no %s headers' % tag)
++    cover, files, seen = {}, {}, set()
++    expected = {(split, SEED_BASE[split] + i) for split, (lo, hi) in REQUIRED.items() for i in range(lo, hi + 1)}
+     for h in heads:
+-        _need(h.get("wm0_dir") == wm and h.get("scenes_sha") == scenes,
+-              "seed scan header %s not bound to this WM-0 root / scenes.py" % h.get("file"))
+-        name = h.get("file")
+-        _need(isinstance(name, str) and "/" not in name and name.endswith(".jsonl"), "bad header file %r" % name)
+-        f = Path(scan_path).parent / "full" / name
+-        _need(f.is_file(), "scan record file missing: %s" % f)
++        _need(isinstance(h, dict), 'scan header is not an object')
++        name = h.get('file')
++        _need(isinstance(name, str) and Path(name).name == name and name.endswith('.jsonl') and name not in files,
++              'bad or duplicate header file %r' % name)
++        f = Path(scan_path).parent / 'full' / name
++        _need(f.is_file(), 'scan record file missing: %s' % f)
+         with open(f) as fh:
+             first = json.loads(fh.readline())
+-        _need(first.get("header") is True and first.get("wm0_dir") == wm and first.get("scenes_sha") == scenes,
+-              "scan record header of %s not bound to this WM-0 root / scenes.py" % name)
+-        split, start, n = first.get("split"), first.get("start"), first.get("n")
+-        _need(split in SEED_BASE and isinstance(start, int) and isinstance(n, int) and start >= 0 and n > 0,
+-              "scan record header of %s malformed" % name)
++            _need(first.get('header') is True, 'scan JSONL has no header')
++            for key, want in (('wm0_dir', tree['wm_dir']), ('scenes_sha', tree['scenes_sha256']),
++                              ('data_sha', tree['generation_source']['data_sha256'])):
++                _need(h.get(key) == want and first.get(key) == want, 'scan summary/JSONL %s mismatch' % key)
++            data_file = first.get('data_file')
++            _need(isinstance(data_file, str) and Path(data_file).is_file() and
++                  sha256(data_file) == tree['generation_source']['data_sha256'], 'scan data_file source mismatch')
++            split, start, n = first.get('split'), first.get('start'), first.get('n')
++            _need(split in REQUIRED and type(start) is int and type(n) is int and start >= 0 and n > 0,
++                  'malformed scan range header')
++            # Some historical summaries omit range fields; when present they must agree.
++            for key in ('split', 'start', 'n'):
++                _need(key not in h or h[key] == first[key], 'summary/JSONL range mismatch')
++            rows = 0
++            for offset, line in enumerate(fh):
++                row = json.loads(line)
++                identity = (row.get('split'), row.get('seed'))
++                _need(type(row.get('seed')) is int and identity == (split, SEED_BASE[split] + start + offset),
++                      'scan record seed/order mismatch')
++                _need(row.get('ok') is True and identity in expected and identity not in seen,
++                      'scan record failed, out of scope, or duplicated')
++                seen.add(identity)
++                rows += 1
++            _need(rows == n, 'scan record count differs from header')
+         cover.setdefault(split, []).append((start, start + n))
+         files[name] = dict(sha256=sha256(f), split=split, start=start, n=n)
+     for split, (lo, hi) in REQUIRED.items():
+-        _need(_covers(cover.get(split, []), lo, hi), "seed scan does not cover %s %d..%d" %
+-              (split, SEED_BASE[split] + lo, SEED_BASE[split] + hi))
+-    return dict(coverage="per-file JSONL headers", files=files)
++        _need(_covers(cover.get(split, []), lo, hi), 'seed scan does not cover %s %d..%d' % (split, lo, hi))
++    _need(seen == expected and len(seen) == N_SEEDS, 'scan lacks exact 2052 unique required seeds')
++    return dict(coverage='full JSONL records and headers', files=files, files_sha256=_digest(files),
++                full_record_proof=True)
+ 
+ 
+ def check_scan(b, tree):
+-    s = b.get("seed_scan") or {}
+-    path, fmt, tag = s.get("path"), s.get("format"), s.get("tag")
+-    _need(fmt in FORMATS, "unsupported seed-scan format %r" % fmt)
+-    _need(isinstance(path, str) and Path(path).is_file() and sha256(path) == s.get("sha256"),
+-          "seed scan missing or sha differs: %s" % path)
+-    sc = json.loads(Path(path).read_text())
+-    _need(sc.get("schema") == fmt, "seed scan schema %r is not the bound format %r" % (sc.get("schema"), fmt))
+-    if fmt == "WM0_V2_SEED_SCAN":
+-        cov = _scan_v2(sc, tag, tree["wm_dir"], tree["scenes_sha256"])
+-    else:
+-        _need(tag == TM_FORMATS[fmt], "%s supports tag %s only, got %r" % (fmt, TM_FORMATS[fmt], tag))
+-        cov = _scan_tm(sc, tag, tree["wm_dir"], tree["scenes_sha256"], path)
+-    return dict(path=path, sha256=s["sha256"], format=fmt, tag=tag, n_seeds=sc.get("n_seeds"), failing=0, **cov)
++    s = b.get('seed_scan') or {}
++    fmt, tag = s.get('format'), s.get('tag')
++    _need(fmt in FORMATS, 'unsupported seed-scan format %r; explicit compatible adapter and review required' % fmt)
++    sc = _record(s, 'seed scan')
++    _need(sc.get('schema') == fmt, 'seed scan schema differs from bound format')
++    check_verdict_fields(sc, 'seed scan')
++    informational = check_hard(sc, fmt) if fmt in TM_FORMATS else {}
++    cov = _scan_v2(sc, tag, tree) if fmt == 'WM0_V2_SEED_SCAN' else _scan_tm(sc, tag, tree, s['path'])
++    return dict(path=s['path'], sha256=s['sha256'], format=fmt, tag=tag, n_seeds=sc.get('n_seeds'), failing=0, informational_hard_fields=informational, **cov)
+ 
+ 
+ def verdict_label(v):
+-    for k in ("verdict_final", "verdict", "verdict_plan_label"):
++    for k in ('verdict_final', 'verdict', 'verdict_plan_label'):
+         if isinstance(v.get(k), str):
+             return k, v[k]
+     return None, None
+ 
+ 
+-def check_acceptance(b):
+-    a = b.get("acceptance") or {}
+-    path = a.get("path")
+-    _need(isinstance(path, str) and Path(path).is_file() and sha256(path) == a.get("sha256"),
+-          "acceptance verdict file missing or sha differs: %s" % path)
+-    v = json.loads(Path(path).read_text())
++def evidence_context(b, scan):
++    return dict(scan_summary_sha256=b['seed_scan']['sha256'], scan_format=b['seed_scan']['format'],
++                scan_tag=b['seed_scan']['tag'], wm0_tree_sha256=b['wm0_tree_sha256'],
++                scenes_sha256=b['scenes_sha256'], generation_source_tree_sha256=b['generation_source']['tree_sha256'],
++                data_sha256=b['generation_source']['data_sha256'],
++                generation_source_manifest_sha256=b['generation_source']['manifest_sha256'],
++                source_review_sha256=(b['generation_source'].get('compatibility_review') or {}).get('sha256'),
++                scan_files_sha256=scan.get('files_sha256'))
++
++
++def check_acceptance(b, scan=None):
++    v = _record(b.get('acceptance') or {}, 'acceptance verdict')
+     key, label = verdict_label(v)
+-    _need(label in ACCEPT_LABELS and "CONDITIONAL" not in label,
+-          "generator not accepted: %s=%r (accepted labels %s)" % (key, label, sorted(ACCEPT_LABELS)))
+-    _need(v.get("adopted_for_nmf") is True, "generator not adopted for NMF (adopted_for_nmf=%r)" % v.get("adopted_for_nmf"))
+-    _need(v.get("scan_summary_sha256") == (b.get("seed_scan") or {}).get("sha256"),
+-          "acceptance verdict refers to scan %r, binding to %r" % (v.get("scan_summary_sha256"),
+-                                                                   (b.get("seed_scan") or {}).get("sha256")))
+-    return dict(path=path, sha256=a["sha256"], key=key, label=label, adopted_for_nmf=True)
++    check_verdict_fields(v, 'generator acceptance')
++    _need(label in ACCEPT_LABELS, 'generator not accepted: %s=%r' % (key, label))
++    _need(v.get('adopted_for_nmf') is True, 'generator not adopted for NMF')
++    _need(scan is not None and scan.get('full_record_proof') is True, 'legacy summary cannot prove full source/scan coverage')
++    context = evidence_context(b, scan)
++    for field, want in context.items():
++        _need(v.get(field) == want, 'acceptance verdict %s differs from scan/tree/source binding' % field)
++    review = _record(b.get('review') or {}, 'independent review')
++    _need(review.get('schema') == 'NMF_GENERATOR_REVIEW_v1' and review.get('independent') is True and
++          review.get('verdict') in ('PASS', 'PASS_WITH_LIMITS'), 'independent review not accepted')
++    _need(isinstance(review.get('reviewer'), str) and review['reviewer'].strip() and
++          isinstance(v.get('producer'), str) and v['producer'].strip() and review['reviewer'] != v['producer'],
++          'reviewer missing or identical to producer')
++    _need(review.get('acceptance_sha256') == b['acceptance']['sha256'], 'review acceptance sha mismatch')
++    _record_report = review.get('report') or {}
++    report_path = _record_report.get('path')
++    _need(isinstance(report_path, str) and Path(report_path).is_file() and
++          sha256(report_path) == _record_report.get('sha256'), 'independent review report missing or changed')
++    adoption = _record(b.get('adoption') or {}, 'adoption record')
++    _need(adoption.get('schema') == 'NMF_GENERATOR_ADOPTION_v1' and adoption.get('adopted_for_nmf') is True and
++          adoption.get('scope') == 'NMF_GENERATOR_ONLY' and isinstance(adoption.get('decision_source'), str) and
++          adoption['decision_source'].strip(), 'explicit generator adoption record missing')
++    _need(adoption.get('acceptance_sha256') == b['acceptance']['sha256'] and
++          adoption.get('review_sha256') == b['review']['sha256'], 'adoption not bound to reviewed acceptance')
++    for doc in (review, adoption):
++        for field, want in context.items():
++            _need(doc.get(field) == want, 'review/adoption %s differs from scan/tree/source binding' % field)
++    return dict(path=b['acceptance']['path'], sha256=b['acceptance']['sha256'], key=key, label=label,
++                adopted_for_nmf=True, review=b['review'], adoption=b['adoption'], context=context)
+ 
+ 
+ def generator_gate(path):
+-    """Full gate of a binding file. Returns the record written into every receipt; raises BindingRefusal."""
+     b = load(path)
+-    _need(b.get("placeholder") is False, "placeholder generator binding: rebind to an accepted generator first")
++    _need(b.get('placeholder') is False, 'placeholder generator binding: rebind to an accepted generator first')
+     tree = check_tree(b)
+     scan = check_scan(b, tree)
+-    acc = check_acceptance(b)
+-    return dict(binding_path=str(path), binding_sha256=sha256(path), generator=b.get("generator"), tree=tree,
++    acc = check_acceptance(b, scan)
++    return dict(binding_path=str(path), binding_sha256=sha256(path), generator=b.get('generator'), tree=tree,
+                 seed_scan=scan, acceptance=acc)
+ 
+ 
+-def make_binding(wm0_root, generator, scan_path, scan_format, scan_tag, acceptance_path, placeholder=False):
+-    """Binding document for a WM-0 root (digests computed here; used by rebind.py and the tests)."""
+-    digest, _ = tree_digest(Path(wm0_root) / "motar_vnext")
+-    return dict(schema="NMF_GENERATOR_BINDING_r5", placeholder=placeholder, generator=generator,
+-                wm0_root=str(wm0_root), wm0_tree_sha256=digest,
+-                scenes_sha256=sha256(Path(wm0_root, "motar_vnext", "wm", "scenes.py")),
+-                seed_scan=dict(path=str(scan_path), sha256=sha256(scan_path) if scan_path else None,
+-                               format=scan_format, tag=scan_tag),
+-                acceptance=dict(path=str(acceptance_path) if acceptance_path else None,
+-                                sha256=sha256(acceptance_path) if acceptance_path else None))
+-
+-
+-if __name__ == "__main__":
++def make_binding(wm0_root, generator, scan_path, scan_format, scan_tag, acceptance_path, placeholder=False,
++                 review_path=None, adoption_path=None, nmf_source_root=None, nmf_source_manifest=None, source_review=None):
++    def spec(path):
++        return dict(path=str(Path(path).resolve()) if path else None, sha256=sha256(path) if path else None)
++    digest, _ = tree_digest(Path(wm0_root) / 'motar_vnext')
++    nmf_root = Path(nmf_source_root or SOURCE_ROOT).resolve()
++    manifest = Path(nmf_source_manifest or SOURCE_MANIFEST).resolve()
++    source_digest, _ = tree_digest(nmf_root)
++    return dict(schema='NMF_GENERATOR_BINDING_r5', placeholder=placeholder, generator=generator,
++                wm0_root=str(Path(wm0_root).resolve()), wm0_tree_sha256=digest,
++                scenes_sha256=sha256(Path(wm0_root, 'motar_vnext/wm/scenes.py')),
++                generation_source=dict(root=str(nmf_root), tree_sha256=source_digest, data_path=str(nmf_root/DATA_REL),
++                                       data_sha256=sha256(nmf_root/DATA_REL), manifest=str(manifest),
++                                       manifest_sha256=sha256(manifest), compatibility_review=spec(source_review)),
++                seed_scan=dict(spec(scan_path), format=scan_format, tag=scan_tag),
++                acceptance=spec(acceptance_path), review=spec(review_path), adoption=spec(adoption_path))
++
++
++if __name__ == '__main__':
+     import sys
+     try:
+         print(json.dumps(generator_gate(sys.argv[1]), indent=1))
+-    except (BindingRefusal, OSError, ValueError) as e:
+-        print(json.dumps(dict(state="REFUSED", error=str(e))))
++    except (BindingRefusal, OSError, ValueError, KeyError, TypeError) as e:
++        print(json.dumps(dict(state='REFUSED', error=str(e))))
+         sys.exit(2)
+-    sys.exit(0)
+--- a/runner/nmf_timed_train.py
++++ b/runner/nmf_timed_train.py
+@@ -22,6 +22,42 @@
+ backward and any optimizer step, and excludes checkpoint I/O measured separately. Peak RSS is ru_maxrss of this
+ process. The timing receipt is written atomically in `finally`; the CLI's exit code is returned unchanged.
+ """
++
++# Exact source bootstrap: do not import a cached runner helper before approval.
++import sys as _bsys
++_bpath = list(_bsys.path)
++_bdir = __file__.rsplit('/', 1)[0] if '/' in __file__ else _bsys.path[0]
++_bsys.path[:] = [p for p in _bsys.path if p not in ('', _bdir)]
++import json as _bjson
++import hashlib as _bhash
++from pathlib import Path as _BPath
++import types as _btypes
++_bhere = _BPath(__file__).resolve().parent
++_bmanifest = _bhere / 'RUNNER_FROZEN_r5.json'
++if _bmanifest.is_file():
++    _bdoc = _bjson.loads(_bmanifest.read_text())
++else:
++    _bstage = _bjson.loads((_bhere/'STAGING_CODE_BINDING.json').read_text())
++    _bprior_bytes = _BPath(_bstage['prior_manifest']).read_bytes()
++    _bprior = _bjson.loads(_bprior_bytes)
++    _bexpected = {name: _bprior['files'][name] for name in _bprior['code_files']}
++    if (_bstage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or
++        _bhash.sha256(_bprior_bytes).hexdigest() != _bstage.get('prior_manifest_sha256') or
++        _bstage.get('code_files') != _bexpected or
++        _bhash.sha256((_bhere/'GENERATOR_BINDING.json').read_bytes()).hexdigest() != _bstage.get('binding_sha256')):
++        raise RuntimeError('direct bootstrap staging approval differs from prior manifest')
++    _bdoc = {'files': _bexpected}
++
++_bfile = _bhere / 'source_exec.py'
++_bbytes = _bfile.read_bytes()
++if _bhash.sha256(_bbytes).hexdigest() != _bdoc.get('files', {}).get('source_exec.py'):
++    raise RuntimeError('bootstrap source_exec.py differs from frozen manifest')
++_bmod = _btypes.ModuleType('source_exec')
++_bmod.__file__ = str(_bfile)
++_bsys.modules['source_exec'] = _bmod
++exec(compile(_bbytes, str(_bfile), 'exec', dont_inherit=True), _bmod.__dict__)
++_bsys.path[:] = _bpath
++
+ import json
+ import os
+ from pathlib import Path
+@@ -30,7 +66,7 @@
+ import tempfile
+ import time
+ 
+-SOURCE_TOOLS = Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source/tools")
++SOURCE_TOOLS = Path(os.environ.get("NMF_ROOT", "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")) / "tools"
+ 
+ 
+ def _summary(rows):
+--- a/runner/phase1_calibration.py
++++ b/runner/phase1_calibration.py
+@@ -24,8 +24,45 @@
+          device provenance accepted, and >= 1 m1 and m2 training sample after the warm-up episode and in validation
+          (else INSUFFICIENT_TIMING_COVERAGE). First failure stops every lane. Writes ROOT/calib/TIMING_RECEIPT.json.
+ """
++
++# Exact source bootstrap: do not import a cached runner helper before approval.
++import sys as _bsys
++_bpath = list(_bsys.path)
++_bdir = __file__.rsplit('/', 1)[0] if '/' in __file__ else _bsys.path[0]
++_bsys.path[:] = [p for p in _bsys.path if p not in ('', _bdir)]
++import json as _bjson
++import hashlib as _bhash
++from pathlib import Path as _BPath
++import types as _btypes
++_bhere = _BPath(__file__).resolve().parent
++_bmanifest = _bhere / 'RUNNER_FROZEN_r5.json'
++if _bmanifest.is_file():
++    _bdoc = _bjson.loads(_bmanifest.read_text())
++else:
++    _bstage = _bjson.loads((_bhere/'STAGING_CODE_BINDING.json').read_text())
++    _bprior_bytes = _BPath(_bstage['prior_manifest']).read_bytes()
++    _bprior = _bjson.loads(_bprior_bytes)
++    _bexpected = {name: _bprior['files'][name] for name in _bprior['code_files']}
++    if (_bstage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or
++        _bhash.sha256(_bprior_bytes).hexdigest() != _bstage.get('prior_manifest_sha256') or
++        _bstage.get('code_files') != _bexpected or
++        _bhash.sha256((_bhere/'GENERATOR_BINDING.json').read_bytes()).hexdigest() != _bstage.get('binding_sha256')):
++        raise RuntimeError('direct bootstrap staging approval differs from prior manifest')
++    _bdoc = {'files': _bexpected}
++
++_bfile = _bhere / 'source_exec.py'
++_bbytes = _bfile.read_bytes()
++if _bhash.sha256(_bbytes).hexdigest() != _bdoc.get('files', {}).get('source_exec.py'):
++    raise RuntimeError('bootstrap source_exec.py differs from frozen manifest')
++_bmod = _btypes.ModuleType('source_exec')
++_bmod.__file__ = str(_bfile)
++_bsys.modules['source_exec'] = _bmod
++exec(compile(_bbytes, str(_bfile), 'exec', dont_inherit=True), _bmod.__dict__)
++_bsys.path[:] = _bpath
++
+ import argparse
+ import json
++import math
+ import os
+ from pathlib import Path
+ import sys
+@@ -62,7 +99,10 @@
+ RUNNER_VERSION = "r5"
+ # The P22 paired CPU/CUDA check (plan fixed before measurement): its plan file and the arms it must cover.
+ P22_PLAN_SHA256 = "fc4ce9c1b193113550ddd9d426f95f73b37022666a2db2c7a3ed54c0cff2b869"
+-P22_REQUIRED_ARMS = ("hyb", "hyb_mod")
++P22_REQUIRED_ARMS = ("hyb", "hyb_mod", "C")
++P22_RESULT_SHA256 = "b6adc6429324b28d98cf9f4d2a96a7420bf06188cc16754ba811493994fc4cb6"
++P22_REVIEW = Path("/home/fair/motar_tmp/vnext_codex_takeover_20261203/p22_review/RECEIPT.json")
++P22_REVIEW_SHA256 = "20a8ada268e8d7439d99ed32077ef372bf0cf7a98a5f2f343882298ec42bb972"
+ P22_STEP = "150"
+ 
+ 
+@@ -170,7 +210,7 @@
+ def bind_check(env_binding):
+     """Recompute the environment/import binding under the CPU child environment and compare (no episodes)."""
+     import subprocess
+-    p = subprocess.run([R.TIMEOUT_BIN, "-k", "10s", "120s", R.PY, "-B", str(R.RUNNER_DIR / "bind_env.py"),
++    p = subprocess.run([R.TIMEOUT_BIN, "-k", "10s", "120s", R.PY, "-B", str(R.RUNNER_DIR / "source_exec.py"), "--", str(R.RUNNER_DIR / "bind_env.py"),
+                         "--compare", str(env_binding)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        universal_newlines=True, env=R.child_env(device="cpu"), preexec_fn=_bind_limits)
+     if p.returncode != 0:
+@@ -227,35 +267,79 @@
+     return dict(frozen=frozen, a4=a4, generator=gen, env_compare=bind_check(R.ENV_BINDING))
+ 
+ 
++def paired_numeric(res):
++    """Recompute the fixed plan's scalar criterion. No historical provenance claim."""
++    if not isinstance(res, dict) or set(res) != set(P22_REQUIRED_ARMS):
++        raise R.Refusal("paired-check arms differ from fixed P22 plan")
++    verdicts = {}
++    for arm in P22_REQUIRED_ARMS:
++        steps = res[arm]
++        if not isinstance(steps, dict) or set(steps) != {"0", "50", "100", "150"}:
++            raise R.Refusal("paired-check steps missing for %s" % arm)
++        for step, v in steps.items():
++            if not isinstance(v, dict):
++                raise R.Refusal("paired-check malformed metric record")
++            for key in ("nll_cpuA", "nll_cpuB", "nll_cuda", "D_base", "D_gpu", "L1_base", "L1_gpu"):
++                x = v.get(key)
++                if type(x) not in (int, float) or not math.isfinite(x) or (key.startswith(("D_", "L1_")) and x < 0):
++                    raise R.Refusal("paired-check nonfinite/missing/negative metric %s" % key)
++            for field, other in (("D_base", "nll_cpuB"), ("D_gpu", "nll_cuda")):
++                if not math.isclose(v[field], abs(v[other] - v["nll_cpuA"]), rel_tol=1e-12, abs_tol=1e-15):
++                    raise R.Refusal("paired-check arithmetic differs: %s/%s/%s" % (arm, step, field))
++        v = steps[P22_STEP]
++        ok = v["D_gpu"] <= max(3 * v["D_base"], 1e-3) and v["L1_gpu"] <= max(3 * v["L1_base"], 1e-3)
++        if not ok or v.get("verdict") != "PASS":
++            raise R.Refusal("paired-check numeric criterion failed for %s" % arm)
++        verdicts[arm] = "PASS"
++    return verdicts
++
++
+ def paired_check(path, want_sha):
+-    """P22 paired CPU/CUDA training check (GPU port review P2-2): plan, host and verdict gate. Returns its record."""
++    """Allow only this independently reviewed DEV P22 result, with its documented limits.
++
++    Current source hashes are checked; historical launch-time provenance remains
++    LIMITED_VALIDITY. Caller-supplied success text or another result sha cannot
++    qualify. No speed or full-training qualification is inferred.
++    """
+     p = Path(path) if path else None
+-    if p is None or not p.is_file() or not want_sha or R.sha256(p) != want_sha:
+-        raise R.Refusal("paired-check result missing or sha differs from the given value: %s" % path)
++    if p is None or not p.is_file() or want_sha != P22_RESULT_SHA256 or R.sha256(p) != P22_RESULT_SHA256:
++        raise R.Refusal("paired-check sha differs from the exact reviewed P22 result")
+     d = p.parent
+     plan = d / "PLAN_P22.md"
+     if not plan.is_file() or R.sha256(plan) != P22_PLAN_SHA256:
+-        raise R.Refusal("paired-check plan missing or changed next to %s" % p)
++        raise R.Refusal("paired-check plan missing or changed")
++    if not P22_REVIEW.is_file() or R.sha256(P22_REVIEW) != P22_REVIEW_SHA256:
++        raise R.Refusal("paired-check independent review missing or changed")
++    review = json.loads(P22_REVIEW.read_text())
++    hm = P22_REVIEW.parent / "HASH_MANIFEST.json"
++    if not hm.is_file() or R.sha256(hm) != review.get("hash_manifest_sha256"):
++        raise R.Refusal("paired-check review hash manifest differs")
++    hashes = {r["path"]: r["sha256"] for r in json.loads(hm.read_text())["files"]}
++    originals = "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/"
++    if hashes.get(originals + "P22_RESULT.json") != P22_RESULT_SHA256 or \
++            hashes.get(originals + "PLAN_P22.md") != P22_PLAN_SHA256 or \
++            hashes.get(str(G.SOURCE_MANIFEST)) != G.SOURCE_MANIFEST_SHA256:
++        raise R.Refusal("review not bound to exact P22 result/plan/current port source")
++    if review.get("audit_verdict") != "LIMITED_VALIDITY" or review.get("numeric_criterion_verdict") != "PASS" or \
++            not review.get("limits"):
++        raise R.Refusal("paired-check review scope/limitations changed")
++    R.verify_source()  # current bytes only; no assertion about historical launch bytes
+     try:
+         kb, ka = (d / "kfault_before.txt").read_text().strip(), (d / "kfault_after.txt").read_text().strip()
++        lines = (d / "log_eval.txt").read_text().split()
+     except OSError:
+-        raise R.Refusal("paired-check kernel fault counts missing")
+-    if not kb.isdigit() or kb != ka:
+-        raise R.Refusal("paired-check host fault / telemetry missing: %r -> %r" % (kb, ka))
+-    try:
+-        if "ALL_DONE" not in (d / "log_eval.txt").read_text().split():
+-            raise R.Refusal("paired-check evaluation log does not end ALL_DONE")
+-    except OSError:
+-        raise R.Refusal("paired-check evaluation log missing")
+-    res = json.loads(p.read_text())
+-    verdicts = {arm: (v.get(P22_STEP) or {}).get("verdict") for arm, v in res.items() if isinstance(v, dict)}
+-    missing = [a for a in P22_REQUIRED_ARMS if verdicts.get(a) is None]
+-    if missing:
+-        raise R.Refusal("paired check lacks a step-%s verdict for %s" % (P22_STEP, missing))
+-    bad = {a: v for a, v in verdicts.items() if a in R.CUDA_ARMS and v != "PASS"}
+-    if bad:
+-        raise R.Refusal("paired check FAIL for CUDA arms: %s" % bad)
++        raise R.Refusal("paired-check host/log telemetry missing")
++    if not kb.isdigit() or kb != ka or not lines or lines[-1] != "ALL_DONE":
++        raise R.Refusal("paired-check host fault or incomplete evaluation log")
++    verdicts = paired_numeric(json.loads(p.read_text()))
++    for arm in P22_REQUIRED_ARMS:
++        if (review.get("arms", {}).get(arm) or {}).get("verdict") != verdicts[arm]:
++            raise R.Refusal("paired-check independent numeric review differs")
+     return dict(path=str(p), sha256=want_sha, plan_sha256=P22_PLAN_SHA256, verdicts=verdicts, kernel=[kb, ka],
++                review_path=str(P22_REVIEW), review_sha256=P22_REVIEW_SHA256, audit_verdict="LIMITED_VALIDITY",
++                source_proof="CURRENT_AUDIT_BYTES_NOT_LAUNCH_PROOF", historical_launch_proof=False,
++                limitations=review["limits"], speed_claim=False, full_training_qualification=False,
++                source_compatibility=G.check_source(R.binding_doc().get("generation_source") or {}),
+                 cuda_arms_not_covered=[a for a in R.CUDA_ARMS if a not in verdicts])
+ 
+ 
+--- a/runner/phase2_full_dev.py
++++ b/runner/phase2_full_dev.py
+@@ -24,6 +24,42 @@
+            (cap 7200 s) on CPU (workers 2 on CPU12+14), exact record checks, the frozen analyzer on each split, and the
+            A3 collision gate on test_ho. Final state EXECUTION_COMPLETE_DEV with the gate's final_verdict (DEV).
+ """
++
++# Exact source bootstrap: do not import a cached runner helper before approval.
++import sys as _bsys
++_bpath = list(_bsys.path)
++_bdir = __file__.rsplit('/', 1)[0] if '/' in __file__ else _bsys.path[0]
++_bsys.path[:] = [p for p in _bsys.path if p not in ('', _bdir)]
++import json as _bjson
++import hashlib as _bhash
++from pathlib import Path as _BPath
++import types as _btypes
++_bhere = _BPath(__file__).resolve().parent
++_bmanifest = _bhere / 'RUNNER_FROZEN_r5.json'
++if _bmanifest.is_file():
++    _bdoc = _bjson.loads(_bmanifest.read_text())
++else:
++    _bstage = _bjson.loads((_bhere/'STAGING_CODE_BINDING.json').read_text())
++    _bprior_bytes = _BPath(_bstage['prior_manifest']).read_bytes()
++    _bprior = _bjson.loads(_bprior_bytes)
++    _bexpected = {name: _bprior['files'][name] for name in _bprior['code_files']}
++    if (_bstage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or
++        _bhash.sha256(_bprior_bytes).hexdigest() != _bstage.get('prior_manifest_sha256') or
++        _bstage.get('code_files') != _bexpected or
++        _bhash.sha256((_bhere/'GENERATOR_BINDING.json').read_bytes()).hexdigest() != _bstage.get('binding_sha256')):
++        raise RuntimeError('direct bootstrap staging approval differs from prior manifest')
++    _bdoc = {'files': _bexpected}
++
++_bfile = _bhere / 'source_exec.py'
++_bbytes = _bfile.read_bytes()
++if _bhash.sha256(_bbytes).hexdigest() != _bdoc.get('files', {}).get('source_exec.py'):
++    raise RuntimeError('bootstrap source_exec.py differs from frozen manifest')
++_bmod = _btypes.ModuleType('source_exec')
++_bmod.__file__ = str(_bfile)
++_bsys.modules['source_exec'] = _bmod
++exec(compile(_bbytes, str(_bfile), 'exec', dont_inherit=True), _bmod.__dict__)
++_bsys.path[:] = _bpath
++
+ import argparse
+ import json
+ import math
+--- a/runner/rebind.py
++++ b/runner/rebind.py
+@@ -1,22 +1,58 @@
+ #!/usr/bin/env python3
+-"""One-step generator rebind for runner r5. The only sanctioned way to change GENERATOR_BINDING.json.
+-
+-  python -B rebind.py make --wm0-root ROOT --scan SUMMARY.json --scan-format FMT --scan-tag TAG \
+-      --acceptance VERDICT.json --generator NAME --out NEW_BINDING.json
+-  python -B rebind.py apply --binding NEW_BINDING.json [--execute]
+-
+-`make` only writes NEW_BINDING.json (digests of the named files). `apply` without --execute: validates NEW_BINDING.json with generator_binding.generator_gate (accepted + adopted generator,
+-WM-0 tree digest and scenes.py sha, seed scan with 0 failing seeds and full coverage) and prints what would change.
+-With --execute, additionally:
+-  1. refuses unless every CODE file of this runner still matches RUNNER_FROZEN_r5.json (the code is not rebound);
+-  2. recomputes the environment/import binding with bind_env.py under the CPU child environment whose WM0_ROOT is the
+-     new root (12 GiB cap, CPU14, nice 10, timeout -k), and refuses unless it reports PASS;
+-  3. writes GENERATOR_BINDING.json (the exact bytes of NEW_BINDING.json) and ENV_BINDING_r5.json, then rewrites
+-     RUNNER_FROZEN_r5.json with the two new binding hashes, the unchanged code hashes, and an appended `rebinds`
+-     entry (previous manifest sha, previous / new binding sha, gate record, UTC). Each file is replaced atomically.
+-After a rebind the runner's own test suite must be rerun (command in the manifest); no run output is touched.
++"""Install a new runner generation; never change an earlier frozen generation.
++
++One step after genuine acceptance, independent review and adoption exist:
++  python -B rebind.py install --wm0-root ROOT --scan SUMMARY --scan-format TM3_ACCEPTANCE_SCAN \
++    --scan-tag v5 --acceptance ACCEPT.json --review REVIEW.json --adoption ADOPT.json \
++    --generator NAME --out-runner NEW_ABSOLUTE_DIRECTORY --execute
++
++Without --execute, validates and reports DRY_RUN. Unknown scan schemas refuse.
++`make` writes a standalone binding; `apply` consumes it with --out-runner NEW.
++Build all bindings and the manifest in a private sibling staging directory,
++fsync, then Linux renameat2(RENAME_NOREPLACE) atomically publishes a new complete
++generation. An interruption leaves the old generation byte-identical and the
++new destination absent or complete. Abandoned hidden staging files are evidence,
++never selected implicitly. No active-generation pointer or run output is changed.
+ """
++
++# Exact source bootstrap: do not import a cached runner helper before approval.
++import sys as _bsys
++_bpath = list(_bsys.path)
++_bdir = __file__.rsplit('/', 1)[0] if '/' in __file__ else _bsys.path[0]
++_bsys.path[:] = [p for p in _bsys.path if p not in ('', _bdir)]
++import json as _bjson
++import hashlib as _bhash
++from pathlib import Path as _BPath
++import types as _btypes
++_bhere = _BPath(__file__).resolve().parent
++_bmanifest = _bhere / 'RUNNER_FROZEN_r5.json'
++if _bmanifest.is_file():
++    _bdoc = _bjson.loads(_bmanifest.read_text())
++else:
++    _bstage = _bjson.loads((_bhere/'STAGING_CODE_BINDING.json').read_text())
++    _bprior_bytes = _BPath(_bstage['prior_manifest']).read_bytes()
++    _bprior = _bjson.loads(_bprior_bytes)
++    _bexpected = {name: _bprior['files'][name] for name in _bprior['code_files']}
++    if (_bstage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or
++        _bhash.sha256(_bprior_bytes).hexdigest() != _bstage.get('prior_manifest_sha256') or
++        _bstage.get('code_files') != _bexpected or
++        _bhash.sha256((_bhere/'GENERATOR_BINDING.json').read_bytes()).hexdigest() != _bstage.get('binding_sha256')):
++        raise RuntimeError('direct bootstrap staging approval differs from prior manifest')
++    _bdoc = {'files': _bexpected}
++
++_bfile = _bhere / 'source_exec.py'
++_bbytes = _bfile.read_bytes()
++if _bhash.sha256(_bbytes).hexdigest() != _bdoc.get('files', {}).get('source_exec.py'):
++    raise RuntimeError('bootstrap source_exec.py differs from frozen manifest')
++_bmod = _btypes.ModuleType('source_exec')
++_bmod.__file__ = str(_bfile)
++_bsys.modules['source_exec'] = _bmod
++exec(compile(_bbytes, str(_bfile), 'exec', dont_inherit=True), _bmod.__dict__)
++_bsys.path[:] = _bpath
++
+ import argparse
++import ctypes
++import hashlib
+ import json
+ import os
+ from pathlib import Path
+@@ -27,8 +63,8 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ sys.path.insert(0, str(HERE))
+-import runner_common as R  # noqa: E402
+-import generator_binding as G  # noqa: E402
++import runner_common as R
++import generator_binding as G
+ 
+ 
+ def _limits():
+@@ -39,106 +75,191 @@
+ 
+ 
+ def compute_env_binding(binding_path, out, runner_dir=HERE, limits=_limits):
+-    env = R.child_env(device="cpu", binding=binding_path)
+-    p = subprocess.run([R.TIMEOUT_BIN, "-k", "10s", "180s", R.PY, "-B", str(Path(runner_dir) / "bind_env.py"),
+-                        "--out", str(out)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
++    env = R.child_env(device='cpu', binding=binding_path)
++    p = subprocess.run([R.TIMEOUT_BIN, '-k', '10s', '180s', R.PY, '-B', str(Path(runner_dir) / 'source_exec.py'), '--', str(Path(runner_dir) / 'bind_env.py'),
++                        '--out', str(out)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        universal_newlines=True, env=env, preexec_fn=limits)
+     if p.returncode != 0:
+-        raise R.Refusal("bind_env failed for the new root: %s" % p.stdout[-2000:])
+-    return p.stdout.strip().splitlines()[-1]
+-
+-
+-def _replace(src_bytes, dest):
+-    fd, tmp = tempfile.mkstemp(prefix="." + Path(dest).name + ".", suffix=".tmp", dir=str(Path(dest).parent))
+-    try:
+-        with os.fdopen(fd, "wb") as f:
+-            f.write(src_bytes)
+-            f.flush()
+-            os.fsync(f.fileno())
+-        os.replace(tmp, str(dest))
++        raise R.Refusal('bind_env failed: %s' % p.stdout[-2000:])
++    try:
++        status = json.loads(p.stdout.strip().splitlines()[-1])
++    except (ValueError, IndexError):
++        raise R.Refusal('bind_env did not report a structured status')
++    if status.get('status') != 'PASS':
++        raise R.Refusal('bind_env did not PASS')
++    return status
++
++
++def _fsync_dir(path):
++    fd = os.open(str(path), os.O_RDONLY | os.O_DIRECTORY)
++    try:
++        os.fsync(fd)
+     finally:
+-        if os.path.exists(tmp):
+-            os.unlink(tmp)
+-
+-
+-def rebind(new_binding, runner_dir=HERE, execute=False, limits=_limits):
+-    runner_dir = Path(runner_dir)
++        os.close(fd)
++
++
++def _publish_no_replace(stage, out):
++    """Linux atomic no-clobber directory rename; fail closed if unavailable."""
++    libc = ctypes.CDLL(None, use_errno=True)
++    rename = getattr(libc, 'renameat2', None)
++    if rename is None:
++        raise R.Refusal('atomic renameat2 unavailable; no generation installed')
++    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
++    rename.restype = ctypes.c_int
++    if rename(-100, os.fsencode(stage), -100, os.fsencode(out), 1) != 0:
++        e = ctypes.get_errno()
++        raise R.Refusal('atomic generation install refused: %s' % os.strerror(e))
++    _fsync_dir(Path(out).parent)
++
++
++def _manifest_matches(runner_dir, man):
++    if set(man.get('files', {})) != set(R.RUNNER_FILES):
++        raise R.Refusal('runner frozen file set differs')
++    drift = sorted(f for f in R.RUNNER_FILES if not (runner_dir / f).is_file() or
++                   man['files'].get(f) != R.sha256(runner_dir / f))
++    if drift:
++        raise R.Refusal('runner code/binding drift against frozen manifest: %s' % drift)
++
++
++def rebind(new_binding, runner_dir=HERE, execute=False, limits=_limits, out_runner=None):
++    runner_dir = Path(runner_dir).resolve()
++    # Snapshot the exact proposed bytes before checking; external concurrent edits cannot change staged binding.
++    binding_bytes = Path(new_binding).read_bytes()
+     try:
+         gate = G.generator_gate(new_binding)
+     except (G.BindingRefusal, OSError, ValueError, KeyError, TypeError) as e:
+-        raise R.Refusal("new binding refused: %s" % e)
++        raise R.Refusal('new binding refused: %s' % e)
++    if R.sha256(new_binding) != hashlib.sha256(binding_bytes).hexdigest():
++        raise R.Refusal('new binding changed during validation')
+     manifest_path = runner_dir / R.RUNNER_MANIFEST.name
+-    man = json.loads(manifest_path.read_text())
+-    drift = sorted(f for f in R.CODE_FILES if man["files"].get(f) != R.sha256(runner_dir / f))
+-    if drift:
+-        raise R.Refusal("runner code drift against its manifest (a rebind never changes code): %s" % drift)
+-    plan = dict(new_binding=str(new_binding), new_binding_sha256=R.sha256(new_binding),
+-                previous_binding_sha256=man["files"].get("GENERATOR_BINDING.json"),
+-                previous_manifest_sha256=R.sha256(manifest_path), gate=gate)
++    manifest_bytes = manifest_path.read_bytes()
++    man = json.loads(manifest_bytes)
++    _manifest_matches(runner_dir, man)
++    if out_runner is None:
++        raise R.Refusal('--out-runner NEW is required; prior frozen generations are immutable')
++    out = Path(out_runner).absolute()
++    if out.name in ('', '.', '..'):
++        raise R.Refusal('invalid generation directory name')
++    out = out.parent.resolve() / out.name
++    if os.path.lexists(out) or out == runner_dir or not out.parent.is_dir() or out.parent.resolve() == runner_dir:
++        raise R.Refusal('new generation destination exists, is inside prior runner, or has no parent')
++    if runner_dir in out.parents:
++        raise R.Refusal('new generation cannot be inside prior frozen runner')
++    plan = dict(new_binding=str(new_binding), new_binding_sha256=hashlib.sha256(binding_bytes).hexdigest(),
++                previous_binding_sha256=man['files']['GENERATOR_BINDING.json'],
++                previous_manifest_path=str(manifest_path),
++                previous_manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
++                out_runner=str(out), gate=gate)
+     if not execute:
+-        return dict(plan, state="DRY_RUN")
+-    with tempfile.TemporaryDirectory(dir=str(runner_dir), prefix=".rebind_") as td:
+-        staged = Path(td) / "GENERATOR_BINDING.json"
+-        shutil.copyfile(str(new_binding), str(staged))
+-        env_out = Path(td) / "ENV_BINDING_r5.json"
+-        env_status = compute_env_binding(staged, env_out, runner_dir=runner_dir, limits=limits)
+-        env_doc = json.loads(env_out.read_text())
+-        b = json.loads(staged.read_text())
+-        if env_doc["wm0_tree"]["root"] != str(Path(b["wm0_root"]) / "motar_vnext") \
+-                or env_doc["wm0_tree"]["tree_sha256"] != b["wm0_tree_sha256"]:
+-            raise R.Refusal("recomputed environment binding does not match the new WM-0 root")
+-        new_files = dict(man["files"])
+-        new_files["GENERATOR_BINDING.json"] = R.sha256(staged)
+-        new_files["ENV_BINDING_r5.json"] = R.sha256(env_out)
+-        man2 = dict(man, files=new_files, wm0_root=b["wm0_root"], generator=b.get("generator"),
+-                    rebinds=list(man.get("rebinds", [])) + [dict(
+-                        utc=R.now_utc(), previous_manifest_sha256=plan["previous_manifest_sha256"],
+-                        previous_binding_sha256=plan["previous_binding_sha256"],
+-                        new_binding_sha256=new_files["GENERATOR_BINDING.json"],
+-                        new_env_binding_sha256=new_files["ENV_BINDING_r5.json"], env_binding_status=env_status,
+-                        gate=gate, code_files_unchanged=True)])
+-        _replace(staged.read_bytes(), runner_dir / "GENERATOR_BINDING.json")
+-        _replace(env_out.read_bytes(), runner_dir / "ENV_BINDING_r5.json")
+-        _replace((json.dumps(man2, indent=1, sort_keys=True) + "\n").encode(), manifest_path)
+-    return dict(plan, state="REBOUND", manifest_sha256=R.sha256(manifest_path),
+-                binding_sha256=new_files["GENERATOR_BINDING.json"], env_binding_sha256=new_files["ENV_BINDING_r5.json"])
++        return dict(plan, state='DRY_RUN')
++    # Keep incomplete staging evidence on every failure. It cannot be mistaken for an installed generation.
++    stage = Path(tempfile.mkdtemp(dir=str(out.parent), prefix='.' + out.name + '.staging_'))
++    for name in R.CODE_FILES:
++        shutil.copyfile(str(runner_dir / name), str(stage / name))
++        if R.sha256(stage / name) != man['files'][name]:
++            raise R.Refusal('source code changed during staging: %s' % name)
++    (stage / 'GENERATOR_BINDING.json').write_bytes(binding_bytes)
++    (stage / 'STAGING_CODE_BINDING.json').write_text(json.dumps(dict(
++        schema='NMF_STAGE_CODE_BINDING_v1', prior_manifest=str(manifest_path),
++        prior_manifest_sha256=plan['previous_manifest_sha256'],
++        code_files={name: man['files'][name] for name in R.CODE_FILES},
++        binding_sha256=plan['new_binding_sha256']), sort_keys=True) + '\n')
++    env_out = stage / 'ENV_BINDING_r5.json'
++    env_status = compute_env_binding(stage / 'GENERATOR_BINDING.json', env_out, runner_dir=stage, limits=limits)
++    env_doc = json.loads(env_out.read_text())
++    b = json.loads(binding_bytes)
++    if (env_status.get('status') != 'PASS' or env_doc.get('wm0_tree', {}).get('root') !=
++            str(Path(b['wm0_root']) / 'motar_vnext') or
++            env_doc['wm0_tree'].get('tree_sha256') != b['wm0_tree_sha256']):
++        raise R.Refusal('recomputed environment binding does not match generator or did not PASS')
++    # Recheck external evidence and all prior files after the potentially slow import binding.
++    gate2 = G.generator_gate(stage / 'GENERATOR_BINDING.json')
++    gate2['binding_path'] = str(out / 'GENERATOR_BINDING.json')
++    if gate2['binding_sha256'] != plan['new_binding_sha256']:
++        raise R.Refusal('staged binding digest differs')
++    _manifest_matches(runner_dir, man)
++    if manifest_path.read_bytes() != manifest_bytes:
++        raise R.Refusal('prior manifest changed during staging')
++    new_files = {name: R.sha256(stage / name) for name in R.RUNNER_FILES}
++    man2 = dict(man, files=new_files, wm0_root=b['wm0_root'], generator=b.get('generator'), placeholder_binding=False,
++                frozen_utc=R.now_utc(), reviewer=None, reviews=[], tests='NOT_RUN_FOR_NEW_GENERATION',
++                port_source=dict(root=b['generation_source']['root'], manifest=b['generation_source']['manifest'],
++                                 manifest_sha256=b['generation_source']['manifest_sha256'],
++                                 compatibility_review=b['generation_source'].get('compatibility_review'),
++                                 baseline_manifest_sha256=G.SOURCE_MANIFEST_SHA256),
++                generation_parent=dict(path=str(runner_dir), manifest_sha256=plan['previous_manifest_sha256']),
++                rebinds=list(man.get('rebinds', [])) + [dict(
++                    utc=R.now_utc(), previous_manifest_path=str(manifest_path),
++                    previous_manifest_sha256=plan['previous_manifest_sha256'],
++                    previous_binding_sha256=plan['previous_binding_sha256'],
++                    new_binding_sha256=new_files['GENERATOR_BINDING.json'],
++                    new_env_binding_sha256=new_files['ENV_BINDING_r5.json'], env_binding_status=env_status,
++                    gate=gate2, code_files_unchanged=True, prior_generation_unchanged=True)])
++    (stage / R.RUNNER_MANIFEST.name).write_text(json.dumps(man2, indent=1, sort_keys=True) + '\n')
++    for f in stage.iterdir():
++        with open(f, 'rb') as fh:
++            os.fsync(fh.fileno())
++    _fsync_dir(stage)
++    _publish_no_replace(stage, out)
++    return dict(plan, state='REBOUND_NEW_GENERATION', manifest_sha256=R.sha256(out / R.RUNNER_MANIFEST.name),
++                binding_sha256=new_files['GENERATOR_BINDING.json'],
++                env_binding_sha256=new_files['ENV_BINDING_r5.json'], prior_generation_unchanged=True,
++                next_action='Run synthetic regressions and independent review for the new generation before scientific execution')
++
++
++def _make_doc(a):
++    return G.make_binding(Path(a.wm0_root).resolve(), a.generator, Path(a.scan).resolve(), a.scan_format, a.scan_tag,
++                          Path(a.acceptance).resolve(), review_path=Path(a.review).resolve(),
++                          adoption_path=Path(a.adoption).resolve(), nmf_source_root=a.nmf_source_root,
++                          nmf_source_manifest=a.nmf_source_manifest, source_review=a.source_review)
+ 
+ 
+ def make(a):
+-    """Write a new binding document for an accepted generator (digests computed from the files named)."""
+     if os.path.lexists(a.out):
+-        raise R.Refusal("output exists: %s" % a.out)
+-    doc = G.make_binding(Path(a.wm0_root).resolve(), a.generator, Path(a.scan).resolve(), a.scan_format, a.scan_tag,
+-                         Path(a.acceptance).resolve())
+-    with open(a.out, "x") as f:
++        raise R.Refusal('output exists: %s' % a.out)
++    doc = _make_doc(a)
++    with open(a.out, 'x') as f:
+         json.dump(doc, f, indent=1, sort_keys=True)
+-        f.write("\n")
+-    return dict(state="WRITTEN", out=str(a.out), sha256=R.sha256(a.out), binding=doc)
++        f.write('\n')
++    return dict(state='WRITTEN_NOT_ADOPTED_BY_THIS_TOOL', out=str(a.out), sha256=R.sha256(a.out), binding=doc)
++
++
++def _inputs(p):
++    for opt in ('wm0-root', 'scan', 'scan-tag', 'acceptance', 'review', 'adoption', 'generator'):
++        p.add_argument('--' + opt, required=True)
++    p.add_argument('--scan-format', required=True, choices=sorted(G.FORMATS))
++    p.add_argument('--nmf-source-root', default=str(G.SOURCE_ROOT))
++    p.add_argument('--nmf-source-manifest', default=str(G.SOURCE_MANIFEST))
++    p.add_argument('--source-review', help='required for any data.py change; independent DATA_ONLY_H1 review')
+ 
+ 
+ def main(argv=None):
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+-    sub = ap.add_subparsers(dest="cmd", required=True)
+-    m = sub.add_parser("make", help="write a binding JSON (no runner file is touched)")
+-    m.add_argument("--wm0-root", required=True)
+-    m.add_argument("--scan", required=True)
+-    m.add_argument("--scan-format", required=True, choices=sorted(G.FORMATS))
+-    m.add_argument("--scan-tag", required=True)
+-    m.add_argument("--acceptance", required=True)
+-    m.add_argument("--generator", required=True)
+-    m.add_argument("--out", required=True)
+-    p = sub.add_parser("apply", help="validate a binding JSON; with --execute rebind the runner")
+-    p.add_argument("--binding", required=True)
+-    p.add_argument("--execute", action="store_true")
++    sub = ap.add_subparsers(dest='cmd', required=True)
++    m = sub.add_parser('make'); _inputs(m); m.add_argument('--out', required=True)
++    p = sub.add_parser('apply'); p.add_argument('--binding', required=True)
++    i = sub.add_parser('install'); _inputs(i)
++    for parser in (p, i):
++        parser.add_argument('--out-runner', required=True)
++        parser.add_argument('--execute', action='store_true')
+     a = ap.parse_args(argv)
+     try:
+-        out = make(a) if a.cmd == "make" else rebind(Path(a.binding).resolve(), execute=a.execute)
+-    except R.Refusal as e:
+-        print(json.dumps(dict(state="REFUSED", error=str(e))))
++        if a.cmd == 'make':
++            out = make(a)
++        elif a.cmd == 'apply':
++            out = rebind(Path(a.binding).resolve(), execute=a.execute, out_runner=a.out_runner)
++        else:
++            # A temporary input is never part of a frozen generation; only its validated bytes are installed.
++            with tempfile.TemporaryDirectory(prefix='.rebind_input_', dir=str(Path(a.out_runner).absolute().parent)) as td:
++                f = Path(td) / 'GENERATOR_BINDING.json'
++                f.write_text(json.dumps(_make_doc(a), indent=1, sort_keys=True) + '\n')
++                out = rebind(f, execute=a.execute, out_runner=a.out_runner)
++    except (R.Refusal, G.BindingRefusal, OSError, ValueError, KeyError, TypeError) as e:
++        print(json.dumps(dict(state='REFUSED', error=str(e))))
+         return R.EXIT_REFUSED
+     print(json.dumps(out, indent=1, default=str))
+     return R.EXIT_OK
+ 
+ 
+-if __name__ == "__main__":
++if __name__ == '__main__':
+     sys.exit(main())
+--- a/runner/runner_common.py
++++ b/runner/runner_common.py
+@@ -4,14 +4,14 @@
+   * source = the GPU port r1 (`~/motar_tmp/vnext_nmf_gpu_20261203/source`, manifest PORT_SOURCE_SHA256.txt 8efbe0aa...);
+     its CPU path is bitwise the frozen source, its CUDA path is the reviewed torch twin (GPU_PORT_2026-12-03.md);
+   * the target generator (WM-0 root) is no longer a constant: it comes from GENERATOR_BINDING.json, a frozen runner
+-    file validated by generator_binding.py (acceptance verdict, tree hash, seed scan) and replaced only by rebind.py;
++    file validated by generator_binding.py (acceptance, independent review, adoption, source/tree/scan); rebind.py installs a new generation;
+   * device-specific children: CUDA children get CUDA_VISIBLE_DEVICES=0, CUBLAS_WORKSPACE_CONFIG=:4096:8 and a 32 GiB
+     address-space cap (CUDA reserves virtual address space); CPU children keep CUDA hidden and 12 GiB;
+   * lanes: the four VI arms run sequentially on one GPU lane (host core 12), C and hyb_conv on their own CPU lanes
+     (cores 14 and 10); lanes run in parallel, every workload core alone on its physical core, SMT siblings idle;
+   * host checks added: GPU precheck (nvidia-smi: one RTX 3070, idle, memory free, no foreign compute client) and the
+-    core-isolation check (no foreign task pinned to a workload core or its sibling; a shared driver core slowed the
+-    paired check about 6x);
++    core-isolation check (no foreign task pinned to a workload core or its sibling). P22 timing was
++    contaminated; this runner makes no speed claim from P22;
+   * the CUDA numerics guard is verified, not assumed: TF32 off, deterministic algorithms on, cuDNN deterministic,
+     benchmark off, CUBLAS_WORKSPACE_CONFIG set (check_cuda_provenance), in a probe child and in every timed arm.
+ 
+@@ -31,10 +31,12 @@
+ 
+ PY = "/home/fair/miniconda3/envs/aerialgym/bin/python"
+ RUNNER_DIR = Path(__file__).resolve().parent
+-SOURCE_ROOT = Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source")
++# Runtime source is frozen in this generation's binding, never an inherited environment override.
++_SOURCE_BINDING = json.loads((RUNNER_DIR / "GENERATOR_BINDING.json").read_text()).get("generation_source", {})
++SOURCE_ROOT = Path(_SOURCE_BINDING.get("root", "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source"))
+ SOURCE_TOOLS = SOURCE_ROOT / "tools"
+-SOURCE_MANIFEST = Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt")
+-SOURCE_MANIFEST_SHA256 = "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944"
++SOURCE_MANIFEST = Path(_SOURCE_BINDING.get("manifest", "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/PORT_SOURCE_SHA256.txt"))
++SOURCE_MANIFEST_SHA256 = _SOURCE_BINDING.get("manifest_sha256", "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944")
+ SOURCE_FILES = 22
+ SNAPSHOT_ROOT = "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot"
+ GENERATOR_BINDING = RUNNER_DIR / "GENERATOR_BINDING.json"
+@@ -42,8 +44,8 @@
+ RUNNER_MANIFEST = RUNNER_DIR / "RUNNER_FROZEN_r5.json"
+ CODE_FILES = ("runner_common.py", "generator_binding.py", "nmf_timed_train.py", "shard_check.py", "bind_env.py",
+               "device_probe.py", "phase1_calibration.py", "phase2_full_dev.py", "rebind.py",
+-              "vnext_nmf_collision_gate.py", "test_runner_r5.py")
+-BINDING_FILES = ("GENERATOR_BINDING.json", "ENV_BINDING_r5.json")      # replaced together only by rebind.py
++              "vnext_nmf_collision_gate.py", "test_runner_r5.py", "source_exec.py")
++BINDING_FILES = ("GENERATOR_BINDING.json", "ENV_BINDING_r5.json")      # new generation installed by rebind.py
+ RUNNER_FILES = CODE_FILES + BINDING_FILES
+ TIMEOUT_BIN = "/usr/bin/timeout"
+ NVIDIA_SMI = "/usr/bin/nvidia-smi"
+@@ -165,14 +167,25 @@
+     """Fixed minimal environment (nothing inherited except HOME); CUDA visible only for device 'cuda'."""
+     if device not in ("cpu", "cuda"):
+         raise Refusal("unknown device %r" % device)
++    source = binding_doc(binding).get("generation_source") or {}
+     env = dict(PATH=FIXED_PATH, HOME=os.environ.get("HOME", "/tmp"), LC_ALL="C",
+                CUDA_VISIBLE_DEVICES="0" if device == "cuda" else "", PYTHONNOUSERSITE="1",
+                PYTHONDONTWRITEBYTECODE="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
+-               NMF_ROOT=str(SOURCE_ROOT), WM0_ROOT=wm0_root(binding), PYTHONPATH=SNAPSHOT_ROOT)
++               NMF_ROOT=source.get("root", str(SOURCE_ROOT)), WM0_ROOT=wm0_root(binding), PYTHONPATH=SNAPSHOT_ROOT,
++               NMF_SOURCE_MANIFEST=source.get("manifest", str(SOURCE_MANIFEST)),
++               NMF_SOURCE_MANIFEST_SHA256=source.get("manifest_sha256", SOURCE_MANIFEST_SHA256),
++               NMF_SNAPSHOT_TREE_SHA256=json.loads(ENV_BINDING.read_text())["snapshot_tree"]["tree_sha256"])
+     if device == "cuda":
+         env["CUBLAS_WORKSPACE_CONFIG"] = CUBLAS_WORKSPACE
+     env.update(extra or {})
+     return env
++
++
++def guarded_python_argv(argv, runner_dir=RUNNER_DIR):
++    argv = [str(x) for x in argv]
++    if len(argv) >= 3 and argv[:2] == [PY, '-B']:
++        return [PY, '-B', str(Path(runner_dir) / 'source_exec.py'), '--'] + argv[2:]
++    return argv
+ 
+ 
+ def vm_cap_kib(device):
+@@ -482,6 +495,13 @@
+ 
+ # ------------------------------------------------------------------------------------------------ frozen state
+ def verify_source():
++    import generator_binding as G
++    try:
++        source = G.check_source(binding_doc().get("generation_source") or {})
++    except (G.BindingRefusal, OSError, ValueError, KeyError, TypeError) as e:
++        raise Refusal("port source compatibility refused: %s" % e)
++    if source["root"] != str(SOURCE_ROOT) or source["manifest_sha256"] != SOURCE_MANIFEST_SHA256:
++        raise Refusal("runtime source constants differ from frozen generator binding")
+     if sha256(SOURCE_MANIFEST) != SOURCE_MANIFEST_SHA256:
+         raise Refusal("port source manifest drift")
+     frozen = read_manifest_txt(SOURCE_MANIFEST)
+@@ -591,7 +611,7 @@
+         cap_s = int(cap_s)
+         if cap_s < 1:
+             raise PhaseFailure("no time left for phase %s" % name)
+-        full = [TIMEOUT_BIN, "-k", "%ds" % self.grace_s, "%ds" % cap_s] + [str(x) for x in argv]
++        full = [TIMEOUT_BIN, "-k", "%ds" % self.grace_s, "%ds" % cap_s] + guarded_python_argv(argv)
+         vm_kib = self.vm_caps[device]
+         vm = vm_kib * 1024
+ 
+--- /dev/null
++++ b/runner/source_exec.py
+@@ -0,0 +1,172 @@
++#!/usr/bin/env python3
++"""Run a child with protected project modules compiled from approved source bytes.
++
++-B suppresses cache writes, not reads. This finder replaces loaders for approved
++source/WM0/snapshot paths and compiles the hashed .py bytes directly. Existing
++__pycache__ files are inert and never trusted. Extension and sourceless imports
++inside protected roots fail before their loader can execute.
++"""
++# Keep runner-directory modules out of stdlib bootstrap lookup until the exact
++# manifest guard is installed. This script itself is a source entry, never a pyc.
++import sys
++_BOOT_PATH = list(sys.path)
++_BOOT_DIR = __file__.rsplit('/', 1)[0] if '/' in __file__ else sys.path[0]
++sys.path[:] = [p for p in sys.path if p not in ('', _BOOT_DIR)]
++import hashlib
++import importlib.abc
++import importlib.machinery
++import importlib.util
++import json
++import os
++from pathlib import Path
++import sys
++import types
++
++HERE = Path(__file__).resolve().parent
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def source_map(root):
++    return {str(p.resolve()): digest(p.read_bytes()) for p in Path(root).rglob('*.py')
++            if '__pycache__' not in p.parts and p.is_file()}
++
++
++class ExactSourceLoader(importlib.machinery.SourceFileLoader):
++    def __init__(self, fullname, path, expected):
++        super().__init__(fullname, path)
++        self.expected = expected
++
++    def get_code(self, fullname):
++        data = Path(self.path).read_bytes()
++        if digest(data) != self.expected:
++            raise ImportError('approved source changed: ' + self.path)
++        return compile(data, self.path, 'exec', dont_inherit=True)
++
++
++class SourceOnlyFinder(importlib.abc.MetaPathFinder):
++    def __init__(self, roots, approved):
++        self.roots = tuple(Path(r).resolve() for r in roots)
++        self.approved = dict(approved)
++
++    def find_spec(self, fullname, path=None, target=None):
++        spec = importlib.machinery.PathFinder.find_spec(fullname, path)
++        if spec is None or not spec.origin or spec.origin in ('built-in', 'frozen'):
++            return None
++        resolved = Path(spec.origin).resolve()
++        if not any(resolved == r or r in resolved.parents for r in self.roots):
++            return None
++        expected = self.approved.get(str(resolved))
++        if resolved.suffix != '.py' or expected is None:
++            raise ImportError('unapproved protected import origin: ' + str(resolved))
++        loader = ExactSourceLoader(fullname, str(resolved), expected)
++        return importlib.util.spec_from_file_location(fullname, str(resolved), loader=loader,
++            submodule_search_locations=list(spec.submodule_search_locations) if spec.submodule_search_locations is not None else None)
++
++
++def runner_approval():
++    """Use installed frozen manifest or a prior-manifest-bound staging code map."""
++    manifest = HERE / 'RUNNER_FROZEN_r5.json'
++    if manifest.is_file():
++        doc = json.loads(manifest.read_text())
++        names = doc.get('code_files')
++        if not isinstance(names, list) or not names or len(set(names)) != len(names):
++            raise RuntimeError('runner manifest code file set malformed')
++        approved = {name: doc.get('files', {}).get(name) for name in names}
++    else:
++        stage_path = HERE / 'STAGING_CODE_BINDING.json'
++        if not stage_path.is_file():
++            raise RuntimeError('no frozen manifest or prior-bound staging code approval')
++        stage = json.loads(stage_path.read_text())
++        prior = Path(stage['prior_manifest'])
++        if stage.get('schema') != 'NMF_STAGE_CODE_BINDING_v1' or digest(prior.read_bytes()) != stage.get('prior_manifest_sha256'):
++            raise RuntimeError('staging prior manifest missing or changed')
++        doc = json.loads(prior.read_text())
++        expected = {name: doc['files'][name] for name in doc['code_files']}
++        if stage.get('code_files') != expected or digest((HERE/'GENERATOR_BINDING.json').read_bytes()) != stage.get('binding_sha256'):
++            raise RuntimeError('staging code map/binding differs from prior approval')
++        approved = expected
++    for name, expected in approved.items():
++        if (not isinstance(name, str) or Path(name).name != name or not name.endswith('.py') or
++                not isinstance(expected, str) or len(expected) != 64):
++            raise RuntimeError('unsafe runner code approval entry')
++        f = HERE / name
++        if f.is_symlink() or not f.is_file() or digest(f.read_bytes()) != expected:
++            raise RuntimeError('runner approved source drift: ' + name)
++    if 'source_exec.py' not in approved or 'generator_binding.py' not in approved:
++        raise RuntimeError('runner bootstrap helpers absent from approval')
++    # Do not recurse into test/results trees. Unknown imported package paths are
++    # refused by the finder; top-level module shadows refuse before any import.
++    suffixes = tuple(importlib.machinery.EXTENSION_SUFFIXES + ['.so', '.pyd', '.pyc', '.pyo', '.py'])
++    for f in HERE.iterdir():
++        if f.is_symlink():
++            raise RuntimeError('runner symlink refused: ' + f.name)
++        if f.is_file() and f.name.endswith(suffixes) and f.name not in approved:
++            raise RuntimeError('unapproved runner importable file: ' + f.name)
++    return {str(HERE/name): expected for name, expected in approved.items()}
++
++
++def install_runner_guard():
++    approved = runner_approval()
++    finder = SourceOnlyFinder([HERE], approved)
++    sys.meta_path.insert(0, finder)
++    return finder
++
++
++# This runs before any runner helper import, including recursive import source_exec.
++_RUNNER_FINDER = install_runner_guard()
++sys.path[:] = _BOOT_PATH
++if __name__ == '__main__':
++    sys.modules['source_exec'] = sys.modules[__name__]
++
++
++def _load_gate():
++    import generator_binding
++    return generator_binding
++
++
++def install_guard():
++    G = _load_gate()
++    b = G.load(HERE / 'GENERATOR_BINDING.json')
++    tree = G.check_tree(b)
++    source = tree['generation_source']
++    if os.environ.get('NMF_ROOT') != source['root'] or os.environ.get('WM0_ROOT') != b['wm0_root']:
++        raise RuntimeError('child source/generator environment differs from frozen binding')
++    snapshot = Path('/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot')
++    snapshot_sha, _ = G.tree_digest(snapshot)
++    if snapshot_sha != os.environ.get('NMF_SNAPSHOT_TREE_SHA256'):
++        raise RuntimeError('snapshot source digest differs from frozen parent environment')
++    roots = [HERE, Path(source['root']), Path(b['wm0_root']), snapshot]
++    approved = runner_approval()
++    for root in roots[1:]:
++        approved.update(source_map(root))
++    finder = SourceOnlyFinder(roots, approved)
++    sys.meta_path.insert(0, finder)
++    return finder
++
++
++def main(argv=None):
++    argv = list(sys.argv[1:] if argv is None else argv)
++    if argv and argv[0] == '--':
++        argv.pop(0)
++    if not argv:
++        raise RuntimeError('source_exec needs a Python source entry')
++    entry = Path(argv[0]).resolve()
++    finder = install_guard()
++    if str(entry) in finder.approved:
++        expected = finder.approved[str(entry)]
++    else:
++        raise RuntimeError('entry is outside frozen runner/project source: ' + str(entry))
++    data = entry.read_bytes()
++    if digest(data) != expected:
++        raise RuntimeError('entry source digest changed')
++    sys.argv = [str(entry)] + argv[1:]
++    sys.path[0] = str(entry.parent)
++    scope = dict(__name__='__main__', __file__=str(entry), __package__=None, __cached__=None)
++    exec(compile(data, str(entry), 'exec', dont_inherit=True), scope)
++
++
++if __name__ == '__main__':
++    main()
+--- a/runner/test_runner_r5.py
++++ b/runner/test_runner_r5.py
+@@ -1,13 +1,14 @@
+-"""Synthetic controls for runner r5 (r4 suite adapted + r5 controls). Fake child scripts and stdlib-only fixtures;
+-never trains, evaluates, generates scientific data, builds an NMF model, loads a checkpoint or touches CUDA. Real
+-files are only read: the WM-0 v2 / v3 roots and scans (fixtures of the generator gate), the committed WM-0 v3
+-acceptance record (negative control), the port source and the plan / amendment files. Two controls start the real
+-interpreter under the CPU environment (CUDA hidden): bind_env for the rebind test and device_probe --device cpu/cuda.
+-Fake children run on R5_TEST_CORES (default "2,3").
+-
+-  R5_TEST_CORES=2,3 PYTHONNOUSERSITE=1 taskset -c 2,3 nice -n 10 timeout -k 10 900 python -B -m unittest -v test_runner_r5
++"""Synthetic runner controls: fake processes and JSON/JSONL fixtures only.
++No model training/evaluation, scientific generation, checkpoint loading or CUDA.
++Every fake child (including cuda-labelled fixtures) runs CPU2, CUDA hidden,
++nice10, one-thread environment, <=8GiB inherited VM, with timeout -k.
++Production source/plan/evidence bytes are read and hashed. The real device
++probe is explicitly deferred during the synthetic-only authorization window.
++Run with outer timeout -k 5 <=120s and R5_TEST_CORES=2,2.
+ """
+ import hashlib
++import importlib.machinery
++import importlib._bootstrap_external
+ import io
+ import json
+ import os
+@@ -32,8 +33,11 @@
+ import nmf_timed_train as TT  # noqa: E402
+ import shard_check as SC  # noqa: E402
+ import rebind as RB  # noqa: E402
+-
+-TEST_CORES = tuple(int(x) for x in os.environ.get("R5_TEST_CORES", "2,3").split(","))
++import source_exec as SX
++import bind_env as BE
++GUARDED_PYTHON_ARGV = R.guarded_python_argv
++
++TEST_CORES = tuple(int(x) for x in os.environ.get("R5_TEST_CORES", "2,2").split(","))
+ assert len(TEST_CORES) == 2 and not set(TEST_CORES) & R.FORBIDDEN_CORES, TEST_CORES
+ CORE, CORE_B = TEST_CORES
+ REAL = dict(LANES=R.LANES, ARM_CORE=dict(R.ARM_CORE), WORKLOAD_CORES=R.WORKLOAD_CORES, DATA_CORE=R.DATA_CORE,
+@@ -56,11 +60,21 @@
+ CPU_PROV = dict(device="cpu", cuda_available=False, cuda_visible_devices="")
+ 
+ 
++TEST_CAP_KIB = 8 * 1024 * 1024
++ORIGINAL_SUPERVISOR_INIT = R.Supervisor.__init__
++
++def synthetic_supervisor_init(self, *args, **kwargs):
++    kwargs["envs"] = {d: dict(R.child_env(device="cpu"), **({"CUBLAS_WORKSPACE_CONFIG": R.CUBLAS_WORKSPACE} if d == "cuda" else {})) for d in ("cpu", "cuda")}
++    kwargs["vm_caps"] = {d: TEST_CAP_KIB for d in ("cpu", "cuda")}
++    return ORIGINAL_SUPERVISOR_INIT(self, *args, **kwargs)
++
+ def setUpModule():
+     """Stage code pins children to the production lane cores; tests run their fake children on the test cores."""
+     global _PATCHES
+     arm_core = {a: c for _, _, c, arms in TEST_LANES for a in arms}
+-    _PATCHES = [mock.patch.object(R, "LANES", TEST_LANES), mock.patch.object(R, "ARM_CORE", arm_core),
++    _PATCHES = [mock.patch.object(R.Supervisor, "__init__", synthetic_supervisor_init),
++                mock.patch.object(R, "guarded_python_argv", side_effect=lambda argv, **kw: [str(x) for x in argv]),
++                mock.patch.object(R, "LANES", TEST_LANES), mock.patch.object(R, "ARM_CORE", arm_core),
+                 mock.patch.object(R, "WORKLOAD_CORES", TEST_CORES), mock.patch.object(R, "DATA_CORE", CORE),
+                 mock.patch.object(R, "EVAL_CORES", TEST_CORES)]
+     for p in _PATCHES:
+@@ -342,22 +356,24 @@
+         self.assertLessEqual(P1.data_cap_sum(), P1.DATA_STAGE_CAP_S)
+ 
+     def test_preflight_core_policy(self):
+-        for bad in ({4}, {5}, {3}, {14, 4}, set(), {9}):
++        with mock.patch.object(R, "check_rlimit", return_value={"synthetic": True}):
++            for bad in ({4}, {5}, {3}, {14, 4}, set(), {9}):
++                with self.assertRaises(R.Refusal):
++                    R.preflight(bad, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0, min_mem_gib=0, isolation=False)
++            with mock.patch.object(R, "check_rlimit", return_value={"synthetic": True}):
++                got = R.preflight({14}, idle_probe_s=0.05, max_load1=1e9, max_core_busy=1.0, min_mem_gib=0, isolation=False)
++            self.assertEqual(got["cores"], [14])                                              # positive control
+             with self.assertRaises(R.Refusal):
+-                R.preflight(bad, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0, min_mem_gib=0, isolation=False)
+-        got = R.preflight({14}, idle_probe_s=0.05, max_load1=1e9, max_core_busy=1.0, min_mem_gib=0, isolation=False)
+-        self.assertEqual(got["cores"], [14])                                              # positive control
+-        with self.assertRaises(R.Refusal):
+-            R.preflight({14}, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0, min_mem_gib=10 ** 6,
+-                        isolation=False)
+-        with mock.patch.object(R, "foreign_pinned", return_value=[dict(pid=1, tid=1, comm="x", allowed=[14])]), \
+-                self.assertRaisesRegex(R.Refusal, "pinned"):
+-            R.preflight({14}, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0, min_mem_gib=0)
+-        with mock.patch.object(R, "foreign_pinned", return_value=[]):                     # isolation positive
+-            self.assertEqual(R.preflight({14}, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0,
+-                                         min_mem_gib=0)["foreign_pinned"], [])
+-        with self.assertRaises(R.Refusal):
+-            self.sup.launch("x", fake_argv(self.fake, "ok"), core=4, cap_s=5, log_path=self.log("x"))
++                R.preflight({14}, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0, min_mem_gib=10 ** 6,
++                            isolation=False)
++            with mock.patch.object(R, "foreign_pinned", return_value=[dict(pid=1, tid=1, comm="x", allowed=[14])]), \
++                    self.assertRaisesRegex(R.Refusal, "pinned"):
++                R.preflight({14}, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0, min_mem_gib=0)
++            with mock.patch.object(R, "foreign_pinned", return_value=[]):                     # isolation positive
++                self.assertEqual(R.preflight({14}, idle_probe_s=0.01, max_load1=1e9, max_core_busy=1.0,
++                                             min_mem_gib=0)["foreign_pinned"], [])
++            with self.assertRaises(R.Refusal):
++                self.sup.launch("x", fake_argv(self.fake, "ok"), core=4, cap_s=5, log_path=self.log("x"))
+ 
+ 
+ class ProcessControls(Base):
+@@ -369,7 +385,7 @@
+         self.assertEqual(c.returncode, 0)
+         p = json.loads(out.read_text())
+         self.assertEqual(p["aff"], [CORE]); self.assertEqual(p["nice"], max(R.NICE, os.getpriority(os.PRIO_PROCESS, 0)))
+-        self.assertEqual(p["as_"], R.VM_CAP_KIB * 1024)
++        self.assertEqual(p["as_"], TEST_CAP_KIB * 1024)
+         self.assertEqual(p["env"]["CUDA_VISIBLE_DEVICES"], ""); self.assertEqual(p["env"]["OMP_NUM_THREADS"], "1")
+         self.assertEqual(p["env"]["PYTHONNOUSERSITE"], "1"); self.assertIsNone(p["env"]["SECRET_LEAK"])
+         self.assertEqual(p["env"]["PYTHONPATH"], R.SNAPSHOT_ROOT); self.assertIsNone(p["env"]["CUBLAS_WORKSPACE_CONFIG"])
+@@ -377,16 +393,16 @@
+         self.assertNotEqual(p["sid"], os.getsid(0))
+         self.assertIsNotNone(c.maxrss_kib)
+ 
+-    def test_cuda_child_gets_gpu_env_and_32gib_cap(self):
++    def test_cuda_labelled_fake_child_is_hidden_with_test_cap(self):
+         out = Path(self.td) / "probe_cuda.json"
+         c = self.sup.run_one("probe", fake_argv(self.fake, "probe", out), core=CORE, cap_s=20, device="cuda",
+                              log_path=self.log("pc"))
+         self.assertEqual(c.returncode, 0)
+         p = json.loads(out.read_text())
+-        self.assertEqual(p["as_"], R.VM_CAP_CUDA_KIB * 1024); self.assertEqual(p["env"]["CUDA_VISIBLE_DEVICES"], "0")
++        self.assertEqual(p["as_"], TEST_CAP_KIB * 1024); self.assertEqual(p["env"]["CUDA_VISIBLE_DEVICES"], "")
+         self.assertEqual(p["env"]["CUBLAS_WORKSPACE_CONFIG"], ":4096:8"); self.assertEqual(p["env"]["OMP_NUM_THREADS"], "1")
+         ev = [e for e in self.status.doc["events"] if e["event"] == "START"][-1]
+-        self.assertEqual((ev["device"], ev["cuda_visible_devices"], ev["vm_cap_kib"]), ("cuda", "0", R.VM_CAP_CUDA_KIB))
++        self.assertEqual((ev["device"], ev["cuda_visible_devices"], ev["vm_cap_kib"]), ("cuda", "", TEST_CAP_KIB))
+         with self.assertRaises(R.Refusal):
+             self.sup.launch("x", fake_argv(self.fake, "ok"), core=CORE, cap_s=5, device="tpu", log_path=self.log("t"))
+         with self.assertRaises(R.Refusal):
+@@ -464,7 +480,8 @@
+             R.kernel_faults = lambda p=None: 0
+             td = Path(sys.argv[1]); fake = sys.argv[2]
+             st = R.Status(td / "DSTATUS.json", unit="driver")
+-            sup = R.Supervisor(st, grace_s=1, poll_s=0.05, allowed_cores={%d})
++            R.guarded_python_argv = lambda argv: [str(x) for x in argv]
++            sup = R.Supervisor(st, grace_s=1, poll_s=0.05, allowed_cores={%d}, vm_caps={"cpu": 8388608})
+             def body():
+                 c = sup.launch("long", [sys.executable, "-B", fake, "sleep", "60"], core=%d, cap_s=60,
+                                log_path=td / "long.log")
+@@ -1149,7 +1166,8 @@
+             R.kernel_faults = lambda p=None: 0
+             td = Path(sys.argv[1])
+             st = R.Status(td / "FSTATUS.json", unit="fin")
+-            sup = R.Supervisor(st, grace_s=1, poll_s=0.05)
++            R.guarded_python_argv = lambda argv: [str(x) for x in argv]
++            sup = R.Supervisor(st, grace_s=1, poll_s=0.05, vm_caps={"cpu": 8388608})
+             def fin(doc, code):
+                 os.kill(os.getpid(), signal.SIGTERM)
+                 R.atomic_json(td / "RECEIPT.json", dict(state=doc["state"], exit_code=code))
+@@ -1169,203 +1187,407 @@
+ 
+ 
+ # ================================================================================================ r5 controls
+-def acceptance_fixture(td, scan_sha, label="ACCEPT", adopted=True):
+-    p = Path(tempfile.mkdtemp(dir=td)) / "verdict.json"
+-    p.write_text(json.dumps(dict(verdict_plan_label=label, adopted_for_nmf=adopted, scan_summary_sha256=scan_sha,
+-                                 note="TEST FIXTURE, not a real acceptance")))
+-    return p
+-
+-
+ def binding_file(td, doc):
+     p = Path(tempfile.mkdtemp(dir=td)) / "binding.json"
+     p.write_text(json.dumps(doc))
+     return p
+ 
+ 
++def accepted_fixture(td, tag="v5", fmt="TM3_ACCEPTANCE_SCAN", source_kwargs=None, scan_extra=None):
++    """Only synthetic JSONL records, no generator/model/scientific computation."""
++    source_kwargs=source_kwargs or {}
++    data_source=Path(source_kwargs.get("nmf_source_root", G.SOURCE_ROOT))/G.DATA_REL
++    d = Path(tempfile.mkdtemp(dir=td)); root = d / "wm"
++    scenes = root / "motar_vnext/wm/scenes.py"; scenes.parent.mkdir(parents=True); scenes.write_text("# synthetic fixture\n")
++    full = d / "full"; full.mkdir(); headers = []
++    for split, (lo, hi) in G.REQUIRED.items():
++        name = split + ".jsonl"
++        h = dict(header=True, split=split, start=lo, n=hi-lo+1, wm0_dir=str(scenes.parent),
++                 scenes_sha=G.sha256(scenes), data_file=str(data_source), data_sha=G.sha256(data_source))
++        with open(full/name, "w") as f:
++            f.write(json.dumps(h) + "\n")
++            for i in range(lo, hi+1):
++                f.write(json.dumps(dict(split=split, seed=G.SEED_BASE[split]+i, ok=True)) + "\n")
++        headers.append(dict(h, file=name))
++    scan = d/"scan.json"
++    scan.write_text(json.dumps(dict(schema=fmt, n_seeds=2052, failing={tag:[]}, headers={tag:headers}, **(scan_extra or {}))))
++    acc, rev, adopt = d/"accept.json", d/"review.json", d/"adopt.json"
++    for f in (acc, rev, adopt): f.write_text("{}")
++    b = G.make_binding(root, "synthetic only", scan, fmt, tag, acc, review_path=rev, adoption_path=adopt, **source_kwargs)
++    ctx = G.evidence_context(b, G.check_scan(b, G.check_tree(b)))
++    acc.write_text(json.dumps(dict(ctx, verdict="ACCEPT", adopted_for_nmf=True, producer="fixture producer")))
++    b["acceptance"]["sha256"] = G.sha256(acc)
++    report = d/"review.md"; report.write_text("Synthetic fixture independent report\n")
++    rev.write_text(json.dumps(dict(ctx, schema="NMF_GENERATOR_REVIEW_v1", verdict="PASS", independent=True,
++                                  reviewer="fixture reviewer", acceptance_sha256=G.sha256(acc),
++                                  report=dict(path=str(report),sha256=G.sha256(report)))))
++    b["review"]["sha256"] = G.sha256(rev)
++    adopt.write_text(json.dumps(dict(ctx, schema="NMF_GENERATOR_ADOPTION_v1", adopted_for_nmf=True,
++                                    scope="NMF_GENERATOR_ONLY", decision_source="SYNTHETIC TEST ONLY",
++                                    acceptance_sha256=G.sha256(acc), review_sha256=G.sha256(rev))))
++    b["adoption"]["sha256"] = G.sha256(adopt)
++    return b
++
++
++def source_fixture(td, changed=G.DATA_REL):
++    d=Path(tempfile.mkdtemp(dir=td)); root=d/"source"; root.mkdir()
++    files=G._manifest(G.SOURCE_MANIFEST)
++    for name in files:
++        dest=root/name; dest.parent.mkdir(parents=True,exist_ok=True)
++        shutil.copyfile(str(G.SOURCE_ROOT/name),str(dest))
++    with open(root/changed,"a") as f: f.write("\n# synthetic source compatibility mutation, never executed\n")
++    manifest=d/"SOURCE_SHA256.txt"
++    manifest.write_text("".join(G.sha256(root/name)+"  "+name+"\n" for name in sorted(files)))
++    report=d/"review.md"; report.write_text("SYNTHETIC source compatibility report only\n")
++    review=d/"review.json"
++    review.write_text(json.dumps(dict(schema="NMF_SOURCE_COMPATIBILITY_REVIEW_v1",independent=True,
++       verdict="PASS",scope="DATA_ONLY_H1",producer="source fixture producer",reviewer="independent source fixture",
++       baseline_manifest_sha256=G.SOURCE_MANIFEST_SHA256,source_manifest_sha256=G.sha256(manifest),
++       source_tree_sha256=G.tree_digest(root)[0],changed_files=[changed],data_sha256=G.sha256(root/G.DATA_REL),
++       report=dict(path=str(report),sha256=G.sha256(report)))))
++    return dict(nmf_source_root=root,nmf_source_manifest=manifest,source_review=review)
++
++
++def change_record(b, field, mutate):
++    p = Path(b[field]["path"]); doc = json.loads(p.read_text()); mutate(doc)
++    p.write_text(json.dumps(doc)); b[field]["sha256"] = G.sha256(p)
++
++
+ class GeneratorBinding(Base):
+-    def v2(self, **acc):
+-        a = acceptance_fixture(self.td, V2_SCAN_SHA, **acc)
+-        return G.make_binding(V2_ROOT, "WM-0 v2 (test fixture)", V2_SCAN, "WM0_V2_SEED_SCAN", "v2", a)
+-
+-    def v3(self, acceptance=V3_VERDICT):
+-        return G.make_binding(V3_ROOT, "WM-0 v3", V3_SCAN, "TM2_ACCEPTANCE_SCAN", "v3", acceptance)
+-
+-    def test_real_fixtures_unchanged(self):
+-        self.assertEqual(R.sha256(V2_SCAN), V2_SCAN_SHA); self.assertEqual(R.sha256(V3_SCAN), V3_SCAN_SHA)
+-        self.assertEqual(R.sha256(V3_VERDICT), V3_VERDICT_SHA)
+-
+-    def test_v2_format_with_accept_fixture_passes(self):
+-        g = G.generator_gate(binding_file(self.td, self.v2()))                          # positive control
+-        self.assertEqual(g["seed_scan"]["format"], "WM0_V2_SEED_SCAN"); self.assertEqual(g["seed_scan"]["failing"], 0)
+-        self.assertEqual(g["acceptance"]["label"], "ACCEPT")
+-        self.assertEqual(g["tree"]["wm_dir"], str(V2_ROOT / "motar_vnext" / "wm"))
+-
+-    def test_v3_real_verdict_refused_but_its_scan_format_passes(self):
+-        with self.assertRaisesRegex(G.BindingRefusal, "TM2_REJECT"):                    # negative control (real)
+-            G.generator_gate(binding_file(self.td, self.v3()))
+-        b = self.v3()
+-        tree = G.check_tree(b)
+-        scan = G.check_scan(b, tree)                                                     # TM2 format handled
+-        self.assertEqual((scan["format"], scan["tag"], scan["failing"]), ("TM2_ACCEPTANCE_SCAN", "v3", 0))
+-        self.assertEqual(len(scan["files"]), 8)
+-        ok = self.v3(acceptance_fixture(self.td, V3_SCAN_SHA))                           # only the verdict refused
+-        self.assertEqual(G.generator_gate(binding_file(self.td, ok))["acceptance"]["label"], "ACCEPT")
+-        v = json.loads(V3_VERDICT.read_text())
+-        self.assertEqual((v["verdict_plan_label"], v["adopted_for_nmf"]), ("TM2_REJECT", False))
+-
+-    def test_tm3_format_synthetic(self):
+-        sc = json.loads(V3_SCAN.read_text())
+-        sc["schema"] = "TM3_ACCEPTANCE_SCAN"
+-        sc["headers"]["v4"] = sc["headers"].pop("v3"); sc["failing"]["v4"] = sc["failing"].pop("v3")
+-        d = Path(tempfile.mkdtemp(dir=self.td)); (d / "full").mkdir()
+-        for h in sc["headers"]["v4"]:
+-            (d / "full" / h["file"]).symlink_to(V3_SCAN.parent / "full" / h["file"])
+-        f = d / "TM3_SCAN_SUMMARY.json"; f.write_text(json.dumps(sc))
+-        acc = acceptance_fixture(self.td, R.sha256(f), label="TM3_ACCEPT_WITH_LIMITS")
+-        b = G.make_binding(V3_ROOT, "synthetic TM3", f, "TM3_ACCEPTANCE_SCAN", "v4", acc)
+-        self.assertEqual(G.generator_gate(binding_file(self.td, b))["seed_scan"]["tag"], "v4")      # positive
+-        for mut in (lambda x: x["seed_scan"].__setitem__("tag", "v3"),
+-                    lambda x: x["seed_scan"].__setitem__("format", "TM2_ACCEPTANCE_SCAN")):
+-            bb = json.loads(json.dumps(b)); mut(bb)
++    def test_synthetic_tm2_tm3_and_future_tag_positive_controls(self):
++        for fmt, tag in (("TM2_ACCEPTANCE_SCAN", "v3"), ("TM3_ACCEPTANCE_SCAN", "v4"),
++                         ("TM3_ACCEPTANCE_SCAN", "v5")):
++            b = accepted_fixture(self.td, tag, fmt)
++            g = G.generator_gate(binding_file(self.td,b))
++            self.assertEqual((g["seed_scan"]["tag"],len(g["seed_scan"]["files"])), (tag,4))
++            self.assertEqual(g["seed_scan"]["n_seeds"],2052)
++
++    def test_reject_placeholder_unknown_schema_and_missing_review(self):
++        for mut in (lambda b:b.__setitem__("placeholder",True),
++                    lambda b:b["seed_scan"].__setitem__("format","TM4_UNKNOWN"),
++                    lambda b:b["seed_scan"].__setitem__("tag","missing"),
++                    lambda b:b.__setitem__("review",{}),lambda b:b.__setitem__("adoption",{})):
++            b=accepted_fixture(self.td); mut(b)
++            with self.assertRaises(G.BindingRefusal): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_acceptance_review_adoption_context_and_integrity(self):
++        cases = [("acceptance", lambda d:d.__setitem__("verdict","TM2_REJECT")),
++                 ("acceptance", lambda d:d.__setitem__("verdict","TM3_REJECT")),
++                 ("acceptance", lambda d:d.__setitem__("verdict","HOLD")),
++                 ("acceptance", lambda d:d.__setitem__("adopted_for_nmf",False)),
++                 ("acceptance", lambda d:d.__setitem__("wm0_tree_sha256","0"*64)),
++                 ("review", lambda d:d.__setitem__("independent",False)),
++                 ("review", lambda d:d.__setitem__("reviewer","fixture producer")),
++                 ("review", lambda d:d.__setitem__("acceptance_sha256","0"*64)),
++                 ("review", lambda d:d.__setitem__("scan_tag","v4")),
++                 ("adoption", lambda d:d.__setitem__("review_sha256","0"*64)),
++                 ("adoption", lambda d:d.__setitem__("decision_source","")),
++                 ("adoption", lambda d:d.__setitem__("scan_files_sha256","0"*64))]
++        for field, mut in cases:
++            b=accepted_fixture(self.td); change_record(b,field,mut)
++            with self.assertRaises(G.BindingRefusal): G.generator_gate(binding_file(self.td,b))
++        b=accepted_fixture(self.td); Path(b["review"]["path"]).write_text("{}")
++        with self.assertRaises(G.BindingRefusal): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_full_scan_headers_records_source_and_ranges_fail_closed(self):
++        mutations=[lambda h,rows:h.__setitem__("data_sha","0"*64),
++                   lambda h,rows:h.__setitem__("scenes_sha","0"*64),
++                   lambda h,rows:h.__setitem__("wm0_dir","/other"),
++                   lambda h,rows:h.__setitem__("n",h["n"]+1),
++                   lambda h,rows:rows.pop(),
++                   lambda h,rows:rows[0].__setitem__("ok",False),
++                   lambda h,rows:rows[0].__setitem__("seed",rows[1]["seed"]),
++                   lambda h,rows:rows[0].__setitem__("split","val")]
++        for mut in mutations:
++            b=accepted_fixture(self.td); f=Path(b["seed_scan"]["path"]).parent/"full/train.jsonl"
++            docs=[json.loads(x) for x in f.read_text().splitlines()]; h, rows=docs[0],docs[1:]; mut(h,rows)
++            f.write_text("".join(json.dumps(x)+"\n" for x in [h]+rows))
++            with self.assertRaises(G.BindingRefusal): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_scan_digest_binds_nonheader_records(self):
++        b=accepted_fixture(self.td); f=Path(b["seed_scan"]["path"]).parent/"full/train.jsonl"
++        docs=[json.loads(x) for x in f.read_text().splitlines()]; docs[1]["unbound_extra"]="mutated"
++        f.write_text("".join(json.dumps(x)+"\n" for x in docs))
++        with self.assertRaisesRegex(G.BindingRefusal,"scan_files_sha256"): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_reviewed_data_only_source_and_runtime_propagation(self):
++        opts=source_fixture(self.td); b=accepted_fixture(self.td,source_kwargs=opts)
++        got=G.generator_gate(binding_file(self.td,b))
++        self.assertEqual(got["tree"]["generation_source"]["changed_files"],[G.DATA_REL])
++        self.assertTrue(got["tree"]["generation_source"]["model_port_unchanged"])
++        f=binding_file(self.td,b); env=R.child_env(binding=f)
++        self.assertEqual(env["NMF_ROOT"],str(opts["nmf_source_root"]))
++        self.assertEqual(env["NMF_SOURCE_MANIFEST"],str(opts["nmf_source_manifest"]))
++        self.assertEqual(env["CUDA_VISIBLE_DEVICES"],"")
++
++    def test_missing_source_review_model_change_and_forged_source_refuse(self):
++        opts=source_fixture(self.td); opts.pop("source_review")
++        with self.assertRaisesRegex(G.BindingRefusal,"compatibility review"):
++            accepted_fixture(self.td,source_kwargs=opts)
++        opts=source_fixture(self.td,"motar_vnext/wm/nmf/model.py")
++        with self.assertRaisesRegex(G.BindingRefusal,"GPU/model port change"):
++            accepted_fixture(self.td,source_kwargs=opts)
++        b=accepted_fixture(self.td); b["generation_source"]["manifest_sha256"]="0"*64
++        with self.assertRaisesRegex(G.BindingRefusal,"manifest"): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_generator_cannot_shadow_reviewed_model_port(self):
++        b=accepted_fixture(self.td); root=Path(b["wm0_root"])
++        shadow=root/"motar_vnext/wm/nmf/model.py"; shadow.parent.mkdir(parents=True); shadow.write_text("# synthetic shadow\n")
++        b["wm0_tree_sha256"]=G.tree_digest(root/"motar_vnext")[0]
++        with self.assertRaisesRegex(G.BindingRefusal,"shadows"): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_own_rejected_scan_cannot_be_overruled_by_success_document(self):
++        b=accepted_fixture(self.td); p=Path(b["seed_scan"]["path"]); d=json.loads(p.read_text())
++        d["verdict_pre_review"]="TM3_REJECT"; p.write_text(json.dumps(d)); b["seed_scan"]["sha256"]=G.sha256(p)
++        with self.assertRaisesRegex(G.BindingRefusal,"rejected/held"): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_actual_rejected_generators_and_placeholder_refuse(self):
++        with self.assertRaisesRegex(R.Refusal,"placeholder"): P1.generator_check()
++        v3=json.loads(V3_VERDICT.read_text()); self.assertEqual(v3["verdict_plan_label"],"TM2_REJECT")
++        for label in ("TM2_REJECT","TM3_REJECT"):
++            b=accepted_fixture(self.td); change_record(b,"acceptance",lambda d:d.__setitem__("verdict",label))
++            with self.assertRaisesRegex(G.BindingRefusal,label): G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_real_tm2_and_tm3_rejected_scan_artifacts_fail_closed(self):
++        cases=((V3_ROOT,V3_SCAN,"TM2_ACCEPTANCE_SCAN","v3"),
++               (WM0/"wm0_v4",Path("/home/fair/motar_tmp/vnext_tmv3_20261203/scan/TM3_SCAN_SUMMARY.json"),
++                "TM3_ACCEPTANCE_SCAN","v4"))
++        for root,scan,fmt,tag in cases:
++            b=G.make_binding(root,"REAL REJECTED ARTIFACT NEGATIVE CONTROL",scan,fmt,tag,V3_VERDICT)
++            with self.assertRaisesRegex(G.BindingRefusal,"rejected/held"):
++                G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_env_binding_must_match_generator(self):
++        self.assertTrue(P1.env_binding_matches_generator())
++        b=binding_file(self.td,accepted_fixture(self.td))
++        with self.assertRaisesRegex(R.Refusal,"another WM-0 root"): P1.env_binding_matches_generator(b)
++
++
++class R2ReviewRegressions(Base):
++    def test_source_exact_inventory_rejects_extensions_and_sourceless_modules(self):
++        for suffix in ('.so','.pyd','.abi3.so','.pyc'):
++            opts=source_fixture(self.td); b=accepted_fixture(self.td,source_kwargs=opts)
++            extra=Path(opts['nmf_source_root'])/('motar_vnext/wm/nmf/model'+suffix)
++            extra.write_bytes(b'INERT NEVER LOADED')
++            if suffix=='.so':
++                spec=importlib.machinery.PathFinder.find_spec('model',[str(extra.parent)])
++                self.assertEqual(Path(spec.origin),extra)
++            with self.assertRaisesRegex(G.BindingRefusal,'exact file inventory'):
++                G.check_source(b['generation_source'])
++        b=accepted_fixture(self.td,source_kwargs=source_fixture(self.td))
++        self.assertTrue(G.check_source(b['generation_source'])['model_port_unchanged'])
++
++    def test_generator_rejects_scene_extension_and_nmf_nonpython_shadow(self):
++        for rel in ('motar_vnext/wm/scenes.so','motar_vnext/wm/scenes.pyc',
++                    'motar_vnext/wm/nmf/model.pyd','motar_vnext/wm/nmf/model.so'):
++            b=accepted_fixture(self.td); p=Path(b['wm0_root'])/rel; p.parent.mkdir(parents=True,exist_ok=True)
++            p.write_bytes(b'INERT NEVER LOADED')
++            with self.assertRaisesRegex(G.BindingRefusal,'importable non-source'):
++                G.generator_gate(binding_file(self.td,b))
++        self.assertTrue(G.generator_gate(binding_file(self.td,accepted_fixture(self.td))))
++
++    def test_exact_manifest_origin_checks_in_environment_binder(self):
++        files=G._manifest(G.SOURCE_MANIFEST)
++        good=G.SOURCE_ROOT/'motar_vnext/wm/nmf/model.py'
++        self.assertIsNone(BE.source_origin_problem('motar_vnext.wm.nmf.model',good,files))
++        self.assertIsNotNone(BE.source_origin_problem('motar_vnext.wm.nmf.model',good.with_suffix('.so'),files))
++        self.assertIsNotNone(BE.source_origin_problem('motar_vnext.wm.nmf.model',G.SOURCE_ROOT/G.DATA_REL,files))
++        self.assertIsNone(BE.source_origin_problem('_boot',G.SOURCE_ROOT/'tools/_boot.py',files))
++        self.assertIsNotNone(BE.source_origin_problem('_boot',G.SOURCE_ROOT/'tools/vnext_nmf_gen.py',files))
++
++    def test_source_only_loader_bypasses_valid_but_wrong_cache_bytes(self):
++        d=Path(self.td)/'cache_fixture'; d.mkdir(); source=d/'inert_module.py'; source.write_text('value="source"\n')
++        cache=Path(importlib.util.cache_from_source(str(source))); cache.parent.mkdir()
++        data=importlib._bootstrap_external._code_to_timestamp_pyc(compile('value="cache"',str(source),'exec'),
++                 int(source.stat().st_mtime),source.stat().st_size)
++        cache.write_bytes(data)
++        # Ordinary source loader proves the synthetic cache is valid and would be read despite -B.
++        plain=importlib.machinery.SourceFileLoader('inert_module',str(source))
++        scope={}; exec(plain.get_code('inert_module'),scope); self.assertEqual(scope['value'],'cache')
++        guarded=SX.ExactSourceLoader('inert_module',str(source),G.sha256(source))
++        scope={}; exec(guarded.get_code('inert_module'),scope); self.assertEqual(scope['value'],'source')
++        finder=SX.SourceOnlyFinder([d],{str(source):G.sha256(source)})
++        spec=finder.find_spec('inert_module',[str(d)]); scope={}; exec(spec.loader.get_code('inert_module'),scope)
++        self.assertEqual(scope['value'],'source')
++        source.write_text('value="changed"\n')
++        with self.assertRaisesRegex(ImportError,'source changed'):guarded.get_code('inert_module')
++
++    def test_source_only_finder_refuses_inert_binary_before_loader_exec(self):
++        d=Path(self.td)/'binary_fixture'; d.mkdir(); p=d/'inert.so'; p.write_bytes(b'NEVER LOADED')
++        finder=SX.SourceOnlyFinder([d],{})
++        with self.assertRaisesRegex(ImportError,'unapproved protected import origin'):
++            finder.find_spec('inert',[str(d)])
++        p2=d/'valid.py';p2.write_text('value=1\n'); importlib.invalidate_caches()
++        self.assertIsNotNone(SX.SourceOnlyFinder([d],{str(p2):G.sha256(p2)}).find_spec('valid',[str(d)]))
++
++    def test_runtime_python_subcommands_are_guarded(self):
++        argv=[R.PY,'-B',str(R.SOURCE_TOOLS/'vnext_nmf_gen.py'),'--help']
++        guarded=GUARDED_PYTHON_ARGV(argv)
++        self.assertEqual(guarded[:4],[R.PY,'-B',str(HERE/'source_exec.py'),'--'])
++        self.assertEqual(guarded[4:],argv[2:])
++        self.assertIn('source_exec.py',(HERE/'rebind.py').read_text())
++        self.assertIn('source_exec.py',(HERE/'phase1_calibration.py').read_text())
++
++    def test_recognized_scan_verdict_aliases_and_nested_hard_failures(self):
++        extras=[{key:value} for key in G.VERDICT_KEYS for value in ('TM3_REJECT','HOLD','CONDITIONAL (TM3_ACCEPT)')]
++        extras += [dict(hard={'H11':{'PASS':False}}),dict(hard={'H11':{'PASS':'true'}}),
++                   dict(hard={'H11':{'PASS':True,'details':{'PASS':False}}}),
++                   dict(hard={'H11':{'PASS':True,'details':{'failed':True}}}),
++                   dict(hard={'H11':{}}),dict(hard={'H99':{'PASS':True}}),dict(failed_hard='')]
++        for extra in extras:
++            with self.assertRaises(G.BindingRefusal,msg=str(extra)):
++                accepted_fixture(self.td,scan_extra=extra)
++        good=accepted_fixture(self.td,scan_extra=dict(hard={'H11':{'PASS':True},
++                            'sample_size':{'PASS':False,'rule':'informational only'}}))
++        got=G.generator_gate(binding_file(self.td,good))
++        self.assertFalse(got['seed_scan']['informational_hard_fields']['sample_size']['PASS'])
++        self.assertEqual(got['seed_scan']['n_seeds'],2052)
++
++    def test_both_supported_adapters_hard_and_future_v5_positive(self):
++        for fmt,key in (('TM2_ACCEPTANCE_SCAN','H9'),('TM3_ACCEPTANCE_SCAN','H11')):
+             with self.assertRaises(G.BindingRefusal):
+-                G.generator_gate(binding_file(self.td, bb))
+-
+-    def test_acceptance_negatives(self):
+-        for kw in (dict(label="TM2_REJECT"), dict(label="TM3_REJECT"), dict(label="HOLD"),
+-                   dict(label="CONDITIONAL (TM3_ACCEPT, pending independent review)"), dict(adopted=False),
+-                   dict(adopted="true")):
+-            with self.assertRaises(G.BindingRefusal, msg=str(kw)):
+-                G.generator_gate(binding_file(self.td, self.v2(**kw)))
+-        b = self.v2()
+-        a = acceptance_fixture(self.td, "0" * 64)                                         # verdict for another scan
+-        b["acceptance"] = dict(path=str(a), sha256=R.sha256(a))
+-        with self.assertRaisesRegex(G.BindingRefusal, "refers to scan"):
+-            G.generator_gate(binding_file(self.td, b))
+-        b = self.v2(); b["acceptance"]["sha256"] = "0" * 64
+-        with self.assertRaisesRegex(G.BindingRefusal, "sha differs"):
+-            G.generator_gate(binding_file(self.td, b))
+-        for lab in ("ACCEPT", "TM3_ACCEPT", "TM3_ACCEPT_WITH_LIMITS"):                    # positive controls
+-            self.assertEqual(G.generator_gate(binding_file(self.td, self.v2(label=lab)))["acceptance"]["label"], lab)
+-
+-    def test_tree_scan_and_placeholder_negatives(self):
+-        base = self.v2()
+-        muts = [lambda b: b.__setitem__("placeholder", True), lambda b: b.pop("placeholder"),
+-                lambda b: b.__setitem__("wm0_tree_sha256", "0" * 64),
+-                lambda b: b.__setitem__("scenes_sha256", "0" * 64),
+-                lambda b: b.__setitem__("wm0_root", str(V3_ROOT)),
+-                lambda b: b["seed_scan"].__setitem__("sha256", "0" * 64),
+-                lambda b: b["seed_scan"].__setitem__("format", "TM2_ACCEPTANCE_SCAN"),
+-                lambda b: b["seed_scan"].__setitem__("tag", "v1"),
+-                lambda b: b["seed_scan"].__setitem__("format", "OTHER"),
+-                lambda b: b.__setitem__("schema", "NMF_GENERATOR_BINDING_r4")]
+-        for i, mut in enumerate(muts):
+-            b = json.loads(json.dumps(base)); mut(b)
+-            with self.assertRaises(G.BindingRefusal, msg=str(i)):
+-                G.generator_gate(binding_file(self.td, b))
+-        self.assertTrue(G.generator_gate(binding_file(self.td, base)))                  # positive control
+-
+-    def test_scan_content_negatives(self):
+-        v2 = json.loads(V2_SCAN.read_text())
+-        v3 = json.loads(V3_SCAN.read_text())
+-
+-        def run_v2(mut):
+-            d = json.loads(json.dumps(v2)); mut(d)
+-            f = Path(tempfile.mkdtemp(dir=self.td)) / "scan.json"; f.write_text(json.dumps(d))
+-            a = acceptance_fixture(self.td, R.sha256(f))
+-            return G.generator_gate(binding_file(self.td, G.make_binding(V2_ROOT, "t", f, "WM0_V2_SEED_SCAN", "v2", a)))
+-
+-        def run_v3(mut, link=True):
+-            d = json.loads(json.dumps(v3)); mut(d)
+-            td = Path(tempfile.mkdtemp(dir=self.td)); (td / "full").mkdir()
+-            for h in v3["headers"]["v3"]:
+-                (td / "full" / h["file"]).symlink_to(V3_SCAN.parent / "full" / h["file"])
+-            f = td / "scan.json"; f.write_text(json.dumps(d))
+-            a = acceptance_fixture(self.td, R.sha256(f))
+-            return G.generator_gate(binding_file(self.td, G.make_binding(V3_ROOT, "t", f, "TM2_ACCEPTANCE_SCAN",
+-                                                                         "v3", a)))
+-        self.assertTrue(run_v2(lambda d: None)); self.assertTrue(run_v3(lambda d: None))    # harness positives
+-        for mut in (lambda d: d["failing"].__setitem__("v2", [dict(seed=1)]),
+-                    lambda d: d["ranges"]["planned"].__setitem__("train", [100000, 101000]),
+-                    lambda d: d["ranges"]["phase1_calibration"].__setitem__("train", [101500, 101503]),
+-                    lambda d: d.__setitem__("n_seeds", 2000),
+-                    lambda d: d["wm0_dir"].__setitem__("v2", [str(V3_ROOT / "motar_vnext" / "wm")])):
+-            with self.assertRaises(G.BindingRefusal):
+-                run_v2(mut)
+-        for mut in (lambda d: d["failing"].__setitem__("v3", [dict(seed=400001)]),
+-                    lambda d: d["headers"].__setitem__("v3", [h for h in d["headers"]["v3"]
+-                                                              if h["file"] != "wm0_v3_train_d.jsonl"]),
+-                    lambda d: d["headers"]["v3"][0].__setitem__("scenes_sha", "0" * 64),
+-                    lambda d: d["headers"]["v3"][0].__setitem__("file", "../x.jsonl"),
+-                    lambda d: d.__setitem__("n_seeds", 2051)):
+-            with self.assertRaises(G.BindingRefusal):
+-                run_v3(mut)
+-
+-    def test_coverage_helper(self):
+-        self.assertTrue(G._covers([(0, 377), (377, 754), (754, 1131), (1131, 1508)], 0, 1507))
+-        self.assertFalse(G._covers([(0, 377), (378, 1508)], 0, 1507))
+-        self.assertFalse(G._covers([(0, 1507)], 0, 1507))
+-        self.assertTrue(G._covers([(0, 2000)], 0, 1507))
+-
+-    def test_runner_placeholder_refused_everywhere(self):
+-        doc = R.binding_doc()
+-        self.assertIs(doc["placeholder"], True)
+-        with self.assertRaisesRegex(R.Refusal, "placeholder"):
+-            P1.generator_check()
+-        good = binding_file(self.td, self.v2())
+-        self.assertIn("binding_sha256", P1.generator_check(good))                       # positive control
+-        for argv in (["data", "--out-root", str(Path(self.td) / "n1"), "--execute"],
+-                     ["train", "--root", str(Path(self.td) / "n2"), "--data-receipt-sha256", "0" * 64, "--execute"]):
+-            with mock.patch.object(R, "verify_frozen", return_value=fake_frozen()), \
+-                    mock.patch.object(P1, "amendment_a4_check", return_value=dict(sha256="a")), \
+-                    mock.patch.object(P1, "bind_check", side_effect=AssertionError("not reached")):
+-                buf = io.StringIO()
+-                with mock.patch("sys.stdout", buf):
+-                    self.assertEqual(P1.main(argv), R.EXIT_REFUSED)
+-                self.assertIn("placeholder", buf.getvalue())
+-        self.assertFalse((Path(self.td) / "n1").exists())
+-
+-    def test_env_binding_must_match_generator(self):
+-        self.assertTrue(P1.env_binding_matches_generator())                              # frozen pair agrees
+-        b = binding_file(self.td, self.v3(acceptance_fixture(self.td, V3_SCAN_SHA)))
+-        with self.assertRaisesRegex(R.Refusal, "another WM-0 root"):
+-            P1.env_binding_matches_generator(binding_path=b)
++                accepted_fixture(self.td,fmt=fmt,scan_extra=dict(hard={key:{'PASS':False}}))
++            b=accepted_fixture(self.td,fmt=fmt,scan_extra=dict(hard={key:{'PASS':True}},failed_hard=[]))
++            self.assertEqual(G.generator_gate(binding_file(self.td,b))['seed_scan']['tag'],'v5')
++
++
++class R3BootstrapRegressions(Base):
++    def clone(self):
++        d=Path(tempfile.mkdtemp(dir=self.td))/'runner';d.mkdir()
++        for f in R.RUNNER_FILES+(R.RUNNER_MANIFEST.name,):shutil.copyfile(HERE/f,d/f)
++        return d
++
++    def run_child(self, clone, entry, args=(), wrapper=False):
++        cmd=[R.TIMEOUT_BIN,'-k','5','30',sys.executable,'-B']
++        if wrapper:cmd += [str(clone/'source_exec.py'),'--']
++        cmd += [str(clone/entry)]+list(args)
++        env=R.child_env(device='cpu');env['PYTHONPATH']=str(clone)
++        return subprocess.run(cmd,cwd=str(clone),env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,universal_newlines=True)
++
++    def poison(self,clone,name):
++        src=clone/name;cache=Path(importlib.util.cache_from_source(str(src)));cache.parent.mkdir(exist_ok=True)
++        cache.write_bytes(importlib._bootstrap_external._code_to_timestamp_pyc(
++          compile('print("CACHE_EXECUTED")\nSYNTHETIC_CACHE_SENTINEL="CACHE"\n',str(src),'exec'),
++          int(src.stat().st_mtime),src.stat().st_size))
++
++    def test_actual_wrapper_and_direct_cli_ignore_runner_helper_caches(self):
++        clone=self.clone();before={f:G.sha256(clone/f) for f in R.RUNNER_FILES}
++        for entry in ('phase1_calibration.py','phase2_full_dev.py','rebind.py'):
++            plain=self.run_child(clone,entry,['--help'])
++            self.assertEqual(plain.returncode,0,plain.stderr)
++        plain=self.run_child(clone,'device_probe.py',['--help'],wrapper=True)
++        self.assertEqual(plain.returncode,0,plain.stderr)
++        for name in ('source_exec.py','runner_common.py','generator_binding.py','phase1_calibration.py'):
++            self.poison(clone,name)
++        for entry in ('phase1_calibration.py','phase2_full_dev.py','rebind.py'):
++            got=self.run_child(clone,entry,['--help']);self.assertEqual(got.returncode,0,got.stderr)
++            self.assertNotIn('CACHE_EXECUTED',got.stdout+got.stderr)
++        got=self.run_child(clone,'device_probe.py',['--help'],wrapper=True)
++        self.assertEqual(got.returncode,0,got.stderr);self.assertNotIn('CACHE_EXECUTED',got.stdout+got.stderr)
++        self.assertEqual(before,{f:G.sha256(clone/f) for f in R.RUNNER_FILES})
++
++    def test_original_review_unmanifested_entry_is_refused_and_valid_wrapper_passes(self):
++        clone=self.clone();entry=clone/'inert_entry.py'
++        entry.write_text('import source_exec\nprint(getattr(source_exec,"SYNTHETIC_CACHE_SENTINEL","SOURCE"))\n')
++        bad=self.run_child(clone,entry.name,wrapper=True)
++        self.assertNotEqual(bad.returncode,0);self.assertIn('unapproved runner importable',bad.stderr)
++        self.poison(clone,'source_exec.py')
++        bad=self.run_child(clone,entry.name,wrapper=True)
++        self.assertNotEqual(bad.returncode,0);self.assertNotIn('CACHE_EXECUTED',bad.stdout+bad.stderr)
++        # Explicit synthetic approval is required for an inert test-only entry.
++        m=json.loads((clone/R.RUNNER_MANIFEST.name).read_text())
++        m['code_files'].append(entry.name);m['files'][entry.name]=G.sha256(entry)
++        (clone/R.RUNNER_MANIFEST.name).write_text(json.dumps(m))
++        good=self.run_child(clone,entry.name,wrapper=True)
++        self.assertEqual(good.returncode,0,good.stderr);self.assertEqual(good.stdout.strip(),'SOURCE')
++
++    def test_runner_extension_sourceless_and_bootstrap_source_drift_refuse(self):
++        for name in ('runner_common.so','source_exec.pyd','generator_binding.pyc'):
++            clone=self.clone();(clone/name).write_bytes(b'INERT NEVER LOADED')
++            for entry in ('phase1_calibration.py','rebind.py'):
++                bad=self.run_child(clone,entry,['--help']);self.assertNotEqual(bad.returncode,0)
++                self.assertIn('unapproved runner importable',bad.stderr)
++        clone=self.clone();self.poison(clone,'source_exec.py')
++        with open(clone/'source_exec.py','a') as f:f.write('\n# drift\n')
++        bad=self.run_child(clone,'phase1_calibration.py',['--help'])
++        self.assertNotEqual(bad.returncode,0);self.assertIn('differs from frozen manifest',bad.stderr)
++        self.assertNotIn('CACHE_EXECUTED',bad.stdout+bad.stderr)
++
++    def test_actual_staged_wrapper_uses_prior_manifest_code_approval(self):
++        clone=self.clone();b=binding_file(self.td,accepted_fixture(self.td));out=clone.parent/'new'
++        stub="""import json,os,sys
++from pathlib import Path
++import source_exec,runner_common
++b=json.loads((Path(__file__).parent/'GENERATOR_BINDING.json').read_text())
++out=Path(sys.argv[sys.argv.index('--out')+1])
++out.write_text(json.dumps(dict(wm0_tree=dict(root=str(Path(b['wm0_root'])/'motar_vnext'),tree_sha256=b['wm0_tree_sha256']),snapshot_tree=dict(tree_sha256=os.environ['NMF_SNAPSHOT_TREE_SHA256']))))
++assert not hasattr(source_exec,'SYNTHETIC_CACHE_SENTINEL')
++print(json.dumps(dict(status='PASS',synthetic=True)))
++"""
++        (clone/'bind_env.py').write_text(stub)
++        m=json.loads((clone/R.RUNNER_MANIFEST.name).read_text());m['files']['bind_env.py']=G.sha256(clone/'bind_env.py')
++        (clone/R.RUNNER_MANIFEST.name).write_text(json.dumps(m));before={f:G.sha256(clone/f) for f in R.RUNNER_FILES}
++        def limits():
++            import resource
++            os.sched_setaffinity(0,{CORE});resource.setrlimit(resource.RLIMIT_AS,(8589934592,8589934592))
++        # This executes the real compute_env_binding/source_exec staging path,
++        # but the reviewed synthetic fixture imports stdlib + runner helpers only.
++        got=RB.rebind(b,runner_dir=clone,out_runner=out,execute=True,limits=limits)
++        self.assertEqual(got['state'],'REBOUND_NEW_GENERATION')
++        self.assertTrue((out/'STAGING_CODE_BINDING.json').is_file())
++        self.assertEqual(before,{f:G.sha256(clone/f) for f in R.RUNNER_FILES})
++        self.assertTrue(G.generator_gate(out/'GENERATOR_BINDING.json'))
++
++    def test_unapproved_staging_cannot_bootstrap_helpers(self):
++        clone=self.clone();(clone/R.RUNNER_MANIFEST.name).rename(clone/'OLD_MANIFEST.json')
++        bad=self.run_child(clone,'device_probe.py',['--help'],wrapper=True)
++        self.assertNotEqual(bad.returncode,0);self.assertIn('no frozen manifest or prior-bound staging',bad.stderr)
+ 
+ 
+ class PairedCheck(Base):
+-    def fixture(self, verdicts=None, before="0", after="0", eval_log="...\nALL_DONE\n", plan=True, drop=()):
+-        d = Path(tempfile.mkdtemp(dir=self.td))
+-        if plan:
+-            shutil.copyfile("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/PLAN_P22.md", str(d / "PLAN_P22.md"))
+-        (d / "kfault_before.txt").write_text(before + "\n")
+-        if after is not None:
+-            (d / "kfault_after.txt").write_text(after + "\n")
+-        (d / "log_eval.txt").write_text(eval_log)
+-        verdicts = verdicts or dict(hyb="PASS", hyb_mod="PASS", C="PASS")
+-        res = {a: {"0": {}, "150": dict(D_gpu=0.0, verdict=v)} for a, v in verdicts.items() if a not in drop}
+-        f = d / "P22_RESULT.json"; f.write_text(json.dumps(res))
+-        return f
+-
+-    def test_positive_and_negatives(self):
+-        f = self.fixture()
+-        got = P1.paired_check(f, R.sha256(f))                                           # positive control
+-        self.assertEqual(got["cuda_arms_not_covered"], ["hyb_unif", "hyb_nores"])
+-        f2 = self.fixture(verdicts=dict(hyb="PASS", hyb_mod="PASS", C="FAIL"))          # C runs on CPU: allowed
+-        self.assertEqual(P1.paired_check(f2, R.sha256(f2))["verdicts"]["C"], "FAIL")
+-        bads = [dict(verdicts=dict(hyb="FAIL", hyb_mod="PASS")), dict(verdicts=dict(hyb="PASS", hyb_mod="FAIL")),
+-                dict(drop=("hyb_mod",)), dict(verdicts=dict(hyb="PASS", hyb_mod="PASS", hyb_unif="FAIL")),
+-                dict(after="1"), dict(after=None), dict(before="x", after="x"), dict(eval_log="partial\n"),
+-                dict(plan=False)]
+-        for kw in bads:
+-            fb = self.fixture(**kw)
+-            with self.assertRaises(R.Refusal, msg=str(kw)):
+-                P1.paired_check(fb, R.sha256(fb))
+-        with self.assertRaisesRegex(R.Refusal, "sha differs"):
+-            P1.paired_check(f, "0" * 64)
+-        for args in ((None, None), (f, None)):
+-            with self.assertRaises(R.Refusal):
+-                P1.paired_check(*args)
+-        self.assertEqual(R.sha256("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/PLAN_P22.md"),
+-                         P1.P22_PLAN_SHA256)
++    def result(self):
++        return json.loads(Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/P22_RESULT.json").read_text())
++
++    def test_exact_reviewed_result_passes_with_limits(self):
++        p=Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/P22_RESULT.json")
++        got=P1.paired_check(p,R.sha256(p))
++        self.assertEqual(got["audit_verdict"],"LIMITED_VALIDITY")
++        self.assertFalse(got["historical_launch_proof"]); self.assertFalse(got["speed_claim"])
++        self.assertEqual(set(got["verdicts"]),{"hyb","hyb_mod","C"})
++        self.assertEqual(got["cuda_arms_not_covered"],["hyb_unif","hyb_nores"])
++
++    def test_forged_success_and_different_sha_refuse(self):
++        res=self.result(); res["hyb"]["150"]["D_gpu"]=0
++        p=Path(self.td)/"P22_RESULT.json"; p.write_text(json.dumps(res))
++        with self.assertRaises(R.Refusal): P1.paired_check(p,R.sha256(p))
++        with self.assertRaises(R.Refusal): P1.paired_check(None,None)
++        self.assertEqual(set(P1.paired_numeric(self.result())),{"hyb","hyb_mod","C"})
++
++    def test_numeric_positive_and_negative_controls(self):
++        self.assertEqual(len(P1.paired_numeric(self.result())),3)
++        for mut in (lambda d:d["hyb"]["150"].__setitem__("L1_gpu",9),
++                    lambda d:d["hyb_mod"]["150"].__setitem__("D_base",float("nan")),
++                    lambda d:d["C"]["150"].__setitem__("L1_base",-1),
++                    lambda d:d["C"]["150"].__setitem__("D_gpu",0),
++                    lambda d:d["C"]["150"].__setitem__("verdict","FAIL"),
++                    lambda d:d.pop("C"),lambda d:d["hyb"].pop("50")):
++            d=self.result(); mut(d)
++            with self.assertRaises(R.Refusal): P1.paired_numeric(d)
++
++    def test_changed_review_refuses_and_positive_recovers(self):
++        p=Path("/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/P22_RESULT.json")
++        with mock.patch.object(P1,"P22_REVIEW_SHA256","0"*64), self.assertRaises(R.Refusal):
++            P1.paired_check(p,R.sha256(p))
++        self.assertEqual(len(P1.paired_check(p,R.sha256(p))["verdicts"]),3)
+ 
+ 
+ class GpuPrecheck(unittest.TestCase):
+@@ -1457,6 +1679,7 @@
+             self.assertTrue(R.check_cuda_provenance(dict(CPU_PROV, **{k: v}), "cpu"), k)
+         self.assertTrue(R.check_cuda_provenance(None, "cuda")); self.assertTrue(R.check_cuda_provenance(CPU_PROV, "x"))
+ 
++    @unittest.skip("Deferred: current authorization is synthetic fixtures/processes only")
+     def test_device_probe_cpu_real_and_cuda_hidden(self):
+         """Real device_probe.py under the CPU environment (CUDA hidden): cpu PASS; cuda request fails closed."""
+         td = tmpdir("r5probe_")
+@@ -1478,64 +1701,107 @@
+ 
+ class Rebind(Base):
+     def copy_runner(self):
+-        d = Path(tempfile.mkdtemp(dir=self.td)) / "runner"
+-        d.mkdir()
+-        for f in R.RUNNER_FILES + (R.RUNNER_MANIFEST.name,):
+-            shutil.copyfile(str(HERE / f), str(d / f))
++        d=Path(tempfile.mkdtemp(dir=self.td))/"runner"; d.mkdir()
++        for f in R.RUNNER_FILES+(R.RUNNER_MANIFEST.name,): shutil.copyfile(str(HERE/f),str(d/f))
+         return d
+ 
+-    def test_dry_run_refusals_and_code_drift(self):
+-        d = self.copy_runner()
+-        v3 = binding_file(self.td, G.make_binding(V3_ROOT, "WM-0 v3", V3_SCAN, "TM2_ACCEPTANCE_SCAN", "v3", V3_VERDICT))
+-        with self.assertRaisesRegex(R.Refusal, "TM2_REJECT"):
+-            RB.rebind(v3, runner_dir=d)
+-        with self.assertRaisesRegex(R.Refusal, "placeholder"):
+-            RB.rebind(HERE / "GENERATOR_BINDING.json", runner_dir=d)
+-        a = acceptance_fixture(self.td, V2_SCAN_SHA)
+-        v2 = binding_file(self.td, G.make_binding(V2_ROOT, "v2 fixture", V2_SCAN, "WM0_V2_SEED_SCAN", "v2", a))
+-        self.assertEqual(RB.rebind(v2, runner_dir=d)["state"], "DRY_RUN")                # positive (dry)
+-        (d / "phase2_full_dev.py").write_text("# changed\n")
+-        with self.assertRaisesRegex(R.Refusal, "code drift"):
+-            RB.rebind(v2, runner_dir=d)
+-
+-    def test_make_cli_writes_binding_and_apply_dry_run(self):
+-        a = acceptance_fixture(self.td, V2_SCAN_SHA)
+-        out = Path(self.td) / "made.json"
+-        argv = ["make", "--wm0-root", str(V2_ROOT), "--scan", str(V2_SCAN), "--scan-format", "WM0_V2_SEED_SCAN",
+-                "--scan-tag", "v2", "--acceptance", str(a), "--generator", "v2 fixture", "--out", str(out)]
+-        with quiet():
+-            self.assertEqual(RB.main(argv), R.EXIT_OK)
+-            self.assertEqual(RB.main(argv), R.EXIT_REFUSED)                             # never overwrites
+-        doc = json.loads(out.read_text())
+-        self.assertEqual((doc["placeholder"], doc["seed_scan"]["sha256"]), (False, V2_SCAN_SHA))
+-        self.assertEqual(doc["acceptance"]["sha256"], R.sha256(a))
+-        buf = io.StringIO()
+-        with mock.patch("sys.stdout", buf):
+-            self.assertEqual(RB.main(["apply", "--binding", str(out)]), R.EXIT_OK)       # dry run: no file changes
+-        self.assertIn("DRY_RUN", buf.getvalue())
+-        self.assertIs(R.binding_doc()["placeholder"], True)
+-
+-    def test_execute_rebinds_bindings_only(self):
+-        d = self.copy_runner()
+-        before = json.loads((d / R.RUNNER_MANIFEST.name).read_text())
+-        a = acceptance_fixture(self.td, V2_SCAN_SHA)
+-        v2 = binding_file(self.td, G.make_binding(V2_ROOT, "v2 fixture", V2_SCAN, "WM0_V2_SEED_SCAN", "v2", a))
+-        lim = lambda: os.sched_setaffinity(0, {CORE})  # noqa: E731
+-        out = RB.rebind(v2, runner_dir=d, execute=True, limits=lim)
+-        self.assertEqual(out["state"], "REBOUND")
+-        after = json.loads((d / R.RUNNER_MANIFEST.name).read_text())
+-        for f in R.CODE_FILES:
+-            self.assertEqual(after["files"][f], before["files"][f], f)
+-            self.assertEqual(R.sha256(d / f), before["files"][f], f)
+-        self.assertEqual(after["files"]["GENERATOR_BINDING.json"], R.sha256(v2))
+-        self.assertEqual((d / "GENERATOR_BINDING.json").read_bytes(), v2.read_bytes())
+-        self.assertEqual(after["files"]["ENV_BINDING_r5.json"], R.sha256(d / "ENV_BINDING_r5.json"))
+-        self.assertEqual(after["rebinds"][-1]["previous_manifest_sha256"], out["previous_manifest_sha256"])
+-        env = json.loads((d / "ENV_BINDING_r5.json").read_text())
+-        self.assertEqual(env["wm0_tree"]["root"], str(V2_ROOT / "motar_vnext"))
+-        self.assertEqual(R.verify_frozen(runner_dir=d)["runner_files"]["GENERATOR_BINDING.json"], R.sha256(v2))
+-        self.assertTrue(P1.env_binding_matches_generator(d / "GENERATOR_BINDING.json", d / "ENV_BINDING_r5.json"))
+-        self.assertFalse([p for p in d.iterdir() if p.name.startswith(".rebind_")])
++    def fake_env(self,binding_path,out,**kwargs):
++        b=json.loads(Path(binding_path).read_text())
++        Path(out).write_text(json.dumps(dict(snapshot_tree=json.loads(R.ENV_BINDING.read_text())["snapshot_tree"], wm0_tree=dict(root=str(Path(b["wm0_root"])/"motar_vnext"),
++                                                         tree_sha256=b["wm0_tree_sha256"]))))
++        return dict(status="PASS",synthetic=True)
++
++    def hashes(self,d):
++        return {str(p.relative_to(d)):R.sha256(p) for p in d.rglob("*") if p.is_file()}
++
++    def test_new_generation_is_complete_and_prior_immutable(self):
++        d=self.copy_runner(); before=self.hashes(d); b=binding_file(self.td,accepted_fixture(self.td)); out=d.parent/"new"
++        with mock.patch.object(RB,"compute_env_binding",side_effect=self.fake_env):
++            got=RB.rebind(b,runner_dir=d,execute=True,out_runner=out)
++        self.assertEqual(got["state"],"REBOUND_NEW_GENERATION"); self.assertEqual(before,self.hashes(d))
++        self.assertEqual(set(json.loads((out/R.RUNNER_MANIFEST.name).read_text())["files"]),set(R.RUNNER_FILES))
++        self.assertTrue(G.generator_gate(out/"GENERATOR_BINDING.json"))
++        self.assertEqual(R.verify_frozen(runner_dir=out)["runner_files"]["GENERATOR_BINDING.json"],R.sha256(b))
++        self.assertTrue(P1.env_binding_matches_generator(out/"GENERATOR_BINDING.json",out/"ENV_BINDING_r5.json"))
++
++    def test_dry_run_code_and_binding_drift_rejected(self):
++        d=self.copy_runner(); b=binding_file(self.td,accepted_fixture(self.td)); out=d.parent/"new"
++        self.assertEqual(RB.rebind(b,runner_dir=d,out_runner=out)["state"],"DRY_RUN"); self.assertFalse(out.exists())
++        for name in ("phase2_full_dev.py","GENERATOR_BINDING.json","ENV_BINDING_r5.json"):
++            old=(d/name).read_bytes(); (d/name).write_text("drift")
++            with self.assertRaisesRegex(R.Refusal,"drift"): RB.rebind(b,runner_dir=d,out_runner=out)
++            (d/name).write_bytes(old)
++        self.assertEqual(RB.rebind(b,runner_dir=d,out_runner=out)["state"],"DRY_RUN")
++
++    def test_interrupt_before_install_leaves_original_and_no_partial_destination(self):
++        d=self.copy_runner(); before=self.hashes(d); b=binding_file(self.td,accepted_fixture(self.td)); out=d.parent/"new"
++        with mock.patch.object(RB,"compute_env_binding",side_effect=self.fake_env), \
++                mock.patch.object(RB,"_publish_no_replace",side_effect=KeyboardInterrupt):
++            with self.assertRaises(KeyboardInterrupt): RB.rebind(b,runner_dir=d,execute=True,out_runner=out)
++        self.assertEqual(before,self.hashes(d)); self.assertFalse(out.exists())
++        self.assertTrue(list(d.parent.glob(".new.staging_*")))
++        with mock.patch.object(RB,"compute_env_binding",side_effect=self.fake_env):
++            self.assertEqual(RB.rebind(b,runner_dir=d,execute=True,out_runner=out)["state"],"REBOUND_NEW_GENERATION")
++
++    def test_env_failure_and_destination_race_do_not_overwrite(self):
++        d=self.copy_runner(); before=self.hashes(d); b=binding_file(self.td,accepted_fixture(self.td)); out=d.parent/"new"
++        with mock.patch.object(RB,"compute_env_binding",side_effect=R.Refusal("synthetic failure")):
++            with self.assertRaises(R.Refusal): RB.rebind(b,runner_dir=d,execute=True,out_runner=out)
++        self.assertEqual(before,self.hashes(d)); self.assertFalse(out.exists())
++        publish=RB._publish_no_replace
++        def race(stage,dest):
++            Path(dest).mkdir(); (Path(dest)/"marker").write_text("preserve")
++            return publish(stage,dest)
++        with mock.patch.object(RB,"compute_env_binding",side_effect=self.fake_env), \
++                mock.patch.object(RB,"_publish_no_replace",side_effect=race):
++            with self.assertRaisesRegex(R.Refusal,"atomic"): RB.rebind(b,runner_dir=d,execute=True,out_runner=out)
++        self.assertEqual((out/"marker").read_text(),"preserve"); self.assertEqual(before,self.hashes(d))
++
++    def test_reviewed_data_source_new_generation_resolves_runtime_source(self):
++        d=self.copy_runner(); opts=source_fixture(self.td); b=binding_file(self.td,accepted_fixture(self.td,source_kwargs=opts))
++        out=d.parent/"newsource"
++        with mock.patch.object(RB,"compute_env_binding",side_effect=self.fake_env):
++            RB.rebind(b,runner_dir=d,execute=True,out_runner=out)
++        code="import json,runner_common as R; R.verify_source(); print(json.dumps(dict(root=str(R.SOURCE_ROOT),env=R.child_env())))"
++        env=dict(os.environ,CUDA_VISIBLE_DEVICES="",PYTHONPATH=str(out),OMP_NUM_THREADS="1",MKL_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1")
++        proc=subprocess.run([R.TIMEOUT_BIN,"-k","5","10",sys.executable,"-B","-c",code],cwd=str(out),env=env,
++                            stdout=subprocess.PIPE,stderr=subprocess.STDOUT,universal_newlines=True)
++        self.assertEqual(proc.returncode,0,proc.stdout); got=json.loads(proc.stdout)
++        self.assertEqual(got["root"],str(opts["nmf_source_root"]))
++        self.assertEqual(got["env"]["NMF_ROOT"],str(opts["nmf_source_root"]))
++        self.assertEqual(got["env"]["NMF_SOURCE_MANIFEST"],str(opts["nmf_source_manifest"]))
++        self.assertEqual(got["env"]["CUDA_VISIBLE_DEVICES"],"")
++
++    def test_interrupt_after_atomic_publish_keeps_complete_new_generation(self):
++        d=self.copy_runner(); before=self.hashes(d); b=binding_file(self.td,accepted_fixture(self.td)); out=d.parent/"new"
++        publish=RB._publish_no_replace
++        def crash_after(stage,dest):
++            publish(stage,dest); raise KeyboardInterrupt
++        with mock.patch.object(RB,"compute_env_binding",side_effect=self.fake_env), \
++                mock.patch.object(RB,"_publish_no_replace",side_effect=crash_after):
++            with self.assertRaises(KeyboardInterrupt): RB.rebind(b,runner_dir=d,execute=True,out_runner=out)
++        self.assertEqual(before,self.hashes(d)); self.assertTrue((out/R.RUNNER_MANIFEST.name).is_file())
++        R.verify_frozen(runner_dir=out)
++        with self.assertRaises(R.Refusal): RB.rebind(b,runner_dir=d,out_runner=out)
++
++    def test_existing_output_and_implicit_overwrite_refuse(self):
++        d=self.copy_runner(); b=binding_file(self.td,accepted_fixture(self.td)); before=self.hashes(d)
++        for out in (None,d,d/"nested"):
++            with self.assertRaises(R.Refusal): RB.rebind(b,runner_dir=d,out_runner=out)
++        self.assertEqual(before,self.hashes(d))
++        self.assertEqual(RB.rebind(b,runner_dir=d,out_runner=d.parent/"new")["state"],"DRY_RUN")
++
++    def test_one_step_install_interface_and_unknown_schema(self):
++        b=accepted_fixture(self.td); dest=Path(self.td)/"future"
++        args=["install","--wm0-root",b["wm0_root"],"--scan",b["seed_scan"]["path"],"--scan-format",b["seed_scan"]["format"],
++              "--scan-tag","v5","--generator","synthetic","--acceptance",b["acceptance"]["path"],
++              "--review",b["review"]["path"],"--adoption",b["adoption"]["path"],"--out-runner",str(dest)]
++        clone=self.copy_runner(); original=RB.rebind
++        def apply_to_clone(*args, **kwargs):
++            return original(*args, runner_dir=clone, **kwargs)
++        with mock.patch.object(RB,"rebind",side_effect=apply_to_clone), quiet():
++            self.assertEqual(RB.main(args),R.EXIT_OK)
++        self.assertFalse(dest.exists())
+ 
+ 
+ class FrozenConstants(Base):

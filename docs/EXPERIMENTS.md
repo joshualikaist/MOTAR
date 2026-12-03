@@ -1463,3 +1463,11 @@ unknown aggregate counters are not zero, v5 NOT_STARTED and no generator adoptio
 `imitation_engineering/REVIEW_PUBLIC_CPU_2026-12-04.md`. Full5157test FAIL27F9E remains; independent24test
 ordered CLI/adapter regression PASS with kernel0→0. Legacy fixture/contract and harness-cap follow-up .38;
 no full baseline/repaired-suite PASS or scientific qualification.
+
+2026-12-04 runner r5 completed preparation: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/RUNNER_R5_2026-12-04.json`,
+`hybrid_nmf_runtime/RUNNER_R5_REBIND_2026-12-04.md`, `hybrid_nmf_runtime/RUNNER_R5_SOURCE_r3.patch` and
+`hybrid_nmf_runtime/REVIEW_RUNNER_R5_r1_2026-12-04.md`, `hybrid_nmf_runtime/REVIEW_RUNNER_R5_r2_2026-12-04.md`,
+`hybrid_nmf_runtime/REVIEW_RUNNER_R5_r3_2026-12-04.md`. Independent r1/r2 FAIL preserved, corrected r3
+engineering PASS:106PASS1SKIP plus17controls and independently audited actual CPU import/probe. Exact16file
+source reconstruction; placeholder stays, no accepted generator/scientific run/CUDA qualification/v5/adoption.
