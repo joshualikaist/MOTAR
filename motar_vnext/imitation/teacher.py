@@ -137,8 +137,13 @@ class PrivilegedTeacher:
     """Planner-A teacher with stage-dependent privilege. Call reset(env_ids) with the pipeline's reset and act() once
     per step after pipe.step() (before pipe.command())."""
 
-    def __init__(self, num_envs: int, pipe: PL.VNextPipeline, cfg: TeacherConfig = TeacherConfig()):
+    def __init__(self, num_envs: int, pipe: PL.VNextPipeline, cfg: TeacherConfig = TeacherConfig(),
+                 belief_provider=None):
         self.cfg, self.N = cfg, int(num_envs)
+        # Opt-in SEARCH belief (default None = the student's own pipe.belief, unchanged teacher). A provider has
+        # update(out, pipe, active) -> object with pooled(); it receives deployable inputs only, never the GTView
+        # (imitation/nmf_belief.py, DEV 2026-12-03).
+        self.belief_provider = belief_provider
         if not cfg.map_unknown_blocks:
             raise ValueError("Teacher GT map may correct observed cells only; unknown must block")
         if set(cfg.gt_target_modes) - set(PV.GT_TARGET_MODES_DEFAULT):
@@ -155,6 +160,8 @@ class PrivilegedTeacher:
 
     def reset(self, env_ids):
         self.core.reset(env_ids)
+        if self.belief_provider is not None:
+            self.belief_provider.reset(env_ids)
 
     @property
     def latched(self):
@@ -193,10 +200,15 @@ class PrivilegedTeacher:
         track_p, track_v, used_gt = gt.target_state_est(mode, tp_meas, tv_meas,
                                                       confirmed=pipe.modes.confirmed & alive)
         gt.flags &= ~((~alive).to(torch.uint8) * PV.PRIV_GT_TARGET)     # dead envs: nothing used
-        gt.mark(srch & alive, PV.PRIV_STUDENT_BELIEF)
+        if self.belief_provider is None:
+            search_belief = pipe.belief
+            gt.mark(srch & alive, PV.PRIV_STUDENT_BELIEF)
+        else:
+            search_belief = self.belief_provider.update(out, pipe, active=alive)
+            gt.mark(srch & alive, PV.PRIV_NMF_BELIEF)
         gt.mark(PA.mode_in(mode, PA.TRACKING_MODES) & ~used_gt & alive, PV.PRIV_MEASURED_TRACK)
         rec_wp = pipe.modes.recover_wp if self.recover_enable else None
-        sg = self.motion.subgoal(out.t, mode, out.p_est, out.yaw, pipe.belief, pipe.lmap, pipe.cam.hfov_rad,
+        sg = self.motion.subgoal(out.t, mode, out.p_est, out.yaw, search_belief, pipe.lmap, pipe.cam.hfov_rad,
                                  occluder=pipe.occl, track_p=track_p, blk=blk, entered=pipe.modes.entered,
                                  recover_wp=rec_wp)
         v_des, yaw_rate, known = self.core.act(

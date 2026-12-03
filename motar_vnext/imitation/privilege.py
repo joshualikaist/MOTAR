@@ -14,6 +14,7 @@ Flags (uint8 bit field, stored per sample):
   PRIV_STUDENT_BELIEF   the student's own presence belief chose the search viewpoint (SEARCH / RE_SEARCH)
   PRIV_GT_TARGET        GT target position / velocity (relative state) replaced the deployable track
   PRIV_MEASURED_TRACK   the deployable track drove the label (CONFIRM, or tracking modes without GT target)
+  PRIV_NMF_BELIEF       opt-in: the teacher's NMF search belief (deployable inputs only) chose the viewpoint
 Override bits (uint8, separate field): the executed command is D's own, not the label's:
   OVR_SCAN (D's start-up scan), OVR_LATCH (STOP-HOLD latch), OVR_RECOVER (RECOVER / HOLD), OVR_DEAD (env not alive).
 """
@@ -27,8 +28,9 @@ PRIV_GT_MAP = 1
 PRIV_STUDENT_BELIEF = 2
 PRIV_GT_TARGET = 4
 PRIV_MEASURED_TRACK = 8
+PRIV_NMF_BELIEF = 16      # opt-in: the NMF search belief (deployable inputs only) chose the viewpoint (2026-12-03)
 PRIV_NAMES = {PRIV_GT_MAP: "gt_map", PRIV_STUDENT_BELIEF: "student_belief", PRIV_GT_TARGET: "gt_target",
-              PRIV_MEASURED_TRACK: "measured_track"}
+              PRIV_MEASURED_TRACK: "measured_track", PRIV_NMF_BELIEF: "nmf_belief"}
 
 OVR_SCAN = 1
 OVR_LATCH = 2
@@ -115,6 +117,6 @@ class GTView:
 
     def mark(self, mask: torch.Tensor, bit: int):
         """Record a non-GT input class (student belief, measured track) for the envs in mask."""
-        if bit not in (PRIV_STUDENT_BELIEF, PRIV_MEASURED_TRACK):
+        if bit not in (PRIV_STUDENT_BELIEF, PRIV_MEASURED_TRACK, PRIV_NMF_BELIEF):
             raise ValueError("mark() is for non-GT inputs only")
         self._mark(mask, bit)

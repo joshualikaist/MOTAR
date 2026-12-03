@@ -1,0 +1,69 @@
+{
+  "scope": "GUARDED_NMF_SEARCH_ADAPTER_DEV_PREPARATION",
+  "source_verdict": "PASS_WITH_LIMITS",
+  "learned_integration": "NOT_RUN_NOT_QUALIFIED",
+  "default": "OFF",
+  "bench_geometry_default": "REJECT_BOTH_CURRENT_GEOMETRIES",
+  "base_sha": "c445453c0a3811dce9e45bc1ad2e9d656e18e19a",
+  "branch": "vnext/dev",
+  "source_sha256": {
+    "motar_vnext/bench.py": "5e809669c25758a977c639069517af6b6cee9f5c10add765856fb9941e108fd6",
+    "motar_vnext/imitation/teacher.py": "2b5a7ba6143dfc70da90385d75e744dd37267f80c2180f1c8449549eb9d5a1ad",
+    "motar_vnext/imitation/privilege.py": "85de42fad4fe950b5ecb18cd0eec8f23450d91e0f2defc7c8dc11d4e79a791f5",
+    "motar_vnext/imitation/nmf_belief.py": "96e9c19ce12b33ac903ff2bfbd8989038da04a7ff6772216c088ad0a98a5c66c",
+    "tests/test_vnext_nmf_search_belief.py": "2ff396488495c80411d0a2bbe37eecb80fdba5e4d0f154bdd0b7da8408dfdfec"
+  },
+  "independent_final_tests": {
+    "adapter_tests": 18,
+    "adapter_failures": 0,
+    "adapter_skips": 0,
+    "adapter_exit_code": 0,
+    "h1_producer_synthetic_tests": 8,
+    "h1_independent_positive_controls": 1,
+    "h1_independent_negative_controls": 2,
+    "kernel_fault_before": 0,
+    "kernel_fault_after": 0,
+    "source_before_after_identical": true,
+    "v4_frozen_files_checked": 17,
+    "learned_adapter_cohort": "NOT_RUN",
+    "real_h1_three_seed_regeneration": "NOT_RUN",
+    "full_2052_scan": "NOT_RUN",
+    "actual_model": "UNKNOWN",
+    "usage": "USAGE_UNKNOWN"
+  },
+  "root_tests": {
+    "imitation_privacy": {
+      "passed": 5,
+      "seconds": 0.032
+    },
+    "broader_imitation": "TIMEOUT180s_INCOMPLETE_NO_SUITE_PASS",
+    "full_PUBLIC_CPU": "NOT_RUN_AT_THIS_RECORD"
+  },
+  "external_bindings": {
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_repair_r1/REPORT.md": "10b5bb01ed438f03b3631f291a72a471698d414f637994b0e71c96cb03cba0c9",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_repair_r1/REPAIR_FROM_INITIAL.patch": "6a3195bb2c86511a48967d53d2d8a099bdc28174e0996e8fc0a65b0d6cb1a618",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_repair_r1/synthetic_r1.log": "02b005527c56a4131745966c2b751dd2ae87f5d7325909c57756ecef9a8e834f",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_repair_r1/synthetic_r3.log": "8b6dee1ee09c4d6b62e237a501fc7f6fd886e1b39c14299a523fece30733f474",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_repair_r1/synthetic_r4_metric.log": "3ad209f9d4c18dffe781ced0bd87cd1b687350466a468787486e9c5844175d69",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_review_r0/REVIEW.md": "09bc21a70ec8644c9e3e109dc07a9dfd6dcc84141587ad5e96822b41f18149fd",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_review_r0/SOURCE_SHA256.txt": "9350aa62e4ab69be07845ae60c18dac4b463122e6ff174b9b843a005564325bc",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/REVIEW.md": "04f5100f71b78abf1a2c407ee6fa667b060cc2d3cac8087435965818d9c50e63",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/VALIDATION.json": "b3395b344761eebac993cc0828310d130d136986b33692d5da3544420873feae",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/SOURCE_BEFORE.json": "0dc6729f8fbc2da349b5daef7ae276ff4da4bfb6c1e9412cb53b5f917def1694",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/SOURCE_AFTER.json": "0dc6729f8fbc2da349b5daef7ae276ff4da4bfb6c1e9412cb53b5f917def1694",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/kernel_before.log": "c2d4b41aa2b7fbe6d99915e5a07b28695b00c59339f5a52e0bd540d67b06ac60",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/kernel_after.log": "af12ba01549c7c1cb4af7ba207274799b6c8887a5a070e1021c8810d30491fa0",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/imitation_regression_r1.log": "dabe0b6bda57d976f9e2c1d721195cc3242b6a8a4b9fe2a5ac8704e6c98e82c8",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/privacy_regression_r1.log": "1213be9244896df49b0993b46d326ebf7a1715d37437909ace6a974e5eaf98b4"
+  },
+  "limits": [
+    "No trained checkpoint, learned search improvement or deployment qualification.",
+    "Existing historical ON smoke used untrained weights; retained as plumbing only.",
+    "Default models require loader-issued validated binding; receipt authenticity/scientific adequacy external.",
+    "Current scaled/window domain mismatch rejects without explicit DEV exception; exception never implies learned-performance acceptance.",
+    "Conservative consecutive occupancy expires all no-hit samples and loses intermittent static map support.",
+    "Broader imitation suite timed out180s; no failed assertion before cutoff but incomplete is not PASS.",
+    "Full immutable-baseline OFF all-output cohort and learned64/205cohorts NOT_RUN."
+  ],
+  "raw_checkpoint_integrity": "Historical raw/checkpoints not edited or deserialized for scientific use; loader regressions use tiny synthetic fixtures."
+}

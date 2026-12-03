@@ -30151,3 +30151,22 @@ unchanged); tests 51/51.
 - Pre-existing six adapter/memory WIP paths preserved and excluded from this commit. Search jobs run in a separate
   clean external worktree at4474f02f, not this tree. User authorizes bounded synthetic regression on disjoint
   cores while those jobs continue; their elapsed times will not be used as comparison evidence. v5 NOT_STARTED.
+
+## 2026-12-03 — Repair stopped NMF search adapter after fresh audit; guarded preparation only (motar-5la.35)
+- User takeover step2, source base c445453c. Preserve initial WIP source and r0 FAIL outside Git; repair only new
+  nmf_belief.py/test plus existing bench/teacher opt-in hooks and PRIV_NMF_BELIEF flag. Native None/OFF remains.
+- Fixed silent untrained ON, absent OOD gate, reset phase/cache carryover and invisible-gap persistent occupancy.
+  Loader requires digest-bound finite strict weights and source/provenance receipt. Synthetic fixtures require
+  explicit opt-in; current scaled/window bench geometries default REJECT. DEV overrides expose mismatches,
+  never certify learned performance. Consecutive occupancy expires no-hit evidence, sacrificing intermittent
+  static support; replay overflow is explicit and dt/active/reset constraints are guarded.
+- Fresh independent /root/adapter_h1_review (model UNKNOWN): final18synthetic PASS, no skips, full kernel logs
+  0→0 and before/after source hashes identical. Positive/negative privacy/OFF/skew/reset/OOD/checkpoint controls
+  included. Root privacy5PASS0.032s. Broader imitation regression TIMEOUT180s, INCOMPLETE; no failing assertion
+  before cutoff, not a suite PASS. Full PUBLIC_CPU NOT_RUN at this record.
+- Records `imitation_engineering/NMF_SEARCH_ADAPTER_2026-12-03.{md,json}` and numbered r0/r1 reviews bind actual
+  source/tests/external failures. Existing smoke ON used untrained weights; no learned-cohort or trained-checkpoint
+  adoption. Default OFF, source PASS_WITH_LIMITS only. Existing raw/scientific weights untouched.
+- Memory converter is a separate remaining part of .35: fresh review caught outcome6 partial-stage weighting and
+  zero-output census provenance; repaired derivative r2/re-review pending. Its uncommitted plan is excluded from
+  this adapter commit. v5 remains NOT_STARTED; source H1 review is separate and not generator adoption.

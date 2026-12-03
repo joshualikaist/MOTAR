@@ -1432,3 +1432,11 @@ with the historical teacher64.
 `hybrid_nmf_runtime/P22_BINDINGS_2026-12-03.json` and `hybrid_nmf_runtime/REVIEW_P22_r1_2026-12-03.md`.
 All three arms satisfy the fixed150-step DEV tolerance; independent audit LIMITED_VALIDITY for historical
 launch provenance/scored-count/exit-status gaps. No speed, statistical equivalence or full-training claim.
+
+2026-12-03 stopped NMF adapter repair: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/NMF_SEARCH_ADAPTER_2026-12-03.md`,
+`imitation_engineering/NMF_SEARCH_ADAPTER_2026-12-03.json`,
+`imitation_engineering/REVIEW_NMF_SEARCH_ADAPTER_r0_2026-12-03.md` and
+`imitation_engineering/REVIEW_NMF_SEARCH_ADAPTER_r1_2026-12-03.md`.
+Guarded DEV preparation source PASS_WITH_LIMITS; default OFF, current bench OOD rejected, learned
+integration/qualification NOT_RUN. Broader imitation timeout retained; no full-suite claim.
