@@ -74,3 +74,23 @@ admissibility (`data._apply_start_B`). It should redraw from `start_admissible_m
   `TMV3_WM0V4_BINDINGS_2026-12-03.json` (commit ec658b6a).
 - All of the above are in `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/`.
 - Earlier issue: `ISSUE_target_corner_pivot_2026-12-02.md` (this folder).
+
+## Correction 2026-12-04
+
+Status: **RESOLVED-BY-DECISION (b), pending the v5 review.** The user chose option (b) on 2026-12-04
+(D-2026-12-04-1, `docs/DECISIONS.md`). v5 = the WM-0 v4 generator unchanged + the reviewed H1 data.py repair; H11 is a
+disclosed limit, not a gate. Plan: `../hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md`; result:
+`../hybrid_nmf_runtime/TMV4_WM0V5_RESULT_2026-12-04.md`. The text above is kept as written; four statements in it
+need correcting.
+
+1. **The 0.69 bound is measured, not a law.** §3 says the bar "cannot be reached by any tuning of this design". The
+   review measured an upper bound of 0.69 for this lattice design on 40 scan scenes, with slow turns allowed
+   everywhere. It is a measured bound for this design on those scenes, not a mathematical or "in principle" bound.
+2. **Retention 0.616 does not mean the corr=C factor is about 38–40 % weaker.** §4 (b) reads it that way. The lost
+   mass is not a random sample of corr=C goals; it sits in narrow, enclosed pockets (selection bias). How the
+   excluded mass differs from the kept mass is characterised in the v5 result record.
+3. **The two v2 numbers measure different things.** 11.3 % in the §2 table is the share of *frames* below
+   0.3 m/s. The 31 % in other v2 records is the share of *trajectories* (1285/4104) that reach the 0.001 m/s floor
+   (`../hybrid_nmf_runtime/WM0V2_RUNNER_R3_2026-12-03.md`, line 54).
+4. **v4's "0 violations" counted only the samples that generated.** 3 of 2052 v4 seeds failed to generate (H1), so
+   the zero counts in the v4 column cover 2049 seeds (4098 trajectories), not all 2052.

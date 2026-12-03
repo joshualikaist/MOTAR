@@ -1176,7 +1176,7 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_2026-11-30/isaac_order_dev4/RESULT.md` (v4 DEV run under D-2026-12-01-4: FINAL controls 116/116 realised; planner-A fix removes <0.50 m holds but stops early (SAFE_MISS 14.9 %); I4 fails; placement 114-116/128 < 120; DEV_NOT_INTERPRETED)
   - → `docs/evidence/vnext_2026-11-30/moving_contracts/RESULT.md` (Dec2 moving success/belief/route-abort and measured-display projection CPU repairs; fresh source reviews and validation; no moving-task GPU qualification)
   - → `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_corner_pivot_2026-12-02.md` (OPEN: simulated target nearly stops and pivots at tight corners, 7–17 % of time below 0.3 m/s in WM-0A; mechanism, options and acceptance for discussion)
-  - → `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_generator_feasibility_2026-12-03.md` (OPEN: v2/v3/v4 summary; no-stop + 45 °/s + clearance cannot keep dense corr=C goals, v4 retention 0.616 vs bar 0.90; options for v5 need a user decision)
+  - → `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_generator_feasibility_2026-12-03.md` (v2/v3/v4 summary; no-stop + 45 °/s + clearance cannot keep dense corr=C goals, v4 retention 0.616 vs bar 0.90; RESOLVED-BY-DECISION (b) 2026-12-04, D-2026-12-04-1, pending the v5 review; dated correction appended)
   - → `docs/evidence/vnext_2026-11-30/moving_repairs/RESULT.md` (Dec2 follow-on candidate; 31 closeout contract tests PASS, D5 dense/integrated timeouts retained; read VALIDATION.json and REVIEW_r1.md through REVIEW_r3.md; no C1 readiness GO)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
@@ -1501,3 +1501,10 @@ timeouts the same pattern (18/7). Exploratory: filter cuts closing on 26 % of fa
 evidence member `docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md`
 (fixed before any v5 scan). v5 = WM-0 v4 unchanged + reviewed H1 data.py repair; TM-v3 hard criteria, H1 2052/2052,
 unknown counters never 0, H11 a disclosed limit, descriptive excluded-goal characterisation. v4 stays TM3_REJECT.
+
+2026-12-04 TM-v4 (WM-0 v5) scan result: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`
+adds `hybrid_nmf_runtime/TMV4_WM0V5_RESULT_2026-12-04.md` and `hybrid_nmf_runtime/TMV4_WM0V5_BINDINGS_2026-12-04.json`
+and appends a dated correction to `open_issues/ISSUE_target_generator_feasibility_2026-12-03.md`. All hard criteria
+pass on 2052/2052 seeds; plan label ACCEPT_WITH_LIMITS, CONDITIONAL pending independent review (H11 disclosed limit
+corr=C 0.615 / corr=I 0.847; D2 eth, D3 by spec and ETH KS fail). Excluded corr=C mass sits in narrow (~1.5 m),
+enclosed pockets ~2 m off the circulating space. Not adopted; no rebind, GPU, training or evaluation.

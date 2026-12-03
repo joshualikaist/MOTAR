@@ -30358,3 +30358,26 @@ unchanged); tests 51/51.
   record before any remedy; qualification stays NOT_RUN.
 - Records: `docs/evidence/vnext_2026-11-30/imitation_engineering/POST_ACQUISITION_DECOMPOSITION_2026-12-04.{md,json}`;
   scripts/outputs/attempts `/home/fair/motar_tmp/post_acq_decomp_20261204/` (SHA256SUMS).
+
+## 2026-12-04 — TM-v4 (WM-0 v5) full 2052-seed scan: all hard criteria PASS, plan label ACCEPT_WITH_LIMITS, CONDITIONAL pending review (motar-5la.31)
+- v5 = WM-0 v4 generator (byte-identical, 17 files) + reviewed H1 data.py (`83458421…`). Plan `df5c435d…` pinned
+  01:51:30 and committed d52192f8; smoke on non-NMF seeds 20000–20019; freeze 01:58:04 (51 hashes, re-verified
+  after); scan 01:58:09–02:08:30 KST, 12 single-core jobs on cores 1,2,3,6,7,9,10,11,13,15,16,17 (never 4/5 for
+  compute; idle `timeout` wrappers unpinned), nice 10, 4 GiB, `timeout -k`, all rc 0, kernel faults 0 → 0.
+- Hard: H1 2052/2052 (v4 2049); H2/H3 0; v_min 0.5253; H2c 0; slow share 0.1–4.1 %; |a| 0.818; 43.0015 °/s;
+  clearance 0.206 m; H8 0 guard events from measured object counters (0 null); jerk p99 2.8–2.9 ≤ v2; H10a/H10b 0;
+  H10c 88/4104 = 2.14 %. The 105 rule-B scenes (and only those) carry `None` scene totals; never counted as 0.
+- v4 parity: 2049/2049 seeds byte-identical trajectories; the 3 v4 failures are the only rule-B redraws.
+- Disclosed limit L-H11: corr=C 0.615 (median 0.652, p5 0.224), corr=I 0.847; equals v4 on common seeds.
+- Excluded vs kept corr=C goal mass (means): free width 1.6 vs 3.6 m, clearance 0.54 vs 0.89 m, density (7×7) 0.285
+  vs 0.145, path distance to the circulating space 2.24 vs 0.13 m, occluded viewpoint share 0.86 vs 0.63; same
+  pattern in every split and density bin and in corr=I. C − I density contrast 0.110 (v2 support) → 0.079 (kept).
+  Hypothesis "retention 0.615 = corr=C factor 38 % weaker" rejected as a reading: the loss is selective (pockets).
+- Diversity vs v2: D1 +17.6 %, D2 eth −7.8 % FAIL, D3 −76.5 % FAIL_BY_SPEC, D4 +21.6 %, D5 +23.7 %; ETH KS worse
+  than v2 in all four tests. Plan label ACCEPT_WITH_LIMITS, reported CONDITIONAL until independent review.
+- Summary `~/motar_tmp/vnext_tmv4_20261204/scan/TMV4_SCAN_SUMMARY.json` (sha `65111560…`, TM3_ACCEPTANCE_SCAN, tag
+  v5, H11 not in `hard`); read-only adapter pre-check of the scan-level functions passed (`ADAPTER_PRECHECK.txt`).
+  Open-issue doc got a dated correction (0.69 measured bound; selection bias; 11.3 % frames vs 31 % trajectories;
+  v4 zeros over 2049 seeds) and status RESOLVED-BY-DECISION (b), pending the v5 review.
+- Next: independent review (fresh context, Opus 5.5) of the scan and record; then the user's adoption decision;
+  only then acceptance/review/adoption JSONs and rebind. No GPU, training, evaluation, rebind, push or merge here.
