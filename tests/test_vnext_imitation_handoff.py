@@ -2,7 +2,8 @@
 
 Positive: a kind 'full' checkpoint passes and the tool prints only the model SHA-256 on stdout (the launcher captures
 it); a kind 'weights' checkpoint converts to 'full' and passes. Negative controls: wrong obs schema in the meta, a
-tampered weight (SHA mismatch) and a renamed key each fail with exit 2. CPU, subprocesses inherit PYTHONPATH.
+tampered weight (SHA mismatch) and a renamed key each fail with exit 2. CPU subprocesses run outside the repository
+without PYTHONPATH, as the checkpoint CLI must also work when invoked by an external launcher.
 """
 import os
 import pathlib
@@ -24,8 +25,9 @@ TOOL = ROOT / "tools" / "vnext_bc_check_ckpt.py"
 
 def run(*args):
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
+    env.pop("PYTHONPATH", None)
     return subprocess.run([sys.executable, "-B", str(TOOL)] + list(args), capture_output=True, text=True, env=env,
-                          timeout=300)
+                          cwd=tempfile.gettempdir(), timeout=300)
 
 
 class TestHandoff(unittest.TestCase):

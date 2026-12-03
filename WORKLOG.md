@@ -30212,3 +30212,24 @@ unchanged); tests 51/51.
   old scientific jobs continue; synthetic exception does not authorize those new scene runs. No H1 full-scan
   acceptance claim. v4 remains TM3_REJECT, H11 unresolved. Future r5 rebind must require accepted scan/adoption,
   plus this explicitly reviewed data-only source change; this staging alone cannot enable training.
+
+## 2026-12-04 — Audit full PUBLIC_CPU failure and repair standalone checkpoint CLI (motar-5la.37)
+- Full synthetic PUBLIC_CPU at e59b8e81 completed 5157tests in1933.450s: FAIL27failures9errors,39skips,
+  10expected failures. Original tree stayed clean/frozen and complete kernel receipts0→0. Preserve original FAIL;
+  no baseline or corrected whole-suite PASS. External public_cpu_r1 PLAN/START/RESULT/logs are hash-bound.
+- Fresh /root/public_cpu_failure_audit (model UNKNOWN) classified all36events: historical checkpoints5F6E,
+  missing raw1F2E, worktree/revision contracts4F, unpublished local DOCX1F, external PX4/logger alias12F1E,
+  checkpoint CLI import3F, validation harness hard-limit conflict1F. All19 measured traceback source paths are
+  byte-identical to c445453c; this is not a baseline-suite execution or universal state-leakage proof.
+- Correct the related CLI import bug: vnext_bc_check_ckpt.py derives its repository from __file__, without relying
+  on caller cwd/PYTHONPATH. Existing real checkpoint tests now strip child PYTHONPATH and run externally; full
+  acceptance, weights conversion and wrong-schema/tampered/renamed-state rejection remain unchanged.
+- Independent source-frozen handoff3→adapter18→handoff3 passed24/24, no skips, kernel0→0. Original isolated
+  handoff3 also failed before the repair without any adapter, then passed with PYTHONPATH; scoped interaction
+  controls support this fix, not a new global PASS. Diff and exact source/test digests independently reviewed.
+- The outer8GiB hard limit caused one existing bench launcher to fail when it set16GiB; no memory exhaustion or
+  ENOSPC was observed. Future suite harness must allow that child bound. Missing legacy evidence/dependencies and
+  historical contracts remain explicit follow-up motar-5la.38; no fake fixtures, guard relaxation or cleanup.
+- Records PUBLIC_CPU_VALIDATION/CLASSIFICATION and REVIEW_PUBLIC_CPU dated2026-12-04 in imitation_engineering.
+  Usage window explicitly reset by user; successor session7f76557d records USAGE_UNKNOWN, not invented100percent.
+  No new scientific cohort/GPU/v5, push or main merge; raw/checkpoints and frozen historical evidence untouched.

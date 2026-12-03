@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check (and optionally convert) a C1' imitation checkpoint for the PPO warm start (patch 0002 calls this).
 
-  PYTHONPATH=<repo> python tools/vnext_bc_check_ckpt.py CKPT [--print-model-sha] [--to-full OUT]
+  python /path/to/repo/tools/vnext_bc_check_ckpt.py CKPT [--print-model-sha] [--to-full OUT]
 
 Launch admission requires kind='full', initialization epoch/frame zero, the exact C1 action contract and fresh
 finite optimizer state with the current YAML parameters. Weights-only admission is available only for --to-full.
@@ -19,6 +19,10 @@ import json
 import math
 import pathlib
 import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import torch
 

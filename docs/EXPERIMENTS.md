@@ -1456,3 +1456,10 @@ BLOCKED/NOT_RUN; true-pose/static-GT synthetic re-sensing disclosed, no measured
 Only NMF data.py rule-B sampler/metadata changes; source compatibility PASS_WITH_LIMITS with8 synthetic
 tests and own controls. Real three-seed regeneration/full2052scan NOT_RUN; v4 remains TM3_REJECT on H11,
 unknown aggregate counters are not zero, v5 NOT_STARTED and no generator adoption.
+
+2026-12-04 PUBLIC_CPU audit/checkpoint CLI repair: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/PUBLIC_CPU_VALIDATION_2026-12-04.json`,
+`imitation_engineering/PUBLIC_CPU_CLASSIFICATION_2026-12-04.json` and
+`imitation_engineering/REVIEW_PUBLIC_CPU_2026-12-04.md`. Full5157test FAIL27F9E remains; independent24test
+ordered CLI/adapter regression PASS with kernel0→0. Legacy fixture/contract and harness-cap follow-up .38;
+no full baseline/repaired-suite PASS or scientific qualification.
