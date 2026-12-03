@@ -30041,3 +30041,43 @@ the authorized remote push.
 - Next: no runner was built, because the data will first be regenerated with the new target generator. GPU runner r5
   requirements are listed in `GPU_PORT_2026-12-03.md`: GPU env file, flag and provenance checks, VI arms on CUDA with
   hyb_conv and C on CPU, budgets from GPU timing, the P2-2 paired step comparison first, and evaluation kept on CPU.
+
+## 2026-12-03 — Teacher search failures are information failures, not missing opportunities; GT-search teacher 62/64 (DEV, motar-5la.32)
+
+- Scope: user decision 2026-12-03 ("지금 진행 (권장)"). CPU only, no GPU or training. Plan fixed before compute:
+  `docs/evidence/vnext_2026-11-30/imitation_engineering/PLAN_SEARCH_FAILURE_2026-12-03.md` (sha e2e092db…).
+  The R3 and search-fix runs were CPU `bench.run_batch` replays, so no part needed Isaac.
+- Execution: detached worktree at df84d6df (`motar_vnext` byte-identical to cc184961); 16 runs (2 arms × seeds
+  102-109 × 8 envs, 20 bars, 60 s). Cores 0-3 and 6-11, nice 10, 16 GiB VM, timeout 1200 s. Kernel faults 0→0 on every
+  run and globally. Seed-106 normal run: all 52 trace fields byte-equal to the R3 search-fix trace.
+
+  | arm | success | Wilson 95 % | acquired | t_first_det median |
+  | --- | ---: | --- | ---: | ---: |
+  | normal teacher | 43/64 | 0.550-0.774 | 46/64 | 2.65 s |
+  | GT target in SEARCH (teacher only) | 62/64 | 0.893-0.991 | 64/64 | 6.10 s (different episode set) |
+
+- Paired: success 19/0 (McNemar exact p 3.8e-6), acquisition 18/0. Seed 106: 4/8 → 8/8.
+- Fixed-rule classes of the 21 normal failures: B 0 (also 0 at 1.2 m/s), C_det 0, A 6, C_exec 13, C_post 2.
+  T_post is 11.6 s, so T_dead is 48.4 s.
+  - Examples: 103/5 and 106/0 (R3 env0) had the target within 10 m in line of sight for 32 s and 11 s while searching,
+    with belief q ≈ 1 and the target never in view.
+  - The GT arm acquires all 13 C_exec cases and 6 of 6 A cases.
+- Post hoc (outside the plan): the student belief is near-uniform in every failure (lift 1.07-1.38, about 1,400 of
+  1,600 cells). The A/C_exec split is therefore weak, and both labels mean search coverage on an uninformative belief.
+  In 16 of 19 search failures there was no 10 m line of sight while searching; the reviewer counted 15, a definition
+  difference left open.
+- Refuted hypotheses:
+  - "The scenes give no opportunity (B)": rejected. Measured B = 0, with the earliest reachable opportunity at
+    2.0-9.5 s.
+  - "Execution constraints (map, filter, motion) block acquisition": rejected for these failures. Measured: GT
+    viewpoints with the same motion stack acquire 64/64.
+- Review: fresh-context Claude Code subagent, Opus 5.5. Verdict PASS_WITH_LIMITS, no P1. Its P2 findings are reflected
+  as wording limits: the A/C_exec split is fragile, B = 0 under lenient reachability, and the GT arm is an
+  oracle-information arm rather than a ceiling.
+- Records: `imitation_engineering/SEARCH_FAILURE_2026-12-03.{md,json}` and `REVIEW_search_failure_r1_2026-12-03.md`.
+  Raw data: `~/motar_tmp/vnext_search_failure_20261203/` (runs/, ANALYSIS.json, POSTHOC_BELIEF_DIAG.json, review_r1/).
+- Implication: these scene rules admit about 97 % success with a known target position, so the 80 % bar is not
+  infeasible by geometry or time. The rules are a 60 s timeout, a start 5-15 m away and occluded, 20 bars, a target
+  at 1.0-1.5 m/s, and search at 1.2 m/s with a 2.0 m/s cap. The gap is search information.
+- Next (user decision): either improve the deployable search (prior or belief motion model, search speed,
+  coverage), or change the scene/start rule. 205 bars is NOT_RUN.

@@ -1407,3 +1407,11 @@ frozen NMF source (torch SoftVI twin, `--device`): CPU bitwise equal to the froz
 tolerance v3 (log p 9.5e-7, gradient 4.6e-6 rel); VI arms 5.5-7.4x faster per training episode, hyb_conv slower on
 GPU; review r1 PASS_WITH_LIMITS (P2-2 Adam trajectory divergence open). DEV engineering; no training, evaluation or
 performance result.
+
+2026-12-03 teacher search-failure classification and GT-search upper bound: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/PLAN_SEARCH_FAILURE_2026-12-03.md`,
+`imitation_engineering/SEARCH_FAILURE_2026-12-03.md`, `imitation_engineering/SEARCH_FAILURE_2026-12-03.json` and
+`imitation_engineering/REVIEW_search_failure_r1_2026-12-03.md`. DEV, CPU, 20 bars, seeds 102-109 (64 per arm):
+normal teacher 43/64 success, teacher with GT target in SEARCH 62/64 (paired 19/0); 21 failures: B 0, A 6,
+C_exec 13 (near-uniform belief, label weak), C_post 2. Review r1 PASS_WITH_LIMITS. No qualification; not comparable
+with the historical teacher64.
