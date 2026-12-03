@@ -50,7 +50,8 @@ from motar_vnext import planner_a as PA           # noqa: E402
 # Historical static ordering controls deliberately retain their original judgement. Runtime defaults stay current.
 # the historical static ordering judgement; D-2026-12-04-2 changed the defaults (stop 0.30 m/s, contact reported, not an
 # outcome), so the pre-decision values are pinned explicitly
-LEGACY_OUTCOME_CONFIG = OR.OutcomeConfig(hold_s=2.0, hold_entry_r_m=None, stop_speed_mps=0.15, contact_terminal=True)
+LEGACY_OUTCOME_CONFIG = OR.OutcomeConfig(hold_s=2.0, hold_entry_r_m=None, stop_speed_mps=0.15, contact_terminal=True,
+                                         target_collision_r_m=None)
 
 
 def _load(name, path):

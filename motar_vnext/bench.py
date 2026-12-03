@@ -44,7 +44,9 @@ D-2026-12-04-2 (2026-12-04): contact is reported, not an outcome (outcome_cfg.co
 episode continues, and the result carries outcome_reward.ContactRecorder's per-episode record (contact, contact_steps,
 contact_onsets, contact_own_onsets / contact_target_onsets, contact_first_by and the first onset's closing speeds; the
 attribution uses the line of sight at the start of the onset step and the true velocities of both vehicles). The hold
-relative-speed limit is 0.30 m/s (OutcomeConfig.stop_speed_mps).
+relative-speed limit is 0.30 m/s (OutcomeConfig.stop_speed_mps). D-2026-12-04-3: centre distance <= 0.30 m (point or
+swept test, OutcomeConfig.target_collision_r_m, provisional) is the TARGET_COLLISION failure, right after CRASH; the
+result also carries its attribution (target_collision_by and closing speeds).
 Records: target_min_clear (GT clearance of the target centre to the nearest bar surface minus its xy support; < 0 = a
 target-bar collision), target_bar_collision_steps, target route records, and
 final_rel_dist (true centre distance when an episode ends in FINAL). 'static' reproduces the pre-2026-12-02 bench
@@ -206,9 +208,10 @@ def dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg: BenchConfig):
 
 def final_reached_outcome(oc: torch.Tensor, fin_now: torch.Tensor, alive: torch.Tensor) -> torch.Tensor:
     """end_at_final: FINAL_REACHED on FINAL_APPROACH entry unless CRASH, CONTACT or OUT_OF_BOUNDS on the same step
-    (priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT; the CONTACT outcome exists only with
-    outcome_cfg.contact_terminal, i.e. replays from before D-2026-12-04-2)."""
-    worse = (oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS)
+    (priority CRASH > TARGET_COLLISION > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT; the CONTACT outcome
+    exists only with outcome_cfg.contact_terminal, i.e. replays from before D-2026-12-04-2; TARGET_COLLISION is
+    D-2026-12-04-3)."""
+    worse = (oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS) | (oc == OR.TARGET_COLLISION)
     return torch.where(fin_now & alive & ~worse, torch.full_like(oc, OR.FINAL_REACHED), oc)
 
 
@@ -697,8 +700,11 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         seg_d = (rel_prev + tc[:, None] * seg).norm(dim=-1)
         swept = (seg_d <= cfg.outcome_cfg.contact_r_m) & torch.full_like(alive, moving)   # static: the point test as before
         contact = alive & ((tdist <= cfg.outcome_cfg.contact_r_m) | swept)
+        # D-2026-12-04-3: TARGET_COLLISION at <= target_collision_r_m, with the same point / swept test
+        r_col = None if cfg.outcome_cfg.contact_terminal else cfg.outcome_cfg.target_collision_r_m   # replay: off
+        tcol = None if r_col is None else alive & ((tdist <= r_col) | ((seg_d <= r_col) & torch.full_like(alive, moving)))
         rel_speed = (v - t_vel).norm(dim=-1)
-        contact_rec.step(contact, -rel_prev, v, t_vel, alive=alive, t=t + cfg.dt)
+        contact_rec.step(contact, -rel_prev, v, t_vel, alive=alive, t=t + cfg.dt, collision=tcol)   # tcol within contact
         oob = alive & ((p[:, :2].abs() > cfg.arena_half_m).any(-1) | (p[:, 2] < 0.2) | (p[:, 2] > 2.9))
         last = step == steps_total - 1
         timeout = alive & torch.full_like(alive, bool(last))
@@ -710,7 +716,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         if trace is not None:
             trace.setdefault("target_visible", []).append(tvis.cpu())
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
-                       target_visible=tvis, stop_latched=executed_latch, box_clipped=out.clipped_now)
+                       target_visible=tvis, stop_latched=executed_latch, box_clipped=out.clipped_now,
+                       target_collision=tcol)
         if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
             oc = final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))

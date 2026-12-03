@@ -30552,3 +30552,23 @@ unchanged); tests 51/51.
 - Synthetic suite (documented command): 107 tests, 104 PASS, 2 FAIL (same KNOWN_STALE_TEST_ORACLE lines 1858/1352),
   1 SKIP. Record `hybrid_nmf_runtime/RUNNER_R5_V5_R1_SOURCE_EXEC_FIX_2026-12-04.md`; work dir sums `f6b61b87…`.
 - Next: fresh independent review of runner_r5_v5_r1, then phase-1 relaunch with a new output root. No GPU here.
+
+## 2026-12-04 — D-2026-12-04-3 implemented in vNext source: TARGET_COLLISION at ≤0.30 m (provisional)
+- Source: user decision D-2026-12-04-3 (`docs/DECISIONS.md`, commit `66b3dea8`), amending D-2026-12-04-2 (implemented
+  in `ca97ec90`). Producer: Claude Code (Opus 5.5) subagent on coordinator request. Usage USAGE_UNKNOWN. CPU only
+  (cores 6-7, nice 10, no CUDA); no GPU, no experiment run, no recorded result touched.
+- `motar_vnext/outcome_reward.py`: outcome code `TARGET_COLLISION = 7` ("target_collision"), named provisional
+  constant `TARGET_COLLISION_R_M = 0.30` (replace with the R5-3 prop-tip measurement), `OutcomeConfig.target_collision_r_m`,
+  `RewardConfig.r_target_collision = -15` (former CONTACT value; user to confirm), priority CRASH > TARGET_COLLISION >
+  everything else; off with `target_collision_r_m=None` or `contact_terminal=True` (pre-decision replays).
+  `swept_min_distance` helper; `ContactRecorder` records the first collision's attribution (`target_collision_by`,
+  closing speeds). (0.30, 0.40] m stays the reported contact flag.
+- Wiring: bench (point + swept test at 0.30 m, `target_collision_by` result keys, end_at_final priority), Isaac
+  wrapper (point + swept since the previous judged step; terminal, `crashed_now`, `task._vnext_target_collision_by`,
+  `target_collision=` in the `[vnext]` outcomes), order-analysis shim / historical static protocol switch it off.
+- Spec: appended §25. Tests: contact-band tests moved from 0.30 m to 0.35 m (citing D-2026-12-04-3); new tests for the
+  0.29 / 0.30 / 0.31 m boundary, swept collision, CRASH > TARGET_COLLISION > OOB / timeout / success-step, terminal
+  reward, collision attribution, bench and Isaac fake-task wiring. PASS (unittest per file, CPU): outcome_reward 35,
+  bench_time 1, isaac_wrapper 29, c1_prereqs 27, order_tools 44, repairs 18, design_page 12, b0_tools 11, modules 13,
+  imitation 26, imitation_requester 9, imitation_handoff 3, imitation_privacy 5, imitation_warmstart 7,
+  teacher_trailing 3, canonical_docs 26, experiment_index 9, public_docs_consistency 7, x2f 27. Full suite not run.

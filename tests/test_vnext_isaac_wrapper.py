@@ -604,14 +604,29 @@ class RewardWiring(unittest.TestCase):
         oc, _ = self._judge(task, crashes=1.0)
         self.assertEqual(int(oc[0]), OR.CRASH)
         # contact only (D-2026-12-04-2): reported, not an outcome; no termination, no crash flag, no terminal reward
+        # (0.35 m: in the (0.30, 0.40] contact band, outside the D-2026-12-04-3 target collision)
         task = self._task(1)
         p = task.obs_dict["robot_position"].clone()
-        task.target_position[0] = p[0] + torch.tensor([0.30, 0.0, 0.0])
+        task.target_position[0] = p[0] + torch.tensor([0.35, 0.0, 0.0])
         oc, term = self._judge(task)
         self.assertEqual((int(oc[0]), float(term[0])), (OR.NONE, 0.0))
         self.assertEqual((float(task.terminations[0]), bool(task.crashed_now[0])), (0.0, False))
         self.assertEqual((int(task._vnext_contact_steps[0]), int(task._vnext_contact_onsets[0])), (1, 1))
         self.assertIn(int(task._vnext_contact_first_by[0]), (OR.CONTACT_BY_OWN, OR.CONTACT_BY_TARGET))
+        self.assertEqual(int(task._vnext_target_collision_by[0]), OR.CONTACT_BY_NONE)
+        # D-2026-12-04-3: <= 0.30 m is TARGET_COLLISION: terminal, crashed, -15, attributed; CRASH still first
+        task = self._task(1)
+        p = task.obs_dict["robot_position"].clone()
+        task.target_position[0] = p[0] + torch.tensor([0.25, 0.0, 0.0])
+        oc, term = self._judge(task)
+        self.assertEqual((int(oc[0]), float(term[0])), (OR.TARGET_COLLISION, -15.0))
+        self.assertEqual((float(task.terminations[0]), bool(task.crashed_now[0])), (1.0, True))
+        self.assertIn(int(task._vnext_target_collision_by[0]), (OR.CONTACT_BY_OWN, OR.CONTACT_BY_TARGET))
+        task = self._task(1)
+        p = task.obs_dict["robot_position"].clone()
+        task.target_position[0] = p[0] + torch.tensor([0.25, 0.0, 0.0])
+        oc, _ = self._judge(task, crashes=1.0)
+        self.assertEqual(int(oc[0]), OR.CRASH)
         # the pre-decision rule as a replay positive control: CONTACT, -15, crashed
         task = self._task(1)
         rt = task._vnext_rt
@@ -626,7 +641,7 @@ class RewardWiring(unittest.TestCase):
         task = self._task(1)
         p = task.obs_dict["robot_position"].clone()
         p[0, 1] = -0.5
-        task.target_position[0] = p[0] + torch.tensor([0.30, 0.0, 0.0])
+        task.target_position[0] = p[0] + torch.tensor([0.35, 0.0, 0.0])
         oc, _ = self._judge(task, pos=p)
         self.assertEqual(int(oc[0]), OR.OUT_OF_BOUNDS)
         for dz, dy in ((0.0, -20.5), (1.45, 0.0)):

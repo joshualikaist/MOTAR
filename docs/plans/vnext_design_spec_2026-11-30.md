@@ -1552,3 +1552,23 @@ Authority: user decision D-2026-12-04-2 (`docs/DECISIONS.md`). It applies to new
 - **Open for the user.** §23.3's "target contact ≤2 %" criteria (teacher DEV gate and student acceptance) were
   written when contact was a failure. They are left unchanged here; whether they now apply to the contact flag, to
   own-caused contact only, or are retired is a user decision before the next gate.
+
+## 25. Amendment 2026-12-04: vehicle–target collision at ≤0.30 m (D-2026-12-04-3)
+
+Appended note; amends §24 (D-2026-12-04-2 had made contact a non-failure at any distance). New runs only.
+
+| Constant / rule | §24 | Now | Source field |
+|---|---|---|---|
+| Vehicle–target collision | none (contact never a failure) | centre distance **≤0.30 m** (inclusive; point test plus the swept relative segment of the step) = **TARGET_COLLISION**, ends the episode, terminal −15 | `outcome_reward.TARGET_COLLISION_R_M`, `OutcomeConfig.target_collision_r_m`, `RewardConfig.r_target_collision` |
+| Contact flag | ≤0.40 m | (0.30, 0.40] m reported, not a failure (a collision step is also a contact step in the record) | `ContactRecorder` |
+| Outcome priority | CRASH > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS > TIMEOUT | CRASH > **TARGET_COLLISION** > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS > TIMEOUT | `OutcomeTracker.step` |
+
+- 0.30 m is provisional: it is the named constant `TARGET_COLLISION_R_M`, to be replaced by the vehicle team's
+  measured prop-tip reach (request R5-3).
+- Attribution: the first TARGET_COLLISION step gets the same own / target closing-speed attribution as a contact
+  onset (`target_collision_by`, closing speeds; bench result keys and `task._vnext_target_collision_by`).
+- Terminal reward −15 (`r_target_collision`) reuses the former CONTACT value and its §21.9 reason (always negative,
+  less bad than an obstacle crash); this value is an implementation choice for the user to confirm.
+- Replays: `contact_terminal=True` (pre-D-2026-12-04-2) or `target_collision_r_m=None` switches the outcome off;
+  the order-analysis shim and the historical static ordering protocol set both.
+- Unchanged: safety-filter / rule-stop keep-out, nothing rewards or induces contact, obstacle CRASH first.

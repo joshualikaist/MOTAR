@@ -48,7 +48,9 @@ it neither terminates the episode nor marks it crashed, and it pays no terminal 
 keeps the per-episode record (task._vnext_contact_steps / _vnext_contact_onsets / _vnext_contact_first_by per env,
 attribution from the closing-speed components on the line of sight of the previous judged step) and the [vnext] line
 counts ended episodes with contact and their first-onset attribution ("contact_flag ..."). The SUCCESS hold uses the
-relative-speed limit 0.30 m/s (OutcomeConfig default).
+relative-speed limit 0.30 m/s (OutcomeConfig default). D-2026-12-04-3: centre distance <= 0.30 m (point test, plus the
+swept relative segment since the previous judged step; OutcomeConfig.target_collision_r_m, provisional) is the
+TARGET_COLLISION failure: terminal, crashed_now, judged right after CRASH.
 
 GT isolation (AGENTS.md observation contract, spec 21.2): ground truth enters the deployable path only through the
 rendered depth image (the target box is a surface like any other) and `emulate()`'s DetectorOutput. The renderer's
@@ -816,6 +818,7 @@ class VNextRuntime:
                                       device=dev)
         self.contact_rec = OR.ContactRecorder(N, device=dev)              # D-2026-12-04-2: reported, not an outcome
         self.los_prev = torch.zeros(N, 3, device=dev)                      # target - vehicle at the previous judged step
+        self.los_ok = torch.zeros(N, dtype=torch.bool, device=dev)          # los_prev set for the current episode
         self.rew = OR.RewardComputer(N, replace(OR.RewardConfig(),first_detect_aligned=not bool(s["VNEXT_TEST_STATIC_TARGET"])), device=dev)
         self.u_policy = torch.zeros(N, 4, device=dev)       # the request (after the action scaling and norm cap)
         self.u_filt = torch.zeros(N, 4, device=dev)         # the final decided command (D, caps, F, test GT stop)
@@ -1182,6 +1185,11 @@ class VNextRuntime:
                 clr = torch.minimum(clr,swept)
             crash = crash_phys.to(self.dev) | (clr < self.crash_r)
             contact = task.captured_now.to(self.dev).bool() | (tdist <= CONTACT_RADIUS_M)
+            r_col = self.outc.cfg.target_collision_r_m                 # D-2026-12-04-3 (provisional 0.30 m)
+            tcol = None
+            if r_col is not None and not self.outc.cfg.contact_terminal:    # contact_terminal: pre-decision replay
+                swept_d = OR.swept_min_distance(-self.los_prev, p - tgt)
+                tcol = (tdist <= r_col) | (self.los_ok & (swept_d <= r_col))
             oob_xy = ((p[:, :2] < self.b_min[:, :2]) | (p[:, :2] > self.b_max[:, :2])).any(-1)
             oob_zlo = p[:, 2] < float(self.s["VNEXT_Z_MIN_M"])
             oob_zhi = p[:, 2] > float(self.s["VNEXT_Z_MAX_M"])
@@ -1192,9 +1200,12 @@ class VNextRuntime:
             origin_j, R_j = R.camera_pose(p, q, self.rcfg.mount_B, self.mount_pitch)
             tvis = gt_target_visible(self.cam_full, origin_j, R_j, tgt, lo, hi, self.det_cfg.los_eps_m)
             oc = self.outc.step(crash, contact, oob, fin, tdist, (v - self.tgt_v).norm(dim=-1), out.det_valid, timeout,
-                            target_visible=tvis, stop_latched=self.pipe.modes.latched, box_clipped=out.clipped_now)
-            self.contact_rec.step(contact, self.los_prev, v, self.tgt_v, t=self.t)
+                            target_visible=tvis, stop_latched=self.pipe.modes.latched, box_clipped=out.clipped_now,
+                            target_collision=tcol)
+            self.contact_rec.step(contact if tcol is None else contact | tcol, self.los_prev, v, self.tgt_v, t=self.t,
+                                  collision=tcol)
             self.los_prev = tgt - p
+            self.los_ok[:] = True
             v_map = v if self.ego is None else self.ego.vec(v)     # the map is in the estimated frame
             ahead = out.p_est[:, None, :] + v_map[:, None, :] * (self.dt * torch.linspace(0.2, 1.0, 5,
                                                                                            device=self.dev))[
@@ -1220,11 +1231,12 @@ class VNextRuntime:
         if not bool(torch.isfinite(r).all()):
             raise RuntimeError("vnext: non-finite reward; fail fast")
         term = (oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS) | (oc == OR.SUCCESS) \
-            | (oc == OR.SAFE_MISS)
+            | (oc == OR.SAFE_MISS) | (oc == OR.TARGET_COLLISION)
         task.rewards[:] = r.to(task.rewards.dtype)
         task.terminations[:] = term.to(task.terminations.dtype)
         task.captured_now = ((oc == OR.SUCCESS) | (oc == OR.SAFE_MISS)).to(task.terminations.device)
-        task.crashed_now = ((oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS)).to(
+        task.crashed_now = ((oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS)
+                            | (oc == OR.TARGET_COLLISION)).to(
             task.terminations.device)
         task._vnext_outcome = oc
         task._vnext_terms = terms
@@ -1232,6 +1244,7 @@ class VNextRuntime:
         task._vnext_contact_steps = cr.steps.clone()
         task._vnext_contact_onsets = cr.onsets.clone()
         task._vnext_contact_first_by = cr.first_by.clone()
+        task._vnext_target_collision_by = cr.collision_by.clone()
         # which bound an OUT_OF_BOUNDS outcome violated (bit mask: 1 arena x/y edge, 2 z < Z_MIN, 4 z > Z_MAX; 0 for
         # every other outcome), per env for the episode records, counted per bound in the [vnext] line (C1 reporting)
         is_oob = oc == OR.OUT_OF_BOUNDS
@@ -1303,6 +1316,7 @@ class VNextRuntime:
         self.outc.reset(ids)
         self.contact_rec.reset(ids)
         self.los_prev[ids] = task.target_position[ids].to(self.dev, torch.float32) - p
+        self.los_ok[ids] = True
         self.rew.reset(ids)
         self.hist[ids] = 0.0
         self.delay[ids] = torch.randint(self.dmin, self.dmax + 1, (n,), generator=self.g["delay"], device=self.dev)

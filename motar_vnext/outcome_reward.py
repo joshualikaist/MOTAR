@@ -1,7 +1,8 @@
 """Outcome judgement and reward for MOTAR vNext (spec 21.1 and 21.9).
 
 Outcome priority (user rule 2026-11-30: a miss is a miss of the target drone only; every obstacle must be avoided):
-CRASH (obstacle) > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS (stop-and-hold) > TIMEOUT.
+CRASH (obstacle) > TARGET_COLLISION (centre distance <= 0.30 m) > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS (stop-and-hold)
+> TIMEOUT.
 
 D-2026-12-04-2 (user 2026-12-04, new runs only): CONTACT (centre distance <= 0.40 m) is no longer a failure outcome.
 It is reported on every episode by ContactRecorder (steps, onsets, and who closed the distance: our vehicle or the
@@ -10,6 +11,12 @@ pays a reward, and a contact step still breaks a running stop-and-hold (the foll
 OutcomeTracker.step). The CONTACT outcome code remains for replays of runs recorded before the decision
 (OutcomeConfig.contact_terminal=True restores CRASH > CONTACT > OUT_OF_BOUNDS > ...). The relative-speed limit of the
 hold is 0.30 m/s (was 0.15 m/s, carried over from the static-target rule D-2026-11-30-2).
+
+D-2026-12-04-3 (user 2026-12-04, amends D-2026-12-04-2): centre distance <= TARGET_COLLISION_R_M (0.30 m, provisional,
+to be replaced by the vehicle team's measured prop-tip reach, request R5-3; simulation: the two collision shapes
+overlap) IS a failure, outcome TARGET_COLLISION, judged right after obstacle CRASH and before every other outcome. It
+ends the episode with the terminal reward r_target_collision. 0.30 m < distance <= 0.40 m stays the reported CONTACT
+flag (close approach), not a failure.
 
 Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
 All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
@@ -25,7 +32,12 @@ NONE, CRASH, CONTACT, OUT_OF_BOUNDS, SUCCESS, SAFE_MISS, TIMEOUT = -1, 0, 1, 2, 
 # FINAL_REACHED (2026-12-01, X2-F review r2 item 1): the bench option end_at_final ends an episode at FINAL_APPROACH
 # entry; priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT (bench.run_batch). No terminal reward.
 FINAL_REACHED = 6
-OUTCOME_NAMES = ("crash", "contact", "out_of_bounds", "success", "safe_miss", "timeout", "final_reached")
+# TARGET_COLLISION (D-2026-12-04-3): our vehicle and the target collide (centre distance <= target_collision_r_m)
+TARGET_COLLISION = 7
+OUTCOME_NAMES = ("crash", "contact", "out_of_bounds", "success", "safe_miss", "timeout", "final_reached",
+                 "target_collision")
+# D-2026-12-04-3: provisional; replace with the measured prop-tip reach (vehicle team request R5-3) when it arrives
+TARGET_COLLISION_R_M = 0.30
 
 
 @dataclass(frozen=True)
@@ -42,6 +54,9 @@ class OutcomeConfig:
     # D-2026-12-04-2: contact is reported (ContactRecorder), not an outcome. True = the pre-decision rule (CONTACT ends
     # the episode as a failure, priority CRASH > CONTACT > OUT_OF_BOUNDS), for replays of runs recorded before it.
     contact_terminal: bool = False
+    # D-2026-12-04-3: centre distance <= this is the TARGET_COLLISION failure (None = no such outcome). Ignored with
+    # contact_terminal=True: the pre-decision rule had one CONTACT failure at contact_r_m, which contains it.
+    target_collision_r_m: float | None = TARGET_COLLISION_R_M
 
 
 # per-episode contact attribution (D-2026-12-04-2): who closed the distance at contact onset
@@ -59,6 +74,14 @@ def contact_closing_speeds(los_vec, v_own, v_target):
     return (v_own * u).sum(-1), -(v_target * u).sum(-1)
 
 
+def swept_min_distance(rel_prev, rel_now):
+    """Closest centre distance over one step with both bodies' motion linearised (the segment rel_prev -> rel_now of
+    the relative position, as the Isaac task's swept capture test), so a fast pass cannot tunnel between samples."""
+    seg = rel_now - rel_prev
+    tc = (-(rel_prev * seg).sum(-1) / (seg * seg).sum(-1).clamp(min=1e-9)).clamp(0.0, 1.0)
+    return (rel_prev + tc[..., None] * seg).norm(dim=-1)
+
+
 class ContactRecorder:
     """Per-episode CONTACT record (D-2026-12-04-2). Contact = centre distance <= contact_r_m (the caller's test, the
     same one that used to end the episode). Per environment: contact steps, contact onsets (a step in contact after a
@@ -66,7 +89,9 @@ class ContactRecorder:
     speeds and time. Attribution at onset: the larger closing-speed component (contact_closing_speeds) on the line of
     sight of the last pre-contact sample (the caller passes it, so a fast pass that crosses the centre within one step
     is still attributed with the approach geometry); a tie goes to our vehicle. Both components are recorded, so
-    another attribution rule can be applied afterwards. Nothing here is an actor or reward input."""
+    another attribution rule can be applied afterwards. D-2026-12-04-3: the first TARGET_COLLISION step (the caller's
+    collision mask) gets the same attribution record (collision_by, collision_own_close / collision_target_close).
+    Nothing here is an actor or reward input."""
 
     def __init__(self, num_envs: int, device=None):
         self.N = num_envs
@@ -77,17 +102,23 @@ class ContactRecorder:
         self.first_target_close = torch.full((num_envs,), float("nan"), device=device)
         self.first_t = torch.full((num_envs,), float("nan"), device=device)
         self.prev = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.collision_by = z()
+        self.collision_own_close = torch.full((num_envs,), float("nan"), device=device)
+        self.collision_target_close = torch.full((num_envs,), float("nan"), device=device)
 
     def reset(self, env_ids):
-        for x in (self.steps, self.onsets, self.own_onsets, self.target_onsets, self.first_by):
+        for x in (self.steps, self.onsets, self.own_onsets, self.target_onsets, self.first_by, self.collision_by):
             x[env_ids] = 0
-        for x in (self.first_own_close, self.first_target_close, self.first_t):
+        for x in (self.first_own_close, self.first_target_close, self.first_t, self.collision_own_close,
+                  self.collision_target_close):
             x[env_ids] = float("nan")
         self.prev[env_ids] = False
 
-    def step(self, contact, los_vec, v_own, v_target, alive=None, t=None):
+    def step(self, contact, los_vec, v_own, v_target, alive=None, t=None, collision=None):
         """contact [N] bool; los_vec [N, 3] = p_target - p_own at the last pre-contact sample (start of the step);
-        v_own, v_target [N, 3] true velocities. alive None = every env. Returns the onset mask [N]."""
+        v_own, v_target [N, 3] true velocities. alive None = every env. collision [N] bool or None: the
+        TARGET_COLLISION test of this step (D-2026-12-04-3; a collision step is also a contact step for the caller).
+        Returns the onset mask [N]."""
         live = torch.ones_like(contact) if alive is None else alive
         c = contact & live
         onset = c & ~self.prev
@@ -105,6 +136,14 @@ class ContactRecorder:
         self.first_target_close = torch.where(first, tgt.to(self.first_target_close.dtype), self.first_target_close)
         if t is not None:
             self.first_t = torch.where(first, torch.full_like(self.first_t, float(t)), self.first_t)
+        if collision is not None:
+            col = collision & live & (self.collision_by == CONTACT_BY_NONE)
+            self.collision_by = torch.where(col, torch.where(by_own, torch.full_like(self.collision_by, CONTACT_BY_OWN),
+                                                             torch.full_like(self.collision_by, CONTACT_BY_TARGET)),
+                                            self.collision_by)
+            self.collision_own_close = torch.where(col, own.to(self.collision_own_close.dtype), self.collision_own_close)
+            self.collision_target_close = torch.where(col, tgt.to(self.collision_target_close.dtype),
+                                                      self.collision_target_close)
         self.prev = torch.where(live, c, self.prev)
         return onset
 
@@ -115,7 +154,9 @@ class ContactRecorder:
                 "contact_target_onsets": self.target_onsets.cpu(), "contact_first_by": self.first_by.cpu(),
                 "contact_first_own_close_mps": self.first_own_close.cpu(),
                 "contact_first_target_close_mps": self.first_target_close.cpu(),
-                "contact_first_t_s": self.first_t.cpu()}
+                "contact_first_t_s": self.first_t.cpu(), "target_collision_by": self.collision_by.cpu(),
+                "target_collision_own_close_mps": self.collision_own_close.cpu(),
+                "target_collision_target_close_mps": self.collision_target_close.cpu()}
 
 
 def summarise_contacts(rec: dict) -> dict:
@@ -128,7 +169,11 @@ def summarise_contacts(rec: dict) -> dict:
             "first_by_own": int((ep & (by == CONTACT_BY_OWN)).sum()),
             "first_by_target": int((ep & (by == CONTACT_BY_TARGET)).sum()),
             "onsets": int(rec["contact_onsets"].sum()), "own_onsets": int(rec["contact_own_onsets"].sum()),
-            "target_onsets": int(rec["contact_target_onsets"].sum()), "contact_steps": int(rec["contact_steps"].sum())}
+            "target_onsets": int(rec["contact_target_onsets"].sum()), "contact_steps": int(rec["contact_steps"].sum()),
+            "target_collision_by_own": int((rec["target_collision_by"] == CONTACT_BY_OWN).sum())
+            if "target_collision_by" in rec else None,
+            "target_collision_by_target": int((rec["target_collision_by"] == CONTACT_BY_TARGET).sum())
+            if "target_collision_by" in rec else None}
 
 
 class OutcomeTracker:
@@ -157,7 +202,7 @@ class OutcomeTracker:
         self.miss_det[env_ids] = 0
 
     def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
-             target_visible=None, *, stop_latched=None, box_clipped=None):
+             target_visible=None, *, stop_latched=None, box_clipped=None, target_collision=None):
         """All inputs [N]; booleans except target_dist / rel_speed (float). Returns outcome codes [N] (NONE = continue).
 
         target_visible (GT, judgement only): target centre inside the camera field of view AND the line of sight from
@@ -172,12 +217,25 @@ class OutcomeTracker:
         episode continues; it still breaks a running SUCCESS / SAFE_MISS hold (the hold restarts and SUCCESS needs a
         new <=0.60 m entry after the contact ends), so a stop that touches the target never counts towards the
         1 s hold. CRASH still comes first on every step, including a contact step and the final hold step.
-        Report contact with ContactRecorder."""
-        if self.cfg.hold_entry_r_m is not None:
-            return self._step_follow(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected,
-                                     timeout, target_visible, stop_latched, box_clipped)
-        return self._step_legacy(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
-                                 target_visible)
+        Report contact with ContactRecorder.
+
+        target_collision (D-2026-12-04-3): [N] bool, the caller's collision test (point and swept) at
+        cfg.target_collision_r_m; None = the point test target_dist <= target_collision_r_m. It is TARGET_COLLISION,
+        priority right after CRASH, unless target_collision_r_m is None or contact_terminal is True."""
+        c = self.cfg
+        if c.target_collision_r_m is None or c.contact_terminal:
+            tcol = torch.zeros_like(crash)
+        else:
+            tcol = target_dist <= c.target_collision_r_m if target_collision is None else target_collision
+            contact = contact | tcol                       # a collision is also contact (breaks a running hold)
+        if c.hold_entry_r_m is not None:
+            out = self._step_follow(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected,
+                                    timeout, target_visible, stop_latched, box_clipped)
+        else:
+            out = self._step_legacy(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected,
+                                    timeout, target_visible)
+        # D-2026-12-04-3: CRASH > TARGET_COLLISION > everything else
+        return torch.where(tcol & ~crash, torch.full_like(out, TARGET_COLLISION), out)
 
     def _step_follow(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
                      target_visible, stop_latched, box_clipped):
@@ -255,6 +313,8 @@ class RewardConfig:
     # terminal (spec 21.9)
     r_crash: float = -20.0
     r_contact: float = -15.0           # paid only for the CONTACT outcome, i.e. pre-D-2026-12-04-2 replays
+    r_target_collision: float = -15.0  # D-2026-12-04-3; the former contact penalty (spec 21.9: always negative,
+                                       # less bad than an obstacle crash)
     r_oob: float = -5.0
     r_success: float = 10.0
     r_safe_miss: float = 4.0
@@ -289,7 +349,7 @@ class RewardConfig:
 
 
 TERMINAL_FIELDS = {CRASH: "r_crash", CONTACT: "r_contact", OUT_OF_BOUNDS: "r_oob", SUCCESS: "r_success",
-                   SAFE_MISS: "r_safe_miss", TIMEOUT: "r_timeout"}
+                   SAFE_MISS: "r_safe_miss", TIMEOUT: "r_timeout", TARGET_COLLISION: "r_target_collision"}
 
 
 class RewardComputer:
