@@ -1516,3 +1516,11 @@ amendment: generator-relative scope, selective cut with C − I density contrast
 P3 wording corrections) and `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_2026-12-04.json` (runner acceptance,
 ACCEPT_WITH_LIMITS, context from runner r5_r3 read-only). Review and adoption JSONs, rebind, GPU, training and
 evaluation not done.
+
+2026-12-04 TM-v4 (WM-0 v5) adoption Phase B and runner rebind (D-2026-12-04-2): family `vnext`, existing evidence
+member `docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV4_WM0V5_ADOPTION_2026-12-04.json` (adoption JSON,
+NMF_GENERATOR_ONLY, byte copy) and `hybrid_nmf_runtime/RUNNER_R5_V5_REBIND_2026-12-04.md`. Full runner
+check_acceptance ACCEPTED (13/13 negative controls refused, incl. 5 review-context ordering-gap controls); documented
+rebind from r5_r3 created new generation `runner_r5_v5` (prior generations byte-identical). Synthetic suite 104 PASS
+2 FAIL 1 SKIP (both failures assume the placeholder state; diagnosed, not relabelled). Runner review pending; no GPU,
+training or evaluation.

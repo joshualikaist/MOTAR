@@ -30426,3 +30426,32 @@ unchanged); tests 51/51.
   step. CPU only, cores 20-21, nice 10, 4 GiB, timeout -k, kernel faults 0 → 0.
 - Next: independent review JSON (NMF_GENERATOR_REVIEW_v1) of this acceptance, then the adoption JSON, then rebind
   (validation first); all not done here. No GPU, training, evaluation, rebind, push or merge.
+
+## 2026-12-04 — WM-0 v5 adoption JSON written, runner rebound to new generation runner_r5_v5 (adoption Phase B, motar-5la.31)
+- Source: user decision D-2026-12-04-2 (commit `cc729aad`): generator v5 adopted for NMF training. Producer: Claude
+  Code (Opus 5.5) subagent. Usage USAGE_UNKNOWN. CPU only (cores 2, 7, 14; never 4/5), nice 10, kernel faults 0 → 0.
+- Adoption JSON `~/motar_tmp/vnext_tmv4_20261204/adoption/ADOPTION.json` sha
+  `e39cf231fc6fc6df65f69e4a697c2e542d81f7614e6678b5d970e2da0faedfe7` (NMF_GENERATOR_ADOPTION_v1, adopted_for_nmf
+  true, NMF_GENERATOR_ONLY, decision_source D-2026-12-04-2 with user quote and commit, acceptance `55562dd6…`,
+  review `9538c525…`, 10 context fields); byte copy `hybrid_nmf_runtime/TMV4_WM0V5_ADOPTION_2026-12-04.json`.
+- Full read-only `check_acceptance` (r5_r3 adapter `53f9d287…`): **ACCEPTED**, ACCEPT_WITH_LIMITS, 10/10 context.
+  Review r1 ordering gap: the review's context fields are checked in the final loop once adoption exists; 5/5
+  review-context controls refused there, 8/8 adoption-side controls refused (13/13), real files and copy accepted.
+- Rebind exactly as documented (`rebind_cmd.sh`): validate DRY_RUN, then execute REBOUND_NEW_GENERATION.
+
+| item | value |
+| --- | --- |
+| new generation | `/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5_v5` |
+| manifest sha | `10cb562a4ebd0377212c0b162481c36c8da887ffd3b858550475b0963a5d9ca7` |
+| generator binding sha | `589e0e57b40526532eb22f81e671a2f1f04a6b1b432fda810e7eaf0439b3ef2b` (placeholder false) |
+| env binding sha | `62f0d43e8f926452ffaf15eab8f9eae19d18eab09e54f6fb3ad332dd84d503fe` (PASS, H1 source, 0 outside imports) |
+| prior generations | r5_r3/r2/r1/r5: 20,602 files byte-identical before/after |
+| code files | 12/12 identical to r5_r3 |
+| synthetic suite (documented command) | 107 tests: 104 PASS, 2 FAIL, 1 SKIP |
+
+- The 2 FAILs assume the placeholder state and stay recorded as FAIL: `test_tools_and_source_bindings` (bind_env
+  module defaults without `NMF_ROOT` vs the H1 binding; in the real `child_env` they equal it, diagnostic D1) and
+  `test_actual_rejected_generators_and_placeholder_refuse` (expects a placeholder; `generator_check()` accepts v5 and
+  the test's remaining lines pass, diagnostic D2). Record: `hybrid_nmf_runtime/RUNNER_R5_V5_REBIND_2026-12-04.md`.
+- Next: fresh independent runner review of `runner_r5_v5` (it must judge the 2 FAILs, stale r5_r3 manifest fields,
+  P2-4, P22 limits, untested CUDA probe); only then phase-1 calibration. No GPU, training, evaluation, push or merge here.
