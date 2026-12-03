@@ -5,7 +5,7 @@ Codex, Cursor). `CLAUDE.md` imports it. When a rule here conflicts with an older
 (root `OPERATIONS.md`, `VERIFICATION.md`, `CLAUDE.md`, a skill or an earlier exception), this file
 wins; tell the user about the conflict. The user's current instructions and the decisions in
 [`docs/DECISIONS.md`](docs/DECISIONS.md) are not such notes: they stand unless superseded there.
-Rules last reviewed against current practice on 2026-10-31.
+Rules last reviewed against current practice on 2026-12-04 (branch, publication, worktree and skill text).
 Expired exceptions are removed here and remain in git history.
 
 ## Before changing anything, read
@@ -37,7 +37,8 @@ from a recommended next step.
   and recorded failure evidence are never edited, even with approval (see "Research rules" and
   "Path contracts"); a correction or amendment goes in a new, dated file.
 - `git push`, including `bd dolt push` and the VS Code Sync and Publish Branch buttons, and any
-  merge into `main`. The one standing exception is the cron daily publish (D-2026-11-29-1, "Git rules").
+  merge into `main`. There is no standing exception: the cron daily publish (D-2026-11-29-1) was switched off on
+  2026-12-02, and `main` is published only when the user asks (D-2026-12-02-10, "Git rules").
 
 Approvals are single-use and name their scope. An approval may name several runs of one unit;
 anything it does not name needs a new approval.
@@ -127,19 +128,25 @@ or a host fault.
   - The user's 2026-10-17 [Git Commit & Research Traceability Protocol](docs/research_git_traceability_protocol.md)
     sets the sequence. It supersedes older per-commit approval language in `CLAUDE.md`, root
     `OPERATIONS.md` and skills, whose frozen text stays intact.
-- **Push and merge into `main` need separate explicit approval.** Standing exception (D-2026-11-29-1):
-  `tools/daily_publish.sh`, run by cron, fast-forwards GitHub `main` to `camonly/s2b` once a day after its
-  checks pass. So everything committed on `camonly/s2b` becomes public within about a day. At session start, read
-  `~/motar_tmp/daily_publish/last.json`; a FAIL, CHECKS_FAILED, REFUSED_EXPOSURE, HOST_FAULT or BLOCKED verdict needs a person.
+- **Push and merge into `main` need separate explicit approval.** GitHub `main` is published only when the
+  user asks (D-2026-12-02-10): the guarded checks of `tools/daily_publish.sh` with `MOTAR_PUBLISH_BRANCH=vnext/dev`,
+  then a plain fast-forward push ([`docs/OPERATIONS.md`](docs/OPERATIONS.md) §2). The committed script keeps a
+  3,000 s PUBLIC_CPU timeout, too short for the vNext suite, so a publication runs an operator copy with 7,200 s
+  (D-2026-12-02-10). The hourly cron mode (D-2026-11-29-1) is retired; do not re-enable it without the user. The
+  verdict is in `$MOTAR_PUBLISH_STATE/last.json` (the default `~/motar_tmp/daily_publish/` still holds the
+  2026-12-02 camonly cron result); a FAIL, CHECKS_FAILED, REFUSED_EXPOSURE, HOST_FAULT or BLOCKED verdict needs a person.
   - A branch-specific push authorization applies only within its stated scope, and only after its
     prerequisites are verified against the intended HEAD.
   - Local commits are not visible on GitHub until an authorized push succeeds.
 - **Branches.** `main` is the publishing branch: GitHub Pages serves `/docs` from it. Research
-  commits currently land on `camonly/s2b` (worktree `src/MOTAR-camonly-s2b`, the active camera-only line)
-  and reach `main` by the daily fast-forward publish (D-2026-11-29-1) or an approved merge (the latest: PUB-2026-11-28). `codex/mt-p1` is historical. Record the branch and base SHA
-  before editing. The frozen `CLAUDE.md` and root
-  `OPERATIONS.md` §0 still name `main` as the working branch; `tests/test_branch_policy.py` pins
-  that text. This conflict is known. Do not stop on root `OPERATIONS.md` §0's session-start
+  commits land on the branch that `docs/PROJECT_STATE.md` names, currently `vnext/dev` (worktree
+  `src/MOTAR-vnext`, the vNext line), and reach `main` only by a publication the user asks for
+  (D-2026-12-02-10). The earlier research branches `codex/mt-p1`, `camonly/dev`, `camonly/s2b`,
+  `camonly/t1`, `cplanner/dev` and `gainrand/dev` were deleted on 2026-12-04; commits not in GitHub `main`
+  (`origin/main`) are kept as `archive/2026-12-04/*` tags ([cleanup record](docs/cleanup/repo_cleanup_2026-12-04.md)).
+  Record the branch and base SHA before editing. `CLAUDE.md` states this split (publish = `main`, research = the
+  branch `docs/PROJECT_STATE.md` names; user decision D1, see *Path contracts*). The frozen root `OPERATIONS.md` §0 still names `main` as the working
+  branch, and `tests/test_branch_policy.py` pins that text. This conflict is known. Do not stop on root `OPERATIONS.md` §0's session-start
   `## main...origin/main` check; confirm the branch that `docs/PROJECT_STATE.md` names instead, and
   do not report the conflict again.
 - Several agent sessions may work in this repository at once, so an uncommitted change may belong to
@@ -159,16 +166,19 @@ or a host fault.
   On the maintainer's workstation, four worktrees are locked because receipts cite their paths:
   `braking_route_v3`, `route_recovery_forensics`, `two_envelope_recovery_integration` and
   `kroc2027-phase2`. Never unlock or remove one without a decision about those receipts.
-  `src/MOTAR-mt-p1` is not locked, but it holds the current research branch, about 200 tracked
-  files cite its absolute path, and its two untracked `results/` symlinks are protected (WORKLOG
-  2026-10-21, G4-R7; D-2026-10-21-0). Do not remove it without the user.
+  The unlocked research worktrees `src/MOTAR-mt-p1`, `MOTAR-camonly`, `MOTAR-camonly-s2b`, `MOTAR-camonly-t1`,
+  `MOTAR-cplanner` and `MOTAR-gainrand` were removed on 2026-12-04 at the user's request (quote and commands in
+  the cleanup record, from `worktree_preserved_20261204/REMOVAL_SOURCE.md`). Receipts still
+  cite their absolute paths; their untracked runs and results moved to
+  `~/workspaces/aerial_gym_ws/worktree_preserved_20261204/` (old-to-new path table in the
+  [cleanup record](docs/cleanup/repo_cleanup_2026-12-04.md)).
 - **Keep Source Control at zero.**
   - On the maintainer's workstation, raw results live untracked in the main checkout's `results/`,
     and worktrees link to them.
   - A new raw directory gets one dated line in the main checkout's display exclude
     `.git/motar_main_display_exclude` (set with `git config --worktree core.excludesFile`), not in
     the shared `.git/info/exclude`. A linked worktree with its own untracked links has its own
-    `.git/worktrees/<name>/motar_display_exclude` (`MOTAR-mt-p1`, `kroc2027-phase2`).
+    `.git/worktrees/<name>/motar_display_exclude` (`kroc2027-phase2`).
   - Do not leave decks or documents untracked in the main checkout. Commit them on the work branch,
     or keep them outside the repository.
   - Never run `git clean -X` or `git clean -fdX`.
@@ -186,7 +196,7 @@ or a host fault.
 | `docs/reference_platform_proposal_2026-08.md` | Cited by the provenance-frozen `navrl_ref5in_quad_config.py`; one changed byte makes `eval_navrl_v2_density_sweep.sh` exit 2 (`tests/test_navrl_ref5in_provenance_freeze.py`) |
 | `docs/prereg_2026-08-13_detector_coupling.md` | Stub whose path five sources cite; the original is in `docs/archive/` |
 | `CRASH_TUNING_LOG.md` | Frozen 2026-08-05; three source files cite it |
-| `VERIFICATION.md`, `OPERATIONS.md`, `RESEARCH_PLAN.md`, `CLAUDE.md` | Parsed by tests or cited by receipts (for example, `RESEARCH_PLAN.md` §8.8) |
+| `VERIFICATION.md`, `OPERATIONS.md`, `RESEARCH_PLAN.md`, `CLAUDE.md` | Parsed by tests or cited by receipts (for example, `RESEARCH_PLAN.md` §8.8). Exception: the commit-rule line of `CLAUDE.md` was rewritten on 2026-12-04 by user decision D-2026-12-04-5 (D1); it must keep `커밋/푸시 전` and `main`, which `tests/test_branch_policy.py` now matches as the publishing branch, not as a shared working branch |
 | `docs/status/archive-2026-09-13.html`, `docs/assets/paper/manifest.json`, `docs/assets/paper/motar-paper-block-diagrams.zip` | SHA-256 pinned by tests |
 | Dated figure packages in `docs/assets/paper/*-2026-09-1*/` | Hash-checked against their own manifests |
 | `docs/status/arena*.js`, `viewer.js`, `research_task_contract.json` | Frozen browser preview `GT_BROWSER_EPISODE_V1` |
@@ -420,9 +430,9 @@ shadows the pinned one. More commands are in [`docs/OPERATIONS.md`](docs/OPERATI
   rewrite them.
 - Delegate heavy reading (many files, `runs/**/*.csv`, long logs) to subagents and bring back short
   structured reports. Never load `nn/*.pth` or long logs into the main context.
-- Prefer the project skills `.claude/skills/session-handoff/` and `.claude/skills/navrl/`. Use only
-  the navrl skill's read-only diagnosis and delegation steps: it is a training loop, and the
-  `VERIFICATION.md` it treats as execution authority is not an approval.
+- Prefer the project skill `.claude/skills/session-handoff/`. The 2026-09 navrl training-loop skill was retired
+  on 2026-12-04 to [`docs/archive/agents/claude-navrl/`](docs/archive/agents/claude-navrl/SKILL.md) (D6 of the
+  cleanup record); it is history, and the `VERIFICATION.md` it treats as execution authority is not an approval.
 
 ## Task tracking, memory and state documents
 

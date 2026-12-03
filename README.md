@@ -5,9 +5,10 @@
 
 MOTAR studies moving-target rendezvous: an aerial pursuer that tracks another vehicle and closes in
 on it among dense vertical obstacles. It measures how perception uncertainty, safety-filter
-geometry, target-motion shift and the sensor set change learned policies. Two lines exist: the
-historical RGB-D camera + LiDAR line around frozen Policy F, and, since November 2026,
-a camera-only line for a real vehicle that carries no LiDAR. All policy evaluations are simulation-only.
+geometry, target-motion shift and the sensor set change learned policies. Three lines exist: the
+historical RGB-D camera + LiDAR line around frozen Policy F, since November 2026
+a camera-only line for a real vehicle that carries no LiDAR, and now the active MOTAR vNext line (no result
+yet). All policy evaluations are simulation-only.
 
 ![Verified Policy F system: RGB-D, LiDAR and own state to perception, a flat 898-D observation, Transformer, XY speed governor, Lee controller and UAV PhysX](docs/assets/paper/redesign-2026-10-22/fig01-system.svg)
 

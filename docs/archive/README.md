@@ -10,7 +10,7 @@ still resolve. Git history (`git log --follow <path>`) traces every move.
 | Folder | Contents |
 | --- | --- |
 | (top level) | The 2026-08-20 consolidation: planning, review, presentation, handoff and early preregistration documents |
-| [`agents/`](agents/) | The retired Cursor `research-status` skill |
+| [`agents/`](agents/) | The retired Cursor `research-status` skill and the retired Claude `navrl` skill (2026-12-04) |
 | [`execution/`](execution/) | Expired run instructions |
 | [`perception/`](perception/) | Superseded perception planning |
 | [`plans/`](plans/) | Superseded paper and project plans |
@@ -43,6 +43,12 @@ find them.
 The dormant hardware contracts `docs/navrl_ref5in_payload_packaging_contract_2026-08-23.md` and
 `docs/navrl_ref5in_thrust_stand_protocol_2026-08-23.md` stay in `docs/`: they are contracts, and
 tests or receipts may cite their paths.
+
+## Moved on 2026-12-04
+
+| Old path | New path | Why archived |
+| --- | --- | --- |
+| `.claude/skills/navrl/` | [`agents/claude-navrl/`](agents/claude-navrl/SKILL.md) | The 2026-09 NavRL training loop; it treats `VERIFICATION.md` as execution authority and matched requests such as "다음 학습" for the vNext line. Moved out of `.claude/skills/` so that Claude Code no longer loads it ([cleanup record](../cleanup/repo_cleanup_2026-12-04.md)) |
 
 ## Archived, but still cited by source code — do not move
 

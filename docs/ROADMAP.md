@@ -22,6 +22,9 @@ claim and no state-of-the-art claim.
 Since November 2026 a second direction runs alongside: a camera-only policy for the real vehicle, which carries
 no LiDAR (D-2026-11-04-3, D-2026-11-06-1). It is a new lineage compared with Policy F, not a replacement (M8).
 
+Since 2026-11-30 the active line is MOTAR vNext (D-2026-11-30-1): hidden-drone search and non-contact observation
+with an explicit local 3D memory, camera and VIO only (M9). It is a new lineage, not a replacement for Policy F.
+
 ## Completed milestones
 
 | Milestone | Outcome | Record |
@@ -121,6 +124,14 @@ no LiDAR (D-2026-11-04-3, D-2026-11-06-1). It is a new lineage compared with Pol
 - **Next (each needs the user):** the vehicle-side shadow test; a structural design for the policy (memory without a
   map, a separate target channel, latency in training, a measured outdoor depth-artefact model); then any GPU run
   under its own preregistration. No flight is approved.
+
+### M9 — MOTAR vNext (local branch `vnext/dev`, since 2026-11-30)
+
+- **Goal:** with an OAK-D RGB-D camera and VIO only, find a moving drone hidden behind obstacles, observe it at
+  a standoff without contact and follow it, with obstacles always avoided (D-2026-11-30-1, D-2026-12-01-5).
+- **Design:** [`plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md).
+- **Status:** engineering and DEV runs; no established result. The live status is the `vnext` family in
+  [`EXPERIMENTS.md`](EXPERIMENTS.md); open work is in Beads (`bd ready`).
 
 ## Checking for forgotten work
 

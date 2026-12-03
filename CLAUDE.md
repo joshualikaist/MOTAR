@@ -5,8 +5,9 @@ agent live in [`AGENTS.md`](AGENTS.md) and are imported here, so there is one so
 
 @AGENTS.md
 
-- 커밋/푸시 전 사용자가 diff 검토·승인한다. 작업 브랜치는 `main` 하나다 (단기 리뷰 브랜치·워크트리는 병합 후 삭제).
-  Commit or push only after the user has reviewed and approved the diff; `main` is the working branch.
+- 커밋/푸시 전 사용자가 diff 검토·승인한다. 공개 브랜치는 `main`, 연구 커밋은 `docs/PROJECT_STATE.md`가 지정한 브랜치(현재 `vnext/dev`).
+  Commit or push only after the user has reviewed and approved the diff; publish = `main`, research = the branch
+  `docs/PROJECT_STATE.md` names (now `vnext/dev`).
   `tests/test_branch_policy.py` reads this line together with root `OPERATIONS.md` §0.
 - The observation contract that source comments call the "CLAUDE.md observation contract" is in
   `AGENTS.md` under *Research rules*.

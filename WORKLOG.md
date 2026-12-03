@@ -30607,3 +30607,26 @@ unchanged); tests 51/51.
   c1_prereqs 27, repairs 18, b0_tools 11, modules 13, imitation 26, imitation_requester 9, imitation_handoff 3,
   imitation_privacy 5, imitation_warmstart 7, teacher_trailing 3, x2f 27; `node tests/test_status_site.js` PASS;
   `tools/check_public_docs.py` PASS. Full suite not run.
+
+## 2026-12-04 — Repository cleanup phase 1: removed research worktrees recorded, guide documents brought to vNext
+- Approval (user, 2026-12-04): "맨 아래 권고대로 진행. B1-R기준선은 일단 지우지말자". Plan, patches and checks:
+  `~/motar_tmp/repo_cleanup_20261204/PLAN.md` (survey `~/motar_tmp/repo_cleanup_survey_20261204/`). Record:
+  `docs/cleanup/repo_cleanup_2026-12-04.md`.
+- Earlier today: worktrees `src/MOTAR-camonly`, `-camonly-s2b`, `-camonly-t1`, `-cplanner`, `-gainrand`, `-mt-p1` and the
+  two detached `~/motar_tmp/vnext_expmem_20261203/wt`, `~/motar_tmp/vnext_search_improve_20261203/wt` removed; branches
+  `camonly/dev`, `camonly/s2b` (both in `origin/main`), `camonly/t1`, `cplanner/dev`, `gainrand/dev`, `codex/mt-p1`
+  deleted, the last four kept as tags `archive/2026-12-04/{camonly-t1,cplanner-dev,gainrand-dev,codex-mt-p1}`. Untracked
+  runs/results moved to `~/workspaces/aerial_gym_ws/worktree_preserved_20261204/` (`MOVED_kept.txt`; old → new table in
+  the record). The four locked worktrees were kept; their moved ignored files were moved back minutes later (source:
+  `worktree_preserved_20261204/REMOVAL_SOURCE.md`; user: "어어 정리해. 워크트리부터 정리하자. 논문 인용 폴더는 남기자").
+  `src/AGENTS.md` (outside Git) now points at `MOTAR-vnext/tools/agent_session.py`.
+- Phase 1 edits (no moves except D6, no result touched): AGENTS.md (review date, no cron exception, publication on
+  request, branch `vnext/dev`, removed worktrees, navrl skill), CLAUDE.md branch line (D1: publish = `main`, research =
+  the branch PROJECT_STATE names), docs/OPERATIONS.md (GPU D-2026-12-03-1, branch, publication), PROJECT_STATE, README,
+  docs/README, ROADMAP (M9), HISTORY, EXPERIMENTS "Last verified", `.cursor` rule (usage-based closeout).
+  D2: `tools/daily_publish.sh` kept with a retired-cron header. D6: `.claude/skills/navrl/` → `docs/archive/agents/claude-navrl/`.
+  D9: `tests/test_camera_runtime_cams3w.py` S2b classes now SKIP (checkpoint preserved; test not repointed).
+  D10: `MOTAR-mt-p1-research.code-workspace` deleted (content in the record). R7: decision D-2026-12-04-5 records the cleanup
+  approval and the D1 path-contract exception (also in AGENTS "Path contracts" and `preserved_contract_paths.md`).
+- Checks: run_checks 15/15 RC 0: canonical_docs 26 tests OK; branch_policy 4 tests OK; experiment_index 9 tests OK; repository_claims 12 tests OK; public_docs_consistency 7 tests OK; boia_progress_docs 6 tests OK; research_overview 16 tests OK; target_motion_replication_result 11 tests OK; camonly_public_status 7 tests OK; site_comparison_evidence 9 tests OK; field_data 11 tests OK; external_data_release 13 tests OK; agent_session 16 tests OK; check_public_docs OK; status_site.js OK; cams3w 15 tests OK (skipped=2)
+- Next: phase 2 (indexes) as a separate commit; phase 3 (WORKLOG split) only when no other session writes WORKLOG.

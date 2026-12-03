@@ -2,7 +2,8 @@
 
 Which experiments belong together, which file to read first for each, and which can be compared.
 
-**Last verified:** 2026-10-31, on `codex/mt-p1` (base `c40b924`).
+**Last verified:** 2026-12-04, on `vnext/dev` (base `44479d0c`): family membership re-checked by `tests/test_experiment_index.py`;
+family *Status* wording not re-verified.
 
 A **family** is one research question followed through its preregistrations, runs, reviews and
 decisions. [`tests/test_experiment_index.py`](../tests/test_experiment_index.py) checks that every

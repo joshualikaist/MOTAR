@@ -62,6 +62,18 @@ Dates are result dates. Where a result was committed later, the commit is the re
 | 09-25→26 | **Target-motion replication:** 7 fresh seeds, bias-corrected quota, 229,376 primary episodes; all three contrasts replicated (E0 −5.37, E1 −3.45, E2 +1.35 pp) | `results/target_motion_replication_7seed/` |
 | 09-26→27 | **Paper draft and overview deck** rewritten around the n=7 replication; two wording corrections from source (the ETH range proxy is not the injected error; arc − riskcap changes geometry and stopping law together), no value changed | `paper/MOTAR_draft_2026-09-26.md` |
 
+### October 2026 onward — correction lineages, the camera-only line and vNext
+
+From October the per-experiment record is the family list in [`EXPERIMENTS.md`](EXPERIMENTS.md); the current
+state is in [`PROJECT_STATE.md`](PROJECT_STATE.md).
+
+| Date | Milestone | Evidence |
+|---|---|---|
+| 10-16→24 | Occlusion study, environment qualification, sensor-fusion corrections S-L1, H-R3, BOIA, Q02 and the classical baselines B1-R | families `occlusion-occ` to `b1r-classical-baseline` in `docs/EXPERIMENTS.md` |
+| 11-04→28 | Camera-only real-vehicle line (no LiDAR) and Gazebo/PX4 SITL; merged into `main` on 11-28 | `docs/evidence/camonly_2026-11-04/`, `docs/evidence/sitl_2026-11-05/` |
+| 11-30→ | **MOTAR vNext** begins: hidden-drone search and non-contact observation with an explicit local 3D memory (D-2026-11-30-1); no established result yet | `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/` |
+| 12-04 | Repository cleanup: six research worktrees and their branches removed (archive tags), guide documents moved to the vNext line | `docs/cleanup/repo_cleanup_2026-12-04.md` |
+
 ## Negative, withdrawn and blocked results
 
 Kept on purpose; each still has its folder or record. A selection of the most consequential:

@@ -7,11 +7,12 @@ are **not** approvals to run again.
 
 ## 1. Authority — read before running anything heavy
 
-- **No GPU run is authorised by default.** New PPO training is allowed again (D-2026-11-04-1), but
-  every GPU run, including the
-  approved October 2026 units recorded in [`WORKLOG.md`](../WORKLOG.md), had an explicit user
-  approval naming that run or its unit. A new run needs the user's explicit approval **and** a preregistration committed before
-  execution.
+- **GPU runs no longer need a per-run user approval (D-2026-12-03-1).** An agent may start GPU training or
+  evaluation inside the current research plan. A judgement run (results cited as evidence) still needs a
+  committed preregistration and an independent review before execution; a development run needs a short run
+  plan before launch, and its results are labelled DEV. Caps, `timeout -k`, kernel fault counts, a verified
+  launch and the tree freeze apply ([`AGENTS.md`](../AGENTS.md), *Research rules*). Earlier GPU runs, including
+  the October 2026 units in [`WORKLOG.md`](../WORKLOG.md), each had an explicit user approval.
 - Frozen experiments stay frozen. Do not change rewards, the controller, target definitions,
   termination values, observation schemas or checkpoints to "fix" a result.
 - `python tools/check_research_authority.py --json` checks the frozen authority record
@@ -22,9 +23,11 @@ are **not** approvals to run again.
 ## 2. Branch and site rules
 
 - `main` is the publishing branch. GitHub Pages serves `/docs` from `main`, so the public site is
-  `docs/status/`. Research commits currently land on `codex/mt-p1` (worktree `src/MOTAR-mt-p1`) and
-  reach `main` only by an approved merge. Worktree and branch lifecycle, archive refs and the
-  main-only display exclude are in [`AGENTS.md`](../AGENTS.md) ("Git rules"). The historical branch
+  `docs/status/`. Research commits land on the branch that [`PROJECT_STATE.md`](PROJECT_STATE.md) names,
+  currently `vnext/dev` (worktree `src/MOTAR-vnext`), and reach `main` only by a publication the user asks for
+  (D-2026-12-02-10). Worktree and branch lifecycle, archive refs and the
+  main-only display exclude are in [`AGENTS.md`](../AGENTS.md) ("Git rules"). Retired branches survive as
+  archive refs of two kinds: local-only `refs/archive/2026-10-31/*` and tags `archive/<date>/*`. The historical branch
   rule is in root [`OPERATIONS.md`](../OPERATIONS.md) §0, and `tests/test_branch_policy.py` keeps the
   frozen documents consistent.
 - Never force-push, `reset --hard`, or rewrite published history. Review the actual diff and stage
@@ -36,18 +39,26 @@ are **not** approvals to run again.
   `tools/runtime_fingerprint.py` (root `OPERATIONS.md` §0.1). Perception streaming reproduces only in
   `detector_runs/venv`.
 - The public snapshot repository `MOTAR-public` is synced from this one by a separate release step.
-- Daily publish (D-2026-11-29-1): cron runs the committed `tools/daily_publish.sh` of `camonly/s2b` hourly; once the
-  last success is 20 h old it fast-forwards GitHub `main` to `camonly/s2b` after the exposure gate
-  (`tools/publish_gate.py`) and checks in a throw-away clone. Read `~/motar_tmp/daily_publish/last.json` at session
-  start; anything other than PUSHED / UP_TO_DATE / DEFERRED_* needs a person. Manual: the same file with
-  `--dry-run` (checks only) or `--now`. Cron line (`crontab -l`):
+- Publication (D-2026-12-02-10): GitHub `main` is published only when the user asks. `tools/daily_publish.sh`
+  provides the guarded checks (exposure gate `tools/publish_gate.py`, checks in a throw-away clone of the exact
+  commit) and the plain fast-forward push. The committed file keeps `timeout -k 30 3000` for the PUBLIC_CPU suite,
+  which the vNext suite exceeds; D-2026-12-02-10 raised it to 7,200 s in the operator copy only (that one line is
+  the only difference, as in `~/motar_tmp/vnext_20261202_claude/publish_now.sh`). Make the operator copy, give the
+  publication its own state folder, run `--dry-run` (checks only) and then `--now`:
 
   ```
-  17 * * * * cd /home/fair/workspaces/aerial_gym_ws/src/MOTAR-camonly-s2b && git show camonly/s2b:tools/daily_publish.sh > $HOME/motar_tmp/daily_publish/daily_publish.sh && bash $HOME/motar_tmp/daily_publish/daily_publish.sh >> $HOME/motar_tmp/daily_publish/cron.out 2>&1
+  cd /home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext
+  git show vnext/dev:tools/daily_publish.sh | sed 's/timeout -k 30 3000 /timeout -k 30 7200 /' > $HOME/motar_tmp/daily_publish/daily_publish.sh
+  MOTAR_PUBLISH_BRANCH=vnext/dev MOTAR_PUBLISH_REPO=$PWD MOTAR_PUBLISH_STATE=$HOME/motar_tmp/<unit>/publish_state_<sha> \
+    bash $HOME/motar_tmp/daily_publish/daily_publish.sh --dry-run
   ```
 
-  Stop it with `crontab -e` (delete that line). A new research branch needs `MOTAR_PUBLISH_BRANCH=<branch>` and the
-  branch name in the `git show` of the cron line.
+  The verdict is in `$MOTAR_PUBLISH_STATE/last.json`; anything other than PUSHED / UP_TO_DATE needs a person. The
+  2026-12-02 publication of `c063d0b0` is recorded in `~/motar_tmp/vnext_20261202_claude/publish_state_c063d0b0/`;
+  `origin/main` moved to `c445453c` on 2026-12-03. The default state folder `~/motar_tmp/daily_publish/` still
+  holds the last cron result (2026-12-02, camonly). The hourly cron mode (D-2026-11-29-1) is retired: its crontab
+  line was commented out on 2026-12-02 and is kept in `~/motar_tmp/daily_publish/crontab_line_disabled_20261202.txt`.
+  Do not re-enable it without the user.
 
 ## 3. Environments
 

@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# STATUS (2026-12-04): the cron mode is RETIRED (D-2026-12-02-10; the crontab line was commented out on 2026-12-02).
+# Run this file only for a publication the user asks for, with MOTAR_PUBLISH_BRANCH=vnext/dev and
+# MOTAR_PUBLISH_REPO set to the research worktree (docs/OPERATIONS.md section 2). The defaults below still name
+# the deleted camonly/s2b branch and its removed worktree; they are left unchanged as history. The PUBLIC_CPU
+# timeout below (3000 s) is too short for the vNext suite; D-2026-12-02-10 runs an operator copy with 7200 s.
 # Daily publish (user decision D-2026-11-29-1): fast-forward GitHub `main` to the local research branch after checks.
 # Cron runs the COMMITTED copy of this file hourly (see docs/OPERATIONS.md §2), never the live worktree copy.
 #

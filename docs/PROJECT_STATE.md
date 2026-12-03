@@ -5,7 +5,9 @@ A short index of where MOTAR stands now. It is not a log; history lives in [`HIS
 [`EVIDENCE.md`](EVIDENCE.md); what the project is lives in [`PROJECT.md`](../PROJECT.md). Every status
 below names its record. Where this file and a record disagree, the record is right.
 
-**Last verified:** vNext engineering on 2026-12-02 KST, local `vnext/dev`; main publication remains pending.
+**Last verified:** branch, phase and research-line rows on 2026-12-04 (repository cleanup); vNext engineering
+on 2026-12-02 KST, local `vnext/dev`. GitHub `main` was last published on 2026-12-03 (`c445453c`); later
+`vnext/dev` commits are unpublished.
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
 
@@ -19,15 +21,17 @@ Teacher remains NOT_QUALIFIED and C1′ NOT_READY/NOT_RUN; no GPU approved. Read
 
 MOTAR is a simulation study of an aerial pursuer that tracks and closes in on a moving target among
 dense vertical obstacles. The historical line uses RGB-D camera + LiDAR fusion and one frozen policy
-(Policy F). The current line (since November 2026) trains camera-only policies for a real vehicle that
-carries no LiDAR.
+(Policy F). From November 2026 a camera-only line trained policies for a real vehicle that carries no
+LiDAR. Since 2026-11-30 the current line is MOTAR vNext: hidden-drone search and non-contact observation with
+an explicit local 3D memory, camera and VIO only (D-2026-11-30-1).
 
 ## Research lines
 
 | Line | Status | Record |
 | --- | --- | --- |
+| **MOTAR vNext (current, since 2026-11-30)** | Engineering and DEV runs; no established result. State as of 2026-12-02 in the paragraph above; newer state at the bottom of [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
 | Sensor contract | RGB-D camera + LiDAR governs Policy F and the historical records; the real-vehicle line is camera-only by user decision (D-2026-11-04-3, D-2026-11-06-1) | [`SENSOR_CONTRACT.md`](SENSOR_CONTRACT.md), [`DECISIONS.md`](DECISIONS.md) |
-| Camera-only line, simulation | CAM-S3-E: S3-W crash 25.4 %, BAR_NOT_MET_POINT; W − S0 NO_IMPROVEMENT; pointer STRUCTURAL_NEXT; results review PASS_WITH_LIMITS | [`evidence/camonly_2026-11-04/cams3/`](evidence/camonly_2026-11-04/cams3/REVIEW_E_results_r1.md) |
+| Camera-only line, simulation (previous line) | CAM-S3-E: S3-W crash 25.4 %, BAR_NOT_MET_POINT; W − S0 NO_IMPROVEMENT; pointer STRUCTURAL_NEXT; results review PASS_WITH_LIMITS | [`evidence/camonly_2026-11-04/cams3/`](evidence/camonly_2026-11-04/cams3/REVIEW_E_results_r1.md) |
 | Camera-only line, vehicle runtime | RT-S3W: S3-W observation and action match the training-side functions on 7 analytic CPU scenes (built from the runtime's own configuration); review GO for a desk / hand-held shadow test only; no flight approved | [`evidence/camonly_2026-11-04/rt_s3w/`](evidence/camonly_2026-11-04/rt_s3w/REVIEW_r1.md) |
 | Outdoor depth (hand-held, 2026-11-26) | Ground read as near obstacles depends strongly on the assumed camera height; sky false-near returns are a few percent of frame-bins | [`evidence/camonly_2026-11-04/outdoor_1126/`](evidence/camonly_2026-11-04/outdoor_1126/README.md) |
 | Target-motion replication (historical) | REPLICATED, 7 seeds | [`../results/target_motion_replication_7seed/`](../results/target_motion_replication_7seed/README.md) |
@@ -40,11 +44,14 @@ All families, with what to read first and what compares, are in [`EXPERIMENTS.md
 
 ## Branch and phase
 
-- **Branch:** `main` carries all research after the 2026-11-28 merge of `camonly/s2b` (which contained
-  `camonly/dev`). GitHub keeps `main` and `archive/*` tags only; no new branches (user, 2026-11-26).
-- **Phase:** camera-only line after CAM-S3-E. Fine-tuning the S2b-FT → S3-W lineage stopped
-  (STRUCTURAL_NEXT). The next design (memory without a map, a separate target channel, measured depth
-  artefacts, latency) is for the user to choose; every GPU run needs approval and a committed preregistration.
+- **Branch:** research commits land on local `vnext/dev` (worktree `src/MOTAR-vnext`). `main` is the publishing
+  branch and is updated only when the user asks (D-2026-12-02-10). GitHub `main` (`origin/main`) received the
+  camera-only line in the 2026-11-28 merge of `camonly/s2b` and vNext up to `c445453c` on 2026-12-03; the local
+  `main` branch is older. GitHub keeps `main` and `archive/*` tags only (user, 2026-11-26). The other
+  research branches and worktrees were removed on 2026-12-04 ([cleanup record](cleanup/repo_cleanup_2026-12-04.md)).
+- **Phase:** MOTAR vNext engineering and DEV runs (D-2026-11-30-1). The camera-only line stopped fine-tuning
+  the S2b-FT → S3-W lineage after CAM-S3-E (STRUCTURAL_NEXT). GPU runs need no per-run approval
+  (D-2026-12-03-1); a judgement run needs a committed, reviewed preregistration and a DEV run a run plan.
 - **Vehicle:** OAK-D, VIO, PX4, Jetson Orin NX, about 1.1 kg (D-2026-11-08-1, D-2026-11-18-2). The S3-W
   bundle goes to a desk / hand-held shadow test; no autonomous flight is approved.
 
@@ -66,6 +73,9 @@ All families, with what to read first and what compares, are in [`EXPERIMENTS.md
 
 Full list with reasons: [`DECISIONS.md`](DECISIONS.md).
 
+- **2026-12-03:** GPU runs no longer need a per-run user approval (D-2026-12-03-1).
+- **2026-12-02:** `main` is published only on the user's request; the cron daily publish is off (D-2026-12-02-10).
+- **2026-11-30:** MOTAR vNext starts as a new lineage on local `vnext/dev` (D-2026-11-30-1).
 - **2026-11-28:** merge `camonly/s2b` into `main`, publish with README and site rewritten (unit PUB-2026-11-28).
 - **2026-11-27:** S3-W trained without false-near measurement; CAM-S3-E evaluated under its amendment 1.
 - **2026-11-26:** GitHub keeps `main` plus `archive/*` tags; no new branches.
@@ -76,7 +86,8 @@ Full list with reasons: [`DECISIONS.md`](DECISIONS.md).
 
 ## Next priorities
 
-Run `bd ready` for the live list. Open decisions for the user:
+Run `bd ready` for the live list. vNext: the `vnext` family *Status* in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+Open decisions for the previous camera-only line:
 
 - the next structural design for the camera-only line;
 - a measured outdoor depth-artefact model (CPU) and the vehicle-side shadow test results;

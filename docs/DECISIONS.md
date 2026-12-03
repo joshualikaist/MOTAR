@@ -1178,3 +1178,36 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
      not to close in (the safety filter stays an auxiliary backstop, user rule of 2026-11-25). It must stay well below
      the success reward and the −15 collision reward; its value is set in the reward design and recorded.
 - **Reversal.** A user decision.
+
+## D-2026-12-04-5 — Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept
+
+- **Source (user, 2026-12-04).** "results삭제해. 그리고 전체적인 지금 레포 정리 한번 하자. 너무 정신없는거같아."
+  (delete the untracked results — [results prune record](cleanup/results_prune_2026-12-04/RESULT.md) — and tidy the
+  whole repository; it feels chaotic). Old worktrees and branches:
+  "어어 정리해. 워크트리부터 정리하자. 논문 인용 폴더는 남기자"
+  (source `~/workspaces/aerial_gym_ws/worktree_preserved_20261204/REMOVAL_SOURCE.md`). After the read-only survey
+  `~/motar_tmp/repo_cleanup_survey_20261204/PROPOSAL.md`: "맨 아래 권고대로 진행. B1-R기준선은 일단 지우지말자"
+  (proceed as recommended at the bottom; do not delete the B1-R baseline for now).
+- **Decision.**
+  - Guide documents (AGENTS, CLAUDE, OPERATIONS, PROJECT_STATE, README, ROADMAP, HISTORY, the Cursor rule) follow the
+    current line: research on `vnext/dev`, publication on request (D-2026-12-02-10), GPU runs per D-2026-12-03-1.
+  - **D1:** the commit-rule line of `CLAUDE.md` says publish = `main`, research = the branch `docs/PROJECT_STATE.md`
+    names. This edits a path-contract file; the line keeps `커밋/푸시 전` and `main`, so `tests/test_branch_policy.py`
+    still passes, now reading `main` as the publishing branch rather than a shared working branch.
+  - **D2:** `tools/daily_publish.sh` stays as the guarded publication tool; its cron mode is retired.
+  - **D3 (option B):** July to November 2026 of `WORKLOG.md` are frozen byte for byte in `docs/worklog/`; `WORKLOG.md`
+    keeps December onward. Together they are the append-only chronology. Applied as a separate step with every other
+    session stopped.
+  - **D5:** the dated vNext addenda move from the end of `EXPERIMENTS.md` to
+    `evidence/vnext_2026-11-30/LINEAGE_NOTES.md`.
+  - **D6:** the 2026-09 navrl skill is retired to `docs/archive/agents/claude-navrl/`. **D9:** the S2b part of
+    `tests/test_camera_runtime_cams3w.py` now skips and is not repointed. **D10:** the stale
+    `MOTAR-mt-p1-research.code-workspace` is deleted.
+  - Indexes in place, no moves: `LINEAGES.md`, `tools/README.md`, the decision index at the top of this file.
+  - **Not approved:** moving the ten movable top-level documents, branch operations, deleting B1-R
+    (`results/b1r_classical_baseline_v1` and its evidence stay).
+- **Reason.** The confusion came from stale guide text, not from the number of files; most records are bound by tests,
+  receipts or path contracts, so they are indexed in place (D-2026-10-31-1).
+- **Sources.** [`cleanup/repo_cleanup_2026-12-04.md`](cleanup/repo_cleanup_2026-12-04.md); plan
+  `~/motar_tmp/repo_cleanup_20261204/PLAN.md` and its independent review (`review_r1/`).
+- **Reversal.** A user decision; each step is its own commit, undone with `git revert`.

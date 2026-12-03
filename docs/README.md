@@ -21,6 +21,14 @@
 Each file has one job. If two files seem to disagree, the one named in this table is right. Report
 the conflict rather than working around it.
 
+## Current research line
+
+MOTAR vNext (since 2026-11-30, D-2026-11-30-1): hidden-drone search and non-contact observation with an
+explicit local 3D memory, OAK-D camera and VIO only. Design: [`plans/vnext_design_spec_2026-11-30.md`](plans/vnext_design_spec_2026-11-30.md);
+evidence: [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/); family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+No vNext result is established yet, so [`EVIDENCE.md`](EVIDENCE.md) does not list one. Research commits land on
+`vnext/dev`; `main` is published on the user's request.
+
 ## Start here
 
 - [Project](../PROJECT.md): purpose, questions, scope, phase.
