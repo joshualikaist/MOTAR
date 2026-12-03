@@ -29823,3 +29823,38 @@ the authorized remote push.
   1. The user approves (or declines) the phase-1 calibration training launch.
   2. Separately, the user decides the 101279 repair option (A or B) and the SMT-pair budget handling, and a
      reviewed amendment follows before phase 2.
+
+## 2026-12-03 — NMF recovery: WM-0 v2 fixes seed 101279, seed scan 0 v2 failures, runner r3 reviewed; phase 1 prepared NOT_RUN (motar-5la.30)
+
+- User decisions 2026-12-03: (A) fix the WM-0 bug; run the two concurrent phase-2 trainings on different physical cores.
+- WM-0 v2 (`~/motar_tmp/vnext_20261202_claude/wm0_v2/`, new lineage TM-v1 -> WM-0 v2; v1 unchanged): a non-mixture
+  patrol target without patrol waypoints now chains fallback legs until the requested length (bounded 400); mixture
+  keeps the v1 single leg. `scenes.py` sha 0c3925fb… (v1 179b7af9…). WM-0 tests 25/25 PASS (5 new).
+- Seed scan, scene/target only, every planned seed plus phase-1 seeds (2052), cores 0-3/8-11, 141 s, kernel 0→0:
+
+  | | v1 | v2 |
+  | --- | --- | --- |
+  | failing seeds | 1 (train 101279) | 0 |
+  | identical to v1 where v1 succeeds | — | 2051/2051 |
+  | changed trajectories | — | 101279 only (patrol/walls) |
+
+  101279 in v2: guard events 0, turn ≤ 44.92 deg/s, |a| ≤ 0.983 m/s². Pre-existing limits, identical in v1:
+  seed 100379 M2 45.86 deg/s (4103/4104 ≤ 45); 1285/4104 v2 trajectories reach the 0.001 m/s speed floor and 97.0 %
+  have a ≥1 s stretch below 0.3 m/s ("no planned stops" only; conflicts with D-2026-12-01-5, to raise with the user).
+  Episode generation not scanned.
+- Runner r3 (`~/motar_tmp/vnext_nmf_repair_20261202/runner_r3/`, manifest 19f1e176…; r2 unchanged): WM-0 v2 binding
+  (ENV_BINDING_r3 0f518a94…), 12 GiB RLIMIT_AS (4 GiB failed with MemoryError), sysfs core-layout gate (phase 1 CPU14
+  with 15 idle; phase 2 CPU12 + CPU14, core_id 24/28, siblings 13/15 idle; never 4/5), seed-scan gate replacing the
+  101279 blocker, r3 receipt schemas, plan amendment A1 (`RUN_PLAN_r1_AMENDMENT_A1_2026-12-03.json`, dd389f8b…) pinned.
+  Tests 64/64 PASS on cores 2,3 (fake children only).
+- Review (fresh-context Claude subagent, Opus 5.5): r1 PASS_WITH_LIMITS conditional on P2-1 (no plan amendment) →
+  amendment A1 added and P3s fixed or disclosed; r2 PASS_WITH_LIMITS, no P1/P2; one wording P3 fixed before the freeze.
+- Not run: phase-1 calibration on v2. The coordinator relayed a user approval for it; as an agent-relayed message it was
+  not treated as the user's approval, so the launch is left to the user/root session. Phase-1 timings and the phase-2
+  per-arm budget are NOT_RECORDED. The failed r1 calibration folder and CPU14/15 were not touched.
+- Records: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/WM0V2_RUNNER_R3_2026-12-03.md` (exact commands §4),
+  `WM0V2_RUNNER_R3_BINDINGS_2026-12-03.json`, `RUNNER_R3_REVIEW_r1.md`, `RUNNER_R3_REVIEW_r2.md`; scan evidence in
+  `~/motar_tmp/vnext_wm0v2_scan_20261203/`.
+- Next: with the user's approval, run phase 1 step 1 (`phase1_calibration.py data --out-root
+  ~/motar_tmp/vnext_nmf_recovery_20261203_r3 --execute`, CPU14, 12 GiB, 1800 s), then step 2 `train` with the printed
+  data-receipt sha; then `phase2_full_dev.py prepare` to compute BUDGET.json (separate approval).

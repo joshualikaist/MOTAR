@@ -1368,3 +1368,10 @@ interpretation unresolved before held-out inspection. No new scientific result o
 `hybrid_nmf_runtime/RUNNER_REVIEW_r2.md`, `hybrid_nmf_runtime/RUNNER_REVIEW_r3.md`. Phase-1 calibration data
 generated, training READY_FOR_APPROVAL NOT_RUN; phase 2 BLOCKED (deterministic train seed 101279 WM-0 route error,
 SMT pair decision). No training, evaluation or performance result.
+
+2026-12-03 NMF recovery WM-0 v2 and runner r3: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/WM0V2_RUNNER_R3_2026-12-03.md`,
+`hybrid_nmf_runtime/WM0V2_RUNNER_R3_BINDINGS_2026-12-03.json`, `hybrid_nmf_runtime/RUNNER_R3_REVIEW_r1.md` and
+`hybrid_nmf_runtime/RUNNER_R3_REVIEW_r2.md`. New generator lineage TM-v1 -> WM-0 v2 (patrol fallback fix): seed scan
+of 2052 planned seeds, v1 1 failing (101279), v2 0, 2051/2051 identical; runner r3 (CPU12/14, 12 GiB, amendment A1)
+PASS_WITH_LIMITS. Phase 1 on v2 prepared NOT_RUN; phase 2 NOT_RUN. No training, evaluation or performance result.

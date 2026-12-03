@@ -1,0 +1,198 @@
+{
+ "base_sha": "697aa6783b19c892f749c2dfcb86a47cff2fe1b3",
+ "bead": "motar-5la.30",
+ "branch": "vnext/dev",
+ "external_sha256": {
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm/scenes.py": "179b7af9dec230080d90e87f71198d54e14a39ab113ccd8abfd58de64ca808a1",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/__init__.py": "1c438b02bac2bc5dc302b4ac19b881e8453b4e2da6dc695cc19dbe6503e42cfb",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/beliefs.py": "597a00016b2c5389009d96c233e6539562f0ade39184873596afdf2259da2a0c",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/episodes.py": "082b9c7e6e079c2f1eda65d379e9809aca6e705060b18fa9471d651b8463d7f4",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/scenes.py": "0c3925fbee6ecc6e6015747f1d62f5eaa45db31d9e9be61c46e90121e2d845f0",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/motar_vnext/wm/sensing.py": "2dc5c14403342792eefdd702db63a407eb2da5858d2a33c4c58249fee74d963a",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/tests/test_vnext_wm0_v2_patrol_fix.py": "277320919c03db21c50161eeea975ca7bd4010724a3c25ac40a557f2441c5567",
+  "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2/tools/wm0_env.sh": "42afbc72eff55fe6b715c4c8b0aaa14739bd8edf2f7b9b885f4867bfb112ca0d",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1_AMENDMENT_A1_2026-12-03.json": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r3_r1/REVIEW.md": "e94a2d8c2506d9a08c90e0cb99af863f85ec3187429128a05a1bc874b07b0f43",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r3_r2/REVIEW.md": "7d90347fe838464ea9f641eace713ffd13791a304aef25a4234662e1d2d36e65",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r2/RUNNER_FROZEN_r2.json": "50bd3a525236b0f1ccf6f00f922df23a204bf088c784ba6c2093e94643ce9129",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/ENV_BINDING_r3.json": "0f518a9450dfa105f3978d87445a84c24f314e7ad33b2a29934c589aef34db79",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/RUNNER_FROZEN_r3.json": "19f1e1761784d6080d123a4e9da08cff3dd77d11d43acf22bf562dc4f844edc0",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/bind_env.py": "12ff86b1ac0a0536d07a54a782e8c4b9093f225af078879fe42c8a92510f8fc7",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/nmf_timed_train.py": "5daf020d219daf7ce88a695ee5c53fb9c6cf9f9d823aeb3b2ccc2da4b42c482d",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/phase1_calibration.py": "f65526e4a4e034cb2d27737a3d7b4b02c85117e3565f1030fc9d633f877d4042",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/phase2_full_dev.py": "2fb040ec38737272092d60c2c94afd9faa60e1bb29517d52decd3a56e8a484e0",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/runner_common.py": "25fbcc81f399d8e49f749e3f5ad793e7044accef31d667e4bcc8e1d65ba5949d",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/runner_r3/test_runner_r3.py": "699200cedf8bed91b3d988ecbaccbbeb9a5168dc09cf38f975039d8581bf8140",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/SCAN_SUMMARY.json": "0d3225bd4973caf71387154f0c5302ba9076fe074f67a1aa329d36f369d29972",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/compare_scan.py": "10de0fcb0834a24366f907aecb3574a87fd0da743f917ab23a460f9c62961d10",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_test_ho.jsonl": "a9ecc641573fa8707c2a903edb01ba84821df06d3c1ec6528713349c022acce9",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_test_id.jsonl": "560c60d000325502a008b75a3971c6df15ee75a13a483511c43eae9be5ff1e0f",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_train_a.jsonl": "7dcdfdc97763442f6c4d2026da49696ddeb80be7d06d9330a6b113ec7f98fb2a",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_train_b.jsonl": "dc824bc5a7bb78dbc3a985e725180bd1f8beb58b2ab1278758c6f4a7417fb672",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_v2_test_ho.jsonl": "2a5d1bf8f797df2d1086b1a4b09dc01b4be783eb9fd3e3734209b124880dbb01",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_v2_test_id.jsonl": "a31aad0e0abc79da8ff056ccc23975f826f1eb88acddda028998b623300e395d",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_v2_train_a.jsonl": "93747d42c2f717099b5713fdd9a78f62806ca3f8c0289f759a51b039da8b6f18",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_v2_train_b.jsonl": "3fdd2efcae35205e310f05e3cd87ef3b062f3c4e44a6ca0069a0b0ea35344a82",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_v2_val.jsonl": "d81acf939e6ed5c3de18db51b828e54e9393d19b4b6c8e01cf6741fdb5ee77f5",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/full/wm0_val.jsonl": "f6751095d9190669bd942e9939cb1aa03d19266284427b95969f909da28ce5c7",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/kernel_faults_after.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/kernel_faults_before.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/run_scan.sh": "007daafdf890fff1e47fde28ee80bab13aadd70ab9e47811217effc24f6c8c5a",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/runner_r3_tests_final.log": "714d3067a1d8328bbff4c68bff43a82d0deac3cc88653ad612aa91b0d190383f",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/scan_scenes.py": "f3a528cdc4f7548a92be5305e1cd9c56f13135f7e9848a16ce08bb900075346d",
+  "/home/fair/motar_tmp/vnext_wm0v2_scan_20261203/wm0_v2_tests.log": "1d7a63dc805ef519e32c6fe6913209f720c36464ec997e7bacf43b54c05346b7"
+ },
+ "failed_r1_calibration_untouched": "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/calib",
+ "generator": {
+  "change": "BehaviourTarget2D._patrol_extend: non-mixture no-waypoint branch chains _escape legs until add_len (bounded 400)",
+  "lineage": "TM-v1 -> WM-0 v2",
+  "tests": "25/25 PASS (20 WM-0 + 5 new)",
+  "v1_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0",
+  "v1_scenes_sha256": "179b7af9dec230080d90e87f71198d54e14a39ab113ccd8abfd58de64ca808a1",
+  "v2_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v2",
+  "v2_scenes_sha256": "0c3925fbee6ecc6e6015747f1d62f5eaa45db31d9e9be61c46e90121e2d845f0",
+  "v2_wm0_tree_sha256": "b1a34e78c97266434b1c1ac9ded415c776562dae1e4ed2c9f5f3d6c877c7a8b2"
+ },
+ "phase1": {
+  "root": "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r3",
+  "root_exists": false,
+  "status": "PREPARED_NOT_RUN",
+  "timings": "NOT_RECORDED"
+ },
+ "phase2": {
+  "budget": "NOT_COMPUTABLE_WITHOUT_PHASE1_RECEIPT",
+  "status": "NOT_RUN"
+ },
+ "reviews": {
+  "model": "Opus 5.5",
+  "r1": "PASS_WITH_LIMITS conditional on P2-1 (plan amendment missing)",
+  "r2": "PASS_WITH_LIMITS, no P1/P2; wording P3 fixed before freeze",
+  "reviewer": "fresh-context Claude subagent"
+ },
+ "runner_r3": {
+  "manifest_sha256": "19f1e1761784d6080d123a4e9da08cff3dd77d11d43acf22bf562dc4f844edc0",
+  "phase1_cores": {
+   "idle": [
+    14,
+    15
+   ],
+   "workload": [
+    14
+   ]
+  },
+  "phase2_cores": {
+   "idle": [
+    12,
+    13,
+    14,
+    15
+   ],
+   "sysfs_core_id": {
+    "12": 24,
+    "14": 28
+   },
+   "workload": [
+    12,
+    14
+   ]
+  },
+  "plan_amendment_sha256": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+  "r2_unchanged_manifest_sha256": "50bd3a525236b0f1ccf6f00f922df23a204bf088c784ba6c2093e94643ce9129",
+  "tests": "64/64 PASS (R3_TEST_CORES=2,3)",
+  "vm_cap_kib": 12582912
+ },
+ "schema": "NMF_WM0V2_RUNNER_R3_BINDINGS_2026-12-03",
+ "seed_scan": {
+  "changed": {
+   "patrol": 1
+  },
+  "cores": [
+   0,
+   1,
+   2,
+   3,
+   8,
+   9,
+   10,
+   11
+  ],
+  "failing_v1": [
+   101279
+  ],
+  "failing_v2": [],
+  "identical_v1_ok": 2051,
+  "kernel_faults": [
+   0,
+   0
+  ],
+  "limit_violations_v2": [
+   {
+    "acc_max": 0.76913122230094,
+    "family": "goal",
+    "frac_below_03": 0.048214285714285716,
+    "guard_events": 0,
+    "hover_runs": 3,
+    "seed": 100379,
+    "traj": "m2",
+    "turn_max_dps": 45.85901633384616,
+    "v_min": 0.034580504802966365
+   }
+  ],
+  "n_seeds": 2052,
+  "per_split": {
+   "test_ho_planned": {
+    "fam_eth": 98,
+    "fam_mixture": 95,
+    "fam_wall": 107,
+    "identical": 300,
+    "n": 300
+   },
+   "test_id_planned": {
+    "fam_goal": 30,
+    "fam_patrol": 33,
+    "fam_wander": 27,
+    "identical": 90,
+    "n": 90
+   },
+   "train_calib": {
+    "fam_goal": 2,
+    "fam_patrol": 4,
+    "fam_wander": 2,
+    "identical": 8,
+    "n": 8
+   },
+   "train_planned": {
+    "fail_v1": 1,
+    "fam_goal": 486,
+    "fam_patrol": 494,
+    "fam_wander": 520,
+    "fixed_v1_fail_v2_ok": 1,
+    "identical": 1499,
+    "n": 1500
+   },
+   "val_calib": {
+    "fam_goal": 2,
+    "fam_patrol": 1,
+    "fam_wander": 1,
+    "identical": 4,
+    "n": 4
+   },
+   "val_planned": {
+    "fam_goal": 54,
+    "fam_patrol": 38,
+    "fam_wander": 58,
+    "identical": 150,
+    "n": 150
+   }
+  },
+  "slow_stretch": "3980/4104 v2, 3978/4102 v1 have >=1 s below 0.3 m/s",
+  "speed_floor_v2": "1285/4104 trajectories reach 0.001 m/s (reviewer count)",
+  "v1_ok": 2051,
+  "wall_utc": [
+   "2026-12-03T02:28:16Z",
+   "2026-12-03T02:30:37Z"
+  ]
+ }
+}
