@@ -1480,3 +1480,10 @@ source reconstruction; placeholder stays, no accepted generator/scientific run/C
 49new outputs/65decoded runs,52exact baseline fields/7bookkeeping arrays/672scene checks and910final metric checks
 PASS; complete density-separated64pairs. Overall LIMITED_VALIDITY original concurrent-host DEV, no qualification,
 no independent205 geometry reimplementation, no causal q-ranking claim; dense post-acquisition follow-up .39.
+
+2026-12-04 H1 selected real cases: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/H1_REAL_SEEDS_2026-12-04.json` and
+`hybrid_nmf_runtime/REVIEW_H1_REAL_SEEDS_2026-12-04.md`. Three original actual failures reproduced, six repaired
+real constructions PASS via hash-verified compiled source, deterministic/M1 metadata/M2/support checks and
+kernel0→0. Earlier negative/limited attempts preserved; full2052scan NOT_RUN, v4 TM3_REJECT/H11 unchanged,
+no adoption/v5/training qualification; new aggregate counts explicitly unknown, not zero.

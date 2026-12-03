@@ -30291,3 +30291,27 @@ unchanged); tests 51/51.
   existing imitation_engineering family. Earlier pending snapshot/interim records preserved, not overwritten.
   Next diagnostic is explicit motar-5la.39: dense post-acquisition failure decomposition before qualification,
   not an assumption that NMF search alone solves it. No new cohort/GPU/v5, push/main merge or raw/checkpoint edit.
+
+## 2026-12-04 — Verify the three actual H1 failure seeds without starting v5 (motar-5la.36)
+- After all old search jobs, new raw-analysis and numerical test children ended, fresh /root/adapter_h1_review
+  (model UNKNOWN) executed the explicitly permitted H1-only repair on held-out seeds400028/400041/400289.
+  Source unchanged from e59b8e81 staged patch. Written DEV plan/amendments before execution, CPU12/nice10,
+  VM8GiB, sequential timeout300s/kill5 children, CUDA hidden, full journals/source hashes and PID receipts.
+- Final attempt3 verifies actual manifest-bound source execution, not just file hashes/-B: original same-seed
+  StartInadmissible reproduced3/3; repaired real make_split_scene twice per seed succeeded6/6. Effective and rule
+  support, free/hidden/admissible starts>=8m, actual draw/weights/target-start checks, deterministic repeat,
+  actual M1 trajectory SHA/kinematic/pieces/goal/clearance/counter metadata and full M2 arrays/metadata preserved.
+- Preserve initial preflight FAIL (original port had5 historical pyc files) and attempt2 checks PASS but source
+  execution provenance LIMITED_VALIDITY. Final attempt3 compiles every imported WM/NMF implementation and original
+  data baseline directly from hash-verified source, bypassing cache reads without deleting/modifying caches.
+  Original22/staged22/v4frozen17 source files and5 historical caches all unchanged; kernel0→0 each child/overall.
+- Final numerical window 2026-12-03T16:23:04.047837–16:23:12.911413UTC (December4 KST), all child exits0, ENDED.
+  A root index check ended before H1 START; root did no numerical compute inside the final window. No speed claim.
+- Unknown post-override M1+M2 aggregate counters correctly remain None: original scene fallbacks1/0/2 differ from
+  new M1 fallbacks2/0/0. Original totals preserved and new M1 counts recorded; zero is not invented. Any full-scan
+  consumer must handle this scope explicitly before acceptance. This case probe does not qualify all-seed motion.
+- New H1_REAL_SEEDS machine record and REVIEW_H1_REAL_SEEDS supplement dated2026-12-04 preserve earlier synthetic
+  source-compatibility and TM3 negative records unchanged. Three-case DEV PASS only; full2052scan NOT_RUN, v4 still
+  TM3_REJECT, H11 unresolved. No v5, generator adoption, scientific training/episode evaluation, GPU, push or merge.
+- Final records check: experiment index9PASS and declared public-doc surfaces PASS; logs/hash record outside Git
+  at takeover/FINAL_CHECKS.json. Full PUBLIC_CPU FAIL remains unchanged (.38), no global-suite PASS claim.

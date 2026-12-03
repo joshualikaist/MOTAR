@@ -1,0 +1,144 @@
+{
+  "schema": "H1_SELECTED_REAL_SEED_REVIEW_v1",
+  "independent": true,
+  "reviewer": "Codex /root/adapter_h1_review",
+  "producer": "Codex /root",
+  "actual_model": "UNKNOWN",
+  "usage": "USAGE_UNKNOWN",
+  "verdict": "PASS",
+  "scope": "THREE_SELECTED_REAL_H1_SEEDS_ONLY_DEV_NOT_ADOPTION",
+  "seeds": [
+    400028,
+    400041,
+    400289
+  ],
+  "original_failure_controls": 3,
+  "repaired_scene_constructions": 6,
+  "deterministic_repeat": true,
+  "M2_preserved": true,
+  "source_execution": "COMPILED_FROM_HASH_VERIFIED_SOURCE_BYTES",
+  "aggregate_counter_scope": "UNKNOWN_EXPLICIT_NONE_NOT_ZERO",
+  "kernel_fault_before": 0,
+  "kernel_fault_after": 0,
+  "source_integrity": {
+    "original_port_manifest_files": 22,
+    "staged_h1_manifest_files": 22,
+    "v4_frozen_files": 17,
+    "historical_original_bytecode_files": 5,
+    "before_after_unchanged": true
+  },
+  "full2052_scan": "NOT_RUN",
+  "generator_adoption": "NOT_GRANTED_V4_TM3_REJECT",
+  "H11": "UNCHANGED_UNRESOLVED_NOT_TESTED",
+  "attempts": {
+    "initial": "PREFLIGHT_FAIL_NO_GENERATION",
+    "attempt2": "CHECKS_PASS_LIMITED_VALIDITY_EXECUTED_SOURCE_PROVENANCE",
+    "attempt3": "FINAL_SOURCE_EXECUTED_PASS"
+  },
+  "bindings": {
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/REVIEW.md": {
+      "sha256": "e69b532d5207da5afa6e7e37757b4901edebefbd9640f8fe2490b22d5499144b"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/PLAN.md": {
+      "sha256": "b68d903eab301d1f94e5708c77251b83d0de2802b7e1d52c6970d9269bf28854"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/probe.py": {
+      "sha256": "cd7e9426167bf20d3dae0e39a0f898feaf9b0a68188c9a841e4a22af9015dc32"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/run.py": {
+      "sha256": "67750780bbee63dedd7a0cbaa27a6f46f6a8f90f613e4d6ab649bf8a079b77a9"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/START.json": {
+      "sha256": "1cd7c3332d96ae3dda59398e9a50f04979c97cea0e2d744da32d9dc2756204c1"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/RESULT.json": {
+      "sha256": "d5c871bba997760a992fe0aea54f59d5ca1ed70014766cba4af749f09c49728a"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/SOURCE_BEFORE.json": {
+      "sha256": "db2e0c11093c554df7893f851924730b01e9a960f7721e4057f3720d9ac990e4"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/SOURCE_AFTER.json": {
+      "sha256": "db2e0c11093c554df7893f851924730b01e9a960f7721e4057f3720d9ac990e4"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/400028.json": {
+      "sha256": "d4cd60305f229373796ae48be5a4396d809a14cbc9cc37e3456bd0bd1d9bed0f"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/400041.json": {
+      "sha256": "c737ff7f2b25c50968815dc8712fab4331ccd2830108d3a5d4493c71bd746e3a"
+    },
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/h1_real_seed_review_r1/attempt3/400289.json": {
+      "sha256": "43464aa5d6bc599ea2bceaace69819a00f9f8c1aadea3368a25ea3d12fb7d42e"
+    }
+  },
+  "cases": [
+    {
+      "seed": 400028,
+      "baseline": {
+        "status": "EXPECTED_START_INADMISSIBLE",
+        "exception_type": "StartInadmissible",
+        "message": "v4: start cell 3462 cannot reach the fast-recurrent set (never relocated)",
+        "base_scene_constructed": true
+      },
+      "chosen_start": [
+        44,
+        59
+      ],
+      "first_draw": [
+        57,
+        42
+      ],
+      "distance_m": 23.5,
+      "rule_support_cells": 2309,
+      "admissible_support_cells": 2082,
+      "m1_traj_sha256": "76deffed9173c74213c4276ab171a53716e812c7ce5de24fa35ebb6bb4fced42",
+      "m2_traj_sha256": "768cbc455dde9740fd2b7f5d94a4c59023e15fad53e285529e9e03629859b5f9",
+      "verdict": "PASS"
+    },
+    {
+      "seed": 400041,
+      "baseline": {
+        "status": "EXPECTED_START_INADMISSIBLE",
+        "exception_type": "StartInadmissible",
+        "message": "v4: start cell 52 cannot reach the fast-recurrent set (never relocated)",
+        "base_scene_constructed": true
+      },
+      "chosen_start": [
+        39,
+        3
+      ],
+      "first_draw": [
+        0,
+        52
+      ],
+      "distance_m": 23.58495283014151,
+      "rule_support_cells": 2421,
+      "admissible_support_cells": 2176,
+      "m1_traj_sha256": "50c31f2997cad2a29387cdabadff3fe3840445bd6296dc51b1b33d931d3b1f25",
+      "m2_traj_sha256": "ca40500453453e9f9c626f6c5bce215bd70e98d39036725bc5e60f1cd407955a",
+      "verdict": "PASS"
+    },
+    {
+      "seed": 400289,
+      "baseline": {
+        "status": "EXPECTED_START_INADMISSIBLE",
+        "exception_type": "StartInadmissible",
+        "message": "v4: start cell 2884 cannot reach the fast-recurrent set (never relocated)",
+        "base_scene_constructed": true
+      },
+      "chosen_start": [
+        48,
+        56
+      ],
+      "first_draw": [
+        48,
+        4
+      ],
+      "distance_m": 23.43608329051593,
+      "rule_support_cells": 2421,
+      "admissible_support_cells": 2405,
+      "m1_traj_sha256": "224e2b65fd70b08dfa167060087c84da39d7859ac6c6272d0594cbba3c59f04b",
+      "m2_traj_sha256": "6157fe691e618ae33047fdd328145b77901d280ee84af3bdca490a3462880d72",
+      "verdict": "PASS"
+    }
+  ]
+}
