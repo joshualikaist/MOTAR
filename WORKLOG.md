@@ -30519,3 +30519,20 @@ unchanged); tests 51/51.
   result without the contact record), imitation_handoff 3, imitation_privacy 5, imitation_warmstart 7,
   teacher_trailing 3, canonical_docs 26, experiment_index 9, public_docs_consistency 7, x2f 27. Full PUBLIC_CPU
   suite not run (27 known failures tracked separately).
+
+## 2026-12-04 — Hybrid-NMF v5 DEV phase-1 data FAILED_PHASE: source_exec breaks multiprocessing pickling (runner defect; stopped)
+- Launch (DEV, RUN_PLAN_r1 + A1-A5, A5 `6eb83c37…`, runner review `27f1227c…` PASS_WITH_LIMITS): runner_r5_v5 manifest
+  `10cb562a…`, `phase1_calibration.py data --out-root ~/motar_tmp/vnext_nmf_v5_dev_20261204/phase1 --execute`, detached
+  (setsid, `timeout -k 30 2100`, PID 1068596). Pre-phase record `records/p1_data.pre.json`: 12.0 GB free, kernel 0,
+  root absent, load1 1.59 (waited from 3.5; another agent's unittest), MemAvailable 21.2 GB.
+- Result: preflight and bindings passed; first child `gen_train` exit 1 within seconds; unit **FAILED_PHASE**, exit 3,
+  kernel 0 → 0. DATA_RECEIPT `0675656b…`, STATUS_data `265ff98c…`, `logs/gen_train.log` `321b70ab…`; no shard written.
+- Cause (read from the log and code, not a guess): `source_exec.main` runs the entry with `exec` in a plain dict whose
+  `__name__` is `'__main__'`, but `sys.modules['__main__']` stays `source_exec`. `vnext_nmf_gen.py` uses
+  `mp.Pool(...).imap(work, ...)` (even with `--workers 1`), and pickling `work` fails:
+  `PicklingError: Can't pickle <function work …>: attribute lookup work on __main__ failed`. `vnext_nmf_eval.py`
+  also uses a Pool, so phase-2 data and evaluation would fail the same way. The r2/r3/v5 synthetic suites and
+  reviews used inert entries and dry runs; no real Pool-based entry went through `source_exec` before.
+- Hypothesis "runner_r5_v5 is launch-ready for phase 1" rejected: measured gen_train exit 1 (PicklingError).
+- Not done (per instruction: no runner code or threshold change): phase-1 train, phase-2 prepare/execute. The failed
+  root stays as evidence; a rerun needs a corrected runner generation, its review, and a new output root.
