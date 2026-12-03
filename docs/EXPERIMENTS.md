@@ -1361,3 +1361,10 @@ repository import tree; patch reconstruction and original-artifact bindings are 
 Status DRAFT_NOT_AUTHORIZED_NOT_RUN; proposed CPU DEV timing calibration then a complete fresh six-arm
 epoch and evaluation, with a separate approval boundary. Original criteria preserved; collision
 interpretation unresolved before held-out inspection. No new scientific result or qualification.
+
+2026-12-03 NMF recovery preparation: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/PREPARATION_2026-12-03.md`,
+`hybrid_nmf_runtime/PREPARATION_BINDINGS_2026-12-03.json` and `hybrid_nmf_runtime/RUNNER_REVIEW_r1.md`,
+`hybrid_nmf_runtime/RUNNER_REVIEW_r2.md`, `hybrid_nmf_runtime/RUNNER_REVIEW_r3.md`. Phase-1 calibration data
+generated, training READY_FOR_APPROVAL NOT_RUN; phase 2 BLOCKED (deterministic train seed 101279 WM-0 route error,
+SMT pair decision). No training, evaluation or performance result.

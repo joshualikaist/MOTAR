@@ -29771,3 +29771,55 @@ the authorized remote push.
   external logs bound in RECOVERY_BINDINGS. Full PUBLIC_CPU NOT_RUN for this documentation-only unit.
 - Next: Claude reads the bound prompt, verifies current state and prepares the separate runner/timing receipt
   and concrete first DEV commands for approval. Expert qualification, memory conversion and C1prime remain open.
+
+## 2026-12-03 — NMF recovery prepared up to the training launch; phase 1 READY_FOR_APPROVAL, phase 2 BLOCKED (motar-5la.30)
+- Claude (Opus 5.5) took over from motar-5la.29 on `vnext/dev`, base 39c9d37f. User scope (via coordinator): prepare
+  everything up to the moment before training; no arm training, no evaluation, no GPU, push or main merge.
+  Usage: USAGE_UNKNOWN (the inherited 90 % December 2 report is not a live reading).
+- Bindings: original 69/69 post-stop hashes and frozen successor 21/21 match. Import roots are pinned:
+  `motar_vnext` from the imitation src_snapshot (`__init__` only), `motar_vnext.wm` from WM-0, `.nmf` from the
+  successor; nothing resolves outside these roots. Python 3.8.20, torch 2.4.1+cu121 (CUDA hidden), NumPy 1.23.0,
+  SciPy 1.10.1. Tree digests: WM-0 (5 py) 77a9e7fa…, src_snapshot (613 py) 1fb675d4…. No original checkpoint loaded.
+- Original data error: train seed 101279 failed with `RuntimeError: route shorter than the horizon`. It was read
+  from the original shard by an opcode scan without unpickling. Reproduced deterministically (2/2 identical,
+  CPU14, single seed, 0.03 s).
+  - Root cause in WM-0 (family patrol, kind walls): `_patrol_points` finds no waypoints, so a single `_escape` leg
+    is appended without looping. The polyline is 53.5 m instead of 220 m, about 41 s against the 140 s horizon.
+  - Consequence: phase-2 regeneration of train seeds 100000–101499 is **BLOCKED**, and the phase-2 train data was
+    not generated.
+  - Repair proposal, not applied: (A) a WM-0 fix limited to non-mixture families, or (B) a preregistered
+    exclusion rule. Either needs an amendment, review and the user's decision. Test seeds are unchecked and carry
+    the same risk.
+- Runner r2 lives outside the repository in `~/motar_tmp/vnext_nmf_repair_20261202/runner_r2/`; frozen manifest
+  `RUNNER_FROZEN_r2.json` sha 50bd3a52…. It adds external timing (train and validation separated, m1/m2 maxima,
+  RSS, VmPeak, save cost), per-child process-group caps, peer kill, signal handling, STATUS, receipts and exit
+  codes. 52 synthetic tests PASS in 12.2 s on CPU14/15.
+  - Independent review by a fresh-context Claude subagent on Opus 5.5:
+    - r1 FAIL with three P2: a host fault was masked at the AWAITING_APPROVAL exit, the env binding was not
+      frozen, and CPU14/15 are SMT siblings;
+    - r2 PASS_WITH_LIMITS for phase 1, plus P2-A (no gate on phase-2 SMT pairing);
+    - r3 PASS_WITH_LIMITS with no P1 or P2.
+  - Phase 2 is gated in code by `KNOWN_DATA_BLOCKERS` and by `SMT_PAIR_DECISION=None`.
+- Phase-1 data executed (user-authorized) into `~/motar_tmp/vnext_nmf_recovery_20261203_r1/`:
+
+  | Split | Seeds | Episodes (m1/m2) | Errors | `--limit 8` slice (m1/m2) | Wall |
+  | --- | --- | --- | --- | --- | --- |
+  | train | 101500–101507 | 16 (8/8) | 0 | 4/4 | 3.28 s |
+  | val | 200150–200153 | 8 (4/4) | 0 | 4/4 | 1.25 s |
+
+  `DATA_RECEIPT.json` sha 4a2b3ed3…, kernel faults 0→0.
+- `PREFLIGHT_READY.json` reads READY_FOR_APPROVAL with 9/9 checks PASS (MemAvailable 20.8 GiB, CPU14/15 idle,
+  `calib/` absent).
+- Phase-1 training launch (NOT executed; needs approval): `phase1_calibration.py train --root
+  ~/motar_tmp/vnext_nmf_recovery_20261203_r1 --data-receipt-sha256 4a2b3ed324177f686b848bcb6ba25d13ac63e7496a8549f3cdcd2ba1f0f14eb9
+  --execute`, under env -i, ulimit -v 4 GiB, timeout -k 10 1800, nice 10, taskset 14. The exact block is in
+  `PREPARATION_2026-12-03.md`.
+- Collision: the analyzer's `claim.verdict` ignores collisions, and the numeric criterion is NOT_FIXED. An
+  analyzer SUPPORTED is not a full claim pass; using it as judgment evidence needs a new preregistration with a
+  numeric collision criterion and a review.
+- Records: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/PREPARATION_2026-12-03.md`,
+  `PREPARATION_BINDINGS_2026-12-03.json` and `RUNNER_REVIEW_r1..r3.md`.
+- Next:
+  1. The user approves (or declines) the phase-1 calibration training launch.
+  2. Separately, the user decides the 101279 repair option (A or B) and the SMT-pair budget handling, and a
+     reviewed amendment follows before phase 2.

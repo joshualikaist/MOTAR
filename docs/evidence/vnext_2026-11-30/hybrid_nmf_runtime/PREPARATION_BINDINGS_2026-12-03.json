@@ -1,0 +1,164 @@
+{
+ "base_sha": "39c9d37f56c321a3ac3a0edf01fa79eb3577461a",
+ "bead": "motar-5la.30",
+ "branch": "vnext/dev",
+ "data_error": {
+  "cause": "WM-0 _patrol_points None -> single _escape leg",
+  "exception": "RuntimeError: route shorter than the horizon",
+  "family": "patrol",
+  "horizon_s": 140.0,
+  "kind": "walls",
+  "min_time_at_cruise_s": 40.96,
+  "polyline_len_m": 53.49,
+  "read_method": "pickletools.genops opcode scan, no object construction",
+  "reproduced": "deterministic, 2/2 identical, 0.026 s",
+  "requested_len_m": 220.0,
+  "seed": 101279,
+  "split": "train",
+  "start_index": 1279
+ },
+ "environment": {
+  "import_origins": {
+   "_boot": "source",
+   "_paths": "source",
+   "motar_vnext": "snapshot",
+   "motar_vnext.wm": "wm0",
+   "motar_vnext.wm.beliefs": "wm0",
+   "motar_vnext.wm.episodes": "wm0",
+   "motar_vnext.wm.nmf": "source",
+   "motar_vnext.wm.nmf.data": "source",
+   "motar_vnext.wm.nmf.evaluate": "source",
+   "motar_vnext.wm.nmf.model": "source",
+   "motar_vnext.wm.nmf.softvi": "source",
+   "motar_vnext.wm.nmf.train": "source",
+   "motar_vnext.wm.scenes": "wm0",
+   "motar_vnext.wm.sensing": "wm0",
+   "nmf_checkpoint_preflight": "source",
+   "vnext_nmf_eval": "source",
+   "vnext_nmf_gen": "source",
+   "vnext_nmf_train": "source"
+  },
+  "package_paths": {
+   "motar_vnext": [
+    "/home/fair/motar_tmp/vnext_20261202_claude/imitation/src_snapshot/motar_vnext",
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext",
+    "/home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext"
+   ],
+   "motar_vnext_wm": [
+    "/home/fair/motar_tmp/vnext_20261202_claude/wm0/motar_vnext/wm",
+    "/home/fair/motar_tmp/vnext_nmf_repair_20261202/source/motar_vnext/wm"
+   ]
+  },
+  "packages": {
+   "numpy": "1.23.0",
+   "numpy_file": "/home/fair/miniconda3/envs/aerialgym/lib/python3.8/site-packages/numpy/__init__.py",
+   "scipy": "1.10.1",
+   "scipy_file": "/home/fair/miniconda3/envs/aerialgym/lib/python3.8/site-packages/scipy/__init__.py",
+   "torch": "2.4.1+cu121",
+   "torch_file": "/home/fair/miniconda3/envs/aerialgym/lib/python3.8/site-packages/torch/__init__.py",
+   "torch_num_threads": 1
+  },
+  "python": {
+   "executable": "/home/fair/miniconda3/envs/aerialgym/bin/python",
+   "expected": "/home/fair/miniconda3/envs/aerialgym/bin/python",
+   "matches_expected": true,
+   "realpath": "/home/fair/miniconda3/envs/aerialgym/bin/python3.8",
+   "sha256": "14444553917029f14dd9e67582ff29cf059481be397b60b0f1ab9a3344c2578f",
+   "version": "3.8.20"
+  },
+  "snapshot_py_files": 613,
+  "snapshot_tree_sha256": "1fb675d49f114f7f04d638b7c8797313e2f427971198d31d5aa3e264e8345cbb",
+  "wm0_py_files": 5,
+  "wm0_tree_sha256": "77a9e7fa0de8cb93431ffae7ebc1f57f3af15e0977c3e29f9108b8a007b17428"
+ },
+ "external_sha256": {
+  "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/out/data/train.pkl.gz": "ff4009cdc3a0fa2a70a2558b7298bd9c70e505b8c41a0868382fe51389c1c5a8",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/runner_tests_final.log": "4aaccfb4bf9d62bed1df40639a264ad7835e402930c49269337871832cf868e7",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/seed_repro/diag.json": "46e7947242058c7e8ee5a5cab4ac559e65c945b84592fc955001f7d1549ee5a3",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/seed_repro/diag_seed.py": "f2d82cb71e63c2d8e0e5ea71f5d11302e45910ee4046944926353f9d5f02d387",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/seed_repro/repro_seed.py": "201803f2e1c4898c9a2214476ebee617d5de086f071089b6407352f24d4a4e55",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/seed_repro/run1.json": "d97156128085ec2fae75e1fb676af703b282ca53d1ba81427cf6e932aef337bc",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/seed_repro/run2.json": "5458ec971cae808a2222cd205d343b4b361517e192e63c8a8e21449e2491dd82",
+  "/home/fair/motar_tmp/vnext_nmf_prep_20261203/write_preflight_ready.py": "90db030988bbe93325a75753ac55f1028ab0a366aedc210bb438154fef6cdc71",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/DATA_RECEIPT.json": "4a2b3ed324177f686b848bcb6ba25d13ac63e7496a8549f3cdcd2ba1f0f14eb9",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/PREFLIGHT_READY.json": "ba242a60153cbc55120b7571af64e162f9f2bbe73c34bc93b88281aec5d89bc2",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/STATUS_data.json": "5b3e20e56ea58839da427250c108a372359946c286632040e7f222af5b6d1484",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/checks/shard_train.json": "fcd383be7a93a30c80fbce3783e9940468d40d560a34c269857732ad3aa09fe2",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/checks/shard_val.json": "9616c4f769bde6d29330f881a820625292a38694700f13a49df45ec5a84572c5",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/data/train.pkl.gz": "8c44ae4dcdb0f4ed673a51e216a3288cfe76a48aba04d27f1bed198a509ab54b",
+  "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1/data/val.pkl.gz": "8d25ccb02d2727890fe983849a4e16d9b8d40e3b506b456af7c7fc4f867218e9",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/ORIGINAL_MANIFEST.json": "76e181b4afaf6957806d3ccca8cde52708fe48467bdd4561f55e0bb4b8cf27f4",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/SOURCE_FROZEN_r1.json": "8bc783e1d0a424adabbcdd1ca98c8587d65a7a63d4c25de805cb3e78ccb0cd3d",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r2_r1/REVIEW.md": "7a5cd11b99d1d80eee92907a14322509bbf0481d0289a9987025c5a2570a63cf",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r2_r2/REVIEW.md": "1c4103af2861c24a85783b489a7832fb3cf86316cd1912a4fe7507951c3cbb61",
+  "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_runner_r2_r3/REVIEW.md": "c5f272813f35cbe1b5fe15f7fd59de5b9c9a3691d0574ead088e6879d7204036",
+  "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/CLAUDE_PROMPT_20261203.md": "b3c4565cae7ea0ebcf358067777ec7379f6856be046b145660dfb1327f33260e"
+ },
+ "phase1_data": {
+  "kernel_faults": [
+   0,
+   0
+  ],
+  "train": {
+   "episodes": 16,
+   "errors": 0,
+   "gen_wall_s": 3.28,
+   "m1": 8,
+   "m2": 8,
+   "scenes": 8,
+   "seeds": [
+    101500,
+    101507
+   ],
+   "slice_m1": 4,
+   "slice_m2": 4
+  },
+  "val": {
+   "episodes": 8,
+   "errors": 0,
+   "gen_wall_s": 1.253,
+   "m1": 4,
+   "m2": 4,
+   "scenes": 4,
+   "seeds": [
+    200150,
+    200153
+   ],
+   "slice_m1": 4,
+   "slice_m2": 4
+  }
+ },
+ "reviews": {
+  "model": "Opus 5.5",
+  "r1": "FAIL (3 P2)",
+  "r2": "PASS_WITH_LIMITS phase1 (P2-A phase2)",
+  "r3": "PASS_WITH_LIMITS, no P1/P2",
+  "reviewer": "fresh-context Claude subagent"
+ },
+ "runner_files_sha256": {
+  "ENV_BINDING_r2.json": "96aef493c16a0ff530e8faf29e889231e1328feb6ad63f1f5fc64cab70f85eb3",
+  "RUNNER_FROZEN_r2.json": "50bd3a525236b0f1ccf6f00f922df23a204bf088c784ba6c2093e94643ce9129",
+  "bind_env.py": "8311f3c1c25e09666a935a48dfd5b8c9706c9524d74553eec68b02669cbc67f2",
+  "nmf_timed_train.py": "5daf020d219daf7ce88a695ee5c53fb9c6cf9f9d823aeb3b2ccc2da4b42c482d",
+  "phase1_calibration.py": "fefbb56dbfd2d4155b74b114ced939733bdf9b18b62d6347f813a2e8d75b197a",
+  "phase2_full_dev.py": "4a2feb6dfc79f87288349d5776c59401e73296cca2e20c20446c04dd62d030c2",
+  "runner_common.py": "cf94f645c728d7ecd89c6f0dc5ddf4377bf729abfc7421b84379eb72ddea9509",
+  "shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+  "test_runner_r2.py": "c62b9ebd68d37851573f2741adb5191689fcaa63f13647786a5b454099fd63ca"
+ },
+ "schema": "NMF_PREPARATION_BINDINGS_2026-12-03",
+ "status": {
+  "collision_criterion": "NOT_FIXED; analyzer SUPPORTED != full claim",
+  "evaluation": "NOT_RUN",
+  "gpu": "NOT_RUN",
+  "phase1_data": "DATA_READY (executed, user-authorized 2026-12-03)",
+  "phase1_training": "READY_FOR_APPROVAL_NOT_RUN",
+  "phase2": "BLOCKED: data seed 101279 (deterministic) + SMT_PAIR_DECISION open"
+ },
+ "tests": {
+  "passed": 52,
+  "runner_synthetic": 52,
+  "seconds": 12.229
+ }
+}
