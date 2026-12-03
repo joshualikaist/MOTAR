@@ -30261,3 +30261,33 @@ unchanged); tests 51/51.
   independent adoption/source review. Actual new-generator/H1 install and CUDA probe NOT_TESTED/NOT_RUN. P22
   LIMITED_VALIDITY remains, no speed/full-training claim and hyb_unif/hyb_nores numerical coverage not invented.
   No scientific training/evaluation, GPU use, v5 implementation, push or main merge in this unit.
+
+## 2026-12-04 — Verify all stopped search cohorts and complete205 failure analysis (motar-5la.33)
+- User takeover step2: original queues naturally finished,49new outputs/49exit0; no restart/source/queue mutation.
+  Fresh /root/search_snapshot_review (model UNKNOWN) audited the separate clean4474f02f worktree and27 source
+  hashes/locked plans/runner/START/RESULT/raw hashes/full kernel archives. Historical16runs plus49new =65runs
+  decoded,8env each; the8 extra v2 reproduction environments are not pooled into performance results.
+- Fail-closed preflight: all74raw-field schemas/shapes/dtypes/finiteness, terminal rows selected at last ALIVE step,
+  full8seed/8env cohorts, source/density/seed identities and hashes. All52 v1/v2 baseline fields byte-identical,
+ 7trace-derived bookkeeping arrays equal;672paired scene/initial/moving/static geometry checks PASS. Initial
+  checker incorrectly compared inactive outcome_step[-1]; preserved attempt0, corrected against bench source,
+  then validated last-active termination without changing raw or scientific definitions.
+- Original unchanged classifier and improvement analyzer both exit0. An independently guarded early improvement
+  output matches later output byte-for-byte.537early and910final independent metric checks PASS, kernel0→0;
+  all analysis processes ENDED. Checks include complete64pairs/arm, Wilson, detection/acquisition, interventions,
+  outcome/clearance/speed summaries, paired discordance and full43failure/class-precedence/GT-link coverage.
+- Density 20 success: base 43/64, speed2 44/64, coverage 42/64; density 205: base 21/64, speed2 25/64, coverage 19/64.
+  Deployable arms all have 0 obstacle crashes; contacts at 205: base 2, speed2 1, coverage 2; at 20 all 0. Success McNemar p:
+  20speed2=1.0,20coverage=1.0,205speed2=0.454498,205coverage=0.5. No arm recommendation or qualification GO.
+- Density205normal21/64success/acquired52/64 vs GT-search31/64success/acquired64/64; GT has1obstacle crash and
+  is not a physical safe upper bound. Of43normal failures,28 acquired by fixed48.9s deadline (C_post),15 search
+  timing failures. Original fine classes: A9,C_exec6,C_post28,B0,C_det0; B at1.2m/s also0. Operational classes,
+  not causal proof; strict q ranking near uniform belief is fragile and reachability is lenient/static.
+- Review verdict LIMITED_VALIDITY: original classical CPU cohorts overlapped, so idle-host validity and speed
+  benchmarking are not established by kernel0→0. Geometry metrics use the unchanged locked analyzer; this reviewer
+  did not independently reimplement205 opportunity geometry. Independent28/15 acquisition-timing split and raw
+  outcomes do not depend on that geometric reimplementation. DEV only; formal qualification NOT_RUN.
+- Committed SEARCH_SPEED_COVERAGE/COMPLETION/BINDINGS machine records and both dated independent reviews in the
+  existing imitation_engineering family. Earlier pending snapshot/interim records preserved, not overwritten.
+  Next diagnostic is explicit motar-5la.39: dense post-acquisition failure decomposition before qualification,
+  not an assumption that NMF search alone solves it. No new cohort/GPU/v5, push/main merge or raw/checkpoint edit.

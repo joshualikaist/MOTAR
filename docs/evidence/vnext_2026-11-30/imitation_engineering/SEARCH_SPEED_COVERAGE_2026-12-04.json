@@ -1,0 +1,851 @@
+{
+  "observed_at_utc": "2026-12-03T16:17:49.913496+00:00",
+  "scope": "COMPLETE_SPEED_COVERAGE_DEV_DESCRIPTIVE_ONLY",
+  "verdict": "LIMITED_VALIDITY",
+  "reviewer": "Codex /root/search_snapshot_review",
+  "reviewer_model": "UNKNOWN",
+  "usage": "USAGE_UNKNOWN",
+  "source": {
+    "path": "/home/fair/motar_tmp/vnext_search_improve_20261203/wt",
+    "head": "4474f02f243761cb568c2fc38df7b51ff916fc02",
+    "status": "",
+    "diff_from_cc184961_motar_vnext": ""
+  },
+  "new_outputs": 49,
+  "new_exit0": 49,
+  "historical_runs": 16,
+  "decoded_runs": 65,
+  "decoded_environments_per_run": 8,
+  "all_74field_schema": "PASS",
+  "all_kernel_archives_zero": 130,
+  "baseline_v2_52exact_fields": "PASS",
+  "baseline_v2_7_bookkeeping_arrays": "PASS",
+  "paired_scene_identity_checks": 672,
+  "independent_improve_checks": 537,
+  "independent_improve_all_pass": true,
+  "counts": {
+    "20": {
+      "base": {
+        "n": 64,
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 43,
+        "safe_miss": 0,
+        "timeout": 21,
+        "detected": 46,
+        "acquired": 46
+      },
+      "gt_search": {
+        "n": 64,
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 62,
+        "safe_miss": 0,
+        "timeout": 2,
+        "detected": 64,
+        "acquired": 64
+      },
+      "speed2": {
+        "n": 64,
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 44,
+        "safe_miss": 0,
+        "timeout": 20,
+        "detected": 48,
+        "acquired": 48
+      },
+      "cov": {
+        "n": 64,
+        "crash": 0,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 42,
+        "safe_miss": 0,
+        "timeout": 22,
+        "detected": 48,
+        "acquired": 48
+      }
+    },
+    "205": {
+      "base": {
+        "n": 64,
+        "crash": 0,
+        "contact": 2,
+        "out_of_bounds": 0,
+        "success": 21,
+        "safe_miss": 0,
+        "timeout": 41,
+        "detected": 54,
+        "acquired": 52
+      },
+      "gt_search": {
+        "n": 64,
+        "crash": 1,
+        "contact": 0,
+        "out_of_bounds": 0,
+        "success": 31,
+        "safe_miss": 1,
+        "timeout": 31,
+        "detected": 64,
+        "acquired": 64
+      },
+      "speed2": {
+        "n": 64,
+        "crash": 0,
+        "contact": 1,
+        "out_of_bounds": 0,
+        "success": 25,
+        "safe_miss": 0,
+        "timeout": 38,
+        "detected": 52,
+        "acquired": 52
+      },
+      "cov": {
+        "n": 64,
+        "crash": 0,
+        "contact": 2,
+        "out_of_bounds": 0,
+        "success": 19,
+        "safe_miss": 0,
+        "timeout": 43,
+        "detected": 53,
+        "acquired": 51
+      }
+    }
+  },
+  "complete_pair_metrics": {
+    "20": {
+      "speed2": {
+        "success": {
+          "base_only": 6,
+          "arm_only": 7,
+          "both": 37,
+          "neither": 14,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "crash": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "contact": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "detected": {
+          "base_only": 6,
+          "arm_only": 8,
+          "both": 40,
+          "neither": 10,
+          "exact_mcnemar_two_sided": 0.79052734375,
+          "n_pairs": 64
+        },
+        "acquired": {
+          "base_only": 6,
+          "arm_only": 8,
+          "both": 40,
+          "neither": 10,
+          "exact_mcnemar_two_sided": 0.79052734375,
+          "n_pairs": 64
+        }
+      },
+      "cov": {
+        "success": {
+          "base_only": 1,
+          "arm_only": 0,
+          "both": 42,
+          "neither": 21,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "crash": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "contact": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "detected": {
+          "base_only": 0,
+          "arm_only": 2,
+          "both": 46,
+          "neither": 16,
+          "exact_mcnemar_two_sided": 0.5,
+          "n_pairs": 64
+        },
+        "acquired": {
+          "base_only": 0,
+          "arm_only": 2,
+          "both": 46,
+          "neither": 16,
+          "exact_mcnemar_two_sided": 0.5,
+          "n_pairs": 64
+        }
+      },
+      "gt_search": {
+        "success": {
+          "base_only": 0,
+          "arm_only": 19,
+          "both": 43,
+          "neither": 2,
+          "exact_mcnemar_two_sided": 3.814697265625e-06,
+          "n_pairs": 64
+        },
+        "crash": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "contact": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "detected": {
+          "base_only": 0,
+          "arm_only": 18,
+          "both": 46,
+          "neither": 0,
+          "exact_mcnemar_two_sided": 7.62939453125e-06,
+          "n_pairs": 64
+        },
+        "acquired": {
+          "base_only": 0,
+          "arm_only": 18,
+          "both": 46,
+          "neither": 0,
+          "exact_mcnemar_two_sided": 7.62939453125e-06,
+          "n_pairs": 64
+        }
+      }
+    },
+    "205": {
+      "speed2": {
+        "success": {
+          "base_only": 6,
+          "arm_only": 10,
+          "both": 15,
+          "neither": 33,
+          "exact_mcnemar_two_sided": 0.454498291015625,
+          "n_pairs": 64
+        },
+        "crash": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "contact": {
+          "base_only": 1,
+          "arm_only": 0,
+          "both": 1,
+          "neither": 62,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "detected": {
+          "base_only": 6,
+          "arm_only": 4,
+          "both": 48,
+          "neither": 6,
+          "exact_mcnemar_two_sided": 0.75390625,
+          "n_pairs": 64
+        },
+        "acquired": {
+          "base_only": 5,
+          "arm_only": 5,
+          "both": 47,
+          "neither": 7,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        }
+      },
+      "cov": {
+        "success": {
+          "base_only": 2,
+          "arm_only": 0,
+          "both": 19,
+          "neither": 43,
+          "exact_mcnemar_two_sided": 0.5,
+          "n_pairs": 64
+        },
+        "crash": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 64,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "contact": {
+          "base_only": 0,
+          "arm_only": 0,
+          "both": 2,
+          "neither": 62,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "detected": {
+          "base_only": 1,
+          "arm_only": 0,
+          "both": 53,
+          "neither": 10,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "acquired": {
+          "base_only": 1,
+          "arm_only": 0,
+          "both": 51,
+          "neither": 12,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        }
+      },
+      "gt_search": {
+        "success": {
+          "base_only": 5,
+          "arm_only": 15,
+          "both": 16,
+          "neither": 28,
+          "exact_mcnemar_two_sided": 0.04138946533203125,
+          "n_pairs": 64
+        },
+        "crash": {
+          "base_only": 0,
+          "arm_only": 1,
+          "both": 0,
+          "neither": 63,
+          "exact_mcnemar_two_sided": 1.0,
+          "n_pairs": 64
+        },
+        "contact": {
+          "base_only": 2,
+          "arm_only": 0,
+          "both": 0,
+          "neither": 62,
+          "exact_mcnemar_two_sided": 0.5,
+          "n_pairs": 64
+        },
+        "detected": {
+          "base_only": 0,
+          "arm_only": 10,
+          "both": 54,
+          "neither": 0,
+          "exact_mcnemar_two_sided": 0.001953125,
+          "n_pairs": 64
+        },
+        "acquired": {
+          "base_only": 0,
+          "arm_only": 12,
+          "both": 52,
+          "neither": 0,
+          "exact_mcnemar_two_sided": 0.00048828125,
+          "n_pairs": 64
+        }
+      }
+    }
+  },
+  "speed_coverage_details": {
+    "20": {
+      "base": {
+        "success": {
+          "k": 43,
+          "n": 64,
+          "wilson95": [
+            0.55,
+            0.7743
+          ]
+        },
+        "detected": {
+          "k": 46,
+          "n": 64,
+          "wilson95": [
+            0.5987,
+            0.8141
+          ]
+        },
+        "acquired": {
+          "k": 46,
+          "n": 64,
+          "wilson95": [
+            0.5987,
+            0.8141
+          ]
+        },
+        "crash": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "contact": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "interv_share_mean": 0.06763753499179853,
+        "search_speed_mean": 0.6999590465000698,
+        "outcomes": {
+          "success": 43,
+          "timeout": 21
+        }
+      },
+      "speed2": {
+        "success": {
+          "k": 44,
+          "n": 64,
+          "wilson95": [
+            0.5661,
+            0.7877
+          ]
+        },
+        "detected": {
+          "k": 48,
+          "n": 64,
+          "wilson95": [
+            0.6318,
+            0.8399
+          ]
+        },
+        "acquired": {
+          "k": 48,
+          "n": 64,
+          "wilson95": [
+            0.6318,
+            0.8399
+          ]
+        },
+        "crash": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "contact": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "interv_share_mean": 0.06925664734927248,
+        "search_speed_mean": 0.827380348954882,
+        "outcomes": {
+          "success": 44,
+          "timeout": 20
+        }
+      },
+      "cov": {
+        "success": {
+          "k": 42,
+          "n": 64,
+          "wilson95": [
+            0.534,
+            0.7608
+          ]
+        },
+        "detected": {
+          "k": 48,
+          "n": 64,
+          "wilson95": [
+            0.6318,
+            0.8399
+          ]
+        },
+        "acquired": {
+          "k": 48,
+          "n": 64,
+          "wilson95": [
+            0.6318,
+            0.8399
+          ]
+        },
+        "crash": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "contact": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "interv_share_mean": 0.07168623599361315,
+        "search_speed_mean": 0.6951353226389204,
+        "outcomes": {
+          "success": 42,
+          "timeout": 22
+        }
+      }
+    },
+    "205": {
+      "base": {
+        "success": {
+          "k": 21,
+          "n": 64,
+          "wilson95": [
+            0.2257,
+            0.45
+          ]
+        },
+        "detected": {
+          "k": 54,
+          "n": 64,
+          "wilson95": [
+            0.7357,
+            0.9129
+          ]
+        },
+        "acquired": {
+          "k": 52,
+          "n": 64,
+          "wilson95": [
+            0.7003,
+            0.8894
+          ]
+        },
+        "crash": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "contact": {
+          "k": 2,
+          "n": 64,
+          "wilson95": [
+            0.0086,
+            0.107
+          ]
+        },
+        "interv_share_mean": 0.1568215752363259,
+        "search_speed_mean": 0.5513129605721958,
+        "outcomes": {
+          "timeout": 41,
+          "success": 21,
+          "contact": 2
+        }
+      },
+      "speed2": {
+        "success": {
+          "k": 25,
+          "n": 64,
+          "wilson95": [
+            0.2806,
+            0.5131
+          ]
+        },
+        "detected": {
+          "k": 52,
+          "n": 64,
+          "wilson95": [
+            0.7003,
+            0.8894
+          ]
+        },
+        "acquired": {
+          "k": 52,
+          "n": 64,
+          "wilson95": [
+            0.7003,
+            0.8894
+          ]
+        },
+        "crash": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "contact": {
+          "k": 1,
+          "n": 64,
+          "wilson95": [
+            0.0028,
+            0.0833
+          ]
+        },
+        "interv_share_mean": 0.1616095785892872,
+        "search_speed_mean": 0.6739631980502357,
+        "outcomes": {
+          "timeout": 38,
+          "success": 25,
+          "contact": 1
+        }
+      },
+      "cov": {
+        "success": {
+          "k": 19,
+          "n": 64,
+          "wilson95": [
+            0.1991,
+            0.4177
+          ]
+        },
+        "detected": {
+          "k": 53,
+          "n": 64,
+          "wilson95": [
+            0.7179,
+            0.9012
+          ]
+        },
+        "acquired": {
+          "k": 51,
+          "n": 64,
+          "wilson95": [
+            0.6829,
+            0.8773
+          ]
+        },
+        "crash": {
+          "k": 0,
+          "n": 64,
+          "wilson95": [
+            0.0,
+            0.0566
+          ]
+        },
+        "contact": {
+          "k": 2,
+          "n": 64,
+          "wilson95": [
+            0.0086,
+            0.107
+          ]
+        },
+        "interv_share_mean": 0.16087545407337095,
+        "search_speed_mean": 0.5587804274961214,
+        "outcomes": {
+          "timeout": 43,
+          "success": 19,
+          "contact": 2
+        }
+      }
+    }
+  },
+  "collision_increase_deployable": {
+    "20": {
+      "speed2": false,
+      "cov": false
+    },
+    "205": {
+      "speed2": false,
+      "cov": false
+    }
+  },
+  "GT205_obstacle_crashes": 1,
+  "raw205_timing_split": {
+    "T_post": 11.100001525878902,
+    "T_dead": 48.8999984741211,
+    "normal205_failures": 43,
+    "C_post_from_raw_timing": 28,
+    "search_failure_from_raw_timing": 15,
+    "GT205_acquired64_success31": true
+  },
+  "early_analysis_kernel_counts": [
+    0,
+    0
+  ],
+  "fine205_geometry": "RUNNING_PENDING_AS_OF_THIS_RECORD_PID702818_TIMEOUT7200",
+  "original_cpu_host_validity": "LIMITED_VALIDITY_concurrent_classical_CPU_not_idle_validated",
+  "wall_time_comparison": false,
+  "qualification": "NOT_EVALUATED_DEV_ONLY",
+  "new_cohorts": false,
+  "v5": "NOT_STARTED",
+  "bindings": {
+    "PLAN.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/PLAN.md",
+      "sha256": "7a4365b780952e90678b398d77907c9c712284a7e6d9dfa02a048a2a94596306",
+      "bytes": 2032
+    },
+    "PLAN_IMPROVE_EARLY_2026-12-04.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/PLAN_IMPROVE_EARLY_2026-12-04.md",
+      "sha256": "b756f259b1fe5519c29e67f2b618b182633b6ad190eee3f320ec4fb771164923",
+      "bytes": 1009
+    },
+    "PREFLIGHT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/PREFLIGHT.json",
+      "sha256": "a0f421ff3d8c0121563d8aea8dea04002450d721046e22da13c0d5843428beed",
+      "bytes": 238890
+    },
+    "preflight.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/preflight.py",
+      "sha256": "d07322a0f288dac0e3a66cccef90e9032594494212565ea21ee6a6ec6c277fe7",
+      "bytes": 8820
+    },
+    "PREFLIGHT_attempt0.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/PREFLIGHT_attempt0.json",
+      "sha256": "f26d3f637d976feb47bb2f952e410998ba1a377d449d4a957383cb608dc349d0",
+      "bytes": 2151
+    },
+    "preflight_attempt0.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/preflight_attempt0.py",
+      "sha256": "f152d7c51191303e6efb97f72af6a392d1289ce100fd9df32ee9e493930a5c07",
+      "bytes": 8806
+    },
+    "preflight_attempt0.log": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/preflight_attempt0.log",
+      "sha256": "47d240e2240295a9bfacfa18bb4e3f495caaa4a8379e7954bf69bb8a03ffb461",
+      "bytes": 654
+    },
+    "SNAPSHOT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/SNAPSHOT.json",
+      "sha256": "bb6745a799fcf2fa036336664e488d7fc8a5c902bbd8c79635c17fa69808b872",
+      "bytes": 206341
+    },
+    "PROCESSES.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/PROCESSES.json",
+      "sha256": "fc713da9543e523ea985fa2b8eabbe357e3427a8ce766200a52f4eabf172f632",
+      "bytes": 79
+    },
+    "snapshot.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/snapshot.py",
+      "sha256": "298454b267a9603d7363cb9c34a627a3e4dcd9f1472019710c6b78d165161ba7",
+      "bytes": 7505
+    },
+    "SCHEMA_EXTENSION.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/SCHEMA_EXTENSION.json",
+      "sha256": "eda198752816e2775b7698b34901f507290a63c6b09f2f92e6fc52df8999bbb3",
+      "bytes": 15759
+    },
+    "schema_extension.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/schema_extension.py",
+      "sha256": "2c02676370f622be9bd2b53199bde7e0050e6849f73daf3a1e370473c9a4680e",
+      "bytes": 2258
+    },
+    "RAW_COUNTS.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/RAW_COUNTS.json",
+      "sha256": "e589990002dddc6e13839db407e408bd4c3394eec78a42572f89efc36e4da1fb",
+      "bytes": 2016
+    },
+    "RAW_PAIRS.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/RAW_PAIRS.json",
+      "sha256": "b73e0db3d43d202cb1be9d93ebd4ec6b77d5e0911a1ea7c8d4783de763242c17",
+      "bytes": 37131
+    },
+    "pairing_preflight.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/pairing_preflight.py",
+      "sha256": "e1a677a32c9e912fa1749212ee26c2d2b4f88392abd8e7ed94531ce1a07d19b1",
+      "bytes": 2627
+    },
+    "RAW_TIMING_SPLIT.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/RAW_TIMING_SPLIT.json",
+      "sha256": "6b1d85c1862300ba0c3af9a332de37f2118d8177b8b2ae4b6da0643a8403484c",
+      "bytes": 203
+    },
+    "HISTORICAL_BINDINGS.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/HISTORICAL_BINDINGS.json",
+      "sha256": "5f36ff1430806a5c045aaa5132ce5797ed910cf8baa72e3e9f2bea23f2123b9a",
+      "bytes": 17389
+    },
+    "IMPROVE_EARLY.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/IMPROVE_EARLY.json",
+      "sha256": "040dfafff36d2a2bbaccfae97254fea449646f08ca6a71347681e5de136bb681",
+      "bytes": 188809
+    },
+    "improve_early.log": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/improve_early.log",
+      "sha256": "2e62e3f46bbb5d10b2711861262be1d4e7e49b0a4127048fa184e2ebc6029b40",
+      "bytes": 9697
+    },
+    "INDEPENDENT_IMPROVE_EARLY.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/INDEPENDENT_IMPROVE_EARLY.json",
+      "sha256": "345e884522940713aae058bed9849fce740058f471609714934033c8e1826af8",
+      "bytes": 28709
+    },
+    "verify_improve_early.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/verify_improve_early.py",
+      "sha256": "7f0b6bda0f30ff491942952c38e6a2c1a2c016b314f664f8b71e37681572306c",
+      "bytes": 4763
+    },
+    "verify_improve_early.log": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/verify_improve_early.log",
+      "sha256": "3253d34304dd7167277f558dc3af8eb643c88481c6b0fb03244f38dcb1bf0647",
+      "bytes": 5775
+    },
+    "kernel_before.log": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/kernel_before.log",
+      "sha256": "cf18e649319134d61864e950b24235141f091e36cbc100c403711bae3f9bc346",
+      "bytes": 1431196
+    },
+    "kernel_early_before.log": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/kernel_early_before.log",
+      "sha256": "828f38c6c9cbba58f12cdddf0723de2c8cb65f668515e6d0a14b88126ccb489d",
+      "bytes": 1433135
+    },
+    "kernel_early_after.log": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/kernel_early_after.log",
+      "sha256": "2a488d925b4d15772c4565a32f27973c4390923509bc38d9639f2434f651bcd2",
+      "bytes": 1433135
+    },
+    "run_analysis.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/run_analysis.py",
+      "sha256": "af38ee1aa52a967566f63e94d83d1edd9e54f29128f20be2a170ae36d210d908",
+      "bytes": 1551
+    },
+    "ANALYSIS_START.json": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/ANALYSIS_START.json",
+      "sha256": "77e6dd59c10a600ee933b7ca1e437570cf5f70c7850553a168ac0fe35671edee",
+      "bytes": 404
+    },
+    "REVIEW_SPEED_COVERAGE_2026-12-04.md": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/REVIEW_SPEED_COVERAGE_2026-12-04.md",
+      "sha256": "c5c7a8e4d54a2626076972bda05cb6304d37a9e25c091b187fb6f58e36ea10f0",
+      "bytes": 6154
+    },
+    "package_interim.py": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/package_interim.py",
+      "sha256": "b8d3b54299a4bacfef8ae8a3d16d81798156bc094645abafa4d8b480f2b102fe",
+      "bytes": 3173
+    }
+  }
+}

@@ -1471,3 +1471,12 @@ no full baseline/repaired-suite PASS or scientific qualification.
 `hybrid_nmf_runtime/REVIEW_RUNNER_R5_r3_2026-12-04.md`. Independent r1/r2 FAIL preserved, corrected r3
 engineering PASS:106PASS1SKIP plus17controls and independently audited actual CPU import/probe. Exact16file
 source reconstruction; placeholder stays, no accepted generator/scientific run/CUDA qualification/v5/adoption.
+
+2026-12-04 completed stopped search experiments: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/SEARCH_SPEED_COVERAGE_2026-12-04.json`,
+`imitation_engineering/REVIEW_SEARCH_SPEED_COVERAGE_2026-12-04.md`,
+`imitation_engineering/SEARCH_COMPLETION_2026-12-04.json`,
+`imitation_engineering/REVIEW_SEARCH_COMPLETION_2026-12-04.md` and `imitation_engineering/SEARCH_BINDINGS_2026-12-04.json`.
+49new outputs/65decoded runs,52exact baseline fields/7bookkeeping arrays/672scene checks and910final metric checks
+PASS; complete density-separated64pairs. Overall LIMITED_VALIDITY original concurrent-host DEV, no qualification,
+no independent205 geometry reimplementation, no causal q-ranking claim; dense post-acquisition follow-up .39.

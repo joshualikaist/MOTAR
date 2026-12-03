@@ -1,0 +1,40 @@
+{
+  "scope": "Compact committed records are byte copies of independently reviewed external records",
+  "copies": {
+    "SEARCH_SPEED_COVERAGE_2026-12-04.json": {
+      "source": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/SPEED_COVERAGE_RESULT_2026-12-04.json",
+      "sha256": "2ab5da697f72c7059c8f3fa68eaa9dc500017008e06f8cf1367375c1945cd5d2"
+    },
+    "REVIEW_SEARCH_SPEED_COVERAGE_2026-12-04.md": {
+      "source": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/REVIEW_SPEED_COVERAGE_2026-12-04.md",
+      "sha256": "c5c7a8e4d54a2626076972bda05cb6304d37a9e25c091b187fb6f58e36ea10f0"
+    },
+    "SEARCH_COMPLETION_2026-12-04.json": {
+      "source": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/SEARCH_COMPLETION_RESULT_2026-12-04.json",
+      "sha256": "17745be135bf457461d52ad97f9663c0babeaaaa9985e25c6837159a2f5a99a0"
+    },
+    "REVIEW_SEARCH_COMPLETION_2026-12-04.md": {
+      "source": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/REVIEW_COMPLETION_2026-12-04.md",
+      "sha256": "56d34ef1f56c6a85edee383176f4126e07a3c9f4705c972a7e27e0557d7519b7"
+    }
+  },
+  "original_completion_bindings": {
+    "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/COMPLETION_BINDINGS.json",
+    "sha256": "a83f61743e43f6f20214b4f289559740c1a02a5300774fad841e73d5bef4a0c0"
+  },
+  "original_interim_bindings": {
+    "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/INTERIM_BINDINGS.json",
+    "sha256": "2f587daf696aff06ff6e339f218df010f50c4a4bba7a1441dd68adbdd7788b3e"
+  },
+  "initial_inventory_review": {
+    "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_snapshot_review_r1/COMPACT_RESULT.json",
+    "sha256": "2b39f09a0084e6d0538c9ec5651bc6609251e8bf353ab227747e3caeb24fd755"
+  },
+  "preserve_initial_checker_failure": {
+    "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/search_raw_review_r1/PREFLIGHT_attempt0.json",
+    "sha256": "f26d3f637d976feb47bb2f952e410998ba1a377d449d4a957383cb608dc349d0"
+  },
+  "qualification": "NOT_RUN",
+  "v5_started": false,
+  "raw_checkpoint_changes": false
+}
