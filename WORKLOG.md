@@ -2181,3 +2181,23 @@ unchanged); tests 51/51.
   aggregate.py repair (missing M2 NMF window read as NaN) before the reported run; recorded in RESULT.md §8.
 - No training, NMF, GPU or evaluation; no generator source changed. Next: user decision on the generator adjustment
   (start-rule matching) and on adding the per-family claim-W analysis to the NMF evaluation plan.
+
+## 2026-12-04 — Hybrid-NMF v5 DEV on runner_r5_v5_r1: phase 1 complete (CUDA probe PASS), P2-1 eval timing GO, phase-2 BUDGET_READY; execute refused (GPU busy from desktop graphics)
+- DEV under RUN_PLAN_r1 + A1-A5 (A5 `6eb83c37…`), runner_r5_v5_r1 (manifest `4de7bbcd…`, review `0fc1403c…`
+  PASS_WITH_LIMITS). Launcher `~/motar_tmp/vnext_nmf_v5_dev_20261204/launch_stage_r5_v5_r1_2026-12-04.sh` (dated copy);
+  pre-phase records `records/*.pre.json` (df, kernel count, root, GPU, load, A5 + review). Kernel 0 → 0 at every stage.
+- Waits: load1 > 2.0 from other sessions' jobs (about 1 h, polled). First phase-1 train refused (foreign pinned
+  `rosout` PID 170911 on CPUs 6,7,12,13); the coordinator stopped it with the user's agreement; relaunch passed.
+
+| stage | result | receipt (sha256) |
+| --- | --- | --- |
+| phase-1 data (`phase1_r1`) | DATA_READY; train 8 scenes 16 episodes (m1/m2 8/8), val 4 scenes 8 episodes | `DATA_RECEIPT.json` `c82f2c42…` |
+| phase-1 train | CALIBRATION_COMPLETED; CUDA device probe PASS (RTX 3070, torch 2.4.1+cu121, TF32 off, deterministic, cuDNN det., benchmark off, CUBLAS :4096:8); 6/6 arms, coverage train m1 3 / m2 4, val 4/4 | `calib/TIMING_RECEIPT.json` `31d654ea…` |
+| P2-1 eval timing (pinned `p2_1_eval_timing.py` `1319569e…`, core 12, 10 arms, test_ho 401000-401005, phase-1 checkpoints) | per-scene wall 108.1/98.1/70.1/76.1/35.0/56.1 s, mean 73.9 s; projection 300 × mean / 2 = 11088 s ≤ 0.7 × 18000 = 12600 s → **GO** (max-based 16215 s, reported only) | `P2_1_EVAL_TIMING.json` `6b5a288d…` |
+| phase-2 prepare (`phase2`) | BUDGET_READY; N_train 2911, N_val 290 episodes; B (s): hyb 2611, hyb_mod 2683, hyb_unif 2507, hyb_nores 2756, C 1363, hyb_conv 1211; longest lane gpu0 11757 s; unit caps sum 49377 s | `BUDGET.json` `db0f6db7…` |
+| phase-2 execute | REFUSED twice by the runner GPU precheck ("utilization 26 % > 10 %"); nothing created | `records/STATUS_p2r1_execute_REFUSED.json` |
+
+- GPU load during 20:29–21:30Z was graphics only (VS Code GPU process 528621 and gnome-shell 2831, 12–19 % SM each,
+  Xorg, rustdesk; no compute client). Not this agent's processes; not touched. P2-1 limits: 6 scenes, phase-1
+  (8-episode) checkpoints, cost depends on detection times. Next: a user/coordinator decision on the desktop GPU load,
+  then the recorded relaunch command (new record name, same `phase2` root).
