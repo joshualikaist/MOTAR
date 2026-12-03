@@ -30326,3 +30326,35 @@ unchanged); tests 51/51.
   REJECT / HOLD in the rebind-compatible TM3_ACCEPTANCE_SCAN layout, tag v5, H11 not declared in `hard`.
 - Next: scan tooling copy, smoke on non-NMF seeds, freeze, full 2052-seed CPU scan, result record, then an
   independent review (not by the producer). No GPU, training, evaluation, rebind, push or merge.
+
+## 2026-12-04 — Decompose dense (205-bar) post-acquisition failures from existing archives (motar-5la.39)
+- DEV, read-only on `/home/fair/motar_tmp/vnext_search_improve_20261203/runs205/` (32 runs, trace/extra sha256 checked
+  against RESULT.json). No simulation, GPU or source change. Taxonomy committed first (f5af2e62,
+  `PLAN_POST_ACQUISITION_2026-12-04.md`), then classified on cores 10-11, nice 10, 4 GiB, timeout -k; kernel 0→0.
+  Usage USAGE_UNKNOWN. Not independently reviewed.
+- Funnel acquired → FINAL → hold started → success: normal 52/49/30/21, GT-search 64/62/41/31, speed2 52/47/34/25,
+  coverage 51/47/28/19. Loss is inside FINAL, not before it.
+
+| Label | normal C_post 28 | GT timeouts 31 | speed2 25 | cov 28 |
+| --- | --- | --- | --- | --- |
+| FINAL, never ≤0.60 m with detection | 16 | 18 | 12 | 15 |
+| FINAL, close, never latched | 1 | 2 | 0 | 1 |
+| Hold broken by relative speed >0.15 | 7 | 7 | 7 | 7 |
+| Hold broken other (latch/det/at end) | 2 | 3 | 2 | 2 |
+| Track lost, never FINAL | 1 | 1 | 2 | 2 |
+| Approach blocked, never FINAL | 0 | 0 | 1 | 0 |
+| Contact | 1 | 0 | 1 | 1 |
+
+- Exploratory (post hoc): filter cuts the closing command on a median 26 % of FINAL steps in failures vs 8 % in
+  successes (OBSERVE 28 % vs 7 %); median true distance in FINAL 2.6 m vs 1.0 m. 69 % of these cuts occur ≥1 m from
+  every true obstacle surface; the binding constraint (obstacle ahead / unknown map / target keep-out) is NOT_RECORDED.
+  Hold breaks: median relative speed 0.18 m/s at the break against 0.15.
+- Contacts = 3 distinct scenes: (a) normal+cov s102 e5 FINAL, filter NO_FEASIBLE 3.4 s, drone stopped, target flies in;
+  (b) normal+cov s104 e2 SEARCH, target detected 0.2 s before contact; (c) speed2 s104 e2 OBSERVE entered at 0.86 m,
+  drone residual closing 0.3-0.45 m/s after zero command. GT-search crash (s104 e2) = late braking from 2 m/s in OBSERVE.
+- Hypothesis "dense failures after acquisition are mainly track re-loss" rejected: track-lost label 1/28 (normal).
+  Bottleneck = FINAL approach under repeated filter stops on a moving target, then the 1-s relative-speed hold
+  (approach/standoff controller with the safety filter). Next: log the filter's binding constraint and review this
+  record before any remedy; qualification stays NOT_RUN.
+- Records: `docs/evidence/vnext_2026-11-30/imitation_engineering/POST_ACQUISITION_DECOMPOSITION_2026-12-04.{md,json}`;
+  scripts/outputs/attempts `/home/fair/motar_tmp/post_acq_decomp_20261204/` (SHA256SUMS).

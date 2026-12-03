@@ -1490,7 +1490,12 @@ no adoption/v5/training qualification; new aggregate counts explicitly unknown, 
 
 2026-12-04 dense post-acquisition failure decomposition (motar-5la.39): family `vnext`, existing evidence member
 `docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/PLAN_POST_ACQUISITION_2026-12-04.md` (taxonomy fixed
-before classifying the existing 205-bar search-cohort archives). DEV, read-only, no new run.
+before classifying the existing 205-bar search-cohort archives), then
+`imitation_engineering/POST_ACQUISITION_DECOMPOSITION_2026-12-04.md` and
+`imitation_engineering/POST_ACQUISITION_DECOMPOSITION_2026-12-04.json`. DEV, read-only, no new run. Normal C_post 28:
+16 FINAL never closed to 0.60 m, 7 hold broken by relative speed, 1 track lost, 1 contact, 3 other; GT-search 31
+timeouts the same pattern (18/7). Exploratory: filter cuts closing on 26 % of failing FINAL steps vs 8 % in successes.
+3 distinct contact scenes, target moving into a stopped or late-detecting drone. Not independently reviewed.
 
 2026-12-04 target-motion lineage TM-v4 (WM-0 v5, scope-limited acceptance, D-2026-12-04-1): family `vnext`, existing
 evidence member `docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md`
