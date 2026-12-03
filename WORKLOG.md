@@ -2139,3 +2139,45 @@ unchanged); tests 51/51.
   check PASS (`phase3_split.py --verify-only`). Wording updated in AGENTS.md,
   `docs/cleanup/preserved_contract_paths.md`, docs/README, HISTORY and the cleanup record.
 - Checks: run_checks 15/15 RC 0: canonical_docs 26 tests OK; branch_policy 4 tests OK; experiment_index 9 tests OK; repository_claims 12 tests OK; public_docs_consistency 7 tests OK; boia_progress_docs 6 tests OK; research_overview 16 tests OK; target_motion_replication_result 11 tests OK; camonly_public_status 7 tests OK; site_comparison_evidence 9 tests OK; field_data 11 tests OK; external_data_release 13 tests OK; agent_session 16 tests OK; check_public_docs OK; status_site.js OK; cams3w 15 tests OK (skipped=2)
+
+## 2026-12-04 — corr=C / corr=I manipulation check of WM-0 v5 (DEV, descriptive): trajectory contrast moderate, diluted ~5x from goal level, absent in wander/uniform, start-rule confound
+- Question (user via coordinator): do C and I TRAJECTORIES differ, how strongly, location vs predictability, confounds,
+  weighting sensitivity. Plan pinned before computing: `~/motar_tmp/corr_manipulation_check_20261204/PLAN.md`
+  (sha256 `99b2e981…`). Result (Korean): same folder `RESULT.md` (`9502beac…`), numbers `RESULT.json` (`646a9a7d…`),
+  tables `TABLES.md`; repo copy `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/CORR_MANIPULATION_CHECK_2026-12-04.md`.
+- Data: train 1508 + val 154 seeds regenerated with the frozen v5 roots via `data.make_split_scene`; M1/M2 trajectory
+  sha256 1662/1662 equal to the v5 scan JSONL; 0 generation failures. test_id/test_ho never generated or read.
+  C − I standardised over 36 strata (kind x density bin x family), seed bootstrap 2000.
+
+| (M1+M2 mean, full 140 s) | C | I | C − I [95 % CI] |
+|---|---|---|---|
+| local density rho3 (7x7) | 0.085 | 0.070 | +0.014 [0.013, 0.016] |
+| time within 1 m of an obstacle | 0.436 | 0.372 | +0.065 [0.059, 0.071] |
+| occluded from random free viewpoints (10 m) | 0.546 | 0.504 | +0.041 [0.031, 0.051] |
+| occluded from the vehicle start (LOS) | 0.696 | 0.674 | +0.021 [0.008, 0.033] |
+| G_free k=2 s (nats, free-space vs blind CV) | 0.132 | 0.113 | +0.020 [0.017, 0.023] |
+| CV error k=2 s (m) | 0.651 | 0.616 | +0.035 [0.028, 0.042] |
+| M1 start distance to vehicle (m) | 9.95 | 16.91 | −6.95 [−7.49, −6.45] |
+| M1 share of frames < 1 m/s | 0.042 | 0.017 | +0.025 [0.020, 0.030] |
+
+- Trajectory-level density contrast 0.014 vs goal-level 0.079 (v5 record): diluted to about 1/5. By family rho3
+  goal +0.022, patrol +0.019, wander +0.002 (wander ignores goal weights; corr only moves its start); by kind clustered
+  +0.023, walls +0.015, uniform +0.004.
+- Hypothesis "C makes motion more structure-predictable" not supported by the proxy: the C − I free-space gain shrinks
+  to +0.007 (full) and −0.002 [−0.008, 0.005] (NMF window) after reweighting by local density (location effect); a
+  "moves toward clutter" prior is net harmful for both (C −0.23, I −0.27 nats at 2 s); C targets have higher CV error.
+- Confounds: M1 start rule (C hidden pocket <= 14 m: start in LOS 11.5 % vs 22.4 %, in 10 m view 0 % vs 8.8 %), slow
+  zones and dense legs about x2, turn share/entropy higher, M1 redraw 5.8 % vs 1.9 %. Family/kind/density mix balanced.
+- Weighting sensitivity (first 100 corr=C train seeds, monkeypatch of `scenes.box_mean` r=3 in a separate script, no
+  source change; baseline reproduces scan sha 100/100, every patched config changes 100/100, 0 failures): C − I rho3
+  p0 (C start supports, uniform weights) +0.001, p1 +0.008, c=0.10 +0.008, base +0.015, c=0.005 +0.017, p4 +0.022 (p4
+  slow share 5.4 % vs I 2.1 %). Current choice is a middle regime; start-distance gap stays −6.3 m even at p0.
+- Recommendation: adjust, not keep-as-is for claim W. Keep the running v5 NMF DEV run; analyse claim W per family and
+  kind, with wander as internal negative control (a C > I gain there would be the start-rule confound); next generator
+  should give C and I the same start rule so corr acts on motion only. Real-flight route data answers external validity,
+  not these internal issues.
+- Host: CPU only, nice 19, 4 GiB, timeout -k; 3 single-core jobs (cores 19/20/21) then, on coordinator request, one
+  process at a time on core 19 (window 03:17–04:31 KST); one 10 s smoke on core 22. Kernel faults 0 → 0. One
+  aggregate.py repair (missing M2 NMF window read as NaN) before the reported run; recorded in RESULT.md §8.
+- No training, NMF, GPU or evaluation; no generator source changed. Next: user decision on the generator adjustment
+  (start-rule matching) and on adding the per-family claim-W analysis to the NMF evaluation plan.

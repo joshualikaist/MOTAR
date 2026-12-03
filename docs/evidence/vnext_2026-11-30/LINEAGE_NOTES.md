@@ -344,3 +344,14 @@ guard and start-method controls 17/17; suite 104/2/1 (same two stale oracles). R
 adds `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_R1_2026-12-04.md` (verbatim copy, path+sha header). PASS_WITH_LIMITS, no
 P0/P1; corrects the earlier review (help/dry-run checks missed the Pool defect); real CPU end-to-end smoke; P2-1 eval
 cap risk to measure on core 12 before phase-2 execute. Phase-1 relaunch allowed with a new root.
+
+2026-12-04 corr=C / corr=I manipulation check of WM-0 v5 (DEV, descriptive, CPU, generation only): family `vnext`,
+existing evidence member `docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/CORR_MANIPULATION_CHECK_2026-12-04.md`
+(Korean result, header-bound copy of `~/motar_tmp/corr_manipulation_check_20261204/RESULT.md`; numbers in RESULT.json
+there). Train+val 1662 scenes regenerated (trajectory sha 1662/1662 equal to the v5 scan); test_id/test_ho not touched.
+Trajectory-level C − I is about one fifth of the goal-level contrast (local density +0.014, +20 %; time within 1 m
++6.5 pp), near zero in the wander family and uniform kind; the extra free-space prediction gain is small and mostly
+location; C differs also in M1 start distance (10 vs 17 m), start visibility, slow-zone share and redraws. Weighting
+sensitivity (100 seeds, monkeypatch) places p = 2, c = 0.02 in a middle regime. Recommendation: keep the running v5 DEV
+run, analyse claim W per family/kind with wander as internal negative control, match C/I start rules in the next
+generator. No training, NMF or GPU.
