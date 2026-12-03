@@ -30639,3 +30639,8 @@ unchanged); tests 51/51.
   `docs/evidence/vnext_2026-11-30/LINEAGE_NOTES.md` (offsets and sha256 in its header); a pointer remains.
   Append new vNext addenda there.
 - Checks: run_checks 15/15 RC 0: canonical_docs 26 tests OK; branch_policy 4 tests OK; experiment_index 9 tests OK; repository_claims 12 tests OK; public_docs_consistency 7 tests OK; boia_progress_docs 6 tests OK; research_overview 16 tests OK; target_motion_replication_result 11 tests OK; camonly_public_status 7 tests OK; site_comparison_evidence 9 tests OK; field_data 11 tests OK; external_data_release 13 tests OK; agent_session 16 tests OK; check_public_docs OK; status_site.js OK
+
+## 2026-12-04 — Repository cleanup phase 5 (outside Git): ~/motar_tmp index, path map, compression candidates
+- `~/motar_tmp/INDEX.md`: 104 unindexed entries appended as a generated table (size, date, citing files; no invented description); record `~/motar_tmp/repo_cleanup_20261204/phase5/INDEX_append_record.txt`.
+- `~/workspaces/aerial_gym_ws/worktree_preserved_20261204/PATH_MAP.md`: old -> preserved absolute paths (same table as `docs/cleanup/repo_cleanup_2026-12-04.md` section 2).
+- Compression candidates listed only (`~/motar_tmp/repo_cleanup_20261204/phase5/compression_candidates.md`): 13 folders of at least 5 MB, about 1535 MB; folders read by tests or code excluded. Nothing compressed, moved or deleted; each item needs the user.
