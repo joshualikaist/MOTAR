@@ -1,0 +1,31 @@
+{
+  "schema": "P22_DEV_BINDINGS_2026-12-03",
+  "base_sha": "c445453c0a3811dce9e45bc1ad2e9d656e18e19a",
+  "raw_root": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22",
+  "numeric_verdicts": {
+    "hyb": "PASS",
+    "hyb_mod": "PASS",
+    "C": "PASS"
+  },
+  "audit": "LIMITED_VALIDITY",
+  "launch_time_hash_receipts": "NOT_RECORDED",
+  "scientific_recompute": "NOT_RUN",
+  "speed_conclusion": "NOT_INTERPRETED_CORE_SHARING",
+  "kernel_faults_recorded": [
+    0,
+    0
+  ],
+  "current_byte_binding_only": {
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/P22_RESULT.json": "b6adc6429324b28d98cf9f4d2a96a7420bf06188cc16754ba811493994fc4cb6",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/PLAN_P22.md": "fc4ce9c1b193113550ddd9d426f95f73b37022666a2db2c7a3ed54c0cff2b869",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/PLAN_P22.sha256": "21ec986fa43a0729d05fc6073c544f69ee290d328b7f1f08bffe07f64d4b70e2",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/p22.py": "1ed3f7ca92e9b59c07e445ccc55d8cc9986ce56d720ba90ceabdac8ad3aade2b",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/run.sh": "e3bafc069f9a4c81ca082447fd8761a488208fa1ba97c96627fada930936ee03",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/log_eval.txt": "e908b99c50533ba87a2e24b87535ff87694044e18273773433a525b25a4292d2",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/kfault_before.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/kfault_after.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/p22_review/HASH_MANIFEST.json": "7eb1f6e5a5a9ee58d60c19dd05753399fa9649f8be09536062e4d8015308e9c4",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/p22_review/RECEIPT.json": "20a8ada268e8d7439d99ed32077ef372bf0cf7a98a5f2f343882298ec42bb972",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/p22_review/REVIEW.md": "157858b17a5b668f2e981240103f6c45563cae2d65569e04fb78e802dffcc540"
+  }
+}

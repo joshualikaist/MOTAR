@@ -1425,3 +1425,10 @@ performance result.
 normal teacher 43/64 success, teacher with GT target in SEARCH 62/64 (paired 19/0); 21 failures: B 0, A 6,
 C_exec 13 (near-uniform belief, label weak), C_post 2. Review r1 PASS_WITH_LIMITS. No qualification; not comparable
 with the historical teacher64.
+
+2026-12-03 P2-2 completed-artifact audit: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/P22_RESULT_2026-12-03.json`,
+`hybrid_nmf_runtime/P22_PLAN_2026-12-03.md`, `hybrid_nmf_runtime/P22_AUDIT_2026-12-03.json`,
+`hybrid_nmf_runtime/P22_BINDINGS_2026-12-03.json` and `hybrid_nmf_runtime/REVIEW_P22_r1_2026-12-03.md`.
+All three arms satisfy the fixed150-step DEV tolerance; independent audit LIMITED_VALIDITY for historical
+launch provenance/scored-count/exit-status gaps. No speed, statistical equivalence or full-training claim.

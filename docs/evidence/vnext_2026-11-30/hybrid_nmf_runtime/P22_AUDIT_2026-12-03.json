@@ -1,0 +1,88 @@
+{
+  "schema": "p22_independent_audit_v1",
+  "reviewer": "Codex independent worker /root/p22_audit",
+  "model": "UNKNOWN",
+  "exact_model_reason": "No provider-visible exact model identifier available",
+  "created_utc": "2026-12-03T08:36:42.537065+00:00",
+  "worktree": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext",
+  "branch": "vnext/dev",
+  "base_sha": "c445453c0a3811dce9e45bc1ad2e9d656e18e19a",
+  "scope": "Completed P2-2 DEV artifacts only; no training/evaluation executed",
+  "audit_verdict": "LIMITED_VALIDITY",
+  "numeric_criterion_verdict": "PASS",
+  "arms": {
+    "hyb": {
+      "D_gpu": 0.016467034816741943,
+      "D_base": 0.13458422819773297,
+      "D_limit": 0.4037526845931989,
+      "L1_gpu": 0.3443855345249176,
+      "L1_base": 0.3323548138141632,
+      "L1_limit": 0.9970644414424896,
+      "verdict": "PASS"
+    },
+    "hyb_mod": {
+      "D_gpu": 0.03479897975921631,
+      "D_base": 0.03714611132939627,
+      "D_limit": 0.11143833398818881,
+      "L1_gpu": 0.09516036510467529,
+      "L1_base": 0.14582350850105286,
+      "L1_limit": 0.43747052550315857,
+      "verdict": "PASS"
+    },
+    "C": {
+      "D_gpu": 0.049125770727792784,
+      "D_base": 0.028124113877614043,
+      "D_limit": 0.08437234163284213,
+      "L1_gpu": 0.36225563287734985,
+      "L1_base": 0.38050147891044617,
+      "L1_limit": 1.1415044367313385,
+      "verdict": "PASS"
+    }
+  },
+  "finite_metric_values": 84,
+  "arithmetic_difference_checks": 24,
+  "training_logs_at_150": 9,
+  "snapshots_present_hashed_only": 36,
+  "predicate_controls": {
+    "method": "AST-extracted stored predicate; each metric isolated; exact boundary and next double above; floor cases",
+    "positive_accepts": 13,
+    "negative_rejects": 8,
+    "pass": true
+  },
+  "source_manifest_matches": 22,
+  "data_bindings": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/data/train.pkl.gz",
+      "sha256": "611e6348d8bea26135028ce54bffa2601042e7f52eb6d491154b51d5261603b7",
+      "matches_prior_budget": true
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r4_phase2/data/val.pkl.gz",
+      "sha256": "fb135a65dd62573c588574ab31ad9adf74e1b72584d0402a091e102bf2d0d323",
+      "matches_prior_budget": true
+    }
+  ],
+  "all_done_present": true,
+  "eval_log_matches_result": true,
+  "kernel_recorded_before": 0,
+  "kernel_recorded_after": 0,
+  "checkpoint_deserialization": false,
+  "scientific_rerun": false,
+  "gpu_use": false,
+  "usage": {
+    "current": "USAGE_UNKNOWN",
+    "last_observed_remaining_percent": 90,
+    "source": "User report inherited root state, 2026-12-02T13:05:44.345713+00:00",
+    "reset_inferred": false
+  },
+  "limits": [
+    "Launch-time source/data/snapshot bindings absent in P2-2; current hashes do not prove historical execution bytes",
+    "run.sh does not check child/eval exit statuses and appends ALL_DONE unconditionally",
+    "Only scalar metric finiteness verified; checkpoint tensors and per-episode counts not inspected",
+    "No bitwise/trajectory/statistical equivalence, full-training qualification, performance, or speed claim",
+    "Shared CPU cores contaminate timing; no attribution to a specific cause",
+    "Plan SHA and file mtimes consistent with early plan but not authenticated preregistration chronology",
+    "Kernel evidence in P2-2 is two count files, not full kernel logs or command exit-status receipts"
+  ],
+  "hash_manifest_sha256": "7eb1f6e5a5a9ee58d60c19dd05753399fa9649f8be09536062e4d8015308e9c4"
+}

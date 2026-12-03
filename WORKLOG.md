@@ -30130,3 +30130,24 @@ unchanged); tests 51/51.
   (bar 0.90; upper bound with slow turns everywhere 0.69) and 3 start-rule-B seeds (data-side fix). Options (a)
   redefine "goal kept" by pass-within-d, (b) accept and disclose, (c) relax a motion rule. User decision needed;
   NMF GPU training waits on it. Written so the user can discuss it from GitHub; published on the user's request.
+
+## 2026-12-03 — Record completed P2-2 paired CPU/CUDA DEV check with independent limits (motar-5la.34)
+- User takeover step1, base c445453c0a3811dce9e45bc1ad2e9d656e18e19a on vnext/dev. Read the full Claude
+  handoff; independently reviewed completed artifacts, not the handoff's conclusion. No new GPU/training/evaluation.
+- Fixed PLAN_P22.md criterion at150 optimizer steps: D_gpu <= max(3*D_base,0.001) and
+  L1_gpu <= max(3*L1_base,0.001). Recorded hyb,hyb_mod,C all PASS. Machine values are preserved verbatim in
+  `hybrid_nmf_runtime/P22_RESULT_2026-12-03.json`; original plan SHA fc4ce9c1b193113550ddd9d426f95f73b37022666a2db2c7a3ed54c0cff2b869.
+- Fresh independent `/root/p22_audit` (exact model UNKNOWN) audit LIMITED_VALIDITY:84 stored scalars finite,
+  24 D-subtractions match,9 train logs report150steps,36 snapshots present/hash-only,13positive+8negative
+  threshold controls PASS.22 current port-source hashes and current shards match prior manifests; eval JSON matches
+  result and ALL_DONE exists. Recorded kernel count0→0. Source/data/snapshot launch-time byte receipts,
+  child exit-status receipts and scored episode/frame counts NOT_RECORDED; no original checkpoint deserialization.
+- Preserve numeric PASS only as this bounded DEV tolerance check against one one-ULP CPU perturbation baseline.
+  It proves neither statistical/bitwise equivalence nor full-training readiness. run.sh unconditionally writes
+  ALL_DONE, so independent artifact coverage matters. Shared-core times are not speed evidence or cause attribution.
+- Committed P22_RESULT, P22_PLAN, P22_AUDIT, P22_BINDINGS and REVIEW_P22_r1 dated2026-12-03 in the existing NMF
+  evidence folder. External review+87-file current hash manifest at
+  `~/motar_tmp/vnext_codex_takeover_20261203/p22_review/`; original paired_p22 artifacts untouched.
+- Pre-existing six adapter/memory WIP paths preserved and excluded from this commit. Search jobs run in a separate
+  clean external worktree at4474f02f, not this tree. User authorizes bounded synthetic regression on disjoint
+  cores while those jobs continue; their elapsed times will not be used as comparison evidence. v5 NOT_STARTED.
