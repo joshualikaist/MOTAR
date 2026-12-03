@@ -1107,3 +1107,13 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   are reported with every v5 result. Supersedes nothing; the motion rules D-2026-12-01-5, D-2026-12-02-5 and
   D-2026-12-02-9 stand.
 - **Reversal.** A user decision (for example option (a) or (c)).
+
+### Note to D-2026-12-04-1 (appended 2026-12-04, wording correction after the v5 scan review r1)
+
+- The scope wording above ("goals reachable by a target that never stops") is stronger than the evidence (independent
+  review r1, P2-1). Cite it as: corr=C in v5 covers the obstacle-structure-following goals **that WM-0 v4's lattice can
+  enter and leave under these rules**. The 0.69 bound is a measured design bound of this lattice on 40 scenes
+  (v4 review: 0.693 / 0.687 / 0.648), not a property of every never-stopping target.
+- The excluded goals are the densest, narrowest and most occluded ones; they are never goals but are still traversed.
+  The decision itself, the motion rules and the label are unchanged. Details:
+  `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_AMENDMENT_2026-12-04.md`.

@@ -1,0 +1,205 @@
+{
+ "schema": "NMF_GENERATOR_ACCEPTANCE_v1",
+ "generator": "WM-0 v5 (lineage TM-v4) = WM-0 v4 generator unchanged + reviewed H1 data-only repair of motar_vnext/wm/nmf/data.py",
+ "verdict_final": "ACCEPT_WITH_LIMITS",
+ "verdict_plan_label": "ACCEPT_WITH_LIMITS",
+ "label_source": "TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md section 8 (fixed before the scan); scan summary verdict_plan_label",
+ "adopted_for_nmf": true,
+ "producer": "Claude Code (Opus 5.5) producer subagent, TM-v4 adoption Phase A, 2026-12-04",
+ "decision_source": "D-2026-12-04-1 (user, 2026-12-04): '(b)로 진행하고 너가 진행해' - adopt v5 under the scope-limited option (b)",
+ "scope_statement": "corr=C in v5 covers the obstacle-structure-following goals that WM-0 v4's lattice can enter and leave under these rules (speed >= 0.525 m/s in dense zones, <= 45 deg/s, <= 1.0 m/s^2, clearance >= 0.20 m); not every goal a never-stopping target could reach (review r1 P2-1).",
+ "data_sha256": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+ "generation_source_manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+ "generation_source_tree_sha256": "78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b",
+ "scan_files_sha256": "0119c0acdd86d676f7cc70872899b99585655eae29eea8ef00d3646017dd843b",
+ "scan_format": "TM3_ACCEPTANCE_SCAN",
+ "scan_summary_sha256": "651115607197632a1eeb5917c009425c0e30d4198b7171b3983b7ac0cc03bb13",
+ "scan_tag": "v5",
+ "scenes_sha256": "9ee28a8a527c7159e65202a0d2ecbca9f6b88f3ca2d5b2b0ff6c31ee8858c0f1",
+ "source_review_sha256": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576",
+ "wm0_tree_sha256": "abf736ac4f391e46ac76475246c47fcc4c582b08194221ac1aad258ef3ddf689",
+ "hard_criteria_relied_on": [
+  "H1",
+  "H2",
+  "H2b",
+  "H2c",
+  "H2d",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "H7",
+  "H8",
+  "H9",
+  "H10a",
+  "H10b",
+  "H10c"
+ ],
+ "hard_criteria_status": {
+  "H1": "PASS",
+  "H2": "PASS",
+  "H2b": "PASS",
+  "H2c": "PASS",
+  "H2d": "PASS",
+  "H3": "PASS",
+  "H4": "PASS",
+  "H5": "PASS",
+  "H6": "PASS",
+  "H7": "PASS",
+  "H8": "PASS",
+  "H9": "PASS",
+  "H10a": "PASS",
+  "H10b": "PASS",
+  "H10c": "PASS"
+ },
+ "hard_criteria_note": "Each listed id is present in the bound summary's `hard` block with PASS true; failed_hard == []; H11 is not a hard criterion (D-2026-12-04-1). Listed because runner r5_r3 check_hard does not require declared ids to be present (review r1 P2-4).",
+ "informational_fields": {
+  "sample_size": "PASS false in the summary; informational, not in the verdict"
+ },
+ "disclosed_limits": [
+  {
+   "id": "L-H11",
+   "text": "goal-mass retention is a disclosed limit, no threshold",
+   "corr_C_mean": 0.6152291354264202,
+   "corr_C_median": 0.6522680402305396,
+   "corr_C_p05": 0.22434115655552994,
+   "corr_I_mean": 0.8466272704474491
+  },
+  {
+   "id": "SCOPE_GENERATOR_RELATIVE",
+   "text": "review r1 P2-1; v4 review bounds corr=C 0.693 (no zone, r=0.637 m) / 0.687 (R_S 0.70 m) / 0.648 (zone version, same seeds), 40 scenes, LIMITED_VALIDITY"
+  },
+  {
+   "id": "SELECTIVE_EXCLUSION",
+   "text": "review r1 P2-2: excluded goals are the densest, narrowest, most occluded; never goals but traversed in ~2.8 % of frames on 20 dense scenes; hardest hidden-target cases under-represented for a hidden-target predictor",
+   "rho3_contrast_C_minus_I_v2_support": 0.1104246996896108,
+   "rho3_contrast_C_minus_I_v5_kept": 0.07867274362808932,
+   "ratio": 0.7124560342860609
+  },
+  {
+   "id": "D2-eth",
+   "text": "tortuosity diversity vs v2 fails in the eth family",
+   "rel": -0.07832159938680838,
+   "ci95": [
+    -0.11676286621093558,
+    -0.03831429986870848
+   ]
+  },
+  {
+   "id": "D3",
+   "text": "speed CV vs v2 fails by specification (1.0-1.5 m/s rule)",
+   "rel": -0.7651002269960863
+  },
+  {
+   "id": "ETH_KS",
+   "text": "all four ETH KS shape tests worse than v2",
+   "passed": false
+  },
+  {
+   "id": "sample_size",
+   "text": "< 200 dense or sparse trajectories in some families (informational)",
+   "value": {
+    "eth": [
+     74,
+     122
+    ],
+    "goal": [
+     532,
+     616
+    ],
+    "mixture": [
+     86,
+     104
+    ],
+    "patrol": [
+     624,
+     516
+    ],
+    "wall": [
+     112,
+     102
+    ],
+    "wander": [
+     610,
+     606
+    ]
+   }
+  },
+  {
+   "id": "INHERITED_V4_REVIEW_OPEN",
+   "text": "review r1 P2-3, open: v4 P2-1 M2 agent redraw in 4 scenes vs stale scenes.py docstring / wm0_v4 README; v4 P2-2 vacuous effective-support test and no M2/agent-redraw/rule-B tests; v4 P3 goal_cells cache key, stale BehaviourTarget2D docstring, ~4.6 m/s^3 continuous lateral jerk, mixed cost metrics, SLOW_COST unrecorded. Fixed: stale meta after rule B (b_meta_stale_detectable 0/105)."
+  },
+  {
+   "id": "RUNNER_ADAPTER_GAP",
+   "text": "review r1 P2-4: generator_binding.check_hard lacks a required-keys check; open, runner not modified"
+  },
+  {
+   "id": "RULE_B_CONDITIONAL_START",
+   "text": "review r1 P3: rule-B start distribution conditional on admissibility; rule mass removed per scene 0-0.30, median ~0.027 (17 B seeds)"
+  }
+ ],
+ "scan_summary": {
+  "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/scan/TMV4_SCAN_SUMMARY.json",
+  "sha256": "651115607197632a1eeb5917c009425c0e30d4198b7171b3983b7ac0cc03bb13",
+  "n_seeds": 2052,
+  "failing": 0,
+  "runner_scan_coverage": "full JSONL records and headers",
+  "full_record_proof": true,
+  "n_files": 12
+ },
+ "scan_review_r1": {
+  "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/review_r1/REVIEW.md",
+  "sha256": "f6bf6f0a37e799fed5a1ac5a2d9765041e975610d641d0adcf014404fb961f31",
+  "sha256sums": {
+   "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/review_r1/SHA256SUMS",
+   "sha256": "68653d471f0fcdfdac6e9957159d456729b99813d124bd600fdd35cd3203c5f9"
+  },
+  "repo_copy": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_REVIEW_r1.md",
+   "sha256": "9fb52b579923666761ee68d258cf57ee06f694d302cdf4c2382bc0831201d1a8"
+  },
+  "result": "PASS_WITH_LIMITS",
+  "reviewer": "Claude Opus 5.5, fresh context, read-only (scan review r1)",
+  "findings": "no P0/P1; P2-1..P2-4 and P3 addressed or listed open in the amendment"
+ },
+ "source_review": {
+  "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/H1_SOURCE_COMPATIBILITY_REVIEW.json",
+  "sha256": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576",
+  "scope": "DATA_ONLY_H1",
+  "repo_copy": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/H1_SOURCE_COMPATIBILITY_REVIEW_2026-12-03.json",
+   "sha256": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576"
+  }
+ },
+ "records": {
+  "plan": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md",
+   "sha256": "df5c435dc862fd38d866f3fce1ca4d18ec9b5ef8a3870a8ca7c821f1aa12166c"
+  },
+  "result": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_RESULT_2026-12-04.md",
+   "sha256": "fc2b14278e54221a28bc3727497037fbba3c049f06cb51bb0edf12404fea84fa"
+  },
+  "bindings": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_BINDINGS_2026-12-04.json",
+   "sha256": "6c10600cf12e6d63f653178693eeb62e51ca2b2a170070c15b746e74ca02bb65"
+  },
+  "amendment": {
+   "path": "docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_AMENDMENT_2026-12-04.md",
+   "sha256": "be5c17be949e0078ab5dac426cc1ad09bfc7799de21f0d64d382c1fb27770430"
+  }
+ },
+ "runner_adapter": {
+  "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/runner_r5_r3/generator_binding.py",
+  "sha256": "53f9d287cdb3a47ab5fcde56857368e63abe7a180e99bc40adfeb12b91609395",
+  "context_computed_with": "make_binding (in memory) + check_tree + check_scan + evidence_context, read-only; runner not modified"
+ },
+ "not_done": [
+  "independent review JSON of this acceptance (NMF_GENERATOR_REVIEW_v1)",
+  "adoption JSON (NMF_GENERATOR_ADOPTION_v1)",
+  "rebind",
+  "GPU, training, evaluation"
+ ],
+ "usage": "USAGE_UNKNOWN",
+ "created_at_utc": "2026-12-03T17:26:29.815677+00:00"
+}

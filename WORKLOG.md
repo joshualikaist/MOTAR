@@ -30381,3 +30381,48 @@ unchanged); tests 51/51.
   v4 zeros over 2049 seeds) and status RESOLVED-BY-DECISION (b), pending the v5 review.
 - Next: independent review (fresh context, Opus 5.5) of the scan and record; then the user's adoption decision;
   only then acceptance/review/adoption JSONs and rebind. No GPU, training, evaluation, rebind, push or merge here.
+
+## 2026-12-04 — TM-v4 (WM-0 v5) review r1 PASS_WITH_LIMITS recorded; dated amendment and runner acceptance JSON (adoption Phase A, motar-5la.31)
+- Independent scan review r1 (Claude Opus 5.5, fresh context, read-only): **PASS_WITH_LIMITS**, no P0/P1, P2-1..P2-4
+  and P3s. Committed verbatim as `TMV4_WM0V5_REVIEW_r1.md` (external `~/motar_tmp/vnext_tmv4_20261204/review_r1/REVIEW.md`
+  sha `f6bf6f0a…`, SHA256SUMS `68653d47…`). User decision D-2026-12-04-1 option (b), producer carries it out. Plan
+  label ACCEPT_WITH_LIMITS unchanged; no number, threshold or scan output changed. Usage USAGE_UNKNOWN.
+- Amendment `TMV4_WM0V5_AMENDMENT_2026-12-04.md` (append-only; plan/result/bindings untouched): scope is
+  generator-relative ("goals WM-0 v4's lattice can enter and leave under these rules"; v4 review bounds 0.693 /
+  0.687 / 0.648); the cut removes the densest/narrowest/most-occluded goals, C − I density contrast 0.110 → 0.079
+  (−29 %); excluded cells are never goals but traversed in 2.8 % of frames on 20 dense scenes; named risk: hidden-target
+  predictor under-represents the most-occluded cases. Inherited open v4 findings listed (M2 agent redraw vs stale
+  docs, vacuous effective-support test, no redraw/rule-B tests, v4 P3s); fixed: stale meta after rule B (0/105). P3
+  corrections: smoke had 9 rule-B scenes (not 10); c_obs/w_free are centre-to-centre (face ≈ 0.25 m closer);
+  occlusion viewpoints are the target's fast-recurrent space, X median 0.95 / mean 0.85; rule-B start is now
+  conditional on admissibility, removed rule mass 0–0.30 (median ≈ 0.027). Note appended to D-2026-12-04-1.
+- **Correction (2026-12-04) to the previous entry:** "Hypothesis 'retention 0.615 = corr=C factor 38 % weaker'
+  rejected as a reading: the loss is selective (pockets)" is retracted as reassurance. Retention is not a measure of
+  factor strength, and the selection works against the factor (contrast −29 %, the hardest occluded goals removed).
+- Acceptance JSON (runner r5_r3 schema; extra fields tolerated): `~/motar_tmp/vnext_tmv4_20261204/adoption/ACCEPTANCE.json`
+  sha `55562dd625111d9de04df7ede959e962f9cdfd83a61a4a7758e412dc43353a9b`, byte copy
+  `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_2026-12-04.json`. `verdict_final` ACCEPT_WITH_LIMITS, `adopted_for_nmf`
+  true, hard ids H1..H10c each PASS listed (review P2-4), disclosed limits L-H11, scope, selection, D2-eth, D3, ETH KS,
+  sample_size, inherited findings, adapter gap. Context computed with the runner's own make_binding (in memory) /
+  check_tree / check_scan / evidence_context (runner not modified, no pycache written):
+
+| context field | value |
+| --- | --- |
+| scan_summary_sha256 | 651115607197632a1eeb5917c009425c0e30d4198b7171b3983b7ac0cc03bb13 |
+| scan_format / scan_tag | TM3_ACCEPTANCE_SCAN / v5 |
+| wm0_tree_sha256 | abf736ac4f391e46ac76475246c47fcc4c582b08194221ac1aad258ef3ddf689 |
+| scenes_sha256 | 9ee28a8a527c7159e65202a0d2ecbca9f6b88f3ca2d5b2b0ff6c31ee8858c0f1 |
+| generation_source_tree_sha256 | 78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b |
+| generation_source_manifest_sha256 | 58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a |
+| data_sha256 | 834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d |
+| source_review_sha256 | 9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576 |
+| scan_files_sha256 | 0119c0acdd86d676f7cc70872899b99585655eae29eea8ef00d3646017dd843b |
+
+- Read-only adapter check (`check_acceptance_partial.py` → `acceptance_check.out`): every acceptance-side check
+  passes (label in ACCEPT_LABELS, adopted true, producer, full record proof, 10/10 context fields); full
+  `check_acceptance` stops, as expected, at "independent review missing" (review/adoption JSONs do not exist yet).
+  Negative controls 9/9 refused before the review step (CONDITIONAL, REJECT, unknown label, adopted false, wrong
+  scan_files/data sha, tag v4, missing source_review, conflicting verdict field); positive copy reaches the review
+  step. CPU only, cores 20-21, nice 10, 4 GiB, timeout -k, kernel faults 0 → 0.
+- Next: independent review JSON (NMF_GENERATOR_REVIEW_v1) of this acceptance, then the adoption JSON, then rebind
+  (validation first); all not done here. No GPU, training, evaluation, rebind, push or merge.

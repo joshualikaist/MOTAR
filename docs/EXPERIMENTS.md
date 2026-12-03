@@ -1508,3 +1508,11 @@ and appends a dated correction to `open_issues/ISSUE_target_generator_feasibilit
 pass on 2052/2052 seeds; plan label ACCEPT_WITH_LIMITS, CONDITIONAL pending independent review (H11 disclosed limit
 corr=C 0.615 / corr=I 0.847; D2 eth, D3 by spec and ETH KS fail). Excluded corr=C mass sits in narrow (~1.5 m),
 enclosed pockets ~2 m off the circulating space. Not adopted; no rebind, GPU, training or evaluation.
+
+2026-12-04 TM-v4 (WM-0 v5) review r1 and adoption Phase A: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV4_WM0V5_REVIEW_r1.md` (verbatim copy of the independent
+scan review, PASS_WITH_LIMITS, no P0/P1), `hybrid_nmf_runtime/TMV4_WM0V5_AMENDMENT_2026-12-04.md` (dated
+amendment: generator-relative scope, selective cut with C − I density contrast −29 %, inherited open v4 findings,
+P3 wording corrections) and `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_2026-12-04.json` (runner acceptance,
+ACCEPT_WITH_LIMITS, context from runner r5_r3 read-only). Review and adoption JSONs, rebind, GPU, training and
+evaluation not done.
