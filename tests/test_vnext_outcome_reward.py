@@ -33,9 +33,9 @@ def run_hold(dists, speeds, dets, crash_at=None, cfg=OR.OutcomeConfig()):
     return None, OR.NONE
 
 
-def episode_return(stop_d, approach_speed=0.3, start_d=2.0, crash_at_end=False, steps_after=25):
+def episode_return(stop_d, approach_speed=0.3, start_d=2.0, crash_at_end=False, steps_after=25, oc=OR.OutcomeConfig()):
     """1-D FINAL approach from start_d at approach_speed down to stop_d, then hold; returns (return, outcome)."""
-    oc, rc = OR.OutcomeConfig(), OR.RewardConfig()
+    rc = OR.RewardConfig()
     tr, rw = OR.OutcomeTracker(1, oc), OR.RewardComputer(1, rc)
     d, total, out = start_d, 0.0, OR.NONE
     n_move = int(math.ceil((start_d - stop_d) / (approach_speed * oc.dt)))
@@ -61,12 +61,18 @@ def episode_return(stop_d, approach_speed=0.3, start_d=2.0, crash_at_end=False, 
 
 class TestOutcomePriority(unittest.TestCase):
     def test_crash_beats_everything(self):
-        tr = OR.OutcomeTracker(4)
         crash, contact, oob, timeout = B(True, False, False, False), B(True, True, False, False), \
             B(True, True, True, False), B(True, True, True, False)
+        # D-2026-12-04-2: contact is reported, not an outcome; contact + out of bounds is OUT_OF_BOUNDS
+        tr = OR.OutcomeTracker(4)
         out = tr.step(crash, contact, oob, B(True, True, True, True), F(0.3, 0.3, 0.6, 0.6), F(0, 0, 0, 0),
                       B(True, True, True, True), timeout)
-        self.assertEqual(out.tolist(), [OR.CRASH, OR.CONTACT, OR.OUT_OF_BOUNDS, OR.NONE])   # last = positive control
+        self.assertEqual(out.tolist(), [OR.CRASH, OR.OUT_OF_BOUNDS, OR.OUT_OF_BOUNDS, OR.NONE])
+        # pre-decision replay (contact_terminal=True): CRASH > CONTACT > OUT_OF_BOUNDS; last = positive control
+        tr = OR.OutcomeTracker(4, replace(OR.OutcomeConfig(), contact_terminal=True))
+        out = tr.step(crash, contact, oob, B(True, True, True, True), F(0.3, 0.3, 0.6, 0.6), F(0, 0, 0, 0),
+                      B(True, True, True, True), timeout)
+        self.assertEqual(out.tolist(), [OR.CRASH, OR.CONTACT, OR.OUT_OF_BOUNDS, OR.NONE])
 
     def test_success_and_safe_miss_after_full_hold(self):
         n = 10                                                           # 1.0 s at 0.1 s
@@ -79,7 +85,8 @@ class TestOutcomePriority(unittest.TestCase):
 
     def test_hold_needs_stop_and_detection(self):
         n = 25
-        self.assertEqual(run_hold([0.6] * n, [0.3] * n, [True] * n)[1], OR.NONE)            # not stopped
+        # D-2026-12-04-2: relative-speed limit 0.30 m/s (was 0.15 m/s, where 0.3 was the "not stopped" case)
+        self.assertEqual(run_hold([0.6] * n, [0.31] * n, [True] * n)[1], OR.NONE)           # not stopped
         self.assertEqual(run_hold([0.6] * n, [0.1] * n, [True] * n)[1], OR.SUCCESS)         # positive control
         dets_low = [k % 2 == 0 for k in range(n)]                                            # 50 % < 80 %
         k, out = run_hold([0.6] * 20, [0.0] * 20, dets_low[:20])
@@ -111,6 +118,12 @@ class TestOutcomePriority(unittest.TestCase):
                 break
         self.assertEqual(first, 15)          # steps 6..15 = 10 visible steps after the break
 
+    def test_straddling_legacy_rule_needs_the_pre_decision_contact_rule(self):
+        """The band/majority rule is a pre-D-2026-12-04-2 replay; it refuses the new contact rule (no silent mix)."""
+        with self.assertRaises(ValueError):
+            OR.OutcomeTracker(1, replace(OR.OutcomeConfig(), hold_s=2.0, hold_entry_r_m=None))
+        OR.OutcomeTracker(1, replace(OR.OutcomeConfig(), hold_s=2.0, hold_entry_r_m=None, contact_terminal=True))
+
     def test_obstacle_crash_during_hold_is_crash_never_success(self):
         n = 10
         k, out = run_hold([0.60] * n, [0.0] * n, [True] * n, crash_at=5)
@@ -119,7 +132,8 @@ class TestOutcomePriority(unittest.TestCase):
         self.assertEqual((k, out), (9, OR.CRASH))
 
     def test_straddling_hold_uses_last_second_majority(self):
-        cfg = replace(OR.OutcomeConfig(), hold_s=2.0, hold_entry_r_m=None)   # historical static-design replay only
+        cfg = replace(OR.OutcomeConfig(), hold_s=2.0, hold_entry_r_m=None,   # historical static-design replay only
+                      stop_speed_mps=0.15, contact_terminal=True)            # its pre-D-2026-12-04-2 values
         d = [0.75] * 10 + [0.65] * 10
         self.assertEqual(run_hold(d, [0.0] * 20, [True] * 20, cfg=cfg)[1], OR.SUCCESS)
         d = [0.65] * 10 + [0.75] * 10
@@ -153,7 +167,8 @@ class TestMovingFollowContract(unittest.TestCase):
 
     def test_follow_interruptions_restart_and_require_new_near_entry(self):
         for bad in (dict(target_visible=B(False)), dict(stop_latched=B(False)), dict(final_mode=B(False)),
-                    dict(v=0.2), dict(d=0.71), dict(box_clipped=None), dict(box_clipped=B(True))):
+                    dict(v=0.31), dict(d=0.71), dict(box_clipped=None), dict(box_clipped=B(True)),
+                    dict(d=0.39)):                    # v: 0.2 before D-2026-12-04-2 (limit 0.15 -> 0.30 m/s)
             tr = OR.OutcomeTracker(1)
             self.assertEqual([self.step(tr) for _ in range(8)], [OR.NONE] * 8)
             self.assertEqual(self.step(tr, **bad), OR.NONE)
@@ -161,10 +176,13 @@ class TestMovingFollowContract(unittest.TestCase):
             self.assertEqual([self.step(tr) for _ in range(10)][-1], OR.SUCCESS)
 
     def test_terminal_priority_on_success_step_and_selective_reset(self):
-        for bad, want in ((dict(crash=B(True), contact=B(True)), OR.CRASH),
-                          (dict(d=0.4), OR.CONTACT), (dict(out_of_bounds=B(True)), OR.OUT_OF_BOUNDS),
-                          (dict(timeout=B(True)), OR.SUCCESS)):
-            tr = OR.OutcomeTracker(1)
+        # D-2026-12-04-2: contact on the final hold step is no outcome; it breaks the hold (no SUCCESS on that step)
+        for bad, want, cfg in ((dict(crash=B(True), contact=B(True)), OR.CRASH, OR.OutcomeConfig()),
+                               (dict(d=0.4), OR.NONE, OR.OutcomeConfig()),
+                               (dict(d=0.4), OR.CONTACT, replace(OR.OutcomeConfig(), contact_terminal=True)),
+                               (dict(out_of_bounds=B(True)), OR.OUT_OF_BOUNDS, OR.OutcomeConfig()),
+                               (dict(timeout=B(True)), OR.SUCCESS, OR.OutcomeConfig())):
+            tr = OR.OutcomeTracker(1, cfg)
             for _ in range(9):
                 self.step(tr)
             self.assertEqual(self.step(tr, **bad), want)
@@ -193,12 +211,18 @@ class TestReward(unittest.TestCase):
         self.assertGreater(rc.r_contact, rc.r_crash)        # obstacles first (user rule)
 
     def test_final_ordering_contact_lt_safe_miss_lt_success(self):
+        # D-2026-12-04-2: a stop inside the contact radius is no outcome (the episode runs on) and earns no terminal
+        # reward; its return stays below a safe miss through the overshoot term (nothing rewards contact)
         r_contact, o_contact = episode_return(stop_d=0.30)
         r_miss, o_miss = episode_return(stop_d=0.75)
         r_succ, o_succ = episode_return(stop_d=0.60)
-        self.assertEqual((o_contact, o_miss, o_succ), (OR.CONTACT, OR.SAFE_MISS, OR.SUCCESS))
+        self.assertEqual((o_contact, o_miss, o_succ), (OR.NONE, OR.SAFE_MISS, OR.SUCCESS))
+        self.assertLess(r_contact, 0.0)
         self.assertLess(r_contact, r_miss)
         self.assertLess(r_miss, r_succ)
+        r_old, o_old = episode_return(stop_d=0.30, oc=replace(OR.OutcomeConfig(), contact_terminal=True))   # replay
+        self.assertEqual(o_old, OR.CONTACT)
+        self.assertLess(r_old, r_miss)
 
     def test_same_path_with_obstacle_crash_is_worse_than_timeout(self):
         r_crash, o_crash = episode_return(stop_d=0.95, crash_at_end=True)       # outside the band, then a crash
@@ -265,6 +289,170 @@ class TestReward(unittest.TestCase):
         self.assertEqual(float(t["blind"][1]), 0.0)
         self.assertLess(float(t["clear"][0]), 0.0)      # 0.2 m clearance penalised
         self.assertEqual(float(t["clear"][1]), 0.0)     # 1.0 m not
+
+
+class TestDecision20261204_2(unittest.TestCase):
+    """D-2026-12-04-2 (user 2026-12-04): SUCCESS hold at relative speed <= 0.30 m/s; contact (centre distance <= 0.40 m)
+    is reported with its attribution, not a failure outcome; obstacle CRASH stays first. New runs only."""
+
+    def step(self, tr, d=0.59, v=0.0, **overrides):
+        kw = dict(crash=B(False), contact=B(d <= 0.40), out_of_bounds=B(False), final_mode=B(True),
+                  target_dist=F(d), rel_speed=F(v), detected=B(True), timeout=B(False), target_visible=B(True),
+                  stop_latched=B(True), box_clipped=B(False))
+        kw.update(overrides)
+        return int(tr.step(**kw)[0])
+
+    def test_defaults(self):
+        cfg = OR.OutcomeConfig()
+        self.assertEqual((cfg.stop_speed_mps, cfg.contact_terminal), (0.30, False))
+        self.assertEqual((cfg.contact_r_m, cfg.success_r_m, cfg.hold_entry_r_m, cfg.hold_s), (0.40, 0.70, 0.60, 1.0))
+
+    def test_relative_speed_boundary_029_031(self):
+        n = 10
+        for d, ok in ((0.60, OR.SUCCESS), (0.78, OR.SAFE_MISS)):
+            self.assertEqual(run_hold([d] * n, [0.29] * n, [True] * n), (n - 1, ok))
+            self.assertEqual(run_hold([d] * n, [0.30] * n, [True] * n), (n - 1, ok))       # inclusive limit
+            self.assertEqual(run_hold([d] * 25, [0.31] * 25, [True] * 25)[1], OR.NONE)
+        # one 0.31 m/s step in the middle restarts the hold: SUCCESS 10 steps after it
+        tr = OR.OutcomeTracker(1)
+        got = [self.step(tr, v=0.31 if k == 5 else 0.29) for k in range(16)]
+        self.assertEqual(got.index(OR.SUCCESS), 15)
+        # the pre-decision limit still rejects 0.29 m/s (replay positive control for the change)
+        old = replace(OR.OutcomeConfig(), stop_speed_mps=0.15)
+        self.assertEqual(run_hold([0.60] * 25, [0.29] * 25, [True] * 25, cfg=old)[1], OR.NONE)
+        self.assertEqual(run_hold([0.60] * 25, [0.14] * 25, [True] * 25, cfg=old)[1], OR.SUCCESS)
+
+    def test_contact_is_not_a_failure_and_never_ends_the_episode(self):
+        tr = OR.OutcomeTracker(1)
+        self.assertEqual([self.step(tr, d=0.30) for _ in range(30)], [OR.NONE] * 30)       # 3 s in contact
+        # backing out to a qualifying stop afterwards can still succeed (contact does not void the episode)
+        got = [self.step(tr, d=0.59) for _ in range(10)]
+        self.assertEqual(got, [OR.NONE] * 9 + [OR.SUCCESS])
+        legacy = OR.OutcomeTracker(1, replace(OR.OutcomeConfig(), contact_terminal=True))      # positive control
+        self.assertEqual(self.step(legacy, d=0.30), OR.CONTACT)
+
+    def test_contact_during_hold_restarts_the_hold(self):
+        """Design choice (flagged for the user): a contact step, by distance or by the swept test, breaks the 1 s
+        hold; SUCCESS needs a full contact-free second after a new <= 0.60 m entry."""
+        for contact_step in (dict(d=0.38), dict(d=0.55, contact=B(True))):      # point and swept contact
+            tr = OR.OutcomeTracker(1)
+            self.assertEqual([self.step(tr) for _ in range(8)], [OR.NONE] * 8)
+            self.assertEqual(self.step(tr, **contact_step), OR.NONE)
+            self.assertEqual([self.step(tr) for _ in range(9)], [OR.NONE] * 9)
+            self.assertEqual(self.step(tr), OR.SUCCESS)
+        tr = OR.OutcomeTracker(1)                                  # the same 19 steps without contact: earlier success
+        self.assertEqual([self.step(tr) for _ in range(10)][-1], OR.SUCCESS)
+
+    def test_obstacle_crash_is_still_judged_first(self):
+        for cfg in (OR.OutcomeConfig(), replace(OR.OutcomeConfig(), contact_terminal=True)):
+            tr = OR.OutcomeTracker(1, cfg)
+            self.assertEqual(self.step(tr, d=0.30, crash=B(True)), OR.CRASH)                # contact + crash
+            tr = OR.OutcomeTracker(1, cfg)
+            for _ in range(9):
+                self.step(tr)
+            self.assertEqual(self.step(tr, crash=B(True)), OR.CRASH)                         # on the success step
+        tr = OR.OutcomeTracker(1)
+        self.assertEqual(self.step(tr, d=0.30, out_of_bounds=B(True)), OR.OUT_OF_BOUNDS)    # contact + OOB
+        self.assertEqual(self.step(OR.OutcomeTracker(1), d=0.30), OR.NONE)                  # contact alone: none
+
+    def test_contact_pays_no_terminal_reward(self):
+        tr, rw = OR.OutcomeTracker(1), OR.RewardComputer(1)
+        oc = tr.step(B(False), B(True), B(False), B(True), F(0.30), F(0.0), B(True), B(False),
+                     target_visible=B(True), stop_latched=B(True), box_clipped=B(False))
+        r, t = rw.step(outcome=oc, mass_ruled_out=F(0.0), confirmed_track=B(False), track_gt_err_m=F(0.1),
+                       observe_mode=B(False), detected=B(True), target_dist=F(0.30), final_mode=B(True),
+                       target_dist_prev=F(0.35), obstacle_clear_m=F(1.0), speed_xy=F(0.0),
+                       move_angle_from_cam_rad=F(0.0), unknown_frac=F(0.0), u_policy=torch.zeros(1, 4),
+                       u_filtered=torch.zeros(1, 4), du=torch.zeros(1, 4))
+        self.assertEqual(float(t["terminal"][0]), 0.0)
+        self.assertLess(float(r[0]), 0.0)                       # the overshoot term still penalises being this close
+        self.assertTrue(all(float(v[0]) <= 0.0 for k, v in t.items()))   # no term pays for contact
+
+
+class TestContactRecorder(unittest.TestCase):
+    V0 = torch.zeros(1, 3)
+
+    def test_closing_components(self):
+        los = torch.tensor([[2.0, 0.0, 0.0]])                    # target 2 m ahead on +x
+        own, tgt = OR.contact_closing_speeds(los, torch.tensor([[1.0, 0.5, 0.0]]), torch.tensor([[-0.3, 0.2, 0.0]]))
+        self.assertAlmostEqual(float(own[0]), 1.0, places=6)
+        self.assertAlmostEqual(float(tgt[0]), 0.3, places=6)
+        # own + target = the closing rate of the centre distance (finite difference)
+        p_o, p_t, v_o, v_t, h = torch.tensor([0.1, 0.2, 1.5]), torch.tensor([1.3, -0.4, 1.6]), \
+            torch.tensor([0.7, -0.2, 0.1]), torch.tensor([-0.4, 0.9, 0.0]), 1e-3
+        own, tgt = OR.contact_closing_speeds((p_t - p_o)[None], v_o[None], v_t[None])
+        rate = -(((p_t + v_t * h) - (p_o + v_o * h)).norm() - (p_t - p_o).norm()) / h
+        self.assertAlmostEqual(float(own[0] + tgt[0]), float(rate), places=2)
+
+    def test_attribution_own_target_and_tie(self):
+        rec = OR.ContactRecorder(4)
+        los = torch.tensor([[1.0, 0.0, 0.0]] * 4)
+        v_own = torch.tensor([[1.0, 0, 0], [0, 0, 0], [0.4, 0, 0], [0.5, 0, 0]])
+        v_tgt = torch.tensor([[0, 0, 0], [-1.0, 0, 0], [-1.2, 0, 0], [-0.5, 0, 0]])     # target toward us = -x
+        onset = rec.step(B(True, True, True, True), los, v_own, v_tgt, t=3.0)
+        self.assertEqual(onset.tolist(), [True] * 4)
+        self.assertEqual(rec.first_by.tolist(), [OR.CONTACT_BY_OWN, OR.CONTACT_BY_TARGET, OR.CONTACT_BY_TARGET,
+                                                 OR.CONTACT_BY_OWN])                    # tie -> our vehicle
+        self.assertEqual(rec.own_onsets.tolist(), [1, 0, 0, 1])
+        self.assertEqual(rec.target_onsets.tolist(), [0, 1, 1, 0])
+        self.assertAlmostEqual(float(rec.first_target_close[2]), 1.2, places=6)
+        self.assertAlmostEqual(float(rec.first_own_close[2]), 0.4, places=6)
+        self.assertEqual(rec.first_t.tolist(), [3.0] * 4)
+
+    def test_onsets_steps_alive_and_reset(self):
+        rec = OR.ContactRecorder(2)
+        los = torch.tensor([[1.0, 0.0, 0.0]] * 2)
+        own_v, tgt_v = torch.tensor([[1.0, 0, 0]] * 2), torch.zeros(2, 3)
+        pattern = [(False, False), (True, False), (True, True), (False, True), (True, True)]
+        for k, (a, b) in enumerate(pattern):
+            # env 1 is dead from step 3 on: its later contact flags are ignored
+            rec.step(B(a, b), los, own_v if k < 4 else -own_v, tgt_v if k < 4 else torch.tensor([[-2.0, 0, 0]] * 2),
+                     alive=B(True, k < 3))
+        self.assertEqual(rec.steps.tolist(), [3, 1])
+        self.assertEqual(rec.onsets.tolist(), [2, 1])
+        self.assertEqual(rec.own_onsets.tolist(), [1, 1])
+        self.assertEqual(rec.target_onsets.tolist(), [1, 0])          # env 0's second onset: the target closed
+        self.assertEqual(rec.first_by.tolist(), [OR.CONTACT_BY_OWN, OR.CONTACT_BY_OWN])   # first onset kept
+        r = rec.records()
+        self.assertEqual(r["contact"].tolist(), [True, True])
+        summ = OR.summarise_contacts(r)
+        self.assertEqual((summ["contact_episodes"], summ["first_by_own"], summ["first_by_target"], summ["onsets"]),
+                         (2, 2, 0, 3))
+        rec.reset(torch.tensor([0]))
+        self.assertEqual((rec.steps.tolist(), rec.onsets.tolist(), rec.first_by.tolist()), ([0, 1], [0, 1], [0, 1]))
+        self.assertTrue(math.isnan(float(rec.first_own_close[0])))
+        none = OR.ContactRecorder(3)                                    # negative control: no contact, no record
+        none.step(B(False, False, False), torch.ones(3, 3), torch.ones(3, 3), torch.zeros(3, 3))
+        self.assertEqual(OR.summarise_contacts(none.records())["contact_episodes"], 0)
+
+
+class TestBenchContactWiring(unittest.TestCase):
+    """bench.run_batch (motar_vnext only): contact keeps the episode running and is recorded per episode."""
+
+    def test_contact_recorded_not_terminal(self):
+        from motar_vnext import bench as BB
+        prev = torch.get_num_threads()
+        torch.set_num_threads(1)
+        try:
+            got = {}
+            for ct in (False, True):
+                cfg = BB.BenchConfig(num_envs=2, num_bars=1, seed=503, episode_s=1.0, behaviour="hover", hidden="any",
+                                     target_motion="static", moving_obstacles=0, target_dist_range=(0.30, 0.35),
+                                     target_quad=False, sky_false_p=0.0,
+                                     outcome_cfg=replace(OR.OutcomeConfig(), contact_terminal=ct))
+                got[ct] = BB.run_batch(cfg, filter_level="OFF", max_steps=3)
+        finally:
+            torch.set_num_threads(prev)
+        new, old = got[False], got[True]
+        self.assertTrue(bool((new["min_tdist"] <= 0.40).all()))                  # the episodes are in contact
+        self.assertEqual(new["outcome"].tolist(), [OR.TIMEOUT] * 2)              # not ended by the contact
+        self.assertEqual(new["alive_steps"].tolist(), [3, 3])
+        self.assertEqual((new["contact_steps"].tolist(), new["contact_onsets"].tolist()), ([3, 3], [1, 1]))
+        self.assertEqual(new["contact_first_by"].tolist(), [OR.CONTACT_BY_OWN] * 2)    # hovering, static: tie -> own
+        self.assertFalse(new["contact_terminal"])
+        self.assertEqual(BB.summarise(new)["contacts"]["contact_episodes"], 2)
+        self.assertEqual(old["outcome"].tolist(), [OR.CONTACT] * 2)              # replay positive control
+        self.assertEqual(old["alive_steps"].tolist(), [1, 1])
 
 
 if __name__ == "__main__":

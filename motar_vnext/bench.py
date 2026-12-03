@@ -22,7 +22,8 @@ X2-F prerequisites (2026-12-01):
   true yaw (dynamics_step), as the ROS1 gateway does at every send. With a yaw rate the executed path is an arc. "O" is
   the pre-2026-12-01 convention (O-frame command applied unchanged), kept to reproduce the development records.
 - `end_at_final`: the episode ends on FINAL_APPROACH entry with outcome FINAL_REACHED (planner-like requesters);
-  priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT on the same step.
+  priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT on the same step (CONTACT: pre-D-2026-12-04-2
+  replays with outcome_cfg.contact_terminal only).
 - Deadlock record: a deadlock step is an alive, non-SCAN step whose executed horizontal command is zero because of the
   non-learned layer: F's NO_FEASIBLE, D's HOLD, or any other F intervention (in practice BRAKE) while the requester
   asked to move. The longest such run, the number of runs >= deadlock_run_s (5 s) and the mode at the episode end are
@@ -38,8 +39,14 @@ moving_target.GTRouteTarget: speed U[1.0, 1.5] m/s per episode (own generator st
 routes of the NavRL GT route planner on the bars' AABBs (simulation side; GT allowed). The hidden placement then also
 requires a route-safe start. The outcome's stop test uses the RELATIVE speed |v - v_target|; CONTACT is a swept test
 in the target's frame (relative segment over the step against 0.40 m, as the Isaac task's capture test); the critic
-gets the true target velocity. Records: target_min_clear (GT clearance of the target centre to the nearest bar surface
-minus its xy support; < 0 = a target-bar collision), target_bar_collision_steps, target route records, and
+gets the true target velocity.
+D-2026-12-04-2 (2026-12-04): contact is reported, not an outcome (outcome_cfg.contact_terminal False by default): the
+episode continues, and the result carries outcome_reward.ContactRecorder's per-episode record (contact, contact_steps,
+contact_onsets, contact_own_onsets / contact_target_onsets, contact_first_by and the first onset's closing speeds; the
+attribution uses the line of sight at the start of the onset step and the true velocities of both vehicles). The hold
+relative-speed limit is 0.30 m/s (OutcomeConfig.stop_speed_mps).
+Records: target_min_clear (GT clearance of the target centre to the nearest bar surface minus its xy support; < 0 = a
+target-bar collision), target_bar_collision_steps, target route records, and
 final_rel_dist (true centre distance when an episode ends in FINAL). 'static' reproduces the pre-2026-12-02 bench
 (hovering target; replays only).
 """
@@ -199,7 +206,8 @@ def dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg: BenchConfig):
 
 def final_reached_outcome(oc: torch.Tensor, fin_now: torch.Tensor, alive: torch.Tensor) -> torch.Tensor:
     """end_at_final: FINAL_REACHED on FINAL_APPROACH entry unless CRASH, CONTACT or OUT_OF_BOUNDS on the same step
-    (priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT)."""
+    (priority CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT; the CONTACT outcome exists only with
+    outcome_cfg.contact_terminal, i.e. replays from before D-2026-12-04-2)."""
     worse = (oc == OR.CRASH) | (oc == OR.CONTACT) | (oc == OR.OUT_OF_BOUNDS)
     return torch.where(fin_now & alive & ~worse, torch.full_like(oc, OR.FINAL_REACHED), oc)
 
@@ -415,6 +423,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, recover_enable=False))
     rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
     outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev)
+    contact_rec = OR.ContactRecorder(N, device=dev)                  # D-2026-12-04-2: reported, not an outcome
     rew = OR.RewardComputer(N, cfg.reward_cfg, device=dev)
     ep_return = torch.zeros(N, device=dev)
     term_sums = {}
@@ -689,6 +698,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         swept = (seg_d <= cfg.outcome_cfg.contact_r_m) & torch.full_like(alive, moving)   # static: the point test as before
         contact = alive & ((tdist <= cfg.outcome_cfg.contact_r_m) | swept)
         rel_speed = (v - t_vel).norm(dim=-1)
+        contact_rec.step(contact, -rel_prev, v, t_vel, alive=alive, t=t + cfg.dt)
         oob = alive & ((p[:, :2].abs() > cfg.arena_half_m).any(-1) | (p[:, 2] < 0.2) | (p[:, 2] > 2.9))
         last = step == steps_total - 1
         timeout = alive & torch.full_like(alive, bool(last))
@@ -772,6 +782,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "target_bar_collision_steps": t_coll_steps.cpu(), "tdist_end": tdist_end.cpu(),
         "rel_speed_end": rel_speed_end.cpu(),
         "target_records": None if mtgt is None else mtgt.records(),
+        "contact_terminal": bool(cfg.outcome_cfg.contact_terminal),
+        **contact_rec.records(),
     }
 
 
@@ -793,6 +805,7 @@ def summarise(res: dict) -> dict:
         "steps": res["steps"], "wall_s": res["wall_s"], "behaviour": res.get("behaviour"),
         "return_mean": float(res["return"].mean()) if "return" in res else None,
         "terms_mean": {k: float(v.mean()) for k, v in res.get("terms", {}).items()},
+        "contacts": OR.summarise_contacts(res) if "contact_first_by" in res else None,   # D-2026-12-04-2
         **_summarise_v2(res),
     }
 

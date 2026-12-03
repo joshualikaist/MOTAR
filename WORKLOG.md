@@ -30488,3 +30488,34 @@ unchanged); tests 51/51.
   P3-3: never run runner entries except through the phase scripts. CUDA qualification NOT_TESTED until phase 1.
 - Next: launch phase 1 data → train → phase 2 prepare → execute under RUN_PLAN_r1 + A1-A5 (A5 `6eb83c37…`), label DEV;
   the tree is frozen while the runner is active.
+
+## 2026-12-04 — D-2026-12-04-2 implemented in vNext source: hold at ≤0.30 m/s, contact reported (not a failure)
+- Source: user decision D-2026-12-04-2 (`docs/DECISIONS.md`, commit `cc729aad`). Producer: Claude Code (Opus 5.5)
+  subagent. Usage USAGE_UNKNOWN. CPU only (cores 6-7, nice 10, `CUDA_VISIBLE_DEVICES=""`); no GPU, no experiment run.
+  New runs only: no recorded result, preregistration or raw file was edited or relabelled.
+- `motar_vnext/outcome_reward.py`: `OutcomeConfig.stop_speed_mps` 0.15 → **0.30** (inclusive); new
+  `contact_terminal=False` (True = pre-decision replay: CRASH > CONTACT > OOB, terminal −15); the legacy band/majority
+  rule refuses `contact_terminal=False`. New `ContactRecorder` / `contact_closing_speeds` / `summarise_contacts`:
+  per-episode contact steps, onsets, own/target-attributed onsets, first onset's attribution and closing speeds
+  (own = v_own·u, target = −v_target·u on the last pre-contact line of sight; tie → own).
+- Contact during the hold (choice flagged for the user; spec §24): a contact step still breaks a running SUCCESS /
+  SAFE_MISS hold; SUCCESS needs a new ≤0.60 m entry and a contact-free second in (0.40, 0.70]. Contact never ends the
+  episode and earlier contact does not block a later SUCCESS. Obstacle CRASH stays first on every step.
+- Wiring: `motar_vnext/bench.py` (recorder per step, `contact*` result keys, `summarise()["contacts"]`);
+  `motar_vnext/imitation/dagger.py` (rollout summary `contacts`); `aerial_gym/task/navrl_task/navrl_vnext.py`
+  (recorder, `task._vnext_contact_*`, `[vnext]` line `contact_flag episodes/first_own/first_target`; contact no
+  longer terminates or sets `crashed_now`). Replay compatibility: `tools/vnext_order_analyse.py` replays logs without
+  the new field with `contact_terminal=True`; `tools/vnext_order_run.py`'s historical static protocol pins 0.15 m/s
+  and `contact_terminal=True`.
+- Spec: appended §24 (dated amendment and constants table) to `docs/plans/vnext_design_spec_2026-11-30.md`; history
+  sections untouched. Open for the user: §23.3 "target contact ≤2 %" gate criteria, CONTACT terminal reward no longer
+  paid (only the FINAL overshoot / OBSERVE near terms discourage closeness), dated design page
+  `docs/status/vnext-design.html` still shows CONTACT as a failure band.
+- Tests (aerialgym python, unittest per file, CPU): updated 0.15 / contact-as-CONTACT tests cite D-2026-12-04-2;
+  new tests for the 0.29 / 0.30 / 0.31 m/s boundary, contact not a failure, contact during the hold, attribution
+  (own / target / tie), obstacle CRASH first, bench and Isaac fake-task wiring, `[vnext]` contact_flag field.
+  PASS: outcome_reward 29, bench_time 1, isaac_wrapper 29, c1_prereqs 27, order_tools 44, repairs 18, design_page
+  12, b0_tools 11, modules 13, imitation 26, imitation_requester 9 (after a fix: the DAgger summary tolerates a
+  result without the contact record), imitation_handoff 3, imitation_privacy 5, imitation_warmstart 7,
+  teacher_trailing 3, canonical_docs 26, experiment_index 9, public_docs_consistency 7, x2f 27. Full PUBLIC_CPU
+  suite not run (27 known failures tracked separately).

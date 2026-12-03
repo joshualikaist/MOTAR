@@ -195,5 +195,7 @@ def collect(cfg: BB.BenchConfig, buffer, *, student=None, beta=1.0, iteration=0,
     oc = torch.bincount(res["outcome"][terminal], minlength=len(BB.OUTCOME_NAMES)).tolist()
     summ = req.summary()
     summ.update({"seed": cfg.seed, "num_envs": cfg.num_envs, "bench_steps": res["steps"], "wall_s": round(res["wall_s"], 1),
-                 "outcomes": dict(zip(BB.OUTCOME_NAMES, oc)), "running": int((~terminal).sum())})
+                 "outcomes": dict(zip(BB.OUTCOME_NAMES, oc)), "running": int((~terminal).sum()),
+                 # D-2026-12-04-2: contact is reported, not an outcome (None for a result without the record)
+                 "contacts": BB.OR.summarise_contacts(res) if "contact_first_by" in res else None})
     return summ, req, res

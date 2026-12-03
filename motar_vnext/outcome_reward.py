@@ -1,7 +1,15 @@
 """Outcome judgement and reward for MOTAR vNext (spec 21.1 and 21.9).
 
 Outcome priority (user rule 2026-11-30: a miss is a miss of the target drone only; every obstacle must be avoided):
-CRASH (obstacle) > CONTACT (target) > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS (stop-and-hold) > TIMEOUT.
+CRASH (obstacle) > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS (stop-and-hold) > TIMEOUT.
+
+D-2026-12-04-2 (user 2026-12-04, new runs only): CONTACT (centre distance <= 0.40 m) is no longer a failure outcome.
+It is reported on every episode by ContactRecorder (steps, onsets, and who closed the distance: our vehicle or the
+target, from the closing-speed components on the line of sight at contact onset). Contact never ends an episode, never
+pays a reward, and a contact step still breaks a running stop-and-hold (the follow band stays (0.40, 0.70]; see
+OutcomeTracker.step). The CONTACT outcome code remains for replays of runs recorded before the decision
+(OutcomeConfig.contact_terminal=True restores CRASH > CONTACT > OUT_OF_BOUNDS > ...). The relative-speed limit of the
+hold is 0.30 m/s (was 0.15 m/s, carried over from the static-target rule D-2026-11-30-2).
 
 Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
 All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
@@ -25,12 +33,102 @@ class OutcomeConfig:
     contact_r_m: float = 0.40          # [user 2026-11-30, D-2026-11-30-3]
     success_r_m: float = 0.70          # [user 2026-11-30, D-2026-11-30-2]
     safe_miss_r_m: float = 0.85        # provisional (D-2026-11-30-4)
-    stop_speed_mps: float = 0.15
+    stop_speed_mps: float = 0.30       # D-2026-12-04-2 (user 2026-12-04); 0.15 before, recorded runs keep 0.15
     hold_s: float = 1.0                # D-2026-12-02-2: follow for 1 s after rule-stop entry
     hold_entry_r_m: float | None = 0.60 # None replays the former band/majority rule (set hold_s=2 explicitly)
     det_frac_min: float = 0.80
     zone_window_s: float = 1.0         # majority window when the hold straddles 0.70 m
     dt: float = 0.1
+    # D-2026-12-04-2: contact is reported (ContactRecorder), not an outcome. True = the pre-decision rule (CONTACT ends
+    # the episode as a failure, priority CRASH > CONTACT > OUT_OF_BOUNDS), for replays of runs recorded before it.
+    contact_terminal: bool = False
+
+
+# per-episode contact attribution (D-2026-12-04-2): who closed the distance at contact onset
+CONTACT_BY_NONE, CONTACT_BY_OWN, CONTACT_BY_TARGET = 0, 1, 2
+CONTACT_BY_NAMES = ("none", "own", "target")
+
+
+def contact_closing_speeds(los_vec, v_own, v_target):
+    """Closing-speed components on the line of sight (GT, judgement / reporting only).
+
+    los_vec [N, 3] = p_target - p_own; u = los_vec / |los_vec|. own = v_own . u (> 0: our vehicle moves toward the
+    target), target = -v_target . u (> 0: the target moves toward our vehicle). own + target = -d|los|/dt, the rate at
+    which the centre distance closes."""
+    u = los_vec / los_vec.norm(dim=-1, keepdim=True).clamp(min=1e-9)
+    return (v_own * u).sum(-1), -(v_target * u).sum(-1)
+
+
+class ContactRecorder:
+    """Per-episode CONTACT record (D-2026-12-04-2). Contact = centre distance <= contact_r_m (the caller's test, the
+    same one that used to end the episode). Per environment: contact steps, contact onsets (a step in contact after a
+    step not in contact), onsets attributed to our vehicle / to the target, and the first onset's attribution, closing
+    speeds and time. Attribution at onset: the larger closing-speed component (contact_closing_speeds) on the line of
+    sight of the last pre-contact sample (the caller passes it, so a fast pass that crosses the centre within one step
+    is still attributed with the approach geometry); a tie goes to our vehicle. Both components are recorded, so
+    another attribution rule can be applied afterwards. Nothing here is an actor or reward input."""
+
+    def __init__(self, num_envs: int, device=None):
+        self.N = num_envs
+        z = lambda: torch.zeros(num_envs, dtype=torch.long, device=device)   # noqa: E731
+        self.steps, self.onsets, self.own_onsets, self.target_onsets = z(), z(), z(), z()
+        self.first_by = z()
+        self.first_own_close = torch.full((num_envs,), float("nan"), device=device)
+        self.first_target_close = torch.full((num_envs,), float("nan"), device=device)
+        self.first_t = torch.full((num_envs,), float("nan"), device=device)
+        self.prev = torch.zeros(num_envs, dtype=torch.bool, device=device)
+
+    def reset(self, env_ids):
+        for x in (self.steps, self.onsets, self.own_onsets, self.target_onsets, self.first_by):
+            x[env_ids] = 0
+        for x in (self.first_own_close, self.first_target_close, self.first_t):
+            x[env_ids] = float("nan")
+        self.prev[env_ids] = False
+
+    def step(self, contact, los_vec, v_own, v_target, alive=None, t=None):
+        """contact [N] bool; los_vec [N, 3] = p_target - p_own at the last pre-contact sample (start of the step);
+        v_own, v_target [N, 3] true velocities. alive None = every env. Returns the onset mask [N]."""
+        live = torch.ones_like(contact) if alive is None else alive
+        c = contact & live
+        onset = c & ~self.prev
+        own, tgt = contact_closing_speeds(los_vec, v_own, v_target)
+        by_own = own >= tgt
+        first = onset & (self.onsets == 0)
+        self.steps += c.long()
+        self.onsets += onset.long()
+        self.own_onsets += (onset & by_own).long()
+        self.target_onsets += (onset & ~by_own).long()
+        self.first_by = torch.where(first, torch.where(by_own, torch.full_like(self.first_by, CONTACT_BY_OWN),
+                                                       torch.full_like(self.first_by, CONTACT_BY_TARGET)),
+                                    self.first_by)
+        self.first_own_close = torch.where(first, own.to(self.first_own_close.dtype), self.first_own_close)
+        self.first_target_close = torch.where(first, tgt.to(self.first_target_close.dtype), self.first_target_close)
+        if t is not None:
+            self.first_t = torch.where(first, torch.full_like(self.first_t, float(t)), self.first_t)
+        self.prev = torch.where(live, c, self.prev)
+        return onset
+
+    def records(self) -> dict:
+        """Per-env tensors (CPU) for result dictionaries; 'contact' = the episode had at least one contact step."""
+        return {"contact": (self.steps > 0).cpu(), "contact_steps": self.steps.cpu(),
+                "contact_onsets": self.onsets.cpu(), "contact_own_onsets": self.own_onsets.cpu(),
+                "contact_target_onsets": self.target_onsets.cpu(), "contact_first_by": self.first_by.cpu(),
+                "contact_first_own_close_mps": self.first_own_close.cpu(),
+                "contact_first_target_close_mps": self.first_target_close.cpu(),
+                "contact_first_t_s": self.first_t.cpu()}
+
+
+def summarise_contacts(rec: dict) -> dict:
+    """Episode-level contact summary of ContactRecorder.records() (or the same keys of a bench result)."""
+    n = int(rec["contact"].numel())
+    ep = rec["contact"].bool()
+    by = rec["contact_first_by"]
+    return {"episodes": n, "contact_episodes": int(ep.sum()),
+            "contact_episode_share": float(ep.float().mean()) if n else None,
+            "first_by_own": int((ep & (by == CONTACT_BY_OWN)).sum()),
+            "first_by_target": int((ep & (by == CONTACT_BY_TARGET)).sum()),
+            "onsets": int(rec["contact_onsets"].sum()), "own_onsets": int(rec["contact_own_onsets"].sum()),
+            "target_onsets": int(rec["contact_target_onsets"].sum()), "contact_steps": int(rec["contact_steps"].sum())}
 
 
 class OutcomeTracker:
@@ -40,6 +138,9 @@ class OutcomeTracker:
         self.cfg, self.N = cfg, num_envs
         if not (math.isfinite(cfg.dt) and cfg.dt > 0 and math.isfinite(cfg.hold_s) and cfg.hold_s > 0):
             raise ValueError("hold_s and dt must be finite and positive")
+        if cfg.hold_entry_r_m is None and not cfg.contact_terminal:
+            raise ValueError("the legacy band/majority rule (hold_entry_r_m=None) is a pre-D-2026-12-04-2 replay and "
+                             "needs contact_terminal=True")
         self.hold_steps_needed = max(1, int(math.ceil(cfg.hold_s / cfg.dt - 1e-9)))
         self.win = max(1, int(round(cfg.zone_window_s / cfg.dt)))
         self.hold = torch.zeros(num_envs, dtype=torch.long, device=device)
@@ -65,7 +166,13 @@ class OutcomeTracker:
         supplied for legacy replays only. New-rule callers must supply visibility, the deployable STOP-HOLD latch,
         and clipping; missing inputs fail closed for SUCCESS. Entry is <=0.60 m; the following 1 s must remain in
         (0.40, 0.70], visible, in FINAL and latched, at low RELATIVE speed. SAFE_MISS is a separate hold in (0.70,0.85].
-        GT distance/visibility are judgement inputs only, never used to engage the controller's latch."""
+        GT distance/visibility are judgement inputs only, never used to engage the controller's latch.
+
+        contact (D-2026-12-04-2): with contact_terminal False (default) a contact step returns no outcome and the
+        episode continues; it still breaks a running SUCCESS / SAFE_MISS hold (the hold restarts and SUCCESS needs a
+        new <=0.60 m entry after the contact ends), so a stop that touches the target never counts towards the
+        1 s hold. CRASH still comes first on every step, including a contact step and the final hold step.
+        Report contact with ContactRecorder."""
         if self.cfg.hold_entry_r_m is not None:
             return self._step_follow(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected,
                                      timeout, target_visible, stop_latched, box_clipped)
@@ -104,8 +211,9 @@ class OutcomeTracker:
         self.miss_hold = torch.where(bad_miss, torch.zeros_like(self.miss_hold), self.miss_hold)
         self.miss_det = torch.where(bad_miss, torch.zeros_like(self.miss_det), self.miss_det)
         out = torch.full((self.N,), NONE, dtype=torch.long, device=target_dist.device)
+        contact_out = contact if c.contact_terminal else torch.zeros_like(contact)   # D-2026-12-04-2
         for mask, code in ((timeout, TIMEOUT), (stop_miss, SAFE_MISS), (stop_success, SUCCESS),
-                           (out_of_bounds, OUT_OF_BOUNDS), (contact, CONTACT), (crash, CRASH)):
+                           (out_of_bounds, OUT_OF_BOUNDS), (contact_out, CONTACT), (crash, CRASH)):
             out = torch.where(mask, torch.full_like(out, code), out)
         return out
 
@@ -135,8 +243,9 @@ class OutcomeTracker:
         self.hold = torch.where(bad, torch.zeros_like(self.hold), self.hold)
         self.hold_det = torch.where(bad, torch.zeros_like(self.hold_det), self.hold_det)
         # priority: later assignments are overwritten by earlier (higher-priority) ones
+        contact_out = contact if c.contact_terminal else torch.zeros_like(contact)   # D-2026-12-04-2
         for mask, code in ((timeout, TIMEOUT), (stop_miss, SAFE_MISS), (stop_success, SUCCESS),
-                           (out_of_bounds, OUT_OF_BOUNDS), (contact, CONTACT), (crash, CRASH)):
+                           (out_of_bounds, OUT_OF_BOUNDS), (contact_out, CONTACT), (crash, CRASH)):
             out = torch.where(mask, torch.full_like(out, code), out)
         return out
 
@@ -145,7 +254,7 @@ class OutcomeTracker:
 class RewardConfig:
     # terminal (spec 21.9)
     r_crash: float = -20.0
-    r_contact: float = -15.0
+    r_contact: float = -15.0           # paid only for the CONTACT outcome, i.e. pre-D-2026-12-04-2 replays
     r_oob: float = -5.0
     r_success: float = 10.0
     r_safe_miss: float = 4.0

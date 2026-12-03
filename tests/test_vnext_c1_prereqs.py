@@ -842,6 +842,7 @@ class OutOfBoundsPerBound(unittest.TestCase):
         oc, bound, line = self._judge()                                                # negative control
         self.assertEqual((oc, bound), (OR.NONE, 0))
         self.assertIn("oob_bound xy=0 z_low=0 z_high=0", line)
+        self.assertIn("contact_flag episodes=0 first_own=0 first_target=0", line)      # D-2026-12-04-2 report field
         oc, bound, _ = self._judge(z=0.1)                                              # floor: CRASH, not OOB
         self.assertEqual((oc, bound), (OR.CRASH, 0))
 

@@ -228,8 +228,12 @@ def outcome_config(meta):
     if recorded is None and version == "vnext-order-log-v1":
         return OR.OutcomeConfig(contact_r_m=0.40, success_r_m=0.70, safe_miss_r_m=0.85,
                                 stop_speed_mps=0.15, hold_s=2.0, hold_entry_r_m=None,
-                                det_frac_min=0.80, zone_window_s=1.0, dt=0.1)
+                                det_frac_min=0.80, zone_window_s=1.0, dt=0.1, contact_terminal=True)
     names = {f.name for f in fields(OR.OutcomeConfig)}
+    # D-2026-12-04-2 added contact_terminal (default False = contact reported, not an outcome). Logs recorded before it
+    # lack the field and were judged with contact as a terminal CONTACT outcome: replay them that way.
+    if isinstance(recorded, dict) and set(recorded) == names - {"contact_terminal"}:
+        recorded = dict(recorded, contact_terminal=True)
     if not isinstance(recorded, dict) or set(recorded) != names:
         raise ValueError("%s requires the complete recorded outcome_config" % version)
     if version == "vnext-order-log-v2":

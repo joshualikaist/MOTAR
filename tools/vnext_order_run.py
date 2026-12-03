@@ -1023,7 +1023,9 @@ def run_episodes(task, vn, behaviour, max_steps, log=print):
         # here; a static target alone must still be able to test the current
         # one-second follow contract in the general wrapper.
         from dataclasses import replace
-        rt.outc.cfg = replace(rt.outc.cfg,hold_s=2.0,hold_entry_r_m=None)
+        # D-2026-12-04-2 changed the defaults (0.30 m/s, contact reported); the historical protocol keeps 0.15 m/s
+        # and the terminal CONTACT outcome it was registered with.
+        rt.outc.cfg = replace(rt.outc.cfg,hold_s=2.0,hold_entry_r_m=None,stop_speed_mps=0.15,contact_terminal=True)
     N, dev = rt.N, rt.dev
     OR = vn._modules().OR
     lay, hashes = layout_record(task, rt, vn)

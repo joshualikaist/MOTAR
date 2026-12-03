@@ -1510,3 +1510,45 @@ static C1 draft cannot be used. A final judgement preregistration is premature w
 contracts are incomplete. Independent review and scoped user GPU approval still precede execution; no GPU result
 or training approval follows from this design update.
 
+
+## 24. Amendment 2026-12-04: success-hold speed and contact reporting (D-2026-12-04-2)
+
+Appended note; §20.11, §21.1, §21.9 and §23 above are kept as written and describe the rule before this decision.
+Authority: user decision D-2026-12-04-2 (`docs/DECISIONS.md`). It applies to new runs only; results recorded with
+0.15 m/s or with contact as a failure are not relabelled.
+
+| Constant / rule | Before | Now | Source field |
+|---|---|---|---|
+| SUCCESS / SAFE_MISS hold relative-speed limit | ≤0.15 m/s | **≤0.30 m/s** (inclusive) | `OutcomeConfig.stop_speed_mps` |
+| Contact (centre distance ≤0.40 m, or the swept test) | CONTACT outcome, ends the episode, −15 | **reported flag**, episode continues, no terminal reward | `OutcomeConfig.contact_terminal` (False) |
+| Outcome priority | CRASH > CONTACT > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS > TIMEOUT | CRASH > OUT_OF_BOUNDS > SUCCESS / SAFE_MISS > TIMEOUT | `OutcomeTracker.step` |
+| Contact radius, rule-stop entry, hold band, hold time, detection share | 0.40 m, ≤0.60 m, (0.40, 0.70] m, 1 s, ≥80 % | unchanged | `OutcomeConfig` |
+| Safety-filter target keep-out (built on the 0.40 m contact radius; FINAL 0.52 m) and rule stop d* = 0.60 m | as before | unchanged | `FilterConfig.final_keepout_m`, `RewardConfig.d_star_m`, `planner_a` |
+| STOP-HOLD latch settle speed (controller, not judgement) | 0.10 m/s closing | unchanged | `PlannerConfig.latch_v_settle` |
+
+- **Contact record.** `outcome_reward.ContactRecorder` keeps, per episode: contact steps, contact onsets (a contact step
+  after a non-contact step), onsets attributed to our vehicle and to the target, and the first onset's attribution,
+  both closing-speed components and time. Attribution: with u the unit vector from our vehicle to the target on the
+  last pre-contact sample (start of the onset step), own = v_own·u and target = −v_target·u (true velocities; their
+  sum is the rate at which the centre distance closes). The larger component closed the distance; a tie goes to our
+  vehicle. Both components are recorded so another rule can be applied later. The bench returns the record with every
+  result (`contact*` keys, `summarise()["contacts"]`); the Isaac wrapper exposes it per env
+  (`task._vnext_contact_*`) and counts ended episodes with contact in the `[vnext]` line (`contact_flag ...`).
+  It is GT and judgement / reporting only, never an actor, latch or reward input.
+- **Contact during the hold (implementation choice, for user confirmation).** The decision says only that contact is
+  not a failure. A contact step still breaks a running SUCCESS or SAFE_MISS hold: SUCCESS needs one continuous
+  contact-free second in (0.40, 0.70] m after a new ≤0.60 m entry. Reason: the hold band's lower edge is the contact
+  radius, and counting contact steps toward the hold would let a touching stop score SUCCESS, which would reward
+  contact. Contact earlier in the episode does not prevent a later SUCCESS.
+- **Obstacles.** Any obstacle collision is still CRASH and is judged first on every step, including a contact step and
+  the last step of a hold.
+- **Reward.** No term rewards contact. The CONTACT terminal reward (−15) is no longer paid in new runs, because the
+  outcome no longer occurs; inside FINAL, standing closer than d* = 0.60 m still costs the overshoot term
+  k_overshoot·(d* − d) on every step. Outside FINAL only OBSERVE has a near-target penalty (`observe_near`).
+- **Replays.** `contact_terminal=True` restores the previous priority and terminal CONTACT outcome; the band/majority
+  legacy rule (`hold_entry_r_m=None`) requires it. `tools/vnext_order_analyse.py` replays logs recorded without the
+  field with `contact_terminal=True`; the historical static ordering protocol in `tools/vnext_order_run.py` pins
+  0.15 m/s and `contact_terminal=True`.
+- **Open for the user.** §23.3's "target contact ≤2 %" criteria (teacher DEV gate and student acceptance) were
+  written when contact was a failure. They are left unchanged here; whether they now apply to the contact flag, to
+  own-caused contact only, or are retired is a user decision before the next gate.

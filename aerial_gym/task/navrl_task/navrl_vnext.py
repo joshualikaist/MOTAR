@@ -43,6 +43,12 @@ per episode; the detector's range reference width stays 0.191 m); measured-mask 
 pipeline track_meas_model; B0 ran the isotropic model, under which the actor's track_corr_xy is exactly 0 by
 construction); 'iso' reproduces B0. OUT_OF_BOUNDS records which bound it violated (task._vnext_oob_bound bit mask 1 x/y
 arena edge, 2 z low, 4 z high; per-bound counts in the [vnext] line).
+2026-12-04 (D-2026-12-04-2): contact (the task's swept test or centre distance <= 0.40 m) is reported, not an outcome:
+it neither terminates the episode nor marks it crashed, and it pays no terminal reward. outcome_reward.ContactRecorder
+keeps the per-episode record (task._vnext_contact_steps / _vnext_contact_onsets / _vnext_contact_first_by per env,
+attribution from the closing-speed components on the line of sight of the previous judged step) and the [vnext] line
+counts ended episodes with contact and their first-onset attribution ("contact_flag ..."). The SUCCESS hold uses the
+relative-speed limit 0.30 m/s (OutcomeConfig default).
 
 GT isolation (AGENTS.md observation contract, spec 21.2): ground truth enters the deployable path only through the
 rendered depth image (the target box is a surface like any other) and `emulate()`'s DetectorOutput. The renderer's
@@ -808,6 +814,8 @@ class VNextRuntime:
         self.outc = OR.OutcomeTracker(N, replace(OR.OutcomeConfig(), dt=self.dt, contact_r_m=CONTACT_RADIUS_M,
                                       hold_s=1.0, hold_entry_r_m=.60),
                                       device=dev)
+        self.contact_rec = OR.ContactRecorder(N, device=dev)              # D-2026-12-04-2: reported, not an outcome
+        self.los_prev = torch.zeros(N, 3, device=dev)                      # target - vehicle at the previous judged step
         self.rew = OR.RewardComputer(N, replace(OR.RewardConfig(),first_detect_aligned=not bool(s["VNEXT_TEST_STATIC_TARGET"])), device=dev)
         self.u_policy = torch.zeros(N, 4, device=dev)       # the request (after the action scaling and norm cap)
         self.u_filt = torch.zeros(N, 4, device=dev)         # the final decided command (D, caps, F, test GT stop)
@@ -840,6 +848,8 @@ class VNextRuntime:
                       "oob_bound": torch.zeros(3, dtype=torch.long, device=dev),
                       # moving target: episodes whose start was not route-safe (target held still), failed goal draws
                       "target_static_fallback": 0, "target_plan_fail": 0,
+                      # D-2026-12-04-2: ended episodes with >= 1 contact step, by the first onset's attribution
+                      "contact_ep": torch.zeros(3, dtype=torch.long, device=dev),     # all, own, target
                       "terms": {}, "timing": {}}
 
     # ---- helpers ----------------------------------------------------------------------------------------------------
@@ -1183,6 +1193,8 @@ class VNextRuntime:
             tvis = gt_target_visible(self.cam_full, origin_j, R_j, tgt, lo, hi, self.det_cfg.los_eps_m)
             oc = self.outc.step(crash, contact, oob, fin, tdist, (v - self.tgt_v).norm(dim=-1), out.det_valid, timeout,
                             target_visible=tvis, stop_latched=self.pipe.modes.latched, box_clipped=out.clipped_now)
+            self.contact_rec.step(contact, self.los_prev, v, self.tgt_v, t=self.t)
+            self.los_prev = tgt - p
             v_map = v if self.ego is None else self.ego.vec(v)     # the map is in the estimated frame
             ahead = out.p_est[:, None, :] + v_map[:, None, :] * (self.dt * torch.linspace(0.2, 1.0, 5,
                                                                                            device=self.dev))[
@@ -1216,6 +1228,10 @@ class VNextRuntime:
             task.terminations.device)
         task._vnext_outcome = oc
         task._vnext_terms = terms
+        cr = self.contact_rec                                     # D-2026-12-04-2 per-env episode contact record
+        task._vnext_contact_steps = cr.steps.clone()
+        task._vnext_contact_onsets = cr.onsets.clone()
+        task._vnext_contact_first_by = cr.first_by.clone()
         # which bound an OUT_OF_BOUNDS outcome violated (bit mask: 1 arena x/y edge, 2 z < Z_MIN, 4 z > Z_MAX; 0 for
         # every other outcome), per env for the episode records, counted per bound in the [vnext] line (C1 reporting)
         is_oob = oc == OR.OUT_OF_BOUNDS
@@ -1225,6 +1241,9 @@ class VNextRuntime:
         st["steps"] += 1
         st["outcomes"] += torch.bincount(oc[oc >= 0], minlength=len(OR.OUTCOME_NAMES))[:len(OR.OUTCOME_NAMES)]
         st["oob_bound"] += torch.stack([(is_oob & oob_xy).sum(), (is_oob & oob_zlo).sum(), (is_oob & oob_zhi).sum()])
+        ended = (term | timeout) & (self.contact_rec.steps > 0)
+        st["contact_ep"] += torch.stack([ended.sum(), (ended & (self.contact_rec.first_by == OR.CONTACT_BY_OWN)).sum(),
+                                         (ended & (self.contact_rec.first_by == OR.CONTACT_BY_TARGET)).sum()])
         for k, val in terms.items():
             st["terms"][k] = st["terms"].get(k, torch.zeros((), device=self.dev)) + val.sum()
         if st["steps"] % self.report_every == 0:
@@ -1247,6 +1266,8 @@ class VNextRuntime:
                    float(st["latched"]) / steps, pl[0], pl[1], pl[2], pl[3], pl[4], pl[5], terms))
         ob = st["oob_bound"].tolist()                             # OUT_OF_BOUNDS episodes per violated bound
         line += " | oob_bound xy=%d z_low=%d z_high=%d" % (ob[0], ob[1], ob[2])
+        ce = st["contact_ep"].tolist()                            # D-2026-12-04-2: reported, not an outcome
+        line += " | contact_flag episodes=%d first_own=%d first_target=%d" % (ce[0], ce[1], ce[2])
         if self.mt is not None:
             line += " | target static_fallback=%d plan_fail=%d plan_wall_s=%.1f" % (
                 st["target_static_fallback"], st["target_plan_fail"], self.mt.plan_wall_s)
@@ -1280,6 +1301,8 @@ class VNextRuntime:
             self.ego.reset(ids, p - self.centre[ids])
         self.pipe.reset(ids, p - self.centre[ids])
         self.outc.reset(ids)
+        self.contact_rec.reset(ids)
+        self.los_prev[ids] = task.target_position[ids].to(self.dev, torch.float32) - p
         self.rew.reset(ids)
         self.hist[ids] = 0.0
         self.delay[ids] = torch.randint(self.dmin, self.dmax + 1, (n,), generator=self.g["delay"], device=self.dev)

@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 
 import torch
 
@@ -602,19 +603,32 @@ class RewardWiring(unittest.TestCase):
         task = self._task(1)
         oc, _ = self._judge(task, crashes=1.0)
         self.assertEqual(int(oc[0]), OR.CRASH)
-        # contact only -> CONTACT
+        # contact only (D-2026-12-04-2): reported, not an outcome; no termination, no crash flag, no terminal reward
         task = self._task(1)
         p = task.obs_dict["robot_position"].clone()
         task.target_position[0] = p[0] + torch.tensor([0.30, 0.0, 0.0])
         oc, term = self._judge(task)
+        self.assertEqual((int(oc[0]), float(term[0])), (OR.NONE, 0.0))
+        self.assertEqual((float(task.terminations[0]), bool(task.crashed_now[0])), (0.0, False))
+        self.assertEqual((int(task._vnext_contact_steps[0]), int(task._vnext_contact_onsets[0])), (1, 1))
+        self.assertIn(int(task._vnext_contact_first_by[0]), (OR.CONTACT_BY_OWN, OR.CONTACT_BY_TARGET))
+        # the pre-decision rule as a replay positive control: CONTACT, -15, crashed
+        task = self._task(1)
+        rt = task._vnext_rt
+        rt.outc = OR.OutcomeTracker(1, replace(rt.outc.cfg, contact_terminal=True), device=rt.dev)
+        p = task.obs_dict["robot_position"].clone()
+        task.target_position[0] = p[0] + torch.tensor([0.30, 0.0, 0.0])
+        oc, term = self._judge(task)
         self.assertEqual((int(oc[0]), float(term[0])), (OR.CONTACT, -15.0))
-        # contact + out of bounds (outside the arena) -> CONTACT; out of bounds alone (arena, altitude) -> OOB
+        self.assertEqual((float(task.terminations[0]), bool(task.crashed_now[0])), (1.0, True))
+        # contact + out of bounds (outside the arena) -> OUT_OF_BOUNDS (CONTACT before D-2026-12-04-2); out of bounds
+        # alone (arena, altitude) -> OOB
         task = self._task(1)
         p = task.obs_dict["robot_position"].clone()
         p[0, 1] = -0.5
         task.target_position[0] = p[0] + torch.tensor([0.30, 0.0, 0.0])
         oc, _ = self._judge(task, pos=p)
-        self.assertEqual(int(oc[0]), OR.CONTACT)
+        self.assertEqual(int(oc[0]), OR.OUT_OF_BOUNDS)
         for dz, dy in ((0.0, -20.5), (1.45, 0.0)):
             task = self._task(1)
             p = task.obs_dict["robot_position"].clone()
