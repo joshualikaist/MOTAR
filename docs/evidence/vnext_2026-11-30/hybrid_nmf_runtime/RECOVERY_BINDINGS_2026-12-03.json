@@ -1,0 +1,60 @@
+{
+  "status": "DRAFT_NOT_AUTHORIZED_NOT_RUN",
+  "base_sha": "a37e71776d2af13bbc284f15550abbe5629a4480",
+  "planning_issue": "motar-5la.29",
+  "transfer_prompt": {
+    "path": "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/CLAUDE_PROMPT_20261203.md",
+    "sha256": "b3c4565cae7ea0ebcf358067777ec7379f6856be046b145660dfb1327f33260e"
+  },
+  "external_plan_copies": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/RUN_PLAN_r1.json",
+      "sha256": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json",
+      "sha256": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe"
+    }
+  ],
+  "frozen_successor_manifest": {
+    "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/SOURCE_FROZEN_r1.json",
+    "sha256": "8bc783e1d0a424adabbcdd1ca98c8587d65a7a63d4c25de805cb3e78ccb0cd3d"
+  },
+  "original_scientific_plan": {
+    "path": "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/README.md",
+    "sha256": "1f455713072ee42966f79f42b0341b9ecf6b14063c85a3b7309347b207b8d6fe"
+  },
+  "existing_runtime_review": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/review_r1/REVIEW_r1.md",
+  "actual_scientific_execution": "NOT_RUN",
+  "independent_recovery_plan_review": "NOT_RUN_DRAFT_NO_GO",
+  "current_usage": "UNKNOWN; inherited explicit90% observation2026-12-02T13:05:44UTC is not live telemetry",
+  "delivery": "File prepared for user to paste into Claude; no external message sent",
+  "static_validation": {
+    "status": "PASS_STATIC_PLAN_RECORD_SCOPE",
+    "source_files_checked": 21,
+    "interface_flags_checked": 23,
+    "source_and_external_bindings": "MATCH",
+    "seed_ranges": "MATCH",
+    "phase_ceiling_sum_s": 75900,
+    "whole_unit_ceiling_s": 86400,
+    "planned_output": "NOT_CREATED",
+    "scientific_execution": "NOT_RUN",
+    "independent_new_plan_review": "NOT_RUN_DRAFT_NO_GO",
+    "plan_sha256": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+    "prompt_sha256": "b3c4565cae7ea0ebcf358067777ec7379f6856be046b145660dfb1327f33260e"
+  },
+  "static_validation_artifacts": {
+    "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/check_plan.py": "a5216ba6980dbe2b837454e4e3964c4826a3df815d79a8ebba2eab5fa89838e3",
+    "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/VALIDATION.json": "083ab1c8812d889e4ed62bcbcbb2a4db04fc8f41165ee031ae101e6eb3654171"
+  },
+  "repository_record_checks": {
+    "experiment_index": "9_PASS",
+    "declared_public_docs": "PASS",
+    "diff_whitespace": "PASS",
+    "full_PUBLIC_CPU": "NOT_RUN"
+  },
+  "repository_check_logs": {
+    "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/index_check.log": "698774e54cf0fec89b3cc5dde6776edb5703d2987ce27f3196d2153566dc0653",
+    "/home/fair/motar_tmp/vnext_nmf_transfer_20261203/public_docs_check.log": "8b5294939309438b23ffd90c2f16e0d8edc918269d236244a0e346928b91b2d3"
+  }
+}

@@ -1354,3 +1354,10 @@ retainfractions forintegerepisode_s; nohistoricalrawchanges orqualificationupgra
 synthetic runtime repair and fresh independent review PASS. No new scientific training/evaluation,
 method verdict, expert qualification or GPU result. External successor package remains outside the
 repository import tree; patch reconstruction and original-artifact bindings are recorded.
+
+2026-12-03 NMF recovery proposal: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/RECOVERY_PLAN_2026-12-03.md`,
+`hybrid_nmf_runtime/RECOVERY_PLAN_2026-12-03.json` and `hybrid_nmf_runtime/RECOVERY_BINDINGS_2026-12-03.json`.
+Status DRAFT_NOT_AUTHORIZED_NOT_RUN; proposed CPU DEV timing calibration then a complete fresh six-arm
+epoch and evaluation, with a separate approval boundary. Original criteria preserved; collision
+interpretation unresolved before held-out inspection. No new scientific result or qualification.

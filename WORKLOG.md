@@ -29741,3 +29741,33 @@ the authorized remote push.
   Next: prepare a separately approved CPU DEV plan for missing hyb/hyb_mod weights and full validation timing;
   inherited six-epoch/7,200 s defaults are unproven and now fail closed on partial completion. Preserve original
   six-arm criteria; no automatic scientific rerun or promotion to expert qualification.
+
+## 2026-12-03 — NMF recovery DEV proposal and Claude transfer; execution not authorized (motar-5la.29)
+- User requested a written plan and transfer to Claude. Branch `vnext/dev`, base
+  a37e71776d2af13bbc284f15550abbe5629a4480. No scientific training/evaluation, GPU, push or main merge.
+  Last inherited usage report is user90% on December2, not current telemetry or evidence of a reset.
+- Plan: bounded CPU timing DEV (8 train /4 val scenes, six arms sequentially, one epoch limited to8 episodes,
+  120s training budget/180s outer timeout per arm, whole-unit1800s cap), then a separately approved full DEV
+  attempt with all six learned arms fresh and one fully validated epoch on original1500/150scene seed ranges.
+  Full train/validation budgets are computed from recorded per-kind timing and actual full-data counts;
+  no old-checkpoint mixing, latest-for-best substitution, silent failed-seed removal or automatic cap increase.
+  These are proposed settings, not measurements or executable approval. Current hardcoded full_run.sh does not
+  implement this new schedule; Claude must prepare/freeze/review the external runner before execution.
+- Static finding: the existing analyzer reports collisions but claim.verdict uses only four endpoint CI tests.
+  Original "collisions unchanged" lacks a quantitative definition. Preserve old code/results; explicitly resolve
+  interpretation before held-out inspection and quantitative criteria before any new judgment preregistration.
+  A script SUPPORTED cannot establish the full original claim. M1 cannot rescue/reject the primary criterion.
+- Public plan/spec/bindings: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/RECOVERY_PLAN_2026-12-03.md`,
+  `.json`, `RECOVERY_BINDINGS_2026-12-03.json`. DRAFT_NOT_AUTHORIZED_NOT_RUN; independent new-plan/runner
+  review NOT_RUN. Original failed run and frozen runtime repair remain unchanged.
+- External Claude prompt: `~/motar_tmp/vnext_nmf_transfer_20261203/CLAUDE_PROMPT_20261203.md`; machine plan
+  duplicated there and `~/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json`. Hashes bind every copy.
+  No external message was sent; the user can paste the prompt. Follow-up preparation is Bead motar-5la.30.
+- Static validation PASS:21 frozen source hashes,23 interface flags/defaults, seed arithmetic, duplicate plan
+  and prompt bindings, phase cap sum75900s within proposed86400s whole-unit ceiling. These caps are not a measured
+  duration/account quota or run authorization. New scientific output directory remains absent. No checkpoint or
+  scientific episode deserialization. Validation script/receipt are external and SHA-bound in the record.
+- Repository record checks: experiment index9PASS, declared public-doc checkPASS, staged whitespace checkPASS;
+  external logs bound in RECOVERY_BINDINGS. Full PUBLIC_CPU NOT_RUN for this documentation-only unit.
+- Next: Claude reads the bound prompt, verifies current state and prepares the separate runner/timing receipt
+  and concrete first DEV commands for approval. Expert qualification, memory conversion and C1prime remain open.

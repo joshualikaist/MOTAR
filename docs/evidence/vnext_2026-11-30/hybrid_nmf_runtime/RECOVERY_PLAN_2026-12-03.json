@@ -1,0 +1,188 @@
+{
+  "plan_id": "NMF_RECOVERY_DEV_R1_2026-12-03",
+  "status": "DRAFT_NOT_AUTHORIZED_NOT_RUN",
+  "kind": "CPU_DEV_recovery_preparation_not_judgment_preregistration",
+  "user_scope": "Write plan and Claude transfer only; no scientific execution authorized by this request",
+  "branch": "vnext/dev",
+  "base_sha": "a37e71776d2af13bbc284f15550abbe5629a4480",
+  "planning_issue": "motar-5la.29",
+  "source_root": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/source",
+  "frozen_source_manifest": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/SOURCE_FROZEN_r1.json",
+  "source_manifest_sha256": "8bc783e1d0a424adabbcdd1ca98c8587d65a7a63d4c25de805cb3e78ccb0cd3d",
+  "original_root": "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf",
+  "original_manifest": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/ORIGINAL_MANIFEST.json",
+  "scientific_contract_source": {
+    "path": "/home/fair/motar_tmp/vnext_20261202_claude/hybrid_nmf/README.md",
+    "sha256": "1f455713072ee42966f79f42b0341b9ecf6b14063c85a3b7309347b207b8d6fe"
+  },
+  "transfer_root": "/home/fair/motar_tmp/vnext_nmf_transfer_20261203",
+  "future_output_root": "/home/fair/motar_tmp/vnext_nmf_recovery_20261203_r1",
+  "future_output_root_must_not_exist": true,
+  "resources": {
+    "python": "/home/fair/miniconda3/envs/aerialgym/bin/python",
+    "cuda_visible_devices": "",
+    "threads_per_process": 1,
+    "nice": 10,
+    "cores": [
+      14,
+      15
+    ],
+    "virtual_memory_cap_kib": 4194304,
+    "max_train_concurrency": 2,
+    "eval_workers": 2,
+    "generator_workers": 1,
+    "kernel_fault_delta_required": 0,
+    "host_idle_for_timing": true,
+    "minimum_MemAvailable_gib": 20,
+    "scope_of_limits": "Proposed ceilings, not measured feasibility. Parent/worker caps inherited; at most two scientific workers, no unbounded children."
+  },
+  "phase_0": {
+    "status": "NOT_RUN",
+    "execution_authorization": "Read-only preparation only; no scientific checkpoint deserialization/data execution",
+    "actions": [
+      "Reconcile latest WORKLOG, AGENTS, Beads and usage without assuming reset; inspect live jobs before new compute.",
+      "Verify original69/source21 artifact hashes and all Python dependency roots; record SHA256 of dependency source trees, import origins, Python/Torch/NumPy versions without running scientific episodes.",
+      "Read failed seed identifiers from existing generation log; determine static cause if possible. Do not silently omit or replace the failed scene.",
+      "Prepare a standalone bounded runner and timing receipt outside repositories. It must never invoke the inherited full_run.sh implicitly. Freeze and review runner+plan before any new scientific run.",
+      "Retain old4weights for audit only. All six learned arms are to be trained fresh for the new complete-comparison attempt; do not infer optimizer resume from weight-only latest."
+    ]
+  },
+  "phase_1_calibration": {
+    "status": "NOT_RUN",
+    "approval_required": true,
+    "label": "DEV_TIMING_ONLY_NO_CLAIM",
+    "total_outer_timeout_s": 1800,
+    "timeout_kill_grace_s": 10,
+    "generation": [
+      {
+        "split": "train",
+        "start": 1500,
+        "n_scenes": 8,
+        "absolute_seeds": [
+          101500,
+          101507
+        ],
+        "timeout_s": 120
+      },
+      {
+        "split": "val",
+        "start": 150,
+        "n_scenes": 4,
+        "absolute_seeds": [
+          200150,
+          200153
+        ],
+        "timeout_s": 120
+      }
+    ],
+    "training": {
+      "arms": [
+        "hyb",
+        "hyb_mod",
+        "C",
+        "hyb_unif",
+        "hyb_conv",
+        "hyb_nores"
+      ],
+      "schedule": "sequential on CPU14, idle host, fresh weights and outputs",
+      "epochs": 1,
+      "limit_episodes": 8,
+      "lr": 0.003,
+      "accum": 4,
+      "seed": 0,
+      "max_steps": null,
+      "time_budget_s": 120,
+      "outer_timeout_s_per_arm": 180,
+      "checkpoint_every_steps": 1
+    },
+    "timing_receipt_required": [
+      "actual m1/m2 episode counts for train and val, usable/scored counts, full validation completion",
+      "elapsed train and validation separately; per-kind episode elapsed maxima; peak RSS and checkpoint I/O",
+      "returncode, status, best_validated, checkpoint digests, exact args, dependency/source/runner hashes, import origins, kernel before/after"
+    ],
+    "adequacy": "All six arms complete one calibration epoch with nonzero optimization and scored validation. At least one m1 and m2 timing sample in each split; otherwise INSUFFICIENT_TIMING_COVERAGE, not fabricated full-data feasibility. No held-out or ID evaluation.",
+    "failure": "Stop whole unit on first error, partial/unscored validation, cap, data error or host fault; preserve all files; no automatic budget increase, scene replacement or repeated seed search."
+  },
+  "phase_2_full_dev": {
+    "status": "BLOCKED_PENDING_CALIBRATION_RUN_APPROVAL_AND_CONCRETE_PLAN",
+    "approval_required": true,
+    "label": "DEV_NOT_INTERPRETED_AS_JUDGMENT",
+    "train_scenes": 1500,
+    "val_scenes": 150,
+    "epochs": 1,
+    "epochs_rationale": "New recovery DEV schedule: exactly one fully completed epoch for every arm, replacing an uncompleted six-epoch/time-cutoff attempt; disclosed protocol change, not equivalence to old run.",
+    "arms": [
+      "hyb",
+      "hyb_unif",
+      "hyb_conv",
+      "hyb_nores",
+      "hyb_mod",
+      "C"
+    ],
+    "seed": 0,
+    "lr": 0.003,
+    "accum": 4,
+    "checkpoint_every_steps": 25,
+    "data": "Regenerate exact original train seeds100000..101499 and val200000..200149 from frozen source into fresh shards. Require every requested seed represented and errors==0. If known seed fails, preserve error and block; do not skip or substitute.",
+    "budget_formula": "For each arm, B=ceil(1.5*(N_train*max(t_train_m1,t_train_m2)+N_val*max(t_val_m1,t_val_m2))+600) seconds. N and t must be recorded from actual full-data receipt and calibrated timings; estimates are not a completion guarantee.",
+    "budget_ceiling_s_per_arm": 14400,
+    "outer_timeout_s_per_arm": "B+300; timeout -k10s",
+    "train_batch_schedule": "ordered pairs: hyb+hyb_mod, C+hyb_unif, hyb_conv+hyb_nores; max2; any arm failure cancels owned peer and blocks remaining phases",
+    "total_train_ceiling_s": 44100,
+    "whole_unit_outer_ceiling_s": 86400,
+    "ceiling_semantics": "Proposed hard ceilings (up to24h overall), not a measured duration, quota deadline or execution approval. Freeze exact per-arm B and phase sums before approval; prefer measured smaller budgets. Stop if estimate exceeds ceiling or calibration lacks coverage; no automatic epoch reduction, max_steps insertion or cap increase.",
+    "checkpoint_gate": "All six new statuses completed, epochs_completed1, step>0, fully scored validation, best_validated=true, matching best_sha256, finite strict model-state load; no old checkpoint mixing or .latest substitution.",
+    "evaluation": {
+      "proposed_test_ho_scenes": 300,
+      "proposed_test_id_scenes": 90,
+      "workers": 2,
+      "test_ho_timeout_s": 18000,
+      "test_id_timeout_s": 7200,
+      "cohorts": "Exact original seed ranges400000..400299 and300000..300089; all10arms on identical scenes; no reduced-scene fallback.",
+      "arms": [
+        "opt",
+        "A",
+        "vi",
+        "C",
+        "hyb",
+        "hyb_unif",
+        "hyb_conv",
+        "hyb_nores",
+        "hyb_mod",
+        "orc_gen"
+      ],
+      "completion": "Exact unique seed sets, all arm endpoints accounted with original LOST eligibility, per-scene errors empty; partial output is execution failure.",
+      "launch_gate": "DEV evaluation requires concrete approval and a frozen collision-report interpretation before examining held-out endpoints; never treat analyzer claim.SUPPORTED as overall support."
+    },
+    "data_generation_timeout_s": {
+      "train": 3600,
+      "val": 1200
+    },
+    "tests_preflight_analysis_budget_s": 1800,
+    "plotting": "Optional DEV artifacts only after complete analysis; no plots in the required stage budget; any extra run separately scoped."
+  },
+  "scientific_contract": {
+    "fixed_primary_split": "test_ho",
+    "primary_endpoints": [
+      "OL_m2_nll over0\u201310s, floor1e-8",
+      "M2_rmst cap30s on LOST scenes"
+    ],
+    "paired_contrasts": [
+      "hyb-A",
+      "hyb-C"
+    ],
+    "performance_conditions": "All four upper bounds of paired scene-bootstrap95percentCI <0",
+    "bootstrap_resamples": 2000,
+    "bootstrap_seed": 0,
+    "multiplicity": "marginal intervals, no adjustment, disclose as original",
+    "M1": "report descriptively; never rescue/reject the primary claim",
+    "collisions": "D-2026-12-02-7 requires collisions unchanged; original README gives no numeric tolerance/comparator policy. Analyzer only implements four endpoint conditions, not collision gate. Quantitative definition is NOT_FIXED; do not invent it or declare overall SUPPORTED. Resolve before judgment preregistration and before held-out inspection.",
+    "judgment": "No scientific GO from this draft. If later used for claim evidence, commit a new preregistration/amendment with complete training protocol, collision gate, sample eligibility, source/data/checkpoint pins and independent review before a separately approved judgment run. Old external PLAN and failed artifacts unchanged."
+  },
+  "stop_rules": [
+    "Any nonzero phase return, missing checkpoint, incomplete/unscored validation, source/dependency drift, seed mismatch, per-scene error, timeout or kernel fault blocks subsequent phases.",
+    "Preserve raw logs and all partial artifacts; terminate only identified owned process groups, wait/reap, bind identities and exit codes.",
+    "No automatic GPU switch, test-set tuning, extending training after looking at test, dropping failing seeds, retrying same output, pushing or main merge."
+  ],
+  "handoff_deliverable": "CLAUDE_PROMPT_20261203.md in transfer_root; user pastes this file into Claude; no message was sent to a separate service."
+}
