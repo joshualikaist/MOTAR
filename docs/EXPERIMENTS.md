@@ -1391,3 +1391,11 @@ evaluation or performance result.
 collisions (M1 + M2 LOST) = 0; final verdict = frozen analyzer claim.verdict AND gate; checker
 `tools/vnext_nmf_collision_gate.py`. Sanity check of the shared searcher, not a research result. No training,
 evaluation or performance result.
+
+2026-12-03 target-motion lineage TM-v2 (WM-0 v3, corner near-stop fix): family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV2_WM0V3_CORNER_FIX_2026-12-03.md`,
+`hybrid_nmf_runtime/TMV2_WM0V3_ACCEPTANCE_PLAN_2026-12-03.md`, `hybrid_nmf_runtime/TMV2_WM0V3_BINDINGS_2026-12-03.json`
+and `hybrid_nmf_runtime/TMV2_WM0V3_REVIEW_r1.md`. Curvature-bounded lattice planner plus recurrent-set goal filter:
+0/4104 trajectories below 1.0 m/s (v2: 4027/4104 below 0.3 m/s), limits and 0.20 m clearance hold, 0 failing seeds of
+2052; plan label TM2_REJECT (H9 eth jerk p99 3.4 -> 3.7, H10 relocations 3.1 %), review r1 PASS_WITH_LIMITS with 2 P1
+open. Not adopted; the NMF runner stays on WM-0 v2. No training, evaluation or performance result.

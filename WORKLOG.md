@@ -29931,3 +29931,54 @@ the authorized remote push.
   `WM0V2_RUNNER_R4_PREPARE_2026-12-03.md`.
 - Next: on the user's approval, phase-2 execute (command in `WM0V2_RUNNER_R4_PREPARE_2026-12-03.md` §5); after it, run
   the frozen analyzer on `eval_test_ho.jsonl`, then `tools/vnext_nmf_collision_gate.py gate` (A3 §5).
+
+## 2026-12-03 — TM-v2 / WM-0 v3: corner near-stops removed (0/4104 below 1.0 m/s), acceptance TM2_REJECT (H9 jerk, H10 relocations), not adopted (motar-5la.31)
+
+- User decision (2026-12-03, root session): fix the corner-stop problem before hybrid-NMF training. CPU only, never
+  cores 4 or 5, nice 10, memory caps, `timeout -k`. No GPU, no training.
+- **Plan fixed before the scan:** `~/motar_tmp/vnext_tmv2_20261203/PLAN_TMV2_ACCEPTANCE.md` (sha `490dbc9a…`), copied
+  as `TMV2_WM0V3_ACCEPTANCE_PLAN_2026-12-03.md`. Its criteria come from PLAN §1.6.
+- **Design.** Hypothesis "option 5 alone (leg filter) keeps the families" rejected. Measured in v2: 0.8–1.7 dips below
+  1.0 m/s per 10 m. So v3 combines two parts:
+  - option 1: a curvature-bounded lattice with 16 headings, R = 1.40 m arcs and 0.20 m exact-footprint clearance;
+  - option 5: goals restricted to the recurrent component.
+- **Code:** `~/motar_tmp/vnext_20261202_claude/wm0_v3/`, a new copy; v1 and v2 are unchanged. `scenes.py` sha
+  `bef7e0be…`.
+- **Tests: 37/37 PASS.**
+  - 13 new, 5 adapted (v1 byte identity dropped, with the reasons documented), 19 unchanged.
+  - The regression tests fail on v2.
+- **Scan.** 2052 planned seeds through `make_split_scene` (start rule B), v3 and v2, 4104 trajectories each. Cores
+  0-3, 9, 11, 16 and 17; kernel faults 0 → 0.
+
+| | v2 | v3 |
+|---|---|---|
+| failing seeds | 0 | 0 |
+| frames v < 0.3 m/s | 11.3 % | 0 % |
+| trajectories with any v < 0.3 m/s | 4027 | 0 |
+| minimum speed (m/s) | 0.001 | 1.00016 |
+| longest run below 0.3 m/s | 14.25 s | 0 s |
+| max \|a\| (m/s²) | 0.988 | 0.787 |
+| max turn (°/s) | 45.86 | 43.0004 |
+| min exact clearance | 0.001 m | 0.226 m |
+| jerk p99, eth (m/s³) | 3.4 | 3.7 (**H9 FAIL**) |
+| start relocations | 0 | 3.1 % (**H10 FAIL**) |
+| D2 tortuosity, eth | — | −6.9 % [−10.7, −3.2] (**FAIL**) |
+| D3 speed CV | — | −81 % (**FAIL_BY_SPEC**, predicted) |
+| ETH KS (4 tests) | — | worse in all 4 (**FAIL**) |
+| D1 / D4 / D5 | — | PASS |
+
+- **Plan label: TM2_REJECT.** Review r1 (Opus 5.5, fresh context): PASS_WITH_LIMITS. Open findings:
+  - P1-1: relocated starts break the start rules, and meta does not show it;
+  - P1-2: the goal filter removes about 50 % of the corr=C goal mass;
+  - P2: jerk comes from the design (no transition curve); stale meta under start rule B; the §1.6 sample size per
+    family fails (wall, eth and mixture under 200).
+- **Record:** `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV2_WM0V3_CORNER_FIX_2026-12-03.md` with
+  BINDINGS JSON and REVIEW_r1. Scan: `~/motar_tmp/vnext_tmv2_20261203/scan/` (`TM2_SCAN_SUMMARY.json` `6712f4e9…`).
+  - The scan shared cores with another session's CPU jobs. It reports no timing, so this does not affect the results.
+- **Next (user decision):**
+  - The NMF runner stays on WM-0 v2.
+  - Either build v4 (transition curves, a rule-preserving start redraw, a direct corr=C goal-mass criterion), which
+    first needs the spec conflict decided: dense-region goals versus ≥ 1.0 m/s with R ≥ 1.27 m.
+  - Or adopt v3 with its limits explicitly.
+  - Rebinding the runner needs a new ENV_BINDING, a seed-scan gate adapted to the new summary schema, a runner r5
+    freeze, a new phase-1 calibration and review.
