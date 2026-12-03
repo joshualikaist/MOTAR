@@ -30122,3 +30122,11 @@ unchanged); tests 51/51.
   not a valid r5 binding). Next: user decision on H11 (redefine/relax vs accept loss vs loosen floor/clearance), then
   data.py rule-B admissible redraw, re-scan, review, r5 binding.
 - Records: `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV3_WM0V4_*`. Raw: `~/motar_tmp/vnext_tmv3_20261203/`.
+
+## 2026-12-03 — Open issue: target-generator feasibility in dense scenes (summary for discussion)
+
+- New `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_generator_feasibility_2026-12-03.md`: v2/v3/v4 side by
+  side. v4 (ec658b6a) fixed near-stops, jerk and start rules but is TM3_REJECT: corr=C goal-mass retention 0.616
+  (bar 0.90; upper bound with slow turns everywhere 0.69) and 3 start-rule-B seeds (data-side fix). Options (a)
+  redefine "goal kept" by pass-within-d, (b) accept and disclose, (c) relax a motion rule. User decision needed;
+  NMF GPU training waits on it. Written so the user can discuss it from GitHub; published on the user's request.

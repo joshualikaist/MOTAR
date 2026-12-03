@@ -1176,6 +1176,7 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_2026-11-30/isaac_order_dev4/RESULT.md` (v4 DEV run under D-2026-12-01-4: FINAL controls 116/116 realised; planner-A fix removes <0.50 m holds but stops early (SAFE_MISS 14.9 %); I4 fails; placement 114-116/128 < 120; DEV_NOT_INTERPRETED)
   - → `docs/evidence/vnext_2026-11-30/moving_contracts/RESULT.md` (Dec2 moving success/belief/route-abort and measured-display projection CPU repairs; fresh source reviews and validation; no moving-task GPU qualification)
   - → `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_corner_pivot_2026-12-02.md` (OPEN: simulated target nearly stops and pivots at tight corners, 7–17 % of time below 0.3 m/s in WM-0A; mechanism, options and acceptance for discussion)
+  - → `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_generator_feasibility_2026-12-03.md` (OPEN: v2/v3/v4 summary; no-stop + 45 °/s + clearance cannot keep dense corr=C goals, v4 retention 0.616 vs bar 0.90; options for v5 need a user decision)
   - → `docs/evidence/vnext_2026-11-30/moving_repairs/RESULT.md` (Dec2 follow-on candidate; 31 closeout contract tests PASS, D5 dense/integrated timeouts retained; read VALIDATION.json and REVIEW_r1.md through REVIEW_r3.md; no C1 readiness GO)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
