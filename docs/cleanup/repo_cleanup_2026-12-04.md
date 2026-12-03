@@ -108,6 +108,10 @@ worktree, is in the archive tag: `git show archive/2026-12-04/cplanner-dev:cplan
   2026-12-03. `~/motar_tmp/daily_publish/last.json` still holds the 2026-12-02 camonly cron result.
 - **D6, navrl skill.** `.claude/skills/navrl/` moved to `docs/archive/agents/claude-navrl/` (reversible with
   `git mv`).
+- **D3, WORKLOG split (option B).** July to November 2026 of `WORKLOG.md` were frozen byte for byte as
+  `docs/worklog/WORKLOG_2026-MM.md`; `WORKLOG.md` keeps a header and December 2026 onward. The pre-split file of
+  `01ef03fd` (sha256 `deda43960769d27a5cb2acc44c37107133868de010f5843c0e29dbb8e7176cb5`) is the start of the five frozen files followed by `WORKLOG.md` below its marker
+  line. Per-month hashes are in the `WORKLOG.md` header.
 - **D10, workspace file.** `~/workspaces/aerial_gym_ws/MOTAR-mt-p1-research.code-workspace` (outside Git) pointed at
   the removed `src/MOTAR-mt-p1` and was deleted (sha256 `9339f5743cfb980515aeba5f179149ba563392cba78f97e7fc4ebca04da25667`).
   Its full content follows; to restore it, remove the two-space indent of each line and end the file with one newline:

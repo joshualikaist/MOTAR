@@ -26,7 +26,7 @@ unless its row says otherwise. The categories below also appear in [`AGENTS.md`]
 | `OPERATIONS.md` | §0 and §1 are parsed by `tests/test_branch_policy.py`; completed-run wording by `tests/test_repository_claims.py`; a status banner was added above it |
 | `RESEARCH_PLAN.md` | §8.8 is cited as a preregistered plan by receipts and `tools/summarize_navrl_v2_causal_1to3.py` |
 | `CLAUDE.md` | Its commit-rule line is read by `tests/test_branch_policy.py`; code comments cite its observation contract (now in `AGENTS.md`). The commit-rule line was rewritten on 2026-12-04 by user decision D-2026-12-04-5 (D1): it must keep `커밋/푸시 전` and `main`; the test now matches `main` as the publishing branch, not as a shared working branch |
-| `WORKLOG.md` | Cited by 24 result files and one test; append-only chronology |
+| `WORKLOG.md` and `docs/worklog/WORKLOG_2026-*.md` | `WORKLOG.md` is cited by 24 result files and one test. Since 2026-12-04 the append-only chronology spans the frozen months in `docs/worklog/` (byte-identical slices of the pre-split file, never edited) and `WORKLOG.md` (December 2026 onward, append only); concatenated, they begin with the pre-split file byte for byte ([record](repo_cleanup_2026-12-04.md)) |
 | `docs/plans/confirmation_phase_plan_2026-09-06.md`, `docs/plans/eth_ds5_e3_2026-09-10.md` | Parsed by `tests/test_repository_claims.py`; cited by code and results |
 | `docs/plans/diagnostic_paper_plan_2026-09-05.md` | Cited by three frozen preregistrations (A1, A3, A4) |
 | `docs/target_motion_algorithm_2026-09-17.md` | Its algorithm text is bound to code by `tests/test_target_algorithm_documentation.py` |

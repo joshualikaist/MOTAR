@@ -265,6 +265,8 @@ The full list, with the checks that enforce it, is in
 
 Every piece of work ends with a `WORKLOG.md` entry.
 - Newest entries go at the bottom, separated from the previous entry by one blank line.
+- `WORKLOG.md` holds December 2026 onward; July to November 2026 are frozen byte for byte in
+  `docs/worklog/WORKLOG_2026-MM.md` (split 2026-12-04). Never edit a frozen month; a correction is a new entry.
 - Write the entry before the local commit, so that code and record land in one commit.
 
 Use this form:
@@ -448,7 +450,8 @@ shadows the pinned one. More commands are in [`docs/OPERATIONS.md`](docs/OPERATI
   direction changes.
 - **[`docs/DECISIONS.md`](docs/DECISIONS.md) holds decisions.** Add important decisions there, and mark
   replaced ones superseded instead of deleting them.
-- **[`WORKLOG.md`](WORKLOG.md) stays the append-only research log.**
+- **[`WORKLOG.md`](WORKLOG.md) stays the append-only research log.** With the frozen months in
+  [`docs/worklog/`](docs/worklog/) it is one chronology (split 2026-12-04, D3 of the cleanup record).
 - **Claude-Mem and the user's auto-memory are reference memory.** Code, tests and committed records
   win over them.
 - **Precedence over the managed Beads block below.** The rules of this file and the user's

@@ -76,7 +76,8 @@ Paper working documents:
   old-to-new path table.
 - Preregistrations stay in `docs/` under their original names (`prereg_*`, `preregistration_*`);
   they are immutable, and receipts cite their paths.
-- [`WORKLOG.md`](../WORKLOG.md): the full chronology. [`VERIFICATION.md`](../VERIFICATION.md) is
+- [`WORKLOG.md`](../WORKLOG.md): the chronology from December 2026; July to November 2026 are frozen in
+  [`worklog/`](worklog/). [`VERIFICATION.md`](../VERIFICATION.md) is
   the verification ledger (Korean).
 - Maintenance record: [`cleanup/cleanup_record_2026-09-24.md`](cleanup/cleanup_record_2026-09-24.md) (the
   2026-09-24 reorganisation and claim audit), [`cleanup/new_file_budget.md`](cleanup/new_file_budget.md),

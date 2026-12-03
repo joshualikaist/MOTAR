@@ -1,7 +1,7 @@
 # History
 
 Milestones only. The day-by-day record, including every run, correction and dead end, is
-[`WORKLOG.md`](../WORKLOG.md) (newest entry at the bottom; some entries are appended out of date order,
+[`WORKLOG.md`](../WORKLOG.md) with its frozen months in [`worklog/`](worklog/) (newest entry at the bottom; some entries are appended out of date order,
 so trust the heading dates). This page was compiled on 2026-09-24 from WORKLOG headings, the `main`
 git history and the result folders; each row names one evidence path.
 

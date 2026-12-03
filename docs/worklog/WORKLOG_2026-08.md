@@ -1,0 +1,8795 @@
+## 2026-08-01 — v2 scheduled-density 라이브 감사 (epoch 10,787)
+
+학습을 중단하지 않고 `ppo_260731_2012_navrl_v2-search-sched-s1`의 터미널 로그,
+epoch CSV, TensorBoard 및 epoch-10750 체크포인트 상태를 교차 집계했다. 프로세스는
+PID 444488, VRAM 6176 MiB로 정상 실행 중이며 NaN/Inf/OOM/traceback은 없다.
+
+### 밀도별 학습 중 에피소드 집계
+
+| bars | density(/100m²) | epochs | episodes | capture | crash | timeout | gate 결과 |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 70 | 4.4 | 63* | 2,497* | 82.18%* | 16.50% | 1.32% | 83.2%로 85 승급 |
+| 85 | 5.3 | 1,360 | 49,163 | 78.27% | 19.48% | 2.26% | 78.4%로 100 승급 |
+| 100 | 6.3 | 1,386 | 49,140 | 76.68% | 20.74% | 2.58% | 78.0%로 115 승급 |
+| 115 | 7.2 | 1,406 | 49,160 | 72.37% | 24.68% | 2.95% | 71.6%로 130 승급 |
+| 130 | 8.1 | 2,080 | 65,530 | 69.20% | 26.17% | 4.63% | 68.9/66.3/69.5 hold 후 72.1% 승급 |
+| 145 | 9.1 | 1,242 | 42k+ | 약 65.0% | 약 31% | 약 4% | 67.4%, 64.0% 두 번 hold |
+
+`*` 70막대는 ep3250 체크포인트에서 branch-run한 뒤의 CSV만 센 값이다. 승급 게이트
+83.2%는 체크포인트에 복원된 이전 13,877 episode까지 포함한 정확한 16,386-episode 값이다.
+
+145막대 250-epoch 순차 구간 capture/crash는 `67.90/26.98 -> 66.67/28.59 ->
+64.66/31.39 -> 63.88/32.80 -> 62.11/34.98%`다. 즉 timeout은 약 5.1→2.9%로
+줄었지만 그만큼 capture가 아니라 crash가 증가했다. epoch-10750의 진행 중 게이트도
+4,787/7,665 = 62.45%라 다음 0.70 승급은 현재 추세상 어렵다.
+
+### 판정
+
+- **수치 발산은 아님**: 최근 500 epoch critic explained variance 평균 0.832,
+  KL 평균 0.0144. KL>0.04는 21/500(4.2%)이며 guard가 minibatch를 skip한다.
+- **과제 성능은 145에서 악화**: 두 완성 gate hold와 1,200+ epoch의 단조 하락이 있어
+  단순히 학습 시간이 부족하다는 설명은 약하다. 현 표현/정책의 새 실질 ceiling 후보는 145다.
+- 다음 16,384-episode gate가 0.65 이하라면 30k까지 동일 설정을 연장하지 말고,
+  130막대 직전(ep9500 부근)과 145막대 checkpoint들을 고정 held-out 평가해
+  representation/충돌 회피 병목을 분리한다.
+
+## 2026-08-01 — epoch 10836 실제 actor collapse 및 자동 중단
+
+위 라이브 감사 직후 run이 외부 kill/OOM이 아니라
+`early_stop_density_capture_collapse` 가드에 의해 epoch 10836에서 의도적으로 중단됐다.
+마지막 13 epoch 중 다수는 capture 0%, crash 100%, episode length 약 24/600이었고,
+완료 표식은 없으며 `run_summary.json.exit_reason`이 정확히 해당 fail-stop을 기록한다.
+
+이는 단순한 고밀도 성능 저하가 아니라 **PPO actor update collapse**다.
+
+- epoch 10750: KL 0.0191, entropy -8.77, capture 62.2%, crash 37.8%
+- epoch 10776~10783: KL 0.075~0.158로 0.04 gate 초과가 연속 발생
+- epoch 10785: actor loss 144.9
+- epoch 10787: KL 0.516
+- epoch 10800: KL 0.795, entropy -26.57, capture 30.6%, crash 68.1%
+- epoch 10803: KL 2.69
+- epoch 10824 이후: 거의 매 epoch capture 0%, crash 100%
+- checkpoint 10750→10800 단 50 epoch 동안 actor `mu.weight` norm이
+  0.962→1.085(+12.8%), parameter delta가 기존 norm의 16.3%
+
+entropy가 -8대에서 -106까지 단조 하락한 것은 fixed sigma가 변한 게 아니라 squashed
+Gaussian latent mean이 tanh 경계로 포화됐다는 신호다. explained variance는 끝까지
+약 0.8이라 critic 붕괴나 환경 난이도 변화가 직접 원인은 아니다.
+
+### 설정 누락/보호장치 한계
+
+검증된 `train_navrl_action_squashed_v2_main.sh`는 actor LR `5e-6`,
+`NAVRL_LATENT_MARGIN_COEF=0.01`, `NAVRL_ACTION_DIAG=1`을 사용한다. 반면 이번
+`train_navrl_v2_search.sh`는 LR을 YAML 기본 `1e-4`(20배)로 두고 margin 값 1.25만
+export했으며 coefficient를 빠뜨려 실제 margin penalty가 **0**이었다. action diagnostics도
+꺼져 축별 포화 조기경보가 없었다.
+
+현재 KL gate는 minibatch를 skip할 뿐 이미 적용된 같은 epoch의 앞선 update를 rollback하지
+않는다. collapse 구간에는 매 epoch 5 minibatch를 skip하면서도 KL이 0.5→2.7로 증가했다.
+따라서 guard가 충분한 trust-region 역할을 하지 못했다. same-density capture guard는 원인이
+아니며, 붕괴된 계산을 19k epoch 더 수행하지 않게 정상적으로 차단했다.
+
+복구 시 붕괴 후 ep10800은 사용하지 않는다. 최소한 ep10750 이전, 보수적으로는 130막대
+정책인 ep9500에서 분기하며, actor LR/latent penalty/action diagnostics를 먼저 바로잡고
+KL 초과 epoch 전체 rollback 또는 optimizer step 전후 rollback을 검증해야 한다.
+
+추가 감사에서 이 판정은 정정됐다. ep10750 actor restore/rollout은 exit 0으로 성공했다.
+`Can't create empty tensor`는 asymmetric observation 오류가 아니라 DOF가 0개인 rigid-body
+환경에서도 `acquire_dof_state_tensor()`를 wrap해 Isaac Gym C++가 출력한 진단이었다. 실제
+평가 결함은 v2 sweep이 bulk result를 켜지 않아 1,025 games를 수행하고도 capture/crash
+결과 파일을 하나도 남기지 않은 점이었다.
+
+## 2026-07-31 (저녁) — 70막대 천장 프로브 신설 + 본 run의 임계값 stall 위험 식별
+
+### 발견: 새 임계값이 과거 최고 달성치보다 높다
+
+Codex가 17:22 런칭한 `ppo_260731_1722_navrl_v2-search-fresh-s1`(seed 1, 128env)을 점검하다
+승급 임계값의 stall 위험을 발견했다.
+
+| 항목 | 값 |
+|---|---|
+| 새 승급 임계값 @70막대 | **0.850** |
+| 과거 v2가 70막대에서 달성한 실측 최고 | 0.834 |
+| 과거 아레나 | x밴드 0.13–0.96 → **17% 무장애물 (더 쉬움)** |
+| 현재 아레나 | x밴드 0.0–1.0 (전폭, **더 어려움**) |
+
+즉 **더 어려워진 과제에 과거 최고치보다 높은 기준**을 걸어둔 상태다. 70막대에서 0.85를
+못 넘기면 커리큘럼이 시작 밀도에 영구 정체한다 — threshold ramp가 막으려던 실패 모드가
+반대편(쉬운 끝)에서 재현되는 셈이다.
+
+현재 run 진행(70막대 고정 구간, 50-epoch 평균):
+`0.251 → 0.518 → 0.591 → 0.677 → 0.739 → 0.760` (epoch 0→300, 상승 중)
+
+**결정: 본 run은 개입하지 않는다.** dwell 게이트가 epoch 1000 전 승급을 어차피 막으므로
+749 epoch의 여유가 있고, 그 안에 아래 프로브 결과가 나온다. 근거 없이 기준을 낮추지 않는다.
+임계값은 env var라 필요시 resume으로 조정 가능(재시작 불필요).
+
+### 신설: `train_navrl_v2_ceiling_probe.sh` (1650 Ti용)
+
+본 run은 **자기 자신에 대해 이 질문에 답할 수 없다** — dwell이 1000 epoch 승급을 막고,
+그 이후에는 "정체"와 "아직 개선 중"이 밖에서 구분되지 않는다. 밀도를 고정하고 capture가
+어디서 평탄해지는지 직접 재는 프로브를 만들었다.
+
+- 밀도 70 고정, `NAVRL_DENSITY_CURRICULUM=0`, 나머지 v2 계약은 메인 런처에서 그대로 상속
+- `NAVRL_MAX_BARS=300` 유지 → PhysX actor 수 불변 → 검증된 4GB VRAM 프로파일 유지
+- 64env, 2000 epoch 기본
+
+**4GB 카드에서 재는 것이 타당한 이유(단측 추론)**: 64env 학습 결과는 128env와 섞을 수 없다는
+프로젝트 규칙은 유효하다. 하지만 이 측정의 추론은 한쪽 방향이다 —
+- 64env 평탄값 ≥ 0.85 → **0.85 도달 가능, 본 run 임계값 안전 (결정적)**
+- 64env 평탄값 < 0.85 → 경고일 뿐, 더 강한 128env는 넘길 수 있음
+
+de-risking 프로브에 필요한 비대칭이 정확히 이것이다. 같은 설정 병행 학습(64 vs 128)은
+교란이라 채택하지 않았다.
+
+### 런처 체인 수정
+
+프로브 설정이 메인 런처에 덮어써지고 있었다 — `NAVRL_DENSITY_CURRICULUM=1`이 하드 export였고
+`unset NAVRL_NUM_BARS`가 무조건 실행돼, 프로브의 고정 밀도가 조용히 config 기본값으로
+되돌아갈 상황이었다. 둘 다 조건부로 바꿨다(기본 동작 불변).
+
+검증 (exec 직전 dry-run):
+
+| 경로 | curriculum | num_bars | min_epochs |
+|---|---|---|---|
+| 메인 단독 + `NUM_BARS=999` | 1 | `<unset>` | 1000 |
+| 프로브 경로 | 0 | 70 | 0 |
+| 프로브 전체 체인 | \multicolumn — `envs=64 sim=base_sim_4gb max_bars=300` 확인 | | |
+
+`bash -n` 통과. 1650 Ti 실기 절차는 기존 권고 유지: pull → free VRAM ≥3.6–3.7GiB 확인 →
+8 epoch smoke로 peak 폴링 → 본 프로브.
+
+## 2026-07-31 (밤) — 70막대 천장 실측(0.843), 임계값 0.85→0.80, TTC 셀렉터 신설
+
+### 1. 70막대 capture 천장을 실측했다 — 임계값 0.85는 도달 불가였다
+
+run `ppo_260731_1722_navrl_v2-search-fresh-s1`(seed1, 128env)을 epoch 2650까지 관찰.
+밀도 게이트가 **두 번 판정하고 두 번 다 HELD**:
+
+| 판정 | epoch | 16,384-eps capture | 임계 | 결과 |
+|---|---|---|---|---|
+| 1차 | 1458 | 0.816 | 0.850 | HELD (−3.4pp) |
+| 2차 | 1923 | 0.837 | 0.850 | HELD (−1.3pp) |
+
+crash를 포화모델로 피팅: `crash(e) = 0.131 + 0.089·exp(−(e−550)/650)`.
+시정수 650 epoch으로 **이미 수렴**했고 외삽 바닥은 **13.1%**. timeout은 추세 0
+(`−0.1 pp/1000ep`, 95%CI[−0.4,+0.2])로 2.6%에 평평.
+
+→ **capture 천장 ≈ 1 − 0.131 − 0.026 = 0.843 < 0.85.** 임계값이 구조적 상한 위에
+있었으므로 영구 stall이 확정적이었다. 0.85는 근거 없는 설계 추정치였다.
+
+**조치**: `NAVRL_DENSITY_THRESHOLD_START` 0.85 → **0.80**. ep2650에서 resume
+(run `ppo_260731_1940_navrl_v2-search-thr80-s1`). provenance가 변경을 정확히 기록:
+`CURRICULUM CONFIG MISMATCH | THRESHOLD_START: checkpoint 0.850, running 0.800`,
+증거창 리셋(8332/9968 eps 폐기) + resume warmup 250 epoch. k_max=28 보존 확인.
+
+### 2. 기하 분석 — 13% crash는 물리 한계가 아니라 표현(representation) 한계다
+
+**기각된 가설**: "navrl_band 최악 간격 0.8m에서 여유 0.26m ≈ 표현오차 0.24~0.32m라
+좁아서 못 지나간다". 실제 레이아웃 10,330개 틈 측정 결과 하위 5% 분위가 1.21m
+(여유 0.46m), 표현오차보다 좁은 틈은 **0.1%뿐**. 70막대(4.4/100m²)는 기하학적으로
+매우 희박하며 물리적 통과 난이도는 병목이 아니다.
+
+**실제 병목** (barprobe v2 실측, 기하 예측과 일치):
+
+| | 값 |
+|---|---|
+| 12m 내 막대 | 17.8개 (기하예측 19.8) |
+| 240° FOV 내 | 12.1개 (기하예측 13.2) |
+| 토큰 용량 | **8개** → FOV 내 34% 표현 불가 |
+| `hit_fov` | **0.764** → 충돌 막대의 23.6%가 FOV 밖 |
+| `hit_token_given_fov` | 0.883 → FOV 안이어도 11.7%는 토큰 없음 |
+
+경로·밀도로 정규화하면 v2는 v1 완성정책 대비 **단위거리·단위밀도당 충돌 2배**
+(0.131 vs 0.054~0.069). v1이 그 수준을 달성했다는 건 13%가 물리 법칙이 아니라는 뜻.
+
+부가 기하 사실: LiDAR 72빔/360° = 5°/빔이라 0.6m 막대는 6.9m 밖에서 빔 사이로 샌다.
+클러스터 규칙(0.45m)상 인접 endpoint 간격 `2·d·sin(2.5°)`가 5.16m를 넘으면 한 막대가
+ray 단위로 쪼개진다 — 두 셀렉터 공통 성질.
+
+### 3. TTC(위협 기반) 토큰 셀렉터 신설 — `ttc_sector`
+
+`cluster_sector`는 **방위각**으로 슬롯을 배분한다. 위 두 손실(23.6% + 11.7%)의 공통
+원인은 "가깝고 정면인 것"을 고르지 "부딪히러 가는 중인 것"을 고르지 않는 것. 탐색 중
+요잉하면 방금 전방이던 막대가 후방 섹터로 넘어가는데 속도 벡터는 여전히 그쪽이다.
+
+```
+closing = body_velocity · unit_to_cluster
+ttc     = range/closing            (접근 중)
+        = idle_s + range/max_range (후퇴 중 → 뒤로, 근접순)
+```
+
+- 후방이라도 접근 중이면 토큰 획득 (23.6% 해결)
+- 같은 섹터 2번째 클러스터도 더 급하면 선점 (11.7% 해결)
+- `min_speed`(0.15) 미만에서는 근접순으로 연속적 degrade
+- 클러스터링은 `cluster_sector`와 **공유** → A/B가 grouping이 아닌 **ranking**만 분리
+- **관측 폭 불변**(8×12) → 체크포인트 수술 불필요, warm-start 가능
+  (`cfg_obstacle_selector`는 이미 preflight 계약 필드)
+
+`tests/test_navrl_ttc_selector.py` **11개 전부 통과**. isaacgym import 순서 문제는
+`aerial_gym` 패키지 스텁 주입으로 우회(기존 `test_navrl_perception.py`가 못 하던 것).
+테스트 작성 중 픽스처 결함 2건을 자체 발견해 수정 — ray 인덱스 대신 range로 표면을
+식별하고, 원거리 표면은 ray 1개로(실제 0.6m 막대는 8m에서 4.3° < 5° 빔피치라 ray 1개).
+
+### 4. 300막대 임계값 0.70은 아무 근거가 없다 (사용자 지적)
+
+램프 양 끝점의 성격이 달랐음을 명시한다:
+
+| 끝점 | 출처 |
+|---|---|
+| 70막대 0.85 | 설계 추정 → **실측 0.843으로 반증** → 0.80으로 수정 |
+| 300막대 0.70 | **순수 추정. v2 300막대는 한 번도 돌린 적 없음.** v1 flat 임계값을 물려받은 값 |
+
+v1 실측 밀도곡선으로 외삽하면 300막대(18.8/100m²)는 v1 완성정책이 0.67~0.75였던
+구간이고, 그건 v1의 짧은 경로·정지 표적 조건이다. v2는 이미 4.4/100m²에서 0.84가
+천장(v1은 같은 밀도에서 0.96)이므로 0.70은 도달 불가에 가깝다. **커리큘럼은 dense
+쪽에서 다시 stall할 것으로 예상된다.**
+
+→ `train_navrl_v2_ceiling_probe.sh`의 목적을 재조정. 70막대 천장은 3070이 이미
+답했으므로(0.843), 1650 Ti는 **300막대 천장 실측**에 쓴다:
+`PROBE_BARS=300 ./train_navrl_v2_ceiling_probe.sh`. dry-run으로 체인 검증
+(`curriculum=0 num_bars=300 max_bars=300 envs=64 sim=base_sim_4gb`).
+
+다음 단계: 밀도별 천장을 수학적으로 모델링하고 그보다 약간 낮게 각 단계 임계값을
+설정한다(사용자 제안). 현재 선형 램프는 양 끝이 다 근거 없음.
+
+### 첫 밀도 승급 성공 (v2 최초) — 임계값 스케줄 검증됨
+
+`ppo_260731_2012_navrl_v2-search-sched-s1`, 재시작 직후 첫 판정에서 통과:
+
+```
+density curriculum promoted | bars 70 -> 85 after 16386 eps,
+capture=0.832 (threshold=0.820) dwell=3313 epochs
+```
+
+- **0.832 vs 0.820** — 1.2pp 여유로 통과. 실측 천장 0.843 대비 1.1pp 아래.
+- 사용자가 지정한 0.82가 정확한 선택이었다. 이전 판정 이력(0.816 → 0.837 → 0.832)을
+  보면 0.85는 불가, 0.80은 과도하게 느슨, 0.82가 "천장 바로 아래"에 해당한다.
+- dwell 3313 epoch은 최소 1000을 이미 크게 초과(70막대에 오래 머물렀으므로) — dwell이
+  구속하지 않았고 capture 게이트가 실제 결정자였다.
+- 증거창을 리셋하지 않고 이어받은 판단도 유효했다(13,877 → 16,386으로 채워 판정).
+
+현재 **85막대, 임계값 0.77**로 진행 중. 다음 판정까지 최소 1000 epoch(dwell) + 증거창.
+
+## 2026-07-31 (밤) — TTC A/B 런처 신설, 그 과정에서 A/B 무력화 버그 발견
+
+`train_navrl_v2_ttc_ab.sh` 신설 (`ARM=baseline|ttc`, 한 스크립트에서 두 팔).
+
+### 발견: 메인 런처가 실험 변수를 조용히 덮어쓰고 있었다
+
+`train_navrl_v2_search.sh:121`이 `export NAVRL_OBSTACLE_SELECTOR=cluster_sector`로
+**하드코딩**돼 있어, A/B 런처가 `ttc_sector`를 설정해도 무시됐다. dry-run으로 두 팔의
+env를 덤프해 diff한 결과 **차이 0줄** — 즉 두 팔이 정상 실행되면서 같은 조건을 돌리는
+상태였다. A/B에서 가장 잡기 어려운 유형이다(둘 다 학습이 되니 로그로는 정상으로 보임).
+
+수정: `${NAVRL_OBSTACLE_SELECTOR:-cluster_sector}`로 조건부화. 재검증 후 두 팔 diff가
+셀렉터 한 줄로 축소됐고, 메인 런처 단독 실행 시 기본값도 유지됨을 확인했다.
+
+이번 세션에서 같은 유형이 세 번째다(`NAVRL_CONTROLLED_ABLATION` 하드코딩 → 승급 차단,
+`unset NAVRL_NUM_BARS` 무조건 실행 → 프로브 밀도 소실, 이번 건). **런처에서 하위
+스크립트가 소비하는 변수를 무조건 export하면 상위 실험이 조용히 무효화된다.**
+
+### A/B 설계
+
+- **실험 변수**: `NAVRL_OBSTACLE_SELECTOR`만 (나머지 61개 env var 동일, dry-run 검증)
+- **밀도 고정 70막대**: 비교 중 승급이 일어나면 한쪽 팔만 과제가 바뀜
+- **공통 출발점**: `thr80-s1/nn/last_gen_ppo_ep_3250` (70막대 수렴 정책, 관측 폭 8×12
+  불변이라 수술 없이 warm-start)
+- **사전 등록 게이트**: held-out 평가에서 **capture ≥ +2.0pp AND crash ≤ −2.0pp** 둘 다.
+  최종 체크포인트로 판정(corridor A/B가 중간에 0.6420→0.5993→0.6610로 출렁였고, TTC 팔은
+  입력 분포 변화에 재적응해야 하므로 초반이 구조적으로 불리하다).
+- 4GB 프리셋(64env), **2000 local epoch** 적응. 64env의 epoch당 rollout은 2048
+  samples로 3070/128env의 절반이므로, 이는 3070 기준 1000 epoch와 같은 4.096M samples다.
+
+### 1650 Ti 실기 검증 통과 및 본 A/B 실행 시작
+
+1650 Ti(4GB, 디스플레이 연결)에서 baseline 8-epoch 스모크를 완료했다.
+
+- 시작 전: 505 MiB used / 3392~3398 MiB free
+- 학습 피크: **2900 / 4096 MiB** (약 1196 MiB 잔여) — 64env 설정 VRAM 통과
+- epoch 3251→3258 정상 종료, 평균 step time **6.40초/epoch**
+- 예상 예산: 팔당 약 3시간 34분, 두 팔 순차 약 7시간 7분(+초기화)
+- 최초 시도에서 `/home/fair/.../python` 하드코딩으로 exit 127이 발생해, 현재 사용자의
+  `~/miniconda3/envs/aerialgym`을 우선 탐색하고 기존 경로를 fallback으로 쓰도록 수정
+
+**2026-07-31 20:45 KST**, 본 baseline 팔을 시작했다:
+`ppo_260731_2045_navrl_v2-ttc-baseline-s1`, checkpoint ep3250 → max ep5250. baseline 완료 후
+TTC 팔을 같은 카드·64env·seed·checkpoint·sample budget으로 순차 실행한다. 스모크의
+capture/crash는 표본이 작아 판정에 쓰지 않는다. 1650 Ti A/B의 팔 사이 delta만 내부적으로
+유효하며, 절대 capture/crash 수치는 3070 결과 표에 합치지 않고 별도 보고한다.
+
+**사전 고지**: 표현 계열 개입 전적이 나쁘다 — 토큰 5→8 기각, 빔 36→72 기각,
+corridor +1.57pp로 게이트 미달. 유일하게 성공한 건 선택 FOV 360→240(같은 "무엇을 고를까"
+계열). 작은 효과를 예상하고 냉정하게 측정한다.
+
+## 2026-07-31 — TB에 한 학습이 3개 곡선으로 쪼개진 문제: 계보 병합 도구 + 자동 기록
+
+### 증상과 원인
+
+본 run 계보가 TensorBoard에서 서로 끊긴 3개 곡선으로 보였다. 원인은 `--branch_run`으로,
+warm-start마다 새 `runs/<name>/` 폴더를 만든다(설계 의도 자체는 맞다 — config가 바뀐 run의
+metric을 원본 폴더에 섞지 않기 위함).
+
+실제 계보(step은 이어져 있고 폴더만 갈렸음):
+
+| run | step 구간 |
+|---|---|
+| `ppo_260731_1722_navrl_v2-search-fresh-s1` | 20 → 2693 |
+| `ppo_260731_1940_navrl_v2-search-thr80-s1` | 2651 → 3251 |
+| `ppo_260731_2012_navrl_v2-search-sched-s1` | 3251 → (진행 중) |
+
+### 해결 — 재학습·재시작 없음
+
+TensorBoard는 **한 디렉터리 안의 event 파일들을 하나의 run으로 합쳐 step 순으로** 그리고,
+PPO step 카운터는 warm-start를 건너 이어진다. 따라서 계보의 event 파일을 한 폴더에
+심볼릭 링크하면 연속 곡선이 된다. 원본 불변, live run 파일도 링크되어 실시간 갱신됨.
+
+검증: `merged: steps 20 → 3780, n=3805, GAP 0개, duplicated=44`.
+중복 44 step(2651~2693)은 `1940` run이 ep2650 체크포인트에서 재개하며 **실제로 두 번 학습한**
+구간이다. 데이터를 지우거나 가공하지 않고 그대로 노출한다.
+
+`--resume_in_place`로 재시작하는 대안은 기각: epoch ~75를 버리는데 `1940` 구간은 여전히
+따로 남아 문제가 절반만 해결된다.
+
+### 재발 방지
+
+- `runner.py::_record_run_lineage()` — warm-start로 새 폴더를 만들 때
+  `<new run>/aerial_run/resumed_from.txt`에 출처 run 이름을 기록. best-effort(try/except)라
+  실패해도 학습 시작을 막지 않는다. 기존에는 계보 정보가 디스크 어디에도 없어서 사람이
+  기억해야 했다.
+- `tools/tb_merge_lineage.py` — `resumed_from.txt`를 역방향으로 걸어 병합 뷰를 만든다.
+  마커가 없는 옛 run은 `--chain a b c`로 명시 가능. `--list`로 전체 run의 step 구간 조회.
+  병합 폴더 이름은 **head가 아니라 lineage root** 기준(`_merged_<root>`) — head 기준이면
+  resume마다 새 병합 폴더가 생겨 없애려던 파편화를 그대로 재현한다.
+  실행 시 stale 심볼릭 링크를 먼저 지워 죽은 가지가 곡선에 접붙지 않게 한다.
+
+기존 3개 run에는 `resumed_from.txt`를 수동 backfill했다.
+
+```
+python tools/tb_merge_lineage.py            # 최신 run의 계보
+tensorboard --logdir .../runs/_merged_ppo_260731_1722_navrl_v2-search-fresh-s1
+```
+
+### 부수적으로 고친 것
+
+- `--list`가 summaries 폴더가 삭제된 옛 run(`density_120`)에서 예외로 전체 출력을 죽였다.
+  `step_range()`에 존재 확인 + try/except 추가.
+- `train_navrl_v2_ttc_ab.sh`: `MAX_EPOCHS` 4250 → 5250. 체크포인트는 3070/128env
+  (4096 샘플/epoch)에서 왔는데 1650 Ti는 64env(2048 샘플/epoch)라 "+1000 epoch"이 실제로는
+  의도한 적응량의 절반(2.05M step)이었다. 샘플 기준으로 맞춰 +2000 epoch = 4.1M step.
+  이건 중립적 부족이 아니다 — baseline 팔은 자기 셀렉터로 이미 수렴해 시작하고 ttc 팔만
+  분포 변화에 재적응해야 하므로, 예산 부족은 재적응이 필요한 쪽만 처벌한다.
+
+### 운영 메모
+
+순수 이어달리기(계약 변경 없음)라면 `--branch_run`을 빼면 된다 — 원본 폴더에 그대로 이어
+쓰므로 병합이 애초에 필요 없다. `--branch_run`은 **환경/보상/커리큘럼 계약을 바꿀 때만**
+쓰고, 그 경우 위 도구로 계보를 하나로 본다.
+
+## 2026-07-31 — 밀도별 best reward (전역 러닝 맥스는 첫 승급 이후 무의미)
+
+### 문제
+
+`stability/best_reward`는 run 전체의 러닝 맥스다. 그런데 밀도 승급은 과제 난이도를 바꾸고
+도달 가능한 보상 스케일 자체를 낮춘다. 따라서 첫 승급 이후 이 스칼라는 **더 쉬운 밀도에서
+얻은 값에 고정**되어, 이후 모든 epoch은 갱신 불가능한 기준과 비교된다 — 학습이 진행 중인지에
+대한 정보를 주지 못한다. (같은 뿌리의 함정이 이미 문서화되어 있다: `gen_ppo.pth`는 저밀도
+정책이라 고밀도 평가에서 오독된다.)
+
+### 구현 — 순수 가산, 체크포인트 규칙 불변
+
+`navrl_curriculum.py::track_best_reward_by_density(state, n_bars_active, mean_reward)`
+(torch-free, CPU 테스트 가능). 밀도가 바뀌면 best를 이월하지 않고 리셋하며, 떠나보낸 밀도의
+best를 `(bars, best)`로 반환한다.
+
+새 TB 스칼라:
+- `stability/best_reward_at_density` — 현재 밀도 내 best (승급 시 리셋). x축 epoch.
+- `stability/best_reward_of_finished_density` — **x축이 epoch이 아니라 막대 수**. 커리큘럼이
+  졸업한 각 밀도마다 점 하나 → 밀도별 천장의 형태를 그대로 읽을 수 있다.
+- 승급 시 콘솔: `density 70 bars done: best mean_reward 150.123 -> now 85 bars (epoch N)`
+
+`self.last_mean_rewards`와 best-checkpoint 저장 규칙은 **의도적으로 건드리지 않았다.**
+리셋하면 `gen_ppo.pth`가 밀도마다 덮어써져 체크포인트 의미가 조용히 바뀐다. 표시 문제와
+체크포인트 정책은 분리해서 다룬다.
+
+### 테스트 — `tests/test_curriculum_safety.py` 25개 통과 (기존 15 + 신규 10)
+
+`BestRewardByDensityTest`: 밀도 내 최댓값 추적, 승급 시 이월 금지, 히스토리 누적, 새 밀도의
+낮은 값도 그 밀도의 best가 됨, 밀도 None이면 no-op, NaN/±Inf는 best가 될 수 없음, 보상이
+한 번도 없던 밀도는 승급 시 아무것도 보고하지 않음, state 불변성, 밀도 하락도 레벨 변경으로 처리.
+
+### 검토 중 잡은 것
+
+`navrl/n_bars_active`를 새로 기록하려 했으나 live run의 TB 태그를 조회해 **이미 기록되고 있음**을
+확인하고 중복 기록을 제거했다.
+
+### 적용 시점
+
+현재 돌고 있는 `sched-s1`은 프로세스가 이미 모듈을 로드한 상태라 **다음 run부터 적용**된다.
+지금 run의 85막대 구간은 전역 best_reward만 남는다.
+
+## 2026-08-01 — PPO actor-collapse 근본 수정, 실제 rollback·v2 평가 검증
+
+### 결론
+
+`sched-s1`의 epoch 10836 종료는 145막대 자체의 알고리즘 한계가 아니라 **actor update
+transaction 부재**가 직접 원인이었다. 기존 KL guard는 안전장치처럼 보였지만 다음 네 가지
+결함이 동시에 있었다.
+
+1. KL은 optimizer step **전**에만 계산되어, 임계선을 넘긴 step은 이미 적용된 뒤였다.
+2. 초과 시 그 minibatch만 skip하고 모델·RunningMeanStd·Adam moments·GradScaler를 복원하지 않았다.
+3. rl-games가 skip 뒤에도 해당 slice의 `mu/sigma`를 초과 정책으로 덮어써 다음 비교 기준을
+   망가진 정책으로 rebase했다.
+4. hard gate가 NaN/Inf KL은 오히려 통과시켰고 마지막 optimizer step 뒤 전수 검사가 없었다.
+
+추가로 v2 런처는 실제 LR 1e-4를 checkpoint에는 0으로 잘못 기록했고, margin 1.25만 설정하고
+coefficient를 빠뜨려 penalty가 0이었다. 보호 범위도 y축뿐이라 x/z/yaw latent 폭주를 막지
+못했다. 따라서 단순히 gate 숫자를 낮추거나 더 오래 학습하는 것으로는 재발을 막을 수 없다.
+
+### 구현
+
+- `ppo_update_safety.py`
+  - model parameter와 persistent buffer, Adam state, AMP scaler, submodule train/eval mode를
+    deepcopy하는 `PPOEpochTransaction` 추가.
+  - 동일 분포가 정확히 0인 analytic Normal KL 추가(rl-games helper의 epsilon 음수 bias 제거).
+  - NaN/Inf 및 per-axis latent margin 공통 helper 추가.
+- `early_stop_a2c_agent.py`
+  - rollout 당시 `behavior_mu/sigma`를 immutable field로 보존. rl-games의 moving `mu/sigma`와 분리.
+  - actor epoch 시작 전 snapshot, 마지막 minibatch 뒤 **전체 rollout을 eval/frozen RMS로 재추론**.
+  - 어느 minibatch 평균 KL이라도 0.04 초과, output/parameter/loss가 nonfinite, 또는 pre-step
+    latch가 있으면 actor model+RMS+Adam+scaler를 epoch 시작 상태로 원자적으로 복원.
+  - rollback 후 LR×0.5(최저 1e-6), 5회 연속이면 `ppo_rollback_livelock` fail-stop.
+  - DDP/RNN은 불완전한 동기 복원을 허용하지 않고 명시적으로 거부.
+  - TB: `ppo/behavior_kl_audit_max`, `behavior_kl_sample_max`, `epoch_rollback{,_total,_streak}`.
+- `train_navrl_v2_search.sh`
+  - fresh 기본 LR 3e-5로 명시, action diagnostics on, all-axis latent margin
+    `2.0,1.25,2.0,2.0 @ 0.01`, epoch rollback on.
+  - fresh entry에 checkpoint/resume 인자가 들어오면 거부. 실험 wrapper만 명시적으로 opt-in.
+  - global flock 추가.
+- `train_navrl_v2_recover_safe.sh` 신설
+  - 기본 LKG = `sched-s1/last_gen_ppo_ep_9500_rew_83.67131.pth`(130막대).
+  - 같은 squashed likelihood이므로 Adam moments는 유지하고 LR 5e-6.
+  - 기본은 100-epoch/130막대 고정 smoke; 통과 뒤 `RECOVERY_MODE=curriculum`만 승급 재개.
+  - `gen_ppo.pth`와 정책-family mismatch를 거부.
+- provenance
+  - runner가 YAML 기본까지 포함한 **실제 optimizer LR**을 env에 역기록.
+  - checkpoint에 target speed min/final/fixed/ramp/pattern, general spawn, OOB/altitude contract,
+    rollback/all-axis margin을 추가. resume mismatch는 density evidence를 폐기하고 경고.
+- 평가
+  - zero-DOF sim은 null Isaac tensor를 acquire/wrap/refresh하지 않아 종료 진단 제거.
+  - `--eval`도 actor-only observation wrapper 사용.
+  - v2 sweep은 호출자 기준 상대 checkpoint, arena/표적/표현/density/seed 계약을 고정하고
+    cell별 bulk JSON + 종합 CSV가 없거나 episode accounting이 틀리면 실패한다.
+  - bulk JSON은 분포 평가를 더 이상 `target_speed_mps=0`으로 거짓 표시하지 않고
+    `mode=uniform, min=0.3, max=1.5`를 기록한다.
+- quiet log filter가 새 rollback/fail-stop 메시지를 삼키던 문제도 whitelist+테스트로 수정했다.
+
+### 실제 검증
+
+1. **정상 commit 경로** — ep9500 → ep9501, 130 bars, LR 5e-6
+   - process exit 0, final checkpoint/finished marker 생성.
+   - `behavior_kl_audit_max=0.006315 < 0.04`, 기존 표시 KL=0.00203.
+   - rollback 0, all-axis margin scalar 존재, raw OOB 전 축 0.
+   - checkpoint provenance: LR 5e-6, rollback true, margin vector/coef, moving-target 계약 모두 일치.
+2. **강제 reject 경로** — 같은 LKG에서 gate를 1e-8로 낮춘 1 epoch
+   - `epoch_rollback=1`, skipped=1, LR 5e-6→2.5e-6.
+   - 저장된 model tensor **93/93 byte-exact**, Adam state key/moment/step 변경 **0개**.
+     LR backoff만 의도적으로 달라졌다. 즉 이미 적용된 optimizer mutation이 실제로 폐기됐다.
+3. **held-out bulk 평가** — 안전 commit checkpoint, 130 bars, 257 episodes,
+   target `U[0.3,1.5]`, seed42
+   - capture **74.71%** (192/257), crash **25.29%** (65/257), timeout 0.
+   - 절대 원인: bar contact 63/257=24.51%, below 2/257=0.78%, OOB 0.
+   - task-input OOB 전 축 0, JSON/CSV episode 합계·checkpoint·density·speed contract 통과.
+   - `Can't create empty tensor` 미발생.
+
+단, 257-episode 평가는 배선/정책 건강 검증이지 논문 최종 CI 표본은 아니다. 또한 145막대
+후반 데이터는 actor drift에 오염됐으므로 “145가 표현의 확정 ceiling”이라는 기존 판정은
+보류한다. 먼저 LKG에서 100-epoch 고정130 smoke를 돌려 KL/edge99/capture를 확인한 뒤,
+그 final checkpoint로 curriculum을 재개하고 145를 다시 측정한다.
+
+### 테스트
+
+- `tests/` 전체 **85 tests PASS**.
+- bounded action-model **13 tests PASS**.
+- Python compile, launcher `bash -n`, `git diff --check` PASS.
+- CPU-only perception 테스트 2개가 torch→Isaac Gym import 순서 때문에 수집조차 실패하던
+  기존 결함도 sibling corridor module을 package import 없이 주입하도록 고쳐 6+7 tests PASS.
+
+## 2026-08-01 — 최종 적대적 재검수: 복구·평가 우회와 commit finite-hole 폐쇄
+
+### 추가로 발견한 주요 결함
+
+첫 transaction 구현을 다시 적대적으로 검수하자 다음 P1이 남아 있었다.
+
+1. parameter finite 여부를 Python `bool`로 만든 뒤 공통 검사기에 넘겼다. `False`는 실수 0으로
+   간주되어 finite였으므로 nonfinite parameter를 reject하지 못했다.
+2. post-update audit가 actor `mu/sigma/KL`만 확인해 critic output, PPO/aux loss, Adam moment,
+   GradScaler가 깨진 epoch를 commit할 수 있었다.
+3. recovery wrapper의 검증된 `--checkpoint` 뒤에 사용자 `"$@"`가 붙어 두 번째 checkpoint나
+   task/file 인자로 preflight를 우회할 수 있었다. 같은 config인 붕괴 ep10800도 통과했다.
+4. `RECOVERY_MODE=curriculum`이 100-epoch smoke 없이 기본 ep9500에서 바로 시작될 수 있었고,
+   stale shell의 LR/KL/margin 값이 safe default를 덮을 수 있었다.
+5. TTC A/B wrapper는 checkpoint가 존재하는지만 봐 v1/legacy checkpoint로도 비교가 시작됐다.
+6. v2 evaluator가 학습의 OOB margin 1.0 대신 기본 0.5를 사용했고, ramp 이전 checkpoint의 실제
+   속도 상한과 무관하게 JSON을 항상 `U[0.3,1.5]`로 기록했다. 새 target/OOB/action provenance도
+   gate에서 검사하지 않았다.
+7. rollback 뒤 optimizer LR은 낮아졌지만 checkpoint에는 최초 LR만 기록돼 사후 감사가 틀렸다.
+8. dashboard가 `v2-recover-*`를 v1로 분류하고 실제 recovery smoke까지 Latest에서 제외했다.
+
+### 보강
+
+- commit 전 actor/critic output, 누적 PPO/critic/aux loss, model state/buffer, Adam state,
+  AMP scaler를 재귀적으로 finite 검사한다. loss가 먼저 깨지면 backward 전에 epoch reject를 latch한다.
+- recovery wrapper는 추가 runner 인자를 전부 거부하고, 감사된 ep9500의 SHA-256
+  `3a0c167c…67578f`와 epoch=9500/bars=130/v2 계약을 강제한다. ep10800은 SHA와 밀도 모두에서 거부된다.
+- smoke는 고정130·정확히 100 epoch·LR 5e-6·KL 0.04·전축 margin으로 고정했다. curriculum 모드는
+  명시적 CKPT, smoke lineage metadata, ep>=9600, 정상종료 marker가 모두 있어야 열린다.
+- TTC A/B도 감사된 ep3250 파일 SHA-256과 epoch/bars/policy/selector를 확인하고, env=64,
+  70 bars, 2000-epoch sample budget, PPO safety 설정을 양 arm에서 고정한다.
+- evaluator는 final-speed 평가 override를 명시해 saved curriculum clock과 무관하게 실제
+  `U[0.3,1.5]`를 sampling하며, bulk JSON은 `_target_speed_max()`의 실제 상한과 OOB margin을 기록한다.
+  preflight는 moving-target/general-spawn/OOB/altitude/action-policy 계약까지 검사한다.
+- checkpoint에는 `cfg_action_learning_rate`(실행 시작값)와
+  `current_action_learning_rate`(scheduler/rollback 반영값)를 분리해 저장한다.
+- dashboard는 v2 recovery/TTC를 40×40×3 v2로 인식하고, 100-epoch recovery smoke만은 실제 gated
+  단계로 Latest에 남긴다. 1-epoch integration/forced-test는 계속 Latest에서 제외한다.
+
+### 최종 실제 검증
+
+- 정상 GPU commit(ep9500→9501): exit 0, `behavior_kl_audit_max=0.006319 < 0.04`,
+  `ppo/kl=0.002029`, rollback=0, all-axis margin scalar 존재. checkpoint의 configured/current LR은
+  모두 5e-6.
+- 강제 GPU reject(gate=1e-8): rollback 메시지가 콘솔에 보였고, 원본 대비 model 변경 0/93,
+  Adam moment/step 변경 0. configured LR=5e-6, current LR=2.5e-6로 정확히 분리 기록됐다.
+- 실제 GPU 1-episode evaluator 배선: 130 bars, `target_speed_mode=uniform`, min/max=0.3/1.5,
+  OOB margin=1.0, squashed-Gaussian, episode accounting/JSON/CSV 검증 통과. zero-DOF 종료 오류 없음.
+- preflight: ep9500 PASS; ep10800 거부; 후행 `--checkpoint` 거부; CKPT 없는 curriculum 거부;
+  TTC 감사 checkpoint PASS; 구 provenance checkpoint의 canonical eval 거부.
+- `tests/` 전체 **87 PASS**, bounded action-model **13 PASS**. Python compile, launcher `bash -n`,
+  dashboard JSON/inline parity도 PASS.
+
+### 다음 실행
+
+현재 장기 학습은 없다. `./train_navrl_v2_recover_safe.sh`로 ep9500→ep9600 고정130 smoke를
+먼저 끝내고, final checkpoint를 held-out 평가한 뒤에만 `RECOVERY_MODE=curriculum`로 재개한다.
+
+## 2026-08-01 — 주요 오류 전수 보강 완료: actor+critic 원자 복구와 평가 증명서
+
+### 최종 보강한 오류
+
+1. **central critic이 actor transaction 밖에 있던 문제**: snapshot을 `prepare_dataset()`보다 앞으로
+   옮겼다. 따라서 input/value RMS 갱신, central critic optimizer step, actor optimizer step이 모두
+   하나의 `try`/transaction 안에 들어간다. reject와 예외 양쪽에서 actor·critic model/buffer,
+   양 optimizer, scaler, critic lr/epoch/frame/mode를 같은 epoch 시작점으로 복원한다.
+2. **복구 런처의 inherited-env 우회**: `FILE`, `TASK`, `NUM_ENVS=128`, simulator preset,
+   cluster selector, 70→300 density schedule, 16,384-episode gate, 1,000-epoch dwell, 안전 PPO 설정,
+   tag/log를 모두 pin했다. `ALLOW_CONCURRENT`, `GPU4GB`, network override는 해제한다. hostile shell
+   값으로 preflight해도 고정 계약이 출력되는 것을 확인했다.
+3. **문서에만 있던 held-out gate**: recovery smoke checkpoint는 130 bars 단일 조건·최소 2,049
+   episodes로만 평가할 수 있다. evaluator가 capture≥0.65, crash≤0.35, timeout≤0.10뿐 아니라
+   smoke 100 epoch의 `behavior_kl_audit_max≤0.04`, 전축 task-input OOB=0, final rollback streak=0을
+   확인한 뒤 checkpoint hash 결합 PASS artifact를 원자적으로 기록한다. curriculum 런처는 이
+   artifact가 없거나 수치/hash가 바뀌면 거부한다.
+4. **curriculum 중단 후 안전 재개 불가**: `RECOVERY_MODE=continue`를 추가했다. safe curriculum
+   provenance와 평가 artifact hash lineage가 있는 checkpoint만 받고 density accumulator/dwell
+   evidence를 초기화하지 않는다.
+5. **TTC 평가·사이트 오분류**: v2 evaluator는 shell selector를 믿지 않고 checkpoint의
+   `cluster_sector`/`ttc_sector`를 복원한다. dashboard도 TTC를 density curriculum으로 표시하지 않고
+   fixed-70 selector A/B, 4.1M sample budget, +2pp capture/−2pp crash gate로 표시한다. fresh/TTC 런은
+   stale recovery provenance를 checkpoint에 쓰지 않는다.
+6. **검증 run이 사이트 Latest를 오염**: 이름에 smoke/integration/forced/preflight가 있는 짧은
+   배선 검증은 Latest에서 제외하되, 실제 100-epoch `v2-recover-smoke`만 연구 단계로 유지한다.
+
+### 실제 GPU rollback 최종 증명
+
+`ppo_260801_0528_navrl_v2-full-transaction-forced-final-s1`, ep9500→9501,
+KL gate `1e-8`에서 의도적으로 reject했다.
+
+- console: pre-KL `7e-6`, full-rollout audit KL `6e-6`, sample max `1.15e-4`, rollback 1.
+- actor model: source 대비 변경 **0**, actor Adam: LR 외 moment/step 변경 **0**.
+- asymmetric central model: compile prefix 정규화 후 변경 **0**.
+- central value statistics와 central Adam: 변경 **0**, central LR `1e-4` 유지.
+- actor LR만 설계대로 `5e-6 → 2.5e-6`; checkpoint에 configured `5e-6`, current `2.5e-6`로 분리 기록.
+
+이 1-epoch run의 capture 9.1%는 업데이트 후 정책 성능이 아니라, update 전에 소비한 11개 episode의
+작은 rollout 수치다. 정책·critic은 source와 exact 복원됐고 이 검증 run은 dashboard Latest에서 제외된다.
+
+### gate/회귀 검증
+
+- synthetic 정상 smoke: 100개 TB epoch + 2,049 held-out → attestation 생성, curriculum preflight PASS.
+- attestation capture를 0.64로 변조 → curriculum preflight 즉시 거부.
+- safe curriculum checkpoint → `RECOVERY_MODE=continue` preflight PASS.
+- hostile inherited env, ep10800, CKPT 없는 curriculum, 후행 runner arg는 모두 거부/고정 확인.
+- TTC selector checkpoint를 canonical evaluator가 그대로 복원하는 preflight PASS.
+- Python 전체 discovery **90 PASS**, bounded action-model **13 PASS**, Python compile,
+  launcher `bash -n`, `git diff --check`, dashboard JSON/inline fallback parity PASS.
+
+현재 장기 학습은 돌고 있지 않다. 다음 작업은 감사된 ep9500에서 정확히 100 epoch의 fixed-130
+recovery smoke이며, 실행 명령과 이후 eval/curriculum/continue 절차는 `OPERATIONS.md §6`에 고정했다.
+
+## 2026-08-01 — 최종 우회 경로 폐쇄: 재현 가능한 recovery gate
+
+### 마지막 적대적 감사에서 추가로 잡은 오류
+
+1. v2 evaluator가 checkpoint의 정수 provenance를 모두 float로 출력해
+   `NAVRL_FOV_CURRICULUM_EPOCHS=3000.0`, `NAVRL_DETECTOR_MIN_PIXELS=2.0`을 만들었다. task parser는
+   경고 뒤 우연히 같은 기본값으로 돌아갔지만, 2,049회 평가가 끝난 뒤 JSON 후처리의
+   `int("2.0")`에서 죽어 attestation을 만들지 못하는 P0였다. integral 검증 후 정수 문자열로
+   직렬화하도록 수정했다.
+2. held-out JSON의 outcome count 합과 보고된 capture/crash/timeout rate를 독립적으로만 검사해,
+   count와 rate가 서로 모순되어도 PASS가 가능했다. evaluator·attestation·recovery wrapper·dashboard
+   네 층 모두 `rate == count / actual_episodes`를 검증한다.
+3. TTC idle/min-speed, FOV curriculum, detector threshold/checkpoint SHA, perturb/dropout/noise,
+   max tilt/tilt compensation은 observation/control shape를 바꾸지 않아 stale env가 숨어들 수 있었다.
+   실제 실행값을 checkpoint에 저장하고, evaluator가 복원하며, smoke attestation과 continue embedded
+   artifact가 exact contract를 다시 확인한다.
+4. recovery training과 held-out가 같은 seed가 될 수 있었다. canonical recovery는 training seed=1을
+   고정하고 held-out는 seed=42를 강제·기록한다. evaluator는 inherited general-eval/interactive flag를
+   지우고 recovery에서 `NAVRL_V2_FORCE`를 금지한다.
+5. controller는 `NAVRL_TILT_COMP=false`를 ON으로 해석하지만 checkpoint는 OFF로 기록하던 bool parser
+   불일치를 제거했다.
+6. curriculum/continue는 낮아진 LR을 보존했지만 일반 checkpoint resume는 config LR로 다시 올렸다.
+   명시적 override가 없는 training resume는 이제 `current_action_learning_rate`를 복원하고, 잘못된
+   저장 LR은 fail-closed한다. `--checkpoint`만 주고 `--train`을 생략해도 실제로는 학습하던 rl-games
+   implicit 경로도 내부에서 TRAIN으로 정규화해 같은 규칙을 적용한다.
+7. main v2 launcher는 stale FILE/TASK/network/simulator/env 수와 `ALLOW_CONCURRENT=1`에 취약했다.
+   main=base_sim/128 env, 4GB=base_sim_4gb/64 env의 명시 profile, 고정 YAML/task, 무조건 global lock으로
+   분리했다. recovery는 main profile을 강제한다.
+8. dashboard의 `verdict=PASS` 한 줄 신뢰를 제거했다. 실제 checkpoint/result SHA, 정상종료 marker,
+   full checkpoint/eval contract, seed, outcome accounting, KL/OOB/rollback을 모두 다시 검증해야만
+   `curriculum unlocked`를 표시한다.
+
+### 자동·실제 검증
+
+- 실제 감사 LKG `last_gen_ppo_ep_9500_rew_83.67131.pth` SHA/epoch/bars/contract recovery preflight PASS.
+- FILE/TASK/NUM_ENVS/simulator/profile/network/동시실행/guard/TTC/tilt를 적대적으로 주입한 preflight도
+  안전 계약(128 env, base_sim, seed1, TTC 30/0.15, tilt45, KL0.04)으로 고정됨을 확인.
+- synthetic recovery gate 9개: 정상 curriculum/continue, LR 2.5e-6·1.25e-6 보존, held-out result
+  SHA 변조 거부, seed42 training 거부, force-eval 거부, 정수 provenance, 100-epoch TB audit,
+  중간 rollback 거부, count-rate 위조 거부 PASS.
+- Python discovery **102 PASS**, bounded action-model **13 PASS**. Python compile, launcher `bash -n`,
+  `git diff --check`, 사이트 JSON/inline snapshot 동기화와 JS arena-motion parity PASS.
+
+새 provenance 필드는 다음에 생성되는 smoke checkpoint부터 실제 artifact에 들어간다. 마지막 GPU
+forced-rollback checkpoint는 코드 변경 전 생성됐으므로 이 필드가 없는 것이 정상이며 논문 데이터로
+사용하지 않는다. 장기 학습은 현재 없다. 다음 실행은 `./train_navrl_v2_recover_safe.sh` 한 줄이며,
+ep9600 정상 종료 후에만 `OPERATIONS.md §6`의 held-out → curriculum 순서로 진행한다.
+
+## 2026-08-01 — 주요 오류 최종 폐쇄: 원증거 재검산·평가 분포 독립화
+
+### 마지막 감사에서 발견한 주요 오류
+
+1. curriculum 런처가 held-out 결과 SHA는 확인했지만 결과 내용과 100-epoch TensorBoard를 다시 읽지
+   않았다. 따라서 수기로 만든 plausible PASS attestation이 승급을 열 수 있었다.
+2. dashboard도 attestation의 KL/OOB/rollback 숫자를 신뢰해 summaries가 없는 가짜 PASS를 표시할 수
+   있었다.
+3. v2 evaluator가 inherited `AERIAL_GYM_SIM_NAME`과 `NUM_ENVS`를 고정하지 않아 다른 timestep의
+   simulator로도 같은 평가 이름을 만들 수 있었다.
+4. bulk held-out의 목표 거리와 초기 FOV가 checkpoint의 `k_max_cur`와 `num_task_steps`에 의존했다.
+   같은 policy도 저장 시점에 따라 더 쉬운 분포에서 채점될 수 있었다.
+5. recovery lineage가 `epoch>=9600`만 확인해 frame/task-step/horizon이 다른 intermediate 또는 변형
+   checkpoint를 정확한 smoke final처럼 취급할 여지가 있었다.
+
+### 수정
+
+- `navrl_v2_recovery_attestation.py`의 canonical builder를 단일 진실원으로 만들었다. 기존 증명서를
+  검증할 때 실제 checkpoint, held-out JSON, TensorBoard step 9501–9600의 KL·rollback·4축 OOB를
+  다시 읽고 payload 전체가 exact한지 비교한다. 정상종료 marker도 `epoch=9600`을 요구한다.
+- recovery launcher와 dashboard 모두 같은 canonical verifier를 호출한다. 결과 변조, summaries 누락,
+  self-written PASS는 fail-closed한다. producer/dashboard의 episode length, pursuer speed, action sample
+  수 계약도 동일하게 맞췄다.
+- recovery held-out runtime은 `main/base_sim/dt0.01/128 env`로 고정했다. shell의 sim/env 값은
+  덮어쓰며 `GPU4GB=1`은 증명서 평가에서 거부한다. 일반 4GB 평가는 별도 profile로 명시 기록한다.
+- bulk/full evaluation은 saved curriculum clock을 무시하고 목표 거리 6–28 m 전체와 최종 FOV를
+  사용한다. 실제 적용 min/max, full-distribution/FOV-saturated 여부, runtime profile을 결과 JSON에
+  남기고 evaluator/attestation/dashboard가 다시 검사한다. 일반 training 경로는 기존 curriculum을
+  그대로 사용하며 main/recovery/TTC training launcher는 inherited full-eval flag를 명시적으로 지운다.
+- smoke final은 정확히 epoch 9600/frame 39,321,600/task-step 307,200/horizon 32/k=[20,28]/130 bars를
+  요구한다. continue는 이 anchor에서 epoch당 task-step +32, frame +4096 및 130:+15:300 밀도 schedule을
+  검증하며 불일치를 자동 보정하지 않는다. checkpoint에 `cfg_ppo_horizon`도 새로 기록한다.
+- evaluator의 정수 provenance, count-rate 일치, seed 분리, full same-shape 계약과 함께 이 조건들을
+  recovery preflight와 사이트 unlock 양쪽에 결합했다.
+
+### 검증
+
+- 실제 audited LKG ep9500: SHA-256 일치, epoch/frame/task-step=9500/38,912,000/304,000,
+  k=[20,28], bars=130; safe recovery preflight PASS.
+- 적대적 evaluator env(`AERIAL_GYM_SIM_NAME=base_sim_4ms`, `NUM_ENVS=1`)도
+  `main/base_sim/128/base_sim_dt0.01`로 고정됨. recovery에서 `GPU4GB=1`은 거부.
+- synthetic canonical smoke는 curriculum/continue PASS. 결과 변조, 수기 PASS, TensorBoard 누락,
+  중간 rollback, count-rate 위조, force-eval, seed42 training, anchor clock 변조는 모두 거부.
+- Python 전체 discovery **111 PASS**, recovery gate **13 PASS**, status attestation **6 PASS**,
+  held-out distribution/perception **11 PASS**, bounded action-model **13 PASS**.
+- Python compile, launcher `bash -n`, `git diff --check`, 사이트 arena-motion parity PASS.
+
+장기 학습은 시작하지 않았다. 다음 실행은 여전히 `./train_navrl_v2_recover_safe.sh`이며, 실제 새
+checkpoint가 위 provenance를 갖는지는 이 100-epoch smoke artifact에서 최종 실증한다.
+
+## 2026-08-01 — 최종 적대적 감사 후 주요 오류 폐쇄: 평가 byte-binding·FOV·rollback 내구성
+
+### 마지막으로 발견한 결함
+
+1. canonical attestation이 결과 JSON의 수치만 재계산했기 때문에, 정상처럼 보이는 aggregate JSON을
+   직접 작성해도 evaluator를 실제로 실행했다는 증거가 없었다. 평가 뒤 같은 checkpoint 경로의 bytes를
+   교체하면 옛 결과가 새 policy에 재결합될 수도 있었다.
+2. TensorBoard 동일 step을 두 번 쓰면 마지막 값만 남겨 먼저 기록된 KL/OOB/rollback 이상치를 숨길 수
+   있었다. rollback streak 외 `epoch_rollback`과 누적 total도 gate가 직접 읽지 않았다.
+3. evaluator의 물리 계약은 simulator에서 측정한 값이 아니라 shell 라벨이었다. 특히
+   `base_sim_4gb`는 실제 상속 dt=0.01인데 `dt0.004`로 기록됐다.
+4. general-spawn은 표적을 전방위로 뽑은 뒤 기존 FOV goal loop를 `todo=0`으로 건너뛰어,
+   `NAVRL_FOV_CURRICULUM_EPOCHS=3000`이 사실상 no-op이었다.
+5. PPO rollback total/streak가 checkpoint에 없었다. patience fail-stop은 `train_epoch()` 안에서 예외를
+   던져 정상 frame 증가와 periodic save 전에 종료되므로, 낮아진 LR과 streak가 유실될 수 있었다.
+6. main launcher 뒤에 임의 runner 인자를 추가할 수 있었고, 사이트의 recovery 완료 판정은 exact
+   정상종료 marker보다 epoch 수를 더 신뢰했다. Now/phase 문구도 과거 corridor 단계에 고정돼 있었다.
+
+### 수정
+
+- evaluator는 원본 checkpoint와 byte-identical한 별도 CoW snapshot을 만들어 **그 snapshot을 실제
+  play**한다. 시작·종료 source/snapshot SHA를 확인하고, cell별 64-hex nonce를 task JSON과
+  `*.receipt.json`에 교차 기록한다. receipt는 result/log/evaluator script/checkpoint snapshot의 절대경로와
+  SHA, episode 수, density, seed, 시작·종료 시각을 묶는다. attestation은 receipt와 현재 source bytes를
+  다시 해시해 수기 JSON, receipt 누락, checkpoint swap을 거부한다. 이는 로컬 workflow의
+  tamper-evident guard이며 외부 개인키 서명은 아니다.
+- recovery TensorBoard 9501–9600은 필요한 tag마다 **step당 정확히 1개**만 허용한다. KL, 4축 raw OOB,
+  rollback event/streak/total 100개가 모두 존재하고 rollback 관련 값이 전부 0이어야 한다.
+- task가 실제 `BaseSimConfig`/`BaseSim4GBConfig`, physics dt, substeps, RL step당 physics step,
+  RL step dt를 checkpoint와 bulk JSON에 기록한다. main은 `BaseSimConfig/0.01/1/10/0.1`, 4GB는
+  `BaseSim4GBConfig/0.01/1/10/0.1`이어야 한다.
+- general-spawn FOV curriculum은 표적의 world 방향을 편향시키지 않고 초기 drone yaw만 정렬한다.
+  epoch0 상대 방위는 camera half-FOV의 85%(현재 약 ±36.98°), 3000 epoch 동안 ±180°까지 선형 확대한다.
+  포화 뒤와 full-distribution held-out는 unrestricted yaw다.
+- rollback total/streak를 rl-games full-state에 저장·복원한다. livelock patience 도달 시 소비한 rollout
+  frame을 반영하고, exact 복원된 actor/central critic/Adam/RMS/scaler와 backed-off LR을
+  `last_gen_ppo_ep_*_rew_rollback_livelock.pth`로 저장한 뒤 fail-stop한다.
+- fresh main은 CLI 인자 0개만 받으며, resume opt-in은 정확히
+  `--checkpoint "$CKPT" --branch_run`만 허용한다. training launchers는 evaluator nonce/profile/physics
+  변수를 지운다. 사이트는 exact `epoch=9600` marker 없이는 완료로 표시하지 않고, 현재 research
+  update에서 Now/phase를 동적으로 그리며 PASS도 생성 시각 기준 static snapshot임을 명시한다.
+
+### 검증
+
+- Python 전체 discovery **129 PASS**.
+- bounded action-model **13 PASS**, recovery gate **17 PASS**, status attestation **6 PASS**,
+  perception/FOV/physics **15 PASS**, PPO safety **14 PASS**, launcher contract **4 PASS**,
+  recovery marker **3 PASS**.
+- 적대적 회귀: receipt 없는 plausible JSON, 평가 뒤 checkpoint swap, TensorBoard duplicate step,
+  mid-window rollback, count-rate 위조, 결과 변조, anchor clock 변조를 모두 거부한다.
+- 실제 audited ep9500 LKG safe-recovery preflight PASS. 구 LKG 자체는 새 same-shape provenance가 없어서
+  canonical held-out evaluator가 직접 거부하는 것이 정상이며, ep9500에서 생성할 새 ep9600 smoke
+  checkpoint부터 새 물리/FOV/receipt 계약을 충족한다.
+- 모든 launcher `bash -n`, Python compile, `git diff --check`, 사이트 JS parity PASS.
+- 장기 NavRL training process는 현재 없다. 다음 실행은
+  `./train_navrl_v2_recover_safe.sh`로 ep9500→ep9600 fixed-130 smoke다.
+
+### 2026-08-01 — PPO transaction 검증 TensorBoard 7개 아카이브
+
+사용자 확인 후 다음 1-epoch safety-wiring 세션의 `summaries/`만 라이브 TensorBoard logdir 밖으로
+이동했다: `0405`, `0408`, `0449`, `0450`, `0455`, `0456`, `0528` rollback/transaction tests.
+
+- 이동 위치:
+  `/home/fair/workspaces/aerial_gym_ws/tensorboard_archive/2026-08-01_transaction_tests/`
+- 영구 삭제하지 않았으며 archive README에 정확한 7개 run과 복구 방법을 기록했다.
+- 원래 `runs/<run>/`의 checkpoint, CSV, marker 및 forced rollback 증거는 보존했다.
+- 활성 NavRL trainer/player가 없고 GPU가 비어 있음을 이동 전후 확인했다.
+- 이 정리는 다음 `train_navrl_v2_recover_safe.sh` 학습이나 ep9500 LKG에 영향을 주지 않는다.
+
+### 2026-08-01 — recovery 실제 실행 handoff 오류 수정
+
+사용자가 `./train_navrl_v2_recover_safe.sh`를 실제 실행했을 때 recovery wrapper는
+`--checkpoint <ep9500> --branch_run` 인자를 넘겼지만 `CKPT` shell 변수를 export하지 않았다.
+강화된 child `train_navrl_v2_search.sh`는 인자와 환경변수의 exact 일치를 요구하므로
+`expected <unset>`으로 즉시 거부했다. trainer/Isaac Gym 초기화 전 종료됐고 새 run/checkpoint는
+생기지 않았다. `libtinfo.so.6` 문구는 이 실패와 무관한 conda bash warning이다.
+
+- recovery wrapper가 resolved `CKPT`를 명시적으로 export하도록 수정했다.
+- 기존 preflight가 child 실행 직전에 끝나 이 배선 오류를 놓친 것도 수정했다.
+  `NAVRL_PREFLIGHT_ONLY=1`은 이제 같은 실제 `exec` handoff를 거쳐 child의 full continuation 계약까지
+  검사한 뒤에만 종료한다.
+- 실제 ep9500 기본 경로로 새 preflight를 실행해 child가 `CONTINUATION`, main/base_sim/128 env,
+  seed1, LR 5e-6, epoch rollback, 40 m arena와 정확한 checkpoint tuple을 모두 수락함을 확인했다.
+- launcher contract 5/5, recovery gate 17/17, Python 전체 discovery **130 PASS**,
+  `bash -n`, `git diff --check` PASS.
+
+## 2026-08-01 — ep9500→9600 fixed-130 recovery smoke 및 held-out PASS
+
+`./train_navrl_v2_recover_safe.sh`로 감사된 ep9500 LKG에서 정확히 100 epoch를 추가했다.
+run은 `ppo_260801_1150_navrl_v2-recover-smoke-130bars-s1`, 종료 사유는 `max_epochs`이며
+`epoch/frame/task-step=9600/39,321,600/307,200`, `k=[20,28]`, 130 bars, LR `5e-6`를 보존했다.
+최종 checkpoint는 `last_gen_ppo_ep_9600_rew_88.09682.pth`, SHA-256은
+`b154aad7e6395d5dc9db96110930ef9539ab8c4fbdffaa3977df86c047a28c70`이다.
+
+### 100-epoch smoke 안전성
+
+- TensorBoard step 9501–9600을 전부 재집계했다: behavior KL audit max **0.01173**
+  (`0.04` 제한 이내), PPO epoch rollback/event/streak/total **전부 0**, KL skipped minibatch **0**.
+- x/y/z/yaw task-input raw OOB는 100 epoch 모두 **0**. explained variance 평균 **0.847**,
+  LR은 전 구간 `5e-6`로 유지됐다.
+- training-distribution epoch 평균은 capture **72.95%**, crash **23.00%**, timeout **4.05%**.
+  마지막 한 epoch의 71.43%나 peak 94.87%는 표본 수가 작아 gate로 사용하지 않았다.
+
+### canonical 130-bars held-out
+
+seed 42, main/BaseSimConfig, 128 env, 2,049 episode, 목표 거리 6–28 m 전체, 최종 FOV,
+moving target `U[0.3,1.5] m/s`/mixed 조건으로 최종 checkpoint snapshot을 실제 재생했다.
+
+| 지표 | 결과 | recovery 기준 |
+|---|---:|---:|
+| capture | **75.74% (1,552/2,049)** | ≥65% PASS |
+| crash | **20.69% (424/2,049)** | ≤35% PASS |
+| timeout | **3.56% (73/2,049)** | ≤10% PASS |
+| task-input OOB | **0% (전 축)** | 0% PASS |
+
+충돌 중 96.46%가 bar contact(전체 episode의 19.96%)였고 below 0.54%, OOB 0.20%였다.
+다만 횡축은 executed edge98 **26.35%**, `high80_y=70.90%`, positive/negative y가
+84.27%/13.62%로 한쪽 편향이 아직 크다. 이전의 입력 경계 이탈·PPO 발산은 해결됐지만,
+고밀도에서 남은 주 병목은 bar-contact와 횡축 편향이다. 이 smoke는 해당 편향을 더 악화시키지
+않으면서 recovery 안전 gate를 통과했으므로, 지금 정책 구조를 다시 바꾸기보다 145 bars부터
+안전 커리큘럼을 재개하고 밀도별 held-out에서 편향과 충돌 증가를 함께 감시한다.
+
+- 평가 결과: `train_session_logs/eval_v2_ppo_260801_1150_navrl_v2-recover-smoke-130bars-s1_260801_121130/`
+- canonical attestation: `.navrl_v2_recovery_eval_pass.json`, SHA-256
+  `11a5e403e777165d49ee4f0ab7a92df308a74440c35039f0c6c51a42a49588a0`; 생성 직후 독립 재검증 PASS.
+- 다음 실행은 `RECOVERY_MODE=curriculum`과 위 ep9600 checkpoint를 명시한 safe wrapper이며,
+  일반 `train_navrl_v2_search.sh`로 우회하지 않는다.
+
+## 2026-08-01 — TTC A/B baseline 팔 완료 (1650 Ti): held-out capture 79.443%, 통과선 확정
+
+### baseline 팔 (대조군, `cluster_sector`)
+
+- run `ppo_260731_2045_navrl_v2-ttc-baseline-s1`, 1650 Ti, 64 env, 70막대 고정
+- ep3250 → ep5250 (**4.096M adaptation samples** — 샘플 기준 예산 정합이 의도대로 적용됨)
+- peak VRAM **2900/4096 MiB** — 4 GB 카드에서 여유 확인. `base_sim_4gb` 프리셋으로 3070에서
+  잰 3425 MiB보다 오히려 낮다. **1650 Ti VRAM 미검증 항목 해소.**
+- 최종 체크포인트 `nn/last_gen_ppo_ep_5250_rew__140.70476_.pth`
+
+### held-out 평가 (seed 42, 64 env, 70막대, 실제 n=2048)
+
+| 지표 | 값 | 카운트 |
+|---|---|---|
+| capture | **79.443%** | 1627/2048 |
+| crash | **17.236%** | 353/2048 |
+| timeout | 3.320% | 68/2048 |
+| closest (no crash) | 1.13 m | best 0.19 m |
+
+### 사전 등록 게이트 → 절대 통과선 확정
+
+사전에 정한 `capture ≥ +2.0pp AND crash ≤ −2.0pp`를 baseline 실측에 적용하면:
+
+| 조건 | 통과선 | 카운트 |
+|---|---|---|
+| capture | **≥ 81.445%** | ≥ 1668/2048 |
+| crash | **≤ 15.234%** | ≤ 312/2048 |
+
+**둘 다 충족해야 통과.** capture만 오르고 crash를 대가로 치렀으면 기각한다.
+이 숫자는 ttc 팔 결과를 보기 **전에** 확정되었다.
+
+### 결과 오염 방지 (재확인)
+
+이 절대 수치는 1650 Ti / 64 env에서 나왔다. 3070 / 128 env 결과 표에 **섞지 않는다.**
+유효한 것은 **1650 Ti 내부의 두 팔 delta뿐**이다. (3070의 70막대 capture 0.832와
+직접 비교하는 것도 같은 이유로 무효 — 두 카드의 배치 크기가 다르다.)
+
+### 다음 — ttc 팔
+
+```
+ARM=ttc ./train_navrl_v2_ttc_ab.sh
+PYTHON=/home/joshuali/miniconda3/envs/aerialgym/bin/python \
+  GPU4GB=1 NAVRL_V2_DENSITIES=70 \
+  ./eval_navrl_v2_density_sweep.sh runs/<ttc run>/nn/last_gen_ppo_ep_5250_*.pth
+```
+
+평가는 baseline과 **동일한 70막대 / 64 env / seed 42** 조건이어야 한다.
+평가 런처가 `/home/fair` python을 기본값으로 잡으므로 1650 Ti에서는 `PYTHON=`을 명시한다.
+
+---
+
+## 2026-08-01 — ttc 팔 기동 NameError 수정 (vehicle_quat)
+
+`ARM=ttc ./train_navrl_v2_ttc_ab.sh`가 reset 직후 사망:
+`navrl_perception.py` `_fuse_static_and_extract_obstacles` 안 `ttc_sector` 분기가
+`vehicle_quat`/`drone_vel_w`를 쓰는데 인자로 안 넘김 → `NameError`.
+
+수정: fuse 함수 시그니처에 두 인자를 추가하고 `observe()`에서 전달. baseline
+(`cluster_sector`)은 이 경로를 안 타서 통과했고, ttc만 터진 이유.
+`tests/test_navrl_ttc_selector.py` 11/11 OK. 학습은 아직 재시작 안 함 — 사용자 재실행 필요.
+
+## 2026-08-01 — TTC A/B ttc 팔 완료 + held-out **PASS** (1650 Ti)
+
+### 학습 (ttc_sector)
+
+- lineage: ep3250 warm-start → `1326`에서 3251–4450 학습 후 중단 → ep4450에서 resume
+  (`1532_navrl_v2-ttc-ttc-s1-resume`, 4451–5250, 800 epoch)
+- 최종 run `ppo_260801_1532_navrl_v2-ttc-ttc-s1-resume`, 1650 Ti / 64 env / 70막대 고정
+- ckpt `nn/last_gen_ppo_ep_5250_rew_154.677.pth`, peak reward 166.14 @ ep5246
+- 학습 종료 시 on-policy proxy: capture 90% / crash 10% (n=64, seed 1 — held-out 아님)
+
+### held-out 평가 (seed 42, 64 env, 70막대, n=2048)
+
+| 지표 | baseline | ttc | Δ (ttc−baseline) |
+|---|---|---|---|
+| capture | 79.443% (1627) | **89.307%** (1829) | **+9.864 pp** |
+| crash | 17.236% (353) | **9.180%** (188) | **−8.056 pp** |
+| timeout | 3.320% (68) | 1.514% (31) | −1.806 pp |
+| closest (no crash) | 1.13 m | 0.70 m | — |
+
+사전 등록 게이트 (baseline 실측 기준 capture ≥81.445%, crash ≤15.234%):
+
+| 조건 | ttc | 판정 |
+|---|---|---|
+| capture ≥ 81.445% | 89.307% | **PASS** |
+| crash ≤ 15.234% | 9.180% | **PASS** |
+
+**결론: ttc_sector A/B 통과.** bearing-ranked `cluster_sector` 대비 threat-ranked 토큰 선택이
+70막대 held-out에서 capture·crash를 동시에 개선했다. capture만 올리고 crash를 희생한 패턴 아님.
+
+### crash 분해 (ttc held-out)
+
+- bar_contact 93.6% of crashes, OOB 5.9%, below 0.5%
+- lateral edge98(y)=0.242 — baseline 대비 yaw saturation은 추가 조사 여지
+
+### 경로
+
+- eval: `train_session_logs/eval_v2_ppo_260801_1532_navrl_v2-ttc-ttc-s1-resume_260801_181048/`
+- 비교표: `results/v2_ttc_ab_1650ti.csv`
+
+### 다음
+
+- ttc_sector를 v2 기본 obstacle selector 후보로 승격 검토 (3070에서 동일 A/B 재현 여부 별도)
+- 1650 결과는 3070 recovery curriculum 수치와 **섞지 않음**
+
+## 2026-08-02 — 205막대 중간 held-out 평가·문헌 밀도 대조·안전 재개
+
+사용자가 70% gate를 영원히 넘지 못할 추세인지 물어 현재 3070 학습을 변경 없이 감사했다.
+실제로는 130에 정체된 것이 아니라 `130→145→160→175→190→205`까지 이미 다섯 번 승급했다.
+승급 window는 각각 130 **0.747**, 145 **0.723**, 160 **0.708**, 175 **0.700**,
+190 **0.704**였다. 205의 완결된 16,384-episode windows는 **0.647→0.659→0.670**으로
+상승 중이고, ep20700 checkpoint의 진행 중 evidence는 `4,129/6,063=0.681`이었다.
+
+### 중간 평가
+
+동일 GPU 동시평가는 VRAM이 부족하므로 trainer를 SIGINT로 중단했다. 마지막 안전 checkpoint
+`last_gen_ppo_ep_20700_rew_27.684727.pth`(SHA-256
+`c08d9d527430e2633fdec9bb2dba08aade2a89d1bced0cf0250644b87d605015`, rollback 0)를
+seed 42, 128 env, 205 bars, full 6–28 m/FOV, moving target `U[0.3,1.5]`, 2,049 episodes로 평가했다.
+
+| 지표 | ep20700 @ 205 bars |
+|---|---:|
+| capture | **71.89% (1,473/2,049)** |
+| crash | **26.99% (553/2,049)** |
+| timeout | **1.12% (23/2,049)** |
+| task-input OOB | **0% (전 축)** |
+| lateral edge98 | **3.85%** |
+
+capture Wilson 95% CI는 약 **69.90–73.79%**다. 같은 recovery 계보의 130-bars 75.74%보다
+**−3.86 pp**(독립비율 근사 95% CI `−6.55..−1.17 pp`)로 밀도 증가 비용은 유의하지만,
+held-out point estimate는 70% gate를 넘는다. crash의 97.83%는 bar contact다. 결과 경로는
+`train_session_logs/eval_v2_ppo_260801_1235_navrl_v2-recover-curriculum-s1_260802_001543/`이다.
+
+### NavRL/NavRL++ 및 유사 연구와의 정량 대조
+
+- 현재 205 bars는 40×40 m에서 **12.81 static/100m²**다. NavRL++ 평가는 같은 40×40 m에서
+  static 300/350/400(**18.75/21.88/25.00 per 100m²**)와 dynamic 60/80/100을 더한다.
+  NavRL++ high-complexity SR은 static **99.84%**, dynamic **83.96%**다.
+- 원 NavRL은 50×50 m, static350+dynamic60/80/100/120에서 curriculum peak SR
+  **94.33/82.71/80.96/68.65%**, dynamic obstacle 승급 기준은 80%였다.
+- Safe-RL time-optimal flight는 unseen 최난도(장애물 간격 1–3 m) 성공률 **66.7%**,
+  differentiable-physics agile flight는 별도 waypoint/forest 기준 **90%**, privileged-ToA RL은
+  large-obstacle photorealistic 환경 **86%**를 보고한다.
+
+따라서 우리 71.89%는 유사 학습형 비행 연구 범위 밖의 실패 수치는 아니지만 NavRL++ dynamic보다
+약 12.1 pp 낮다. 동시에 우리 density 자체는 NavRL++ S1 static보다 31.7% 낮으므로 “장애물이 더
+많아서 낮다”로 설명할 수 없다. 다만 우리 과제는 알려진 고정 goal/goal-aligned action이 아니라
+가려지는 이동 표적을 RGB-D/LiDAR로 찾아 0.5 m 내 요격하고, full-height bars라 수직 우회가
+불가능하다. 논문 SR과의 차이는 density뿐 아니라 target-search/identification, success radius,
+행동 좌표계와 안전 shield 차이를 포함하므로 직접 순위표로 사용하지 않는다.
+
+### 판정 및 재개
+
+205 held-out가 이미 70%를 넘고 training gate windows도 +1.15 pp/window 추세라 현재 시점에 gate를
+낮추거나 구조를 바꾸지 않는다. 다만 단순 선형 외삽의 다음 window는 약 0.682라 즉시 승급을
+보장하지는 않는다. 2개 완결 window를 더 보고도 0.68 부근이면 stochastic gate와 deterministic
+held-out의 차이를 curriculum 설계 문제로 다룬다.
+
+평가 후 `RECOVERY_MODE=continue`로 ep20700에서 재개했다. 새 run은
+`ppo_260802_0020_navrl_v2-recover-curriculum-continue-s1`; 205 bars와 기존 density evidence
+`6063/16384`, task-step 662,400, LR `5e-6`, rollback 0을 정확히 복원했고 정상 학습 중이다.
+
+### 02:00 재시작 효과 재검산 및 live TensorBoard 단일화
+
+재시작 뒤 좋아 보이는 현상을 동일 205-bars 구간끼리 비교했다. 이전 run 마지막 100 epoch
+capture는 **69.55%**, continuation 최신 100 epoch는 **69.57%**로 사실상 같다. continuation 전체
+평균 69.10%가 이전 205-bars 전체 평균 66.37%보다 높아 보이는 이유는 이전 평균에 205로 막
+승급한 초기 적응 구간이 포함되기 때문이다. 재시작 직후 episode 통계 버퍼/환경이 리셋되어 작은
+분모의 단일 epoch가 10–86%로 크게 흔들린 효과도 있다. actor/optimizer/LR/evidence는 checkpoint에서
+복원됐으므로 재시작 자체가 정책을 개선한 것은 아니다.
+
+continuation에서 새로 완결된 gate windows는 **0.685→0.693→0.688**이다. 이전 세 window의
+0.647→0.659→0.670보다는 좋아졌지만 최신 세 개는 약 0.689 plateau다. 독립 Bernoulli 근사에서
+진짜 성공률 0.689로 16,384회 표본이 0.700 이상 나올 확률은 약 0.1% 수준이다(실제 PPO 표본은
+상관되어 이 수치를 정확한 p-value로 쓰지 않음). 따라서 max epoch까지 무조건 방치하지 않고
+**다음 완결 window 하나**를 decision point로 둔다. 통과하면 220으로 계속하고, 다시 <0.70이면
+205 held-out 71.89%와 stochastic gate의 불일치를 curriculum-control 문제로 다룬다.
+
+학습을 중단하지 않고 다음 세 summaries를 symlink-only merged view로 만들었다.
+
+- `ppo_260801_1150_navrl_v2-recover-smoke-130bars-s1` (9501–9600)
+- `ppo_260801_1235_navrl_v2-recover-curriculum-s1` (9601–20746)
+- `ppo_260802_0020_navrl_v2-recover-curriculum-continue-s1` (20701–live)
+
+TensorBoard에서 **`_merged_navrl_v2_recovery_live` 하나만 선택**하면 된다. active event file의
+심볼릭 링크라 학습 중에도 자동 갱신된다. 원본 두 run이 갈린 이유는 safe resume가
+`--branch_run`으로 새 artifact/contract 경계를 보존하기 때문이며, 원본을 한 폴더에 직접 이어
+쓰지 않는다. ep20701–20746 중복 46 step은 ep20700 checkpoint로 되돌아 실제 재학습된 구간이라
+merged view에도 가공 없이 남긴다.
+
+### 02:28 live PPO KL 점검
+
+학습은 중단하지 않고 continuation run의 ep20701–22729 TensorBoard 원자료를 재검산했다.
+`ppo/kl`은 최신 **0.00301**, 최근 100/500 epoch 평균 **0.00235/0.00244**이고 최근 500 epoch
+선형 기울기는 100 epoch당 **−0.00000024**로 사실상 평탄하다. immutable behavior policy 기준의
+최종 epoch audit인 `ppo/behavior_kl_audit_max`도 최근 500 평균 **0.00514**, 전체 최대
+**0.01241**로 rollback gate **0.04**의 31% 이하였다. ep20701 이후 KL skip/epoch rollback은
+모두 0이고 LR은 `5e-6` 고정이다. 따라서 현재 그래프의 국소 상승은 발산이 아니라 minibatch와
+episode 구성에 따른 정상 변동이며, `behavior_kl_sample_max`는 전체 표본 중 단일 극값이라
+평균 policy drift 판정에 사용하지 않는다. merged view에는 checkpoint 재학습 구간
+ep20701–20746의 중복 step도 있어 해당 짧은 구간의 선 모양은 해석에서 제외한다.
+
+### 03:05 dashboard 전면 감사·데이터 동기화
+
+사이트를 현재 실행 중인 v2 상태와 대조해 전면 점검했다. `tools/update_status_snapshot.py`를 다시
+실행해 `docs/status/status.json`과 HTML fallback을 **69개 run / active
+`ppo_260802_0020_navrl_v2-recover-curriculum-continue-s1` / ep23190 / 205 bars** 기준으로
+동기화했다. 당시 live tail은 capture **69.58%**, crash **28.04%**, timeout **2.38%**이며,
+이 값은 held-out 또는 16,384-episode promotion 결과가 아닌 진단용 tail임을 사이트에 명시했다.
+
+정적 수치 검수에서 과거 85-bar 정책 곡선의 OOD 경계가 현재 active curriculum bars로 잘못
+칠해지던 문제를 수정했다. `corrected_chirality_density_curve.trained_max_bars=85`를 메타데이터로
+고정하고, 85 초과 셀은 historical held-out/generalisation으로 표시한다. 과거 speed/FOV/ceiling
+자료에도 각각 historical·pre-heading-fix·not-active-v2 문구를 추가해 현재 40×40×3 m,
+full-width `navrl_band`, 70–300 bars, target 0.3–1.5 m/s 계약과 섞이지 않게 했다. Architecture
+도식의 bars/arena/target-speed/LR 표기도 status 데이터 및 v2 계약과 맞췄다.
+
+UI 감사 결과도 반영했다. 헤더에 `v2 · LIVE · bars · capture` 컨텍스트와 데이터 freshness를
+추가하고, live tail과 promotion gate를 분리했다. 오프라인/HTTP 실패 시 `FALLBACK · offline
+snapshot`으로 바뀌도록 해 stale live 오인을 막았다. 기준표의 긴 문장이 데스크톱에서 잘리지
+않도록 고정 레이아웃·자동 줄바꿈을 적용하고, 키보드 skip-link/focus outline, 가로 스크롤 탭,
+작은 화면의 2열 metrics·긴 run명 말줄임·패널 폭 제한을 추가했다. Threads 링크는 공개 SSR에서
+실제 레퍼런스 갤러리 UI가 노출되지 않고 “빈 배경과 텍스트만 남는 디자인을 피하자”는 설명만
+확인되어, 특정 화면을 복제하지 않고 현재 대시보드의 정보 위계·상태 배지·시각적 증거(3D/곡선/
+도식)를 강화하는 방향으로 반영했다.
+
+검증: `node tests/test_status_arena_motion.js` PASS, aerialgym Python으로 status 관련 unittest
+**9개 PASS**, `py_compile`, `git diff --check` PASS, Chrome desktop/mobile 렌더 및 dynamic DOM
+값(`205 bars`, `69.6%`, `40×40×3 m`, `LR 5e-6`) 확인. 현재 학습 프로세스는 건드리지 않았다.
+
+### 03:46 ep30000 종료 후 실패·한계 감사 사전등록
+
+사용자 요청에 따라 현재 recovery continuation을 중단·변경하지 않고 종료까지 보존한 뒤, 다음 학습
+직전까지 실패 원인과 achievable limit을 수치 우선으로 분석한다. 분석 계획·반증 기준·다음 학습 허가
+게이트를 `RESEARCH_PLAN.md` §8에 사전등록했고, `CLAUDE.md`, `OPERATIONS.md`, `README.md`,
+`CRASH_TUNING_LOG.md`의 현재 상태와 함정을 동기화했다.
+
+사전등록 시점의 process는 PID 2979738, run
+`ppo_260802_0020_navrl_v2-recover-curriculum-continue-s1`, ep23819/30000, 205 bars다. 완결 gate
+window는 **0.685, 0.693, 0.688, 0.691, 0.690, 0.694**로 6회 연속 0.70 아래다. 이는 plateau
+가설을 강하게 만들지만 아직 최종 checkpoint held-out 결과가 아니므로 학습 실패로 확정하지 않는다.
+
+동시 진단 snapshot은 2,049 episodes에서 capture/crash/timeout **0.651/0.333/0.017**,
+crash 중 bar contact **95.3%**, obstacle token은 FOV 내 bars 32.4 대비 unique **3.8**,
+hit-token-given-FOV **0.893**, action signed-y **0.762**, task-input OOB 전 축 0이었다. 종료 뒤
+deterministic/stochastic 격차, mirrored 좌우 대칭성, v2 40×40 실제 geometry 연결성, density별 망각,
+PPO KL/entropy/EV와 이중 token 압축을 각각 분리한다.
+
+canonical lineage는 smoke ep9501–9600 + curriculum ep9601–20700 + continuation ep20701–종료다.
+첫 curriculum run의 ep20701–20746은 ep20700 checkpoint에서 재학습된 중복이므로 최종 통계에서
+제외한다. 다음 메인 학습은 artifact 동결, held-out, dominant failure 한 층 식별, 단일 변경 설계,
+1650 Ti smoke/paired 평가가 모두 끝난 뒤에만 허가한다.
+
+## 2026-08-02 — recovery curriculum 안전 종료·ep24000 동결·최종 한계 감사
+
+사용자가 “할 만큼 했다”고 결정해 continuation trainer에 SIGINT를 보내 안전 종료했다. run summary는
+`exit_reason=interrupted`, 마지막 기록 epoch는 24010이며 관련 학습 PID가 모두 사라진 것을 확인했다.
+TensorBoard만 유지했고 새 학습은 시작하지 않았다. 50-epoch 주기의 마지막 durable artifact는 다음이다.
+
+- run: `ppo_260802_0020_navrl_v2-recover-curriculum-continue-s1`;
+- checkpoint: `nn/last_gen_ppo_ep_24000_rew_44.73549.pth`;
+- size/SHA-256: 8,873,939 bytes /
+  `82f7978b42d9d9e95adcc638a40ae85fb3736fd897ae39cb8aa8333be39cf23f`;
+- canonical lineage: smoke 9501–9600 + curriculum 9601–20700 + continuation 20701–24010,
+  총 **14,510 epoch = 59,432,960 samples**. 옛 run의 중복 20701–20746은 제외했다;
+- 205 bars: 19,101–24,010, **4,910 epoch = 20,111,360 samples**, 완결 hold 10회.
+
+### 205-bar plateau
+
+완결 gate window는 `0.647, 0.659, 0.670, 0.685, 0.693, 0.688, 0.691, 0.690, 0.694,
+0.685`였다. 최근 7회 평균은 **68.94%**, 각각 최소 16,384 episodes다. tail1000은 69.02%, 추세가
++0.79 pp/1000 epoch였으나 이미 20.1M samples를 쓴 상태에서 0.70 gate를 안정적으로 넘을 증거가 없어
+동일 curriculum 연장을 종료했다.
+
+### 동결 checkpoint held-out (deterministic, seed 42)
+
+| bars | /100m² | n | capture (Wilson 95%) | crash | timeout | bar contact/all |
+|---:|---:|---:|---:|---:|---:|---:|
+| 130 | 8.125 | 2,049 | 84.77% [83.15, 86.26] | 12.74% | 2.49% | 11.18% |
+| 160 | 10.000 | 2,050 | 79.66% [77.86, 81.34] | 16.88% | 3.46% | 15.61% |
+| 190 | 11.875 | 2,049 | 73.99% [72.04, 75.84] | 22.65% | 3.37% | 21.43% |
+| **205** | **12.812** | **2,050** | **72.44% [70.46, 74.33]** | **25.07%** | **2.49%** | **24.29%** |
+| 220 | 13.750 | 2,050 | 68.49% [66.44, 70.46] | 29.76% | 1.76% | 28.78% |
+
+205–220 선형 보간의 deterministic 70% crossing은 약 214.3 bars지만 hard limit 증명으로 쓰지 않는다.
+
+### 동일 205 checkpoint의 action-mode A/B
+
+| action mode | n | capture | crash | timeout | lateral edge98 |
+|---|---:|---:|---:|---:|---:|
+| deterministic mean | 2,050 | **72.44%** | **25.07%** | 2.49% | 3.37% |
+| stochastic sample | 2,049 | **67.35%** | **30.41%** | 2.24% | 7.08% |
+
+deterministic−stochastic capture는 **+5.09 pp**(근사 95% CI +2.28..+7.89), crash는
+**−5.33 pp**(−8.07..−2.60)다. online gate는 오류가 아니라 sampled training policy를 측정하고 있었다.
+deployment mean이 더 좋은 것도 사실이므로 두 수치를 함께 보고하고 하나로 대체하지 않는다.
+
+거리별 deterministic capture는 6–11.5 m **81.42%**에서 22.5–28 m **61.41%**로, stochastic은
+75.35%→55.06%로 떨어졌다. 최고속 stochastic bin은 64.26%였다. timeout이나 정지보다 긴·빠른
+trajectory에서 누적되는 bar contact가 지배적 실패다.
+
+### 기각·유지한 가설
+
+- **H-GEOM 주원인 기각**: v2 `navrl_band`를 그대로 미러링한 100-seed audit에서 205 bars/0.2 m
+  clearance crossing 100%, largest component 99.915%, random-pair connectivity 99.831%, fallback 0;
+- **H-PPO 주원인 기각**: tail500 KL 0.00236, behavior-KL max 0.01322 < rollback 0.04, LR 5e-6,
+  EV 0.789, rollback/skip/action-input OOB 0;
+- **stall/timeout 하향**: 평균 speed 약 2.37 m/s, commanded stall 약 3.2%, timeout 2–3%;
+- **단순 8-token capacity 단정 정정**: actor에는 obstacle token 외에 4×72 static scan CNN과 history가
+  들어간다. 열린 문제는 dense geometry를 위험순으로 이용하는지다;
+- **좌우 편향 미해결**: signed-y는 크지만 좌우 mirror pair가 없으므로 chirality 결함으로 확정하지 않음.
+
+### 코드·분석 산출물과 다음 결정
+
+- `tools/analyze_navrl_v2_postrun.py` + `tests/test_navrl_v2_postrun.py`;
+- v2 geometry mirror `tools/analyze_navrl_density_feasibility.py` + regression test;
+- evaluator에 explicit deterministic/stochastic action mode와 speed/distance/pattern strata 추가;
+- selector provenance에 configured/effective FOV와 suppress active/inactive를 분리. TTC는 실제 360° 후보,
+  cluster/TTC에서는 suppress가 비활성임을 checkpoint/log에 기록;
+- fixed-density preflight가 `205→205` 계약 옆에 과거 기본 밀도 `4.4→18.8/100m²`를 하드코딩해
+  출력하던 표시 오류를 수정해 실제 start/final bars에서 동적으로 계산;
+- rear target을 centered로 세던 context diagnostic 수정, 72-ray reflection index의 2-bin(10°) skew 수정;
+- 최종 보고: `results/navrl_v2_ep24000_limit_audit.{json,md}`,
+  중간 상세: `results/navrl_v2_ep24000_postmortem.{json,md}`;
+- NavRL 회귀 테스트 **75개 PASS**.
+
+다음 실험은 동결 ep24000의 fixed-205 `cluster_sector` 대 `ttc_sector` 단일변수 A/B다. arm당
+4,096,000 samples로 맞추고, 같은 profile baseline 대비 capture +2.0 pp 이상과 crash -2.0 pp 이하를
+동시에 요구한다. launcher `train_navrl_v2_ep24000_ttc_ab.sh`는 main/4GB preflight를 통과했지만
+**아직 학습을 시작하지 않았다**. 이 A/B가 실패할 때만 action-noise 축으로 이동한다.
+
+사이트 snapshot도 final-audit 데이터로 전환해 `active_run=null`, `FINAL AUDIT`, ep24000 frozen,
+205 deterministic/stochastic 수치와 다음 실험이 “prepared, not started”임을 표시한다.
+
+## 2026-08-02 — 감사 완료 범위 정정 및 mirror 검증을 평가-only로 확정
+
+사전등록 §8과 실제 산출물을 다시 대조한 결과, density/action/PPO/geometry의 **핵심 감사**는 끝났지만
+mirror pair, 두 번째 seed, 고정속도 0.3/0.9/1.5 m/s, 망각 비교, target-trajectory reachability,
+1650 Ti fixed-205 실기 gate는 남아 있었다. 따라서 보고서·사이트의 `analysis complete`/`FINAL AUDIT`
+표현은 증거보다 강하다고 판정했다.
+
+- machine-readable status를 `training-stopped-core-audit-complete`로 변경;
+- 사이트 상태를 `CORE AUDIT · causal checks pending`으로 변경;
+- `RESEARCH_PLAN.md`의 “현재 max_epochs=30000까지 관측” 문장을 작성 당시 사전등록으로 명확히 하고,
+  실제 ep24010 사용자 중단과 남은 검증을 §8.7에 구분;
+- fixed-205 TTC A/B는 준비됐지만 아직 학습 허가 전임을 CLAUDE/README/OPERATIONS/CRASH 문서에 통일.
+
+다음 1순위는 frozen ep24000의 **mirror-paired 평가**다. 이 단계는 inference-only이며 optimizer step,
+gradient, running-stat 갱신, checkpoint 저장을 하지 않는다. 원본/좌우 반전 조건의 capture/crash,
+action-y sign과 sign-equivariance만 측정한다. 즉 **평가만 하고 학습은 하지 않는다.** 결과가 좌우
+대칭이면 TTC A/B 후보를 유지하고, 유의한 비대칭이면 새 학습 전에 좌표/정책 대칭 문제를 먼저 다룬다.
+
+재생성·검증: NavRL unittest **79개 PASS**, status unittest **9개 PASS**, arena-motion parity PASS,
+Chrome 실제 DOM에서 `CORE AUDIT`, `MIRROR EVAL`, `evaluation only; frozen weights; no training` 확인.
+학습·평가 프로세스는 시작하지 않았다.
+
+## 2026-08-02 — 동결 ep24000 인과검사 1--3 완료: seed 재현 PASS, action chirality 확인
+
+사용자 요청에 따라 §8.8에 체크포인트 SHA·조건·표본·판정 margin을 **결과를 보기 전에** 등록하고
+1) 문서/사이트 정합성, 2) 좌우 반사, 3) 205-bar 두 번째 seed까지 수행했다. 모든 GPU 작업은
+inference-only였으며 optimizer/gradient/input RMS/checkpoint 저장을 수행하지 않았다. 학습 프로세스는
+없다. 대상은 ep24000 SHA-256 `82f7978b42d9d9e95adcc638a40ae85fb3736fd897ae39cb8aa8333be39cf23f`다.
+
+### 반사 평가 구현·검증
+
+- `navrl_players.py`에 `NAVRL_EVAL_REFLECTION_MODE=original|conjugate`를 추가했다. conjugate는
+  raw structured observation을 `M`으로 반사해 `pi(Mo)`를 계산하고 body action을 다시 `M`으로
+  되돌린 `M pi M`을 원래 물리계에 실행한다.
+- 같은 실제 observation에서 `pi(o)`와 `pi(Mo)`를 동시에 계산해 action pair를 저장한다. 진단용 두
+  번째 forward가 torch RNG를 소비해 이후 환경 reset을 바꾸지 않도록 `fork_rng`로 난수 상태를
+  복원했다.
+- evaluator result/receipt/CSV에 reflection mode를 넣고, checkpoint/evaluator byte·nonce·physics·episode
+  accounting 검증을 유지했다. `run_header.py`는 평가 seed43을 YAML 기본 42로 잘못 표시하던 것을
+  `NAVRL_SEED` 우선으로 수정했다.
+- 비동기 reset 뒤 outcome은 episode-paired가 아니므로 common-seed aggregate라고 명시했다. 이 한계를
+  보완하려고 reset 순간 actor-frame initial target bearing을 negative/centered/positive-y로 기록했고,
+  계측 재생의 outcome counts가 기존 4,096회와 완전히 같지 않으면 실패하도록 했다.
+
+### 수치 결과
+
+| 검사 | 조건 | 결과 |
+|---|---|---|
+| original `pi` | seed42, 205 bars, n=4,096 | capture/crash/timeout **70.97/25.71/3.32%** |
+| conjugate `M pi M` | 같은 조건, n=4,096 | **70.17/26.56/3.27%** |
+| mirror outcome 차이 | conjugate-original | capture **-0.81 pp** (95% CI -2.78..+1.17), crash +0.85 pp (-1.05..+2.76) |
+| exact action pair | 548,736 observations | MAE `[x,y,z,yaw]=[0.926,1.235,0.416,1.002]`; lateral sign mismatch **73.08%** |
+| initial target bearing | negative-y 1,967 / positive-y 2,008 | capture **71.17/70.97%**, 차이 -0.21 pp (-3.03..+2.61) |
+| second seed | seed43, n=2,049 | capture/crash/timeout **72.77/24.74/2.49%** |
+| seed replication | seed43-seed42 | capture **+0.33 pp** (95% CI -2.40..+3.06), 사전등록 gate **PASS** |
+
+반사 observation schema를 898차원 전부 재검수했다. static scan index `i→-i mod H`, obstacle y/vy,
+robot vy/yaw-rate/previous-y/previous-yaw, target y/vy 외 필드는 reflection invariant이며 누락을 찾지
+못했다. checkpoint input RMS는 mirror mean MAE 0.0317, robot-history mean 0.3243, scan variance 상대
+MAE 11.9%로 이미 좌우 비대칭 방문분포를 흡수했다.
+
+판정은 두 층으로 나눈다. 현재 대칭 arena에서 seed/초기 bearing/mirror aggregate **성공률 차이는
+검출되지 않았고 seed 재현은 PASS**다. 그러나 정책은 좌우 반사-equivariant하지 않고 거의 한 방향으로
+우회하는 습관을 학습했다. 이는 현재 분포에서는 outcome-neutral이지만 asymmetric layout/domain shift에
+취약할 수 있으므로 H-BIAS를 `action-level supported / outcome gap not detected`로 변경한다. 대칭분포에서
+`pi`와 `M pi M` aggregate가 같다는 사실만으로 정책 대칭을 주장하지 않는다.
+
+산출물:
+
+- 실행기: `aerial_gym/rl_training/rl_games/eval_navrl_v2_ep24000_causal_1to3.sh`;
+- 요약기: `tools/summarize_navrl_v2_causal_1to3.py`;
+- 결과: `results/navrl_v2_ep24000_causal_1to3/summary.{md,json}`와 arm별 receipt/log/checkpoint snapshot;
+- 사이트 generator는 causal 1--3 결과를 읽어 `CAUSAL 1–3`, seed replication, mirror outcome,
+  action mismatch를 서로 다른 milestone로 표시한다.
+
+검증: shell `bash -n`, Python `py_compile`, NavRL 회귀 **79개 PASS**, bounded-action unittest
+**13개 PASS**, status unittest **9개 PASS**, arena-motion parity PASS, evaluator preflight,
+16-episode conjugate GPU smoke, 본 평가의 checkpoint SHA/receipt/episode accounting PASS. bearing 계측
+재생은 original과 `2907/1053/136` outcome이 byte-level count로 동일했다.
+
+다음은 새 학습이 아니라 fixed target speed 0.3/0.9/1.5 평가와 이전 checkpoint 망각 비교다. 이후
+TTC selector A/B와 reflection augmentation/RMS symmetry는 서로 다른 단일변수 arm으로 설계한다.
+
+## 2026-08-02 — ep24000 고정속도 인과검사 실행 계약 준비
+
+다음 작업을 학습으로 오인하지 않도록 ep24000 동결 정책의 0.3/0.9/1.5 m/s fixed-speed 평가를
+전용 실행기 `eval_navrl_v2_ep24000_fixed_speed.sh`로 만들었다. 205 bars, seed 42,
+deterministic/original, mixed target, 2,049 episodes/cell을 고정하고 checkpoint SHA-256까지 확인한 뒤
+세 cell을 순서대로 실행한다. 결과는 `tools/summarize_navrl_v2_fixed_speed.py`가 계약을 다시 검증하고
+capture/crash/timeout/bar-contact, Wilson CI, 1.5-minus-0.3 capture 차이를 요약한다.
+
+기존 `eval_navrl_v2_density_sweep.sh`는 외부 `NAVRL_TARGET_SPEED`를 무조건 지워 고정속도 실험을 할 수
+없었다. `NAVRL_V2_FIXED_TARGET_SPEED`를 명시한 경우에만 학습 support [0.3,1.5] 안에서 허용하고,
+task bulk JSON의 `target_speed_mode=fixed` 및 point/min/max 세 값이 요청 속도와 같지 않으면 결과를
+거부하도록 수정했다. 값이 없으면 기존 U[0.3,1.5] canonical 평가 계약은 그대로다. recovery-smoke
+attestation에는 fixed-speed override를 금지했다.
+
+`RESEARCH_PLAN.md` §8.10에 실행 전 판정 규칙을 고정했다. 1.5-minus-0.3 capture가 -3.0 pp 이하이고
+독립 비율차 95% CI 상한도 0 미만이면 material speed sensitivity로 판정한다. 이 평가가 끝난 뒤
+이전 checkpoint 망각 비교를 하며, 그 전에는 새 PPO 학습을 시작하지 않는다.
+
+검증: 두 launcher `bash -n`, summary Python `py_compile`, `git diff --check`, fixed 0.9와 기존 uniform
+evaluator preflight PASS, support 밖 2.0 m/s 사전 거부 PASS. 실제 rollout smoke와 본 평가는 아직
+시작하지 않았다.
+
+추가로 0.9 m/s/205 bars/seed42의 16 requested-episode GPU smoke를 수행했다. task 시작 로그가
+`speed_fixed=0.90`, evaluator 계약 로그가 `target=fixed 0.9m/s`였고, bulk JSON은
+`target_speed_mode=fixed`, point/min/max 모두 0.9를 기록했다. evaluator의 nonce, checkpoint/evaluator
+SHA, physics, episode accounting 검증을 거쳐 PASS했다(비동기 env라 actual 17). 이 작은 smoke의
+capture 수치는 성능 근거로 사용하지 않는다. 본 2,049×3 평가는 사용자 실행 전이며 학습 프로세스는
+시작하지 않았다.
+
+## 2026-08-02 — ep24000 고정속도 평가 완료: 고속에서 충돌 병목 확인
+
+사용자 승인 후 `eval_navrl_v2_ep24000_fixed_speed.sh`를 RTX 3070에서 직접 실행했다. 세 cell 모두
+2,049 episodes 정확히 완료했고 checkpoint SHA, evaluator SHA, nonce, base_sim dt=0.01, seed42,
+deterministic/original, fixed-speed point/min/max 계약 검증을 통과했다. 학습/optimizer/RMS/checkpoint
+갱신은 없었다.
+
+| target speed | capture | crash | timeout | bar contact (절대) | lateral edge98 |
+|---:|---:|---:|---:|---:|---:|
+| 0.3 m/s | 73.26% | 23.04% | 3.71% | 22.11% | 2.41% |
+| 0.9 m/s | 72.62% | 25.09% | 2.29% | 24.26% | 3.38% |
+| 1.5 m/s | 67.35% | 30.75% | 1.90% | 29.97% | 4.92% |
+
+1.5-minus-0.3 capture는 **-5.91 pp** (95% CI **-8.70..-3.11**)여서 사전등록한 material
+speed-sensitivity gate를 통과했다. 같은 비교에서 crash +7.71 pp, bar contact +7.86 pp, timeout
+-1.81 pp다. 평균 비행속도는 2.386→2.400 m/s로 거의 그대로인데 command-speed norm은 이미
+2.958→2.969 m/s이고 lateral executed-edge98은 2.41→4.92%로 두 배가 됐다. 즉 고속 표적에서 단순
+timeout이 아니라, 속도 여유 없이 더 공격적인 경계 action을 써서 막대 충돌로 전환되는 것이 핵심이다.
+
+결과는 `results/navrl_v2_ep24000_fixed_speed/summary.{md,json}`과 속도별 JSON/log/receipt에 저장했다.
+다음은 새 학습이 아니라 이전 checkpoint의 동일 205-bar 망각 비교다. fixed-speed cell은 async reset
+뒤 paired rollout이 아니므로 개별 거리 bin의 작은 비단조 차이는 인과효과로 사용하지 않는다.
+
+## 2026-08-03 — ep19100 대 ep24000 망각검사 실행기 준비
+
+205 bars 승급 직전 ep19100과 205 bars에서 4,900 epoch를 더 학습한 ep24000을 비교 대상으로 고정했다.
+단순 uniform 한 cell만으로는 §8.11의 고속 충돌이 망각인지 분리되지 않으므로, 두 checkpoint를
+U[0.3,1.5]와 fixed 1.5 m/s에서 평가하는 2×2 설계로 확정했다. 조건은 205 bars, seed42,
+deterministic/original, mixed target, full 6--28 m, 2,049 episodes/cell이다.
+
+전용 실행기 `eval_navrl_v2_ep19100_vs_ep24000_forgetting.sh`는 두 checkpoint의 SHA-256을 확인하고 네
+cell을 실행한 뒤 `tools/summarize_navrl_v2_forgetting.py`로 계약·outcome accounting을 재검증한다.
+ep24000-minus-ep19100 capture가 -3.0 pp 이하이며 95% CI 상한도 0 미만이면 forgetting, 반대 방향
++3.0 pp와 CI 하한>0이면 improvement로 사전등록했다. 기존 결과 폴더는 덮어쓰지 않는다.
+
+ep19100 checkpoint는 실제 epoch=19100, bars=190, task_steps=611200이고 ep24000은 epoch=24000,
+bars=205, task_steps=768000이다. ep19100을 평가 시 205로 고정하는 uniform/fixed1.5 evaluator preflight가
+모두 PASS했다. 이 단계는 평가-only이며 아직 본 2×2 실행이나 새 PPO 학습은 시작하지 않았다.
+
+## 2026-08-03 — 망각 2×2 완료·사이트 정합성 복구·main TTC A/B 승인
+
+사용자가 실행한 망각검사는 15:29 KST에 네 cell과 summary까지 정상 종료했다. 프로세스와 GPU를 다시
+확인해 학습/평가가 남아 있지 않았고, 각 JSON/receipt의 SHA, seed42, deterministic/original,
+205 bars, U[0.3,1.5] 또는 fixed 1.5, requested/actual ≥2,049 계약이 모두 PASS했다.
+
+| 조건 | ep19100 capture/crash/bar | ep24000 capture/crash/bar | capture Δ (95% CI) |
+|---|---:|---:|---:|
+| uniform | 67.79/31.87/31.67% | 72.44/25.07/24.29% | **+4.65 pp** (+1.85..+7.45) |
+| fixed 1.5 | 64.10/35.61/34.93% | 67.35/30.75/29.97% | **+3.25 pp** (+0.35..+6.16) |
+
+두 조건 모두 preregistered improvement이며 material forgetting=NO다. 205-stage 4,900 epoch는 일반·고속
+성능과 충돌을 개선했으므로 replay/mixture curriculum을 다음 축으로 선택하지 않는다. 남은 병목은
+fixed-speed에서 확인한 고속 bar-contact와 경계 action이다.
+
+사이트 generator가 여전히 `fixed-speed checks pending`, `next training BLOCKED`를 하드코딩하고 있어
+실측과 어긋난 것을 발견했다. fixed-speed/forgetting summary와 1650 Ti TTC CSV를 검증해 읽도록
+`tools/update_status_snapshot.py`를 확장하고, dashboard에 speed -5.91 pp/bar +7.86 pp, no-forgetting,
+1650 TTC PASS, `MAIN 205 TTC A/B READY`를 표시하도록 수정했다. `app.js`의 상단/hero 상태도
+`CAUSAL COMPLETE`로 분리했다. README/CLAUDE/RESEARCH_PLAN/OPERATIONS/CRASH 문서도 같은 결정으로
+동기화했다.
+
+다음 launcher `train_navrl_v2_ep24000_ttc_ab.sh`를 다시 감사했다. source SHA와 ep24000/bars205 계약,
+selector 단일변수, density 고정, sample matching, LR/KL/rollback을 확인했고 main/4GB의 baseline/TTC
+네 preflight가 모두 PASS했다. 다음은 RTX 3070 main baseline 1,000 epoch를 먼저 실행·평가한 뒤 TTC
+1,000 epoch를 순차 실행하는 것이다. 아직 새 학습은 시작하지 않았다.
+
+사이트 재생성은 69 runs, active=none으로 완료했고 `status.json`과 `index.html` inline fallback의
+byte-equivalent JSON parity, `causal_checks_pending=false`, `next_training_authorized=true`를 확인했다.
+검증은 status Python 10개, arena-motion/DOM parity, TTC selector 13개, perception 16개, bounded-action
+13개, shell syntax, `py_compile`, `git diff --check` 모두 PASS했다. action test를 repo root의 unittest
+module 경로로 한 첫 호출은 Isaac Gym import 중 PATH에 ninja가 없어 실패했지만, 해당 테스트의 정식
+working directory/직접 실행으로 13/13 PASS를 확인했다. 이는 코드 실패가 아니라 호출 방식 오류다.
+
+## 2026-08-03 — main fixed-205 baseline 정상 완료·held-out 전 TTC 차단·장기 로드맵 고정
+
+main baseline `ppo_260803_1819_navrl_v2-ep24000-205bars-main-baseline-s1`을 확인했다. ep24001--25000,
+1,000 epoch × 32 × 128 = **4,096,000 samples**를 모두 수행했고 `exit_reason=max_epochs`, bars=205 고정,
+reward collapse=false였다. 현재 학습/평가 프로세스는 없고 GPU는 idle이다. 최종 artifact는
+`runs/ppo_260803_1819_navrl_v2-ep24000-205bars-main-baseline-s1/nn/last_gen_ppo_ep_25000_rew_29.188496.pth`,
+SHA-256 `169ddcddb83c9d74df5c79252274660bc9c52e32d7d5144d325698e32b1d9b08`이다.
+
+TensorBoard 1,000 epoch 전수 집계에서 PPO KL 평균/최대 **0.002439/0.007574**, immutable behavior-KL
+audit 최대 **0.012356 < 0.04**, epoch rollback/rollback-total/KL-skipped minibatch/4축 raw OOB는 모두
+0이었다. 따라서 발산·rollback 실패 가설은 기각한다. 훈련 proxy 전체 평균 capture/crash/timeout은
+**68.41/29.20/2.38%**, 첫100→마지막100은 capture **69.46→67.49%(-1.98 pp)**,
+crash **28.14→30.61%(+2.46 pp)**, timeout **2.39→1.91%**였다. reward는 36.64→38.51이라 collapse는
+아니지만 추가 epoch의 성능 향상 근거도 없다. 마지막 epoch capture 66.67%는 종료 episode 약 18개의
+작은 stochastic training 표본이므로 held-out 결과로 사용하지 않는다.
+
+action은 lateral edge95 평균/tail100 **24.26/25.61%**, edge99 **2.36/2.60%**, mean policy-mu signed-y
+**+1.323**, positive-y sample **94.09%**로 기존 learned chirality가 남았다. 주기적 crashdiag에서 crash의
+약 94--98%는 계속 bar contact였다. 이 수치는 TTC가 해결하려는 위험 정렬 가설을 유지하지만 baseline
+held-out보다 먼저 TTC를 시작할 근거는 아니다.
+
+final checkpoint의 canonical 205 bars / seed42 / deterministic / original / U[0.3,1.5] / 2,049 episode
+evaluator preflight는 PASS했고 실제 평가는 아직 실행하지 않았다. dashboard generator에 이 main A/B
+단계를 추가해 작은 training-tail을 상단 capture로 오표시하지 않고 `BASELINE EVAL PENDING`, TTC blocked,
+4.096M budget을 표시하도록 했다. baseline 결과 artifact가 검증된 뒤에만 TTC arm을 허용한다.
+
+`RESEARCH_PLAN.md §8.15`에 R0 selector A/B → R1 재현/한계 지도 → R2 control-risk → R3 learned
+perception → R4 temporal fusion → R5 다축 robustness → R6 sim-to-real/논문화 장기 로드맵과 gate,
+예상 범위, 사용자/Codex 역할을 고정했다. 현재 navigation/control은 P5 후반--P6 초반이지만 learned
+detector/tracker와 sim-to-real이 남아 전체 논문 증거는 중간 단계다. 사용자의 필수 입력은 GPU 시간 예산,
+두 머신 artifact 이관, 실제 센서/기체 사양, 목표 마감/연구 우선순위 네 가지로 제한한다.
+
+검증은 status snapshot Python **8/8**, arena-motion parity, Python compile, A/B/evaluator shell syntax,
+status.json↔inline fallback byte-equivalent JSON, `git diff --check`를 통과했다. dashboard는 70 runs,
+active=none, latest=main baseline, `BASELINE EVAL PENDING`, heldout=false, TTC blocked로 재생성됐다. 시스템
+Node의 raw `--check`는 기존 app.js 125행의 nullish-coalescing(`??`)을 지원하지 않는 구버전 parser에서
+중단했으며, syntax-only 치환 stream과 실제 arena parity test는 통과했다. 이는 이번 변경의 JS 오류가
+아니라 로컬 Node 버전 제약이다. 첫 A/B snapshot parity 호출은 새 experiment에 표시용
+`cluster_gap_m`이 빠진 것을 검출해 실패했고, 0.45 m와 8 sectors를 복구한 뒤 전체 검증을 다시 통과시켰다.
+
+## 2026-08-04 — main baseline held-out 완료: 안정적 PPO 속 느린 action drift 확인
+
+사용자가 완료한 `results/navrl_v2_ep24000_ttc_main_baseline/205bars.json`을 독립 검증했다. requested/actual
+episode는 2,049/2,049이고 checkpoint·snapshot SHA는 모두
+`169ddcddb83c9d74df5c79252274660bc9c52e32d7d5144d325698e32b1d9b08`로 ep25000 final과 일치했다.
+result/receipt/log digest, nonce, outcome 합, seed42, 205 bars, deterministic/original, mixed,
+U[0.3,1.5], full 6--28 m, `cluster_sector`, main/base_sim/128 env 계약도 모두 PASS했다.
+
+| checkpoint | n | capture | crash | timeout | bar contact | lateral edge98 | vertical edge98 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ep24000 source | 2,050 | 72.44% | 25.07% | 2.49% | 24.29% | 3.37% | 0.01% |
+| ep25000 matched baseline | 2,049 | **69.50%** | **28.99%** | 1.51% | **27.82%** | **5.03%** | **3.20%** |
+| Δ | — | **-2.94 pp** | **+3.92 pp** | -0.97 pp | **+3.53 pp** | +1.67 pp | +3.19 pp |
+
+독립 비율차 95% CI는 capture **-5.72..-0.16 pp**, crash **+1.20..+6.63 pp**, timeout
+**-1.83..-0.12 pp**다. 거리 q0/q1/q2/q3 capture는 81.15/74.77/66.79/57.87%, CV/waypoint는
+66.90/71.94%, 초기 bearing negative/positive는 69.47/69.47%로 outcome 좌우 비대칭은 여전히 없다.
+crash의 570/594=95.96%는 bar contact다.
+
+이 결과는 ep24001--25000의 KL max 0.00757, behavior-KL max 0.01236, rollback/OOB 0과 함께 읽는다.
+가설 “PPO 발산 때문에 악화”는 기각하며, 작은 update가 누적된 fixed-density control/action drift를
+지지한다. KL guard는 급성 collapse만 막고 held-out drift는 막지 못한다. 따라서 baseline 연장이나
+best training reward 선택은 금지한다.
+
+TTC 결과를 보기 전에 기존 primary A/B gate를 절대값으로 동결했다: capture **≥71.50%**, crash
+**≤26.99%** 동시다. 다만 이 gate만 통과하면 ep24000보다 약간 나쁠 수 있으므로 canonical replacement
+floor를 capture **≥72.44%**, crash **≤25.07%**로 별도 등록했다. primary만 통과하면 selector의 상대적
+효과는 인정하되 원본보다 우수하다고 주장하지 않는다. main TTC launcher가 baseline result/receipt/
+snapshot/log SHA와 계약을 실행 전에 재검증하도록 수정했다. 현재 학습/평가 프로세스는 없고 GPU는 idle다.
+
+실제 `ARM=ttc PROFILE=main NAVRL_PREFLIGHT_ONLY=1`은 baseline artifact 검증, ep24000 source SHA,
+fixed-205/same-sample 계약을 모두 통과했고 학습은 시작하지 않았다. dashboard는 70 runs, active=none,
+`TTC ARM READY`, baseline held-out 69.50/28.99%, primary gate와 canonical replacement floor를 표시하도록
+재생성했다. status Python 9/9, arena-motion parity, shell syntax, Python compile, JSON fallback parity,
+`git diff --check`를 통과했다. 첫 합성 baseline-unlock 테스트는 임시 result root가 repo 밖이라
+`relative_to(ROOT)`가 실패하는 이식성 문제를 잡았고, 외부 경로도 안전하게 절대경로로 표시하도록 고친 뒤
+9/9를 다시 통과시켰다.
+
+## 2026-08-05 — main TTC held-out 완료: current mode FAIL, ranking-only 인과효과 판정 불가
+
+TTC run `ppo_260804_0813_navrl_v2-ep24000-205bars-main-ttc-s1`은 ep24001--25000/4.096M samples를
+`max_epochs`로 정상 완료했다. final 일반 checkpoint
+`last_gen_ppo_ep_25000_rew_38.369205.pth` SHA-256은
+`14e4c72a744c9bedc2d07556e5aebdbef21a184c9f9b8239bc1a23d45e20823e`다. 함께 저장된 double-underscore
+파일은 직렬화 SHA만 달랐고 381개 tensor, env_state, epoch/frame이 전부 동일했다. 평가는 기존 convention의
+일반 파일을 사용했다.
+
+training TensorBoard 전수 감사에서 PPO KL 평균/최대 0.00247/0.00731, behavior-KL audit 최대 0.01189,
+rollback/OOB 0이었다. training proxy 첫100→끝100은 capture 55.77→65.75%, crash 43.84→33.59%였으나
+held-out 판정에는 사용하지 않았다.
+
+`results/navrl_v2_ep24000_ttc_main_ttc/205bars.json`은 checkpoint/snapshot/result/receipt/log SHA,
+nonce, outcome 합, seed42, 205 bars, deterministic/original, U[0.3,1.5], `ttc_sector`,
+main/base_sim/128 env를 모두 PASS했고 requested 2,049보다 많은 실제 2,051 episodes를 완료했다.
+
+| 정책 | n | capture | crash | timeout | bar contact | edge98 x/y/z | 실제 속도 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ep24000 source | 2,050 | 72.44% | 25.07% | 2.49% | 24.29% | 23.61/3.37/0.01% | 2.394 m/s |
+| matched cluster baseline | 2,049 | 69.50% | 28.99% | 1.51% | 27.82% | 26.25/5.03/3.20% | 2.436 m/s |
+| TTC mode | 2,051 | **70.21%** | **29.50%** | **0.29%** | **28.18%** | 22.46/**7.17**/1.56% | **2.570 m/s** |
+
+TTC-minus-baseline은 capture **+0.71 pp**(95% CI -2.10..+3.52), crash **+0.51 pp**
+(-2.28..+3.29), timeout **-1.22 pp**(-1.80..-0.64)다. capture ≥71.50%와 crash ≤26.99%를 모두
+못 넘어 primary FAIL이며 ep24000 replacement floor도 FAIL이다. ep24000 대비 crash는 +4.42 pp
+(95% CI +1.70..+7.15)다. timeout 감소가 더 높은 속도와 lateral saturation/bar contact로 전환됐다.
+
+사후 코드/provenance 감사에서 `NAVRL_OBSTACLE_SELECTOR` 한 env-var가 바뀌었어도 실제 candidate FOV가
+cluster 240°→TTC 360°로 함께 바뀜을 확인했다. 따라서 과거 “ranking만 분리” 주장은 틀렸고 이번 결과는
+current representation bundle의 FAIL이지 pure TTC ranking 기각은 아니다. 8-token/360°가 고밀도에서
+전방 표현을 희석했다는 설명은 plausible하지만 아직 미검증이다. current TTC를 채택·연장하지 않는다.
+재시험한다면 FOV를 selector와 독립시킨 `ttc240`을 1650 Ti에서 먼저 screen하고, 아니면 R2 control-risk
+inference-only screen으로 이동한다.
+
+최종 정합성 검증에서 dashboard를 71 runs / active=none / `TTC REJECT`로 재생성했다. 사이트 JSON과
+HTML inline fallback은 byte-equivalent payload이고, TTC checkpoint SHA·snapshot SHA·dashboard SHA가
+모두 `14e4c72a744c…`로 일치했다. status snapshot Python **10/10**, arena-motion parity, generator
+`py_compile`, A/B/evaluator shell syntax, `git diff --check`를 모두 통과했다. status test를 처음
+`python -m unittest tests.test_status_snapshot`으로 호출한 것은 `tests`가 package가 아니라 import에
+실패했으며, 정식 직접 실행 `python tests/test_status_snapshot.py`에서 10/10 PASS했다. 이는 제품 코드
+실패가 아니라 테스트 호출 경로 오류다.
+
+## 2026-08-05 — episode horizon 가설 감사: 시간 부족이 아니라 초기 과속 충돌
+
+사용자의 “고밀도에서 속도를 충분히 줄이지 않는다”는 가설을 현재 환경·reward·TTC 로그와 대조했다.
+v2 episode는 **600 RL step = 60 s**(`dt=0.1 s`)이고, TTC run의 주기적 crashdiag에서 bar-contact 평균
+발생 시점은 **74--92 step = 7.4--9.2 s**였다. held-out TTC timeout은 6/2,051=**0.29%**뿐이다.
+따라서 horizon을 900 step으로 늘려도 이미 발생하는 29.50% crash는 줄지 않으며, 모든 timeout이 성공으로
+바뀐다는 비현실적 상한에서도 capture 이득은 +0.29 pp뿐이다. “600-step 시간이 부족해서 충돌한다”는
+가설은 기각한다.
+
+반면 policy가 과속하도록 만드는 구조는 확인됐다. action은 이미 속도를 0까지 낮출 수 있지만 reward는
+매 step closing-speed `vel_weight=1.0`, PBRS progress `progress_weight=1.0`, time cost
+`alive_weight=-0.05`를 함께 사용하고, safety reward는 clearance만 보며 속도/제동거리와 결합하지 않는다.
+TTC held-out의 실제 속도 2.570 m/s, lateral edge98 7.17%, bar contact 28.18%도 시간 부족보다
+**clearance 대비 속도 위험을 표현·억제하지 못함**을 지지한다. horizon만 연장하면 느리게 가는 법을
+가르치지 못하고, 최대 episode의 누적 time cost만 -30→-45로 바뀐다.
+
+결정: canonical 600-step 평가 계약은 유지한다. 다음 변경 전에 frozen ep24000에 sensor-derived
+clearance/stopping-distance 기반 inference-only speed governor를 여러 강도로 screen하고, crash 감소가
+timeout 증가보다 큰지 확인한다. 동시에 contact 전 speed/command/min-clearance/TTC/stopping-margin과
+capture/crash step 분위수를 로깅한다. 이 gate가 유효할 때만 동일 risk margin을 policy action layer 또는
+단일 reward 항으로 학습한다. 600→900 평가는 원하면 timeout 회수 진단으로만 수행하며 성능 해결책으로
+간주하지 않는다. 이번 작업에서는 학습·환경 로직을 변경하지 않았다.
+
+RTX 3070의 실제 receipt에서 205 bars / 2,049 episodes 한 cell은 **3.9--4.4분**, 최근 main A/B
+1,000-epoch/4.096M-sample 학습은 run 시작 시각부터 finalize까지 약 **66--67분**이었다. 이를 기준으로
+contact 전 진단 추가, 실제 제동성능 probe, sensor-only adaptive governor 구현·단위검증, 기존/고정
+2.0/고정 1.5/clearance/TTC 5-cell held-out, 판정·문서화까지의 무학습 1차 gate는 **3--4.5시간**으로
+산정한다. FAIL이면 여기서 종료한다. PASS이면 학습용 action layer 통합, 1,000-epoch matched arm,
+seed/speed 재평가와 최종 분석에 **추가 3--4시간**이 필요해 전체는 **6--8.5시간**, 한 차례 재튜닝까지
+포함한 보수적 상한은 **8--12시간**이다. GPU 순수 점유는 1차 약 0.5시간, PASS 이후 약 1.5--2시간이고
+나머지는 구현·검증·분석 시간이다.
+
+## 2026-08-05 — 8시간 control-risk 루프 완료: sensor-only riskcap 최종 PASS
+
+### 구현·계측과 사전등록
+
+에피소드 시간 가설을 수치로 기각한 뒤 `aerial_gym/task/navrl_task/speed_governor.py`에 off/fixed/
+clearance/ttc/riskcap 다섯 mode를 구현했다. 공통 원칙은 nominal policy 방향을 유지하고 XY magnitude만
+제한하며, 실제 실행된 이전 action을 observation feedback에 넣는 것이다. bulk evaluator에는 requested/
+executed speed, intervention/near-stop, clearance/TTC/stopping margin, contact 직전 speed/command/step을
+추가했다. 실기체가 아니라 simulator 내 action step-response를 측정한
+`results/navrl_v2_speed_governor_braking.json`에서 p10 유효 감속도 **2.9609 m/s²**, p95 정지시간
+**1.0 s**, 정지거리 **1.047 m**를 얻어 riskcap의 3 m activation과 5 m release를 결과 전에 고정했다.
+
+### 두 번의 무효화와 수정
+
+첫 적응 run 감사에서 governor가 표적 LiDAR return을 제외하려고 `segmentation_pixels == 50`을 직접
+사용하는 actor semantic leak를 발견했다. 해당 R2/R2b와 ep24000→24334 checkpoint는 최종 증거에서
+제외하고 `/home/fair/workspaces/aerial_gym_ws/tensorboard_archive/2026-08-05_invalid_semantic_governor/`로
+격리했다. actor perception이 이미 계산하는 카메라 bearing/range–LiDAR association(±15°, ±0.55 m)의
+`last_target_like`만 governor가 재사용하도록 고쳤고 provenance를 JSON/checkpoint/receipt에
+`camera_lidar_association`으로 고정했다.
+
+첫 corrected 재실행에서는 Warp LiDAR row의 실제 수직각 순서가 +20°→-10°인데 governor가 반대로
+투영한 것을 추가로 발견했다. adaptive cell partial은
+`/home/fair/workspaces/aerial_gym_ws/tensorboard_archive/2026-08-05_invalid_vertical_order/`로 격리했고,
+기본 vertical FOV 순서를 `(20.0, -10.0)`으로 수정해 비대칭 수직각 단위 테스트로 잠갔다. archive 자료는
+원인 추적용으로 보존하지만 논문·사이트 수치에는 사용하지 않는다.
+
+### corrected R2와 seed44 R2b
+
+`results/navrl_v2_ep24000_speed_governor_screen/summary.{md,json}`의 유효한 seed42 5-cell 결과:
+
+| mode | n | capture | crash | timeout | bar contact | intervention | executed m/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| off | 2,050 | 72.44% | 25.07% | 2.49% | 24.29% | 0% | 2.965 |
+| fixed 2.0 | 2,049 | 78.53% | 16.06% | 5.42% | 15.18% | 97.00% | 1.985 |
+| fixed 1.5 | 2,051 | 74.65% | 16.82% | 8.53% | 15.89% | 99.01% | 1.496 |
+| clearance stop | 2,049 | 69.11% | 14.30% | 16.59% | 13.08% | 46.55% | 1.699 |
+| TTC stop | 2,049 | 69.59% | 6.83% | 23.57% | 5.47% | 57.22% | 1.520 |
+
+complete-stop adaptive는 near-stop 38.60/42.04%로 충돌을 timeout으로 바꿔 GO 없음으로 끝냈다.
+반면 결과 전에 하나만 고른 non-stopping riskcap의 새 seed44 결과
+`results/navrl_v2_ep24000_riskcap_seed44_screen/summary.{md,json}`은 off 72.83/24.63/2.54% 대비
+riskcap **79.55/17.62/2.83%**였다. capture +6.72 pp(95% CI +4.12..+9.32), crash -7.02 pp
+(-9.51..-4.53), intervention 28.74%, near-stop 0%로 네 GO 조건을 모두 통과했다.
+
+### 1,000-epoch 적응 학습
+
+승인된 run은
+`aerial_gym/rl_training/rl_games/runs/ppo_260805_0413_navrl_v2-speedgov-ep24000-205bars-main-riskcap-s1`이다.
+frozen ep24000 SHA `82f7978b42d…`에서 ep24001--25000, 1,000 epoch×32×128=**4.096M samples**,
+205 bars 고정, seed1, LR 5e-6, cluster-sector/riskcap으로 `max_epochs` 정상 종료했다. 일반 final
+checkpoint `nn/last_gen_ppo_ep_25000_rew_39.742134.pth` SHA-256은
+`f702213936601860995cf61dcc570247e72543b1976e3716055cd8ec5593ad40`이다. 같은 epoch의 double-underscore
+파일 대신 기존 관례의 일반 파일을 평가했다.
+
+학습 proxy 전체 27,632 episodes는 capture/crash/timeout **77.67/18.50/3.83%**였다. 100-epoch block은
+`78.70/18.61/2.69 → 76.14/19.30/4.56 → 77.72/18.36/3.92 → 75.26/20.15/4.59 →
+77.51/18.42/4.07 → 78.62/18.06/3.31 → 79.37/17.42/3.21 → 78.15/17.94/3.92 →
+77.79/18.14/4.08 → 77.24/18.71/4.06%`였다. 뚜렷한 training 상승은 없어 plateau지만 held-out을
+중단할 발산은 아니다. TensorBoard 1,000 epoch 전수에서 PPO KL 평균/최대 **0.002445/0.009062**,
+behavior-KL audit 평균/최대 **0.005028/0.010958**, rollback/KL-skip/4축 raw OOB는 모두 0이었다.
+lateral latent bias는 남아 마지막 epoch edge95-y 22.07%, edge99-y 2.37%, |mu-y| 1.303,
+signed-y +1.226, sigma-y 0.35였다.
+
+### 새 seed45/46 최종 평가와 판정
+
+`results/navrl_v2_riskcap_postadapt/summary.{md,json}`은 9개 cell의 checkpoint/snapshot/result/log/receipt
+SHA, nonce, outcome 합, main/base_sim/128 env, sensor-only provenance를 전부 재검증했다.
+
+seed45 uniform은 off **70.03/27.87/2.10%**, source+riskcap **78.20/17.80/4.00%**,
+trained+riskcap **81.94/15.67/2.39%** capture/crash/timeout이다. mechanism은 capture +8.16 pp
+(95% CI +5.49..+10.83), crash -10.06 pp(-12.61..-7.51)로 복제됐다. 적응은 source+riskcap 대비
+capture **+3.75 pp**(+1.30..+6.19), crash -2.14 pp(-4.42..+0.15), timeout -1.61 pp
+(-2.68..-0.53), intervention -1.48 pp라 non-inferior/useful 모두 PASS했고 trained를 winner로 골랐다.
+
+seed46 fixed 0.3/0.9/1.5 m/s에서 off→winner capture는 71.90→81.84, 71.89→80.77,
+67.98→75.51%였고 crash는 24.88→15.18, 25.77→16.59, 30.31→22.29%였다. 세 속도 모두
+capture↑/crash↓ 방향을 통과해 최종 generalization은 **PASS**다. 1.5 m/s winner의 bar contact가
+20.78% 남고 lateral high80-y 70.16%, signed-y +0.766이어서 chirality와 잔여 고속 충돌은 해결되지 않았다.
+
+결정은 **ep25000 + 고정 riskcap을 navigation/control candidate로 동결**하는 것이다. fixed-density PPO를
+더 연장하거나 final seed를 본 뒤 2.0/3/5 m를 튜닝하지 않는다. 이 결과는 analytic detector 조건이며
+정식 CBF 안전보장도 아니다. 다음 gate는 R3 learned detector/perception robustness: 동일 checkpoint에서
+analytic→learned detector, detection dropout, 지연, range error를 한 축씩 평가하고 실패하면 PPO가 아니라
+camera–LiDAR association/uncertainty-aware release를 수정한다. 현재 학습·평가 프로세스는 없고 GPU는 idle다.
+
+### 문서·사이트 동기화와 최종 회귀검증
+
+README/CLAUDE/RESEARCH_PLAN/OPERATIONS/CRASH_TUNING_LOG를 최종 수치, checkpoint SHA, 무효화 사유,
+다음 learned-perception gate로 동기화했다. `tools/update_status_snapshot.py`는 corrected 5-cell screen,
+seed44 screen, trained SHA, seed45/46 모든 gate를 검증해야만 FINAL PASS를 출력하도록 강화했다. 사이트는
+training 마지막 epoch의 75/25% 소표본 대신 seed45 held-out **81.94/15.67/2.39%**, seed46 **3/3**,
+trained winner SHA를 상단과 current-result 표에 표시한다. HTTP `status.json`과 `index.html` offline fallback은
+같은 payload로 재생성됐고 72 runs, active=none, latest=riskcap ep25000, stage=`FINAL PASS`다.
+
+최종 검증 결과는 speed-governor **10/10**, perception **18/18**, TTC selector **13/13**, status snapshot
+**11/11**, recovery gate **19/19**, action model **13/13**, density feasibility **3/3**, limit audit **4/4**,
+postrun **2/2**, arena-motion/DOM parity PASS다. 수정·신규 Python 전부 `py_compile`, shell 전부 `bash -n`,
+사이트 artifact/fallback/final-contract, stale invalid-number scan, checkpoint SHA, `git diff --check`도 PASS했다.
+시스템 Node는 기존부터 사용한 nullish-coalescing `??`를 지원하지 않는 구버전이라 raw `node --check`만
+129행에서 중단했다. `??`를 syntax-only로 `||` 치환한 stream의 전체 JS parse와 실제 DOM parity는
+통과했으므로 이번 UI 변경의 문법 실패가 아니다. 커밋·푸시는 이번 요청에 포함되지 않아 수행하지 않았다.
+
+---
+
+## 2026-08-05 — R3 latency screen 결과와 compensation 계획 (구현·재평가 전 검수용)
+
+### R3 screen 요약 (ep25000+riskcap, seed47, 205 bars, inference-only)
+
+canonical: `results/navrl_v2_detector_robustness/summary.{md,json}`
+
+| 축 | capture | crash | baseline 대비 capture |
+|---|---:|---:|---|
+| analytic_clean | 80.54% | 17.17% | — |
+| dropout 0.3 | 67.84% | 29.33% | −12.7 pp |
+| **latency 0.1 s** | 37.82% | 58.22% | **−42.7 pp** |
+| **latency 0.2 s** | 18.50% | 76.48% | **−62.0 pp** |
+| range error ±0.15/0.30 m | ~80.5% | ~17% | ≈0 pp |
+| learned_clean (4096-frame train) | 66.62% | 24.94% | −13.9 pp |
+
+**판정:** latency가 1순위 병목. range error는 Kalman/association이 흡수. learned detector는
+G1–G3 전에 dataset/학습 규모를 키워야 한다. **PPO 연장은 하지 않는다.**
+
+### latency가 코드에서 의미하는 것
+
+- RL step `dt=0.1 s`. `NAVRL_DETECTION_LATENCY_S=0.1` → policy/tracker에 들어가는 **camera detection이
+  1 step(0.1 s) 전 정보**.
+- 구현: `navrl_perception.py::_apply_detection_latency()`가 fresh detection을 ring buffer에 쓰고,
+  `_detect_rgbd()` 출력을 지연된 bearing/range/mask로 바꾼 뒤 `tracker.step()`에 넣는다.
+- **핵심 구조적 문제(왜 CV KF만으로는 부족한지):**
+  1. 지연된 measurement를 **현재 시각 measurement처럼** KF가 correct한다 → state가 과거 위치로 당겨짐.
+  2. `_associate_lidar_target()`은 `camera_visible=True`이면 LiDAR correction을 **막는다**
+     (`valid = ... & ~camera_visible`). 지연 camera가 “보인다”고 하면 **fresh LiDAR 백업 경로가 차단**된다.
+  3. policy는 `_target_features()`의 tracker state + 5-step history를 본다. stale correction이 history에
+     0.5 s 간격으로 누적된다.
+
+### “latency 줄이기” vs “compensate” — 역할 분리
+
+| 구분 | 무엇을 바꾸나 | 이 레포에서의 위치 | PPO 필요? |
+|---|---|---|---|
+| **줄이기 (reduce)** | 파이프라인 지연 자체를 짧게 | detector 경량화, 해상도, onboard rate, sim 밖 HW | 아니오 |
+| **보상 (compensate)** | 지연이 있어도 **현재 시각에 맞는 target state**를 policy에 제공 | `navrl_perception.py` tracker/output | 아니오 |
+
+reduce는 sim ablation 축이 아니라 **배포/실기 목표**. R3 gate 재평가는 **compensate arm**으로
+`latency=0.1/0.2`에서 capture/crash가 analytic_clean에 얼마나 근접하는지 본다.
+
+### compensation 후보 (우선순위 — 한 번에 하나만 구현·평가)
+
+#### P0 · forward predict (가장 작은 diff, 먼저 시험)
+
+**방법:** camera measurement는 그대로 지연 수신. KF update 후 policy에 넘기기 직전에 constant-velocity
+로 `τ = NAVRL_DETECTION_LATENCY_S`만큼 전방 extrapolate:
+
+`pos_policy = pos_est + vel_est * τ` (world frame → vehicle frame은 기존 `_target_features`와 동일)
+
+**이유:** 이미 `BatchedConstantVelocityTracker`에 속도 상태가 있고 obs dim 변경 없음. 0.1–0.2 s 지연의
+주된 오류는 “과거 위치로 correct”이므로, 출력단 predict가 1차 fix.
+
+**리스크:** covariance/age는 여전히 stale; LiDAR 차단 문제는 그대로 → P1과 세트 권장.
+
+**env:** `NAVRL_LATENCY_COMPENSATE=1` (신규, default off). eval perturb와 분리.
+
+#### P1 · delayed-aware LiDAR fusion (구조 버그 fix)
+
+**방법:** `camera_visible`이 **delayed**일 때는 LiDAR association을 막지 않는다. 즉
+`~camera_visible` gate를 `~camera_visible_fresh`로 바꾸거나, `latency_steps>0`이면 LiDAR valid path 허용.
+
+**이유:** R3 screen에서 latency가 dropout보다 훨씬 치명적인 이유 중 하나가 “stale camera가 LiDAR
+correction을 끔”. fresh LiDAR( sim에서 지연 없음)로 tracker를 당겨올 수 있음.
+
+**리스크:** camera/LiDAR disagreement 증가 → innovation gate(P2)와 함께 켜는 편이 안전.
+
+#### P2 · timestamped measurement / inflated noise
+
+**방법 A:** delayed measurement update 시 `R`을 `R + (τ·σ_vel)²` 또는 고정 inflation factor로 키워
+과거 점에 덜 끌리게 한다.
+
+**방법 B:** measurement를 `t−τ` 시점으로 태그하고, KF predict를 τ만큼 먼저 돌린 뒤 update (동치에 가까운
+forward predict + inflated R).
+
+**이유:** WORKLOG 2026-07-27 후속 후보(innovation reliability)와 연결. range error가 benign했던 것과
+대비, **시간 오류**는 innovation이 큼.
+
+#### P3 · confidence / age signaling (obs dim 유지)
+
+**방법:** `_target_features()`에서 `camera_confidence`를 `confidence * exp(-τ/τ₀)` 또는
+`age` feature를 latency-aware로 올림. policy/riskcap이 이미 track age/covariance를 받음.
+
+**이유:** NavRL++·CosFly 계열의 “stale measurement down-weight”. **단독으론 capture 회복 한계** —
+P0/P1 없이 confidence만 낮추면 보수적일 뿐.
+
+#### 보류 · PPO / temporal retrain
+
+latency arm에서 capture −42 pp를 **PPO fine-tune으로 메우는 것은 금지**. perception fix인지 policy
+적응인지 분리 불가. R4 temporal fusion은 **P0–P2 gate 통과 후**.
+
+#### 보류 · sim latency를 0으로 “줄이기”
+
+`NAVRL_DETECTION_LATENCY_S=0`은 baseline이지 해결책이 아님. 실기 목표는 onboard pipeline profiling.
+
+### 재평가 계약 (Claude/로컬 GPU — 구현 승인 후)
+
+동결: ep25000+riskcap, seed47, 205 bars, deterministic, 2049 ep.
+
+| arm | NAVRL_DETECTION_LATENCY_S | compensate | 기대 |
+|---|---:|---|---|
+| baseline | 0 | off | 80.54/17.17% 재현 |
+| latency 0.1 | 0.1 | off | R3 재현 (37.82%) |
+| latency 0.1 + P0 | 0.1 | forward predict on | capture ↑ crash ↓ |
+| latency 0.1 + P0+P1 | 0.1 | both | LiDAR backup 추가 이득 |
+
+**GO (1차):** latency 0.1에서 P0(+P1) 적용 시 capture가 **≥65%** (baseline −15 pp 이내)이고 crash가
+latency-off 대비 **≥10 pp** 감소. **완전 회복(≥78%)**은 2차(iterated predict, G3 reacquisition) 목표.
+
+**실행:** `eval_navrl_v2_detector_robustness.sh`에 compensate 셀 추가 또는 별도
+`eval_navrl_v2_latency_compensate.sh` (RESULT_ROOT 새 디렉터리). PPO 학습 없음.
+
+### 구현 전 검수 체크리스트
+
+1. compensate는 `_target_features()` 출력 또는 tracker update **한 경로**만 바꾸는가 (obs 898-D 유지)?
+2. `NAVRL_DETECTION_LATENCY_S` perturb와 `NAVRL_LATENCY_COMPENSATE` eval knob이 분리되는가?
+3. P0/P1을 **동시에** 첫 commit에 넣지 않고 arm별로 eval 가능한가?
+4. unit test: synthetic constant-velocity target + τ=0.1 → predict가 raw delayed보다 bearing error 작음?
+5. riskcap/speed governor는 perception output만 쓰므로 **별도 튜닝 없이** 재평가 가능한가?
+
+**현재 상태:** 계획만 기록. 코드 변경·GPU eval은 검수 후 진행.
+
+---
+
+## 2026-08-05 — latency compensation P0+P1 구현 완료 (검수 대기, GPU 미실행)
+
+2026-08-05 R3 compensation 계획을 코드로 구현했다. 체크리스트 5항목 전부 충족.
+**커밋·GPU eval은 하지 않았다** — diff 검수 후 사용자 지시로 실행한다.
+
+### 구현 내용 (diff 요약)
+
+| 파일 | 변경 |
+|---|---|
+| `navrl_task_config.py` | `NAVRL_LATENCY_COMPENSATE`(P0)·`NAVRL_LATENCY_LIDAR_BACKUP`(P1) 신규 env knob, 기본 off. perturb(`NAVRL_DETECTION_LATENCY_S`)와 분리 (체크리스트 2) |
+| `navrl_perception.py` | P0: `_target_features()` **출력단만** — `pos_policy = pos_est + vel_est·τ` (KF 내부·cov·age·진단 불변, obs 898-D 유지, 체크리스트 1). P1: `observe()`에서 `latency_lidar_backup`이면 지연 camera visible이 LiDAR association을 veto하지 못하게 gate 텐서만 교체 (`_associate_lidar_target` 자체는 무변경) |
+| `tests/test_navrl_latency_compensate.py` | 신규 7 테스트 **전부 PASS** |
+| `eval_navrl_v2_latency_compensate.sh` | 신규 4-arm(+옵션 0.2s) 스크립트, `PREFLIGHT=1` 드라이런 PASS |
+
+두 knob 모두 `detection_latency_s=0`이면 산술적 no-op이므로 clean run 결과는 byte-동일하다.
+
+### 단위 테스트 결과 (체크리스트 4)
+
+CV 표적(1.5 m/s), τ=0.1 s 지연 측정을 실제 `BatchedConstantVelocityTracker`에 60 step 공급:
+- raw 위치 오차 **0.147 m**(≈v·τ, 예측된 lag 재현) → predict 후 **<50%로 감소**, bearing 오차도 감소 ✓
+- KF 속도 추정 오차 <0.15 m/s (지연 위치로도 속도는 무편향 — P0가 작동하는 근거) ✓
+- τ=0이면 predict가 항등, 정지 표적이면 예측이 운동을 만들어내지 않음 ✓
+- 소스 검사: P0가 `_target_features`에만 존재(tracker 클래스에 없음), P1 gate가 backup 플래그를 읽음 ✓
+- 기존 `test_navrl_perception.py` 20/20 회귀 없음, py_compile 통과.
+
+### 재평가 실행 계약 (준비 완료, 미실행)
+
+`eval_navrl_v2_latency_compensate.sh` — ep25000+riskcap(SHA f7022139…) 고정, seed47,
+205 bars, deterministic, 2049 ep/cell, PPO 없음. arms: analytic_clean 재현 / latency_0p1s_raw
+재현 / +P0 / +P0+P1 (+옵션 `NAVRL_LAT_INCLUDE_0P2=1`). 끝에 summary.{md,json} 자동 생성 +
+GO gate(capture ≥65% AND crash raw 대비 ≥10 pp↓) 자동 판정. 결과 루트:
+`results/navrl_v2_latency_compensate/` (기존 존재 시 덮어쓰기 거부).
+
+### riskcap 상호작용 (체크리스트 5)
+
+riskcap/speed governor는 perception 출력(LiDAR scan·clearance)만 소비하고 target tracker
+state를 직접 읽지 않으므로 별도 튜닝 없이 동일 계약으로 재평가 가능하다. eval 스크립트는
+R3와 byte-동일한 governor env 블록을 고정한다.
+
+
+## 2026-08-05 — latency compensation P0/P1 재평가 결과: 둘 다 NO-GO, 진짜 채널은 obstacle map 오염
+
+frozen ep25000+riskcap (SHA f7022139…), seed47 / 205 bars / deterministic / riskcap,
+2049~2050 ep/cell. `results/navrl_v2_latency_compensate/summary.{md,json}`.
+
+| cell | episodes | capture | crash | timeout | bar-contact share | out-of-bounds share |
+|---|---:|---:|---:|---:|---:|---:|
+| analytic_clean | 2050 | 80.54% | 17.17% | 2.29% | 95.7% | 2.8% |
+| latency_0p1s_raw | 2049 | 37.82% | 58.22% | 3.95% | 78.0% | 21.0% |
+| latency_0p1s_p0 | 2049 | 37.73% | 57.74% | 4.54% | 76.1% | 22.4% |
+| latency_0p1s_p0p1 | 2050 | 28.98% | 66.54% | 4.49% | 78.9% | 20.1% |
+
+계약 무결성: clean(80.54/17.17)과 raw(37.82/58.22) 모두 R3 수치를 소수점까지 재현 →
+평가 계약·시드·정책 동일성 확인됨. 따라서 arm 간 차이는 순수하게 fix 토글 효과다.
+
+**P0 (forward predict): capture −0.10 pp = 무효.** flag가 안 켜진 게 아니다 —
+`closest_nocrash_mean_m`이 1.611 → 1.454 m로 유의하게 개선됐고 crash도 10건 줄었다.
+즉 P0는 의도한 대로 표적 추정 위치의 v·τ lag(≈0.15 m)를 제거했지만, **그 lag이
+latency 손실의 원인이 아니었다.** 5 m 거리에서 0.15 m는 bearing 1.7°로, capture를
+−42.7 pp 무너뜨리는 크기가 아니다. P0는 "위치 lag 가설"을 실험적으로 기각한 것.
+
+**P1 (LiDAR backup): capture −8.85 pp = 역효과.** bar_contact 절대수가 931 → 1076으로
+증가. stale camera 상태에서 LiDAR association을 열어주면 표적이 아닌 **막대**에
+잘못 association될 수 있고, 그 오연관이 아래 채널을 통해 곧바로 충돌로 이어진다.
+
+### 진짜 채널: 지연된 camera가 obstacle map을 오염시킨다
+
+`observe()`는 지연된 `fused_surface / fused_bearing / fused_visible / pixels`를 그대로
+`_fuse_static_and_extract_obstacles()`에 넘긴다. 그 안에서 두 가지 삭제가 일어난다:
+
+1. `target_like` carve-out (navrl_perception.py 743-749): 표적으로 판정된 LiDAR
+   return을 `lidar_max_range`로 치환해 obstacle scan에서 지운다. 지연 상태에서는
+   **stale bearing 방향**을 지우므로, 그 방향에 실제로 서 있는 막대가 장애물 지도에서
+   사라진다 → 정면 충돌.
+2. `depth_no_target` (752-754): stale `target_pixels`로 카메라 depth를 blank 처리 →
+   FOV 안의 실제 장애물이 지워지고, 반대로 진짜 표적은 장애물로 남는다.
+
+이것이 "카메라 표적 검출만 지연시켰는데 왜 bar contact가 337 → 931로 3배가 되는가"를
+설명하는 유일한 경로다. out-of-bounds도 10 → 251건으로 급증(추격 방향 자체가 stale).
+P0는 policy-facing 출력만 건드렸고 P1은 오연관을 늘렸으므로, **둘 다 이 채널을
+전혀 건드리지 못했다.** 계획서의 P0/P1 가설이 채널을 잘못 지목한 것이며, 이번 두 arm이
+그것을 저비용으로 확정했다.
+
+### 다음 후보 (P2': latency-aware carve-out)
+
+carve-out과 depth blanking의 입력을 stale camera bearing/range 대신 **tracker의 현재
+예측치**(= P0가 이미 계산하는 보정 위치에서 유도한 bearing/range)로 바꾼다. 대안으로
+detection이 stale일 때 carve-out을 아예 끄는 보수적 변형도 arm으로 둘 수 있다
+(표적이 장애물로 남는 대신 실제 막대는 지워지지 않음 — 안전 우선).
+평가 계약은 동일, PPO 재학습은 여전히 금지. GO gate도 동일(capture ≥ 65% AND
+crash raw 대비 ≥ 10 pp 감소).
+
+## 2026-08-06 — latency P2 (obstacle-map 보정) 구현 완료, GPU 평가 대기
+
+P0/P1 NO-GO의 원인 분석(직전 항목)에서 지목한 채널 —— 지연된 target bearing/range/pixel mask가
+`_fuse_static_and_extract_obstacles()`의 carve-out과 depth blanking을 구동해서 **실제 막대를
+장애물 지도에서 지운다** —— 를 직접 고치는 P2를 구현했다.
+
+**노브**: `NAVRL_LATENCY_OBSTACLE_FIX=off|predict|skip` (기본 off, perturbation 노브와 분리).
+- `predict`: carve-out 창을 tracker의 forward-predict 위치(P0와 **동일 수식** 재사용)에서
+  다시 계산한다. LiDAR bin 창과 depth pixel mask를 모두 예측 bearing/range로 재구성하며,
+  `tracker.active`가 아닌 env는 아예 지우지 않는다.
+- `skip`: stale 동안 map 편집을 중단한다. 표적이 유령 장애물로 남는 대신(capture 손해)
+  **실제 막대는 절대 지워지지 않는다**(crash 상한). 보수적 arm.
+
+**구현 위치**: `navrl_perception.py::_latency_corrected_map_inputs()` (신규) → `observe()`가
+`_fuse_static_and_extract_obstacles()`에 넘기는 4개 입력만 교체한다. `_fuse_...` 본체는
+carve-out 상수를 모듈 상수(`TARGET_LIKE_ANGLE_RAD`, `TARGET_LIKE_RANGE_TOL_M`)로 뽑은 것 외에
+무변경. 관측 폭 898-D 불변, PPO 재학습 없음.
+
+**단위 테스트** `tests/test_navrl_latency_compensate.py` (13/13 PASS, 기존 20/20 회귀 PASS):
+- predict의 carve-out bearing이 tracker 예측 bearing과 일치하고, stale bearing과 2° 이상 다름
+- predict의 재구성 pixel mask가 예측 bearing ±15° 안에만 존재
+- skip은 `last_target_like`가 전부 False이고 fused scan이 off 대비 **어디서도 더 멀어지지 않음**
+  (지도가 더 비어 보이는 일이 없음) + 실제로 더 가까운 bin이 존재
+- latency=0이면 predict/skip/off의 map 입력 4개가 **bitwise 동일** (clean 재기준선 불필요)
+- `_pixel_angles`가 camera_u 매핑의 정확한 역함수, 잘못된 모드 문자열은 ValueError
+
+**provenance 공백 수정**: 기존 receipt에는 perturbation/fix 노브가 하나도 안 남아서 raw arm과
+P0 arm의 receipt가 nonce/시각 말고는 동일했다. `eval_navrl_v2_density_sweep.sh`가 이제
+`perception_{perturb,detection_dropout,detection_latency_s,range_error_m,latency_compensate,
+latency_lidar_backup,latency_obstacle_fix}`를 결과 JSON과 receipt 양쪽에 기록하고, fix 노브를
+off 값으로 명시 export 해서 호출자 셸에서 새어들어오지 않게 한다.
+
+**GPU smoke** (predict, 66 ep, scratch): 오류 없이 완주, capture 36.4/crash 63.6%. n=66이라
+raw(37.8%)와 구분 불가 —— 경로 동작 확인 목적이며 **결과로 해석하지 않는다**.
+
+**평가 스크립트** `eval_navrl_v2_latency_obstacle_fix.sh` (PREFLIGHT PASS), 동일 계약
+(seed47/205bars/deterministic/riskcap, 2049 ep/cell), arm 4개:
+raw / map_skip / map_predict / p0+predict. clean은 no-op 증명이 있으므로 재실행하지 않고
+`navrl_v2_latency_compensate/analytic_clean`을 앵커로 재사용한다(`NAVRL_LAT_RERUN_CLEAN=1`로 재측정).
+GO gate 동일(capture ≥ 65% AND crash raw 대비 ≥ 10 pp 감소). 추가로 **bar_contact 절대수**를
+raw 대비 함께 보고한다 —— 가설이 직접 예측하는 양이므로, GO를 못 넘겨도 "메커니즘이 틀렸는지
+맞는데 크기가 작은지"를 구분해준다.
+
+## 2026-08-06 — latency P2 재평가: 방향은 맞으나 크기가 작아 NO-GO, ego-motion 채널로 좁혀짐
+
+frozen ep25000+riskcap, seed47 / 205 bars / deterministic / riskcap, 2049~2050 ep/cell.
+`results/navrl_v2_latency_obstacle_fix/summary.{md,json}`. clean은 no-op 증명에 따라
+`navrl_v2_latency_compensate/analytic_clean`을 앵커로 재사용했다.
+
+| cell | capture | crash | bar contacts | OOB | closest mean (m) |
+|---|---:|---:|---:|---:|---:|
+| analytic_clean | 80.54% | 17.17% | 337 | 10 | 0.806 |
+| latency_0p1s_raw | 37.82% | 58.22% | 931 | 251 | 1.611 |
+| latency_0p1s_map_skip | 38.83% | 56.83% | 895 | 252 | 1.579 |
+| latency_0p1s_map_predict | 39.66% | 56.29% | 867 | 278 | 1.329 |
+| latency_0p1s_p0_predict | 36.88% | 58.44% | 918 | 267 | 1.812 |
+
+**전부 NO-GO.** 다만 P0/P1과 달리 **부호가 예측대로**다: map을 건드리지 않는(skip) 것도,
+예측 위치로 재배치하는(predict) 것도 bar contact를 줄이고(931 → 895 / 867) capture를 올렸다
+(+1.01 / +1.84 pp). predict가 skip보다 일관되게 낫다 —— "지우되 올바른 곳에 지운다"가
+"안 지운다"보다 낫다는 뜻이고, 이는 carve-out 자체는 필요한 기능이라는 기존 설계를 지지한다.
+
+**그러나 크기가 결정적으로 부족하다.** latency의 초과 bar contact는 931 − 337 = 594건인데
+P2가 회수한 건 64건, 약 11%다. 통계적으로도 약하다: 2050 ep에서 capture 차이의 SE는 약 1.5 pp,
+bar contact 차이의 SE는 약 42건이므로 두 지표 모두 ~1.3σ로 유의 미달이다. 따라서
+**"stale carve-out이 막대를 지운다"는 메커니즘은 실재하지만 지배적 채널이 아니다.**
+
+### 남은 지배 채널 가설: ego-motion 미보정 (P3 후보)
+
+`observe()` line 1059: `meas_world = drone_pos_w + _quat_rotate_xyzw(vehicle_quat, meas_vehicle)`.
+`meas_vehicle`은 τ 전 **드론 기체 프레임**에서 관측된 값인데, 이를 **현재** 위치·자세로 월드
+변환한다. 즉 지연 오차는 표적 운동(v_target·τ ≤ 0.15 m)이 아니라 **드론 자신의 ego-motion**이
+지배한다. 이번 run의 실측 평균 속도는 2.33 m/s이므로 병진만으로 0.23 m이고, 여기에 yaw
+회전분이 bearing에 직접 더해진다(mean_abs yaw action 0.325). P0는 표적 속도만 외삽했으므로
+이 항을 전혀 건드리지 못했고, 이것이 P0가 무효였던 이유를 완결적으로 설명한다.
+
+P2 predict가 그나마 최선이었던 것도 같은 그림과 일치한다: predict는 bearing/range를 tracker의
+**월드 상태**에서 다시 유도하므로 ego-motion 오차를 우회한다. 하지만 그 tracker 자체가 이미
+ego-motion 오염된 측정으로 correct 되어 있어서, 하류 보정으로는 상한이 있다.
+
+**P3**: 링 버퍼에 measurement와 함께 **당시의 drone_pos_w / vehicle_quat**을 저장하고, 지연된
+vehicle-frame 측정을 **그 시점 pose**로 월드 변환한다. 그러면 월드 측정은 "정확하지만 τ만큼
+과거"인 상태가 되고, 남은 것은 P0가 이미 처리하는 표적 운동 lag뿐이다. 실기에서도 IMU/odometry로
+동일하게 구현 가능한 보정이라 sim 전용 트릭이 아니다. 평가 계약·GO gate 동일, PPO 재학습 금지.
+
+## 2026-08-06 — latency P3 (ego-motion 보정) 구현 완료, GPU 평가 시작
+
+직전 항목의 가설을 그대로 구현했다. `observe()`는 t−τ의 **기체 프레임** 측정을 t의 pose로
+월드 변환하고 있었다. P3는 링 버퍼에 detection과 함께 그 시점의 `drone_pos_w`/`vehicle_quat`을
+저장하고, 지연된 측정을 **그 pose로** 월드 변환한다. 노브 `NAVRL_LATENCY_EGO_MOTION_FIX`
+(기본 off, τ=0이면 pose를 아예 발행하지 않아 no-op).
+
+**오차 크기 실측** (`tests/test_navrl_latency_compensate.py::LatencyEgoMotionFix`, 월드 고정
+표적을 이동·요잉하는 관측자가 보는 상황. 속도 2.33 m/s와 yaw 0.81 rad/s는 이번 205-bar run의
+실측 평균이다 —— mean_abs yaw action 0.325 × `yaw_rate_max` 2.5):
+
+| 성분 | τ=0.1s 월드 위치 오차 |
+|---|---:|
+| 병진만 (yaw=0) | 0.233 m |
+| yaw만 (speed=0) | 0.408 m |
+| 합성 (이 궤적에서 일부 상쇄) | 0.255 m |
+| **P3 보정 후** | **0.000 m** (exact) |
+| 참고: P0가 제거한 표적 운동 lag | 0.150 m |
+
+즉 **yaw 성분 하나만으로도 P0가 겨눈 표적 lag의 2.7배**다. P0가 무효였던 이유가 수치로
+확정된다: 더 작은 항만 고쳤다. τ=0.2s에서는 ego-motion 오차가 0.524 m로 커지며 P3는 여전히
+정확히 0으로 만든다.
+
+월드 고정 표적에서 잔차가 정확히 0이라는 것이 이 테스트의 핵심이다 —— 표적이 안 움직이면
+남은 오차는 전부 관측자 자신의 운동이므로, P3는 그 성분을 **전량** 제거한다. 남는 것은
+"정확하지만 τ만큼 과거"인 측정이고, 그게 바로 P0가 처리하도록 쓰인 잔차다(→ p3_p0 arm).
+
+**구현**: `_apply_detection_latency()`가 pose 링 버퍼를 함께 쓰고 **동일한 read index**로
+`self._latency_delayed_pose`를 발행한다(인덱스 산술을 두 번 쓰지 않기 위함). `_detect_rgbd`는
+pose를 optional kwarg로 받아 전달만 한다(기존 호출부·테스트 호환). 관측 898-D 불변, PPO 없음.
+버퍼가 아직 안 찬 첫 스텝은 init pose를 들고 있지만 그 detection이 `visible=False`로 보고되므로
+무해하다 —— 테스트가 이 불변식을 직접 검사한다.
+
+**테스트** 18/18 PASS (기존 perception 20/20 회귀 PASS). 정지 관측자에서는 P3 on/off의
+tracker state가 동일하고, 이동·요잉 관측자에서는 갈라진다는 것까지 확인.
+
+**평가** `eval_navrl_v2_latency_ego_motion.sh` (PREFLIGHT PASS), 동일 계약, 2049 ep/cell,
+arm 4개: raw / p3 / p3+p0 / p3+p0+predict. summary에 GO gate와 함께 **capture·bar_contact를
+"clean−raw 구멍 중 몇 %를 메웠는지"** 비율로도 보고하게 했다 —— P2의 +1.84 pp가 실은 구멍의
+4%였던 것처럼, pp 절대값만으로는 크기 판단이 안 되기 때문이다.
+
+## 2026-08-06 — latency P3 결과: GO. latency 손실의 94%는 ego-motion 미보정 아티팩트였다
+
+frozen ep25000+riskcap, seed47 / 205 bars / deterministic / riskcap, 2049~2050 ep/cell.
+`results/navrl_v2_latency_ego_motion/summary.{md,json}`.
+
+| cell | capture | crash | bar contacts | OOB | closest mean (m) |
+|---|---:|---:|---:|---:|---:|
+| analytic_clean | 80.54% | 17.17% | 337 | 10 | 0.806 |
+| latency_0p1s_raw | 37.82% | 58.22% | 931 | 251 | 1.611 |
+| **latency_0p1s_p3** | **78.04%** | 19.67% | 390 | 4 | 0.846 |
+| latency_0p1s_p3_p0 | 76.57% | 20.79% | 406 | 8 | 0.953 |
+| latency_0p1s_p3_p0_predict | 78.43% | 19.23% | 370 | 7 | 0.802 |
+
+**세 arm 모두 GO.** P3 단독으로 capture +40.21 pp —— clean−raw 구멍의 **94.2%**를 메웠고
+bar contact 초과분의 **91.1%**를 제거했다(931 → 390, clean 337). OOB는 251 → 4로 clean(10)보다도
+낮다. P0/P1/P2가 각각 −0.10 / −8.85 / +1.84 pp였던 것과 자릿수가 다르다.
+
+**핵심 결론(R3 헤드라인 수정)**: "detection latency 0.1 s가 capture를 42.7 pp 무너뜨린다"는
+R3 결과는 **대부분 latency 모델링 아티팩트였다.** 지연된 기체-프레임 측정을 현재 pose로 월드
+변환하면 드론 자신의 운동이 매 correct마다 주입되는데, 실제 시스템은 measurement에 timestamp를
+달고 **취득 시점 pose**로 변환한다(표준 관행). 그렇게 고치면 latency 0.1 s의 진짜 비용은
+**2.1~2.5 pp**(80.54 → 78.43 / 78.04)다. 따라서 R3의 "latency가 1순위 perception 병목"이라는
+판정은 **기각**하고, latency는 range error·dropout과 같은 등급의 benign 축으로 재분류한다.
+
+**P0/P2는 채택하지 않는다.** P3 위에서 P0는 −1.47 pp, P2 predict는 +0.39 pp인데 2049 ep에서
+arm 간 차이의 SE가 약 1.3 pp이므로 둘 다 유의하지 않다. P3가 측정을 정확하게 만든 뒤 남는
+표적 운동 lag(0.15 m)는 결과를 바꾸지 못한다 —— P0의 원래 가설이 왜 실패했는지와 같은 이유다.
+최선 arm(p3_p0_predict 78.43%)과 clean의 차이 2.11 pp도 1.7σ로 경계선이다.
+
+**P3를 기본 ON으로 승격할 것을 제안한다.** τ=0에서 산술적 no-op이므로 clean 결과에 영향이 없고,
+지연이 있을 때만 "올바른 latency 모델"이 된다. 현재는 여전히 `NAVRL_LATENCY_EGO_MOTION_FIX=0`
+기본값이다.
+
+**다음 단계**: latency 0.2 s를 P3와 함께 재측정해서 실제 하드웨어 latency 예산 곡선을 얻는다
+(P3 없이는 18.50%였다). 그 다음에야 R4 temporal fusion 논의가 의미를 가진다.
+
+## 2026-08-06 — P3 기본 ON 승격 + R3 latency 셀 superseded 표시
+
+P3는 "보정"이 아니라 **올바른 측정 모델**이므로 기본값을 ON으로 올렸다
+(`NAVRL_LATENCY_EGO_MOTION_FIX` 기본 True, `eval_navrl_v2_density_sweep.sh`의 pin도 1). 근거:
+실제 파이프라인은 measurement에 timestamp를 달고 취득 시점 pose로 변환한다. 그렇게 하지 않은
+기존 코드는 "latency 모델"이 아니라 **latency 위에 얹힌 미모델링 오차**였다. τ=0에서 산술적
+no-op이므로 clean 결과와 2026-08-06 이전의 모든 비-latency 수치는 영향을 받지 않는다.
+`_env_bool`이 `=0`을 정확히 False로 처리하는 것을 확인했으므로 R3 재현 경로도 살아 있다.
+
+`eval_navrl_v2_detector_robustness.sh` 헤더에 **superseded 경고**를 달았다: 아카이브된
+latency_0p1s / latency_0p2s(37.82% / 18.50%)는 수정 전 수치이며, 지금 재실행하면 기본값이
+바뀌었으므로 그 숫자가 재현되지 않는다(의도된 동작). 비-latency 셀은 no-op이라 그대로다.
+
+**주의**: 이 승격으로 `results/navrl_v2_detector_robustness/`의 latency 두 셀은 논문·대시보드에
+그대로 인용하면 안 된다. 대체 수치는 `results/navrl_v2_latency_ego_motion/`(0.1 s)와
+`results/navrl_v2_latency_budget/`(0.2/0.3/0.5 s)다.
+
+## 2026-08-06 — latency 예산 곡선 1차 시도 무효화 (evaluator 무결성 가드 발동)
+
+`eval_navrl_v2_latency_budget.sh`(0.2/0.3/0.5 s, P3 ON) 1차 실행이 첫 셀 완주 후
+`[eval_v2] checkpoint or evaluator bytes changed during the cell; refusing result.`로 거부됐다.
+원인은 내 실수다: 평가가 도는 도중에 P3 기본값 승격 작업으로
+`eval_navrl_v2_density_sweep.sh`를 편집했고, 셀 시작 시 기록한 evaluator SHA와 종료 시 SHA가
+달라졌다. **가드가 정확히 동작한 것이며, 거부된 수치는 인용하지 않는다**(로그에는
+captured=0.766이 남아 있으나 provenance가 깨진 값이므로 폐기). 결과 디렉터리를 삭제하고
+스크립트가 안정된 상태에서 재실행했다.
+
+**운영 규칙**: 평가 실행 중에는 evaluator 스크립트·체크포인트를 편집하지 않는다. 편집이
+필요하면 평가 완료를 기다리거나, 편집 대상과 무관한 파일(docs/status, WORKLOG, tools)만 만진다.
+
+## 2026-08-06 — latency 재분류 후 남은 인지 병목 순위 (분석, GPU 미사용)
+
+latency를 수정된 모델로 갈아끼운 뒤 R3 축들의 순위가 바뀐다. `target_visible` 진단(스텝 중
+표적이 fused visible이었던 비율)을 함께 읽으면:
+
+| cell | fused visible | capture | crash | capture Δ vs clean |
+|---|---:|---:|---:|---:|
+| analytic_clean | 21.21% | 80.54% | 17.17% | — |
+| **learned_clean** | 14.25% | **66.62%** | 24.94% | **−13.92 pp** |
+| **dropout_0p3** | 21.38% | **67.84%** | 29.33% | **−12.70 pp** |
+| latency 0.1 s (P3) | — | 78.04% | 19.67% | −2.50 pp |
+| range_error_0p15m | 20.49% | 80.54% | 17.46% | 0.00 pp |
+| range_error_0p30m | 20.49% | 80.62% | 16.89% | +0.08 pp |
+
+**새 1순위는 learned detector(−13.92 pp)다.** analytic bootstrap segmenter는 어디까지나
+부트스트랩이므로, 센서 전용 주장을 지탱하려면 이 격차가 핵심이다.
+
+**동시에 풀리지 않은 관측**: dropout 0.3은 카메라 검출의 30%를 버리는데도 fused visible이
+21.38%로 clean(21.21%)과 **사실상 동일**하다. LiDAR association이 빈자리를 메우기 때문으로
+보인다. 그런데 capture는 12.70 pp 떨어진다 —— 즉 **dropout의 비용은 "표적을 덜 본다"로
+설명되지 않는다.** 반대로 learned detector는 visible이 14.25%로 clean 대비 1/3이 줄었는데
+capture 손실은 dropout과 비슷하다. 두 축의 손실 경로가 서로 다르다는 뜻이며, 어느 쪽도
+"검출 빈도"라는 단일 변수로 환원되지 않는다.
+
+이것은 P0가 실패했던 것과 같은 종류의 함정이다: 그럴듯한 중간 변수(위치 lag, 검출 빈도)를
+고쳐도 결과가 안 움직이면, 그 변수는 채널이 아니다. 다음 작업은 learned detector와 dropout
+각각에 대해 **실제 채널을 먼저 특정**하는 것이고, 수정안은 그 다음이다. 후보 진단:
+검출 실패의 시간적 상관(연속 miss 길이), 거리 의존성, 그리고 tracker age/공분산이 정책 입력에서
+어떻게 보이는지.
+
+## 2026-08-06 — latency 예산 곡선 (수정된 모델, P3 ON)
+
+`results/navrl_v2_latency_budget/summary.{md,json}`. 동일 계약, 2049 ep/cell.
+0.1 s는 `navrl_v2_latency_ego_motion`의 셀을 앵커로 재사용했다.
+
+| latency | capture | crash | bar contacts | Δ capture vs clean |
+|---:|---:|---:|---:|---:|
+| 0 (clean) | 80.54% | 17.17% | 337 | — |
+| 0.1 s | 78.04% | 19.67% | 390 | −2.50 pp |
+| 0.2 s | 76.62% | 20.40% | 397 | −3.91 pp |
+| 0.3 s | 72.57% | 24.79% | 494 | −7.96 pp |
+| 0.5 s | 64.76% | 32.41% | 648 | −15.77 pp |
+
+**해석**: 수정된 모델에서 열화는 완만하고 단조롭다. 0.2 s까지는 clean 대비 4 pp 이내로
+운용 가능하고, 0.3 s에서 −8 pp로 꺾이며, 0.5 s에서 −15.8 pp가 된다. 수정 전 모델이
+0.1 s에서 이미 −42.7 pp, 0.2 s에서 −62 pp였던 것과 비교하면 곡선의 모양 자체가 다르다.
+**실기 latency 예산: 0.2 s 이하를 목표, 0.3 s를 상한으로 제시할 수 있다.** 10 Hz 제어에서
+2 스텝 지연까지 허용된다는 뜻이므로 detector 추론 시간에 현실적인 여유가 생긴다.
+
+crash 증가분이 capture 감소분과 거의 1:1이고(예: 0.5 s에서 −15.77 / +15.24 pp) timeout은
+2.3→2.8%로 거의 고정이다. 즉 지연이 커져도 정책은 계속 추격하며, 손실은 전부 충돌로 나타난다
+—— 표적을 놓쳐 배회하는 실패 모드가 아니다. bar contact도 337 → 648로 단조 증가한다.
+
+1차 실행이 evaluator 편집으로 거부된 뒤의 재실행 결과이며, 이번에는 실행 중 어떤 평가 입력도
+수정하지 않았다.
+
+## 2026-08-06 — dropout vs learned detector: 손실 경로가 서로 다르다 (분석, GPU 미사용)
+
+R3 셀들의 진단 필드를 읽어 두 축의 **실패 서명**을 비교했다.
+
+| cell | fused visible | closest_nocrash_mean | bar contact 수 | 충돌 시 clearance | capture |
+|---|---:|---:|---:|---:|---:|
+| analytic_clean | 21.21% | 0.806 m | 337 | 0.92 m | 80.54% |
+| dropout_0p3 | 21.38% | 0.972 m | 559 | **0.65 m** | 67.84% |
+| learned_clean | 14.25% | **1.892 m** | 495 | **1.10 m** | 66.62% |
+
+capture 손실은 −12.7 / −13.9 pp로 비슷하지만 **경로가 정반대다.**
+- **dropout**: 표적에는 여전히 접근한다(closest 0.972 m ≈ clean 0.806 m). 그런데 충돌이
+  337 → 559로 늘고, 충돌 순간의 clearance가 0.92 → **0.65 m로 좁아진다**. 장애물 회피가
+  나빠지는 서명이다 —— 카메라 *표적* 검출을 버렸는데 왜 장애물 성능이 떨어지는지가 핵심 질문이다.
+- **learned detector**: 충돌 시 clearance는 오히려 **1.10 m로 넓고**, closest_nocrash_mean이
+  1.892 m로 clean의 2.3배다. 즉 애초에 표적 근처까지 가지 못한다. 추적 정확도 문제다.
+
+따라서 "검출 성능이 나쁘면 capture가 떨어진다"는 하나의 설명으로 묶으면 안 된다. 두 축을
+같은 처방으로 다루려던 계획은 폐기한다.
+
+**dropout 채널 가설(미검증)**: `visible`이 깜빡이면 `target_like` carve-out도 깜빡이므로,
+표적 근처 LiDAR return이 어떤 스텝에는 지워지고 어떤 스텝에는 장애물로 남는다. 8개뿐인
+obstacle token 예산을 표적이 간헐적으로 차지하면 실제 막대가 토큰에서 밀려난다 —— 좁은
+clearance에서의 충돌 증가와 부합한다. 검증에는 토큰 점유율 계측이 필요하다.
+
+**부수 확인 — noise 교란은 무시 가능**: R3의 모든 perturbation 셀은
+`NAVRL_PERCEPTION_PERTURB=1`을 쓰는데, 이 플래그는 `navrl_task.py:3279`에서 `training=True`로
+전달되어 dropout뿐 아니라 `rgb_noise_std=0.015`·`depth_noise_std=0.02`도 함께 켠다. clean 셀은
+PERTURB=0이므로 원칙적으로 모든 perturbation 셀이 센서 노이즈와 교란된다. 그러나
+range_error 두 셀(PERTURB=1)이 80.54 / 80.62%로 clean과 동일하므로, **이 노이즈의 비용은
+사실상 0 pp**이며 의도치 않은 대조군 역할을 한다. 따라서 latency 잔차 2.5 pp와 dropout
+−12.7 pp는 노이즈가 아니라 해당 축 자체의 비용이다.
+
+## 2026-08-07 — 전체 코드 점검 + detector SHA 가드 부활
+
+다음 축(learned detector)으로 넘어가기 전 전 저장소를 점검했다.
+
+**기계적 점검 (전부 통과)**: 병합 충돌 마커 0건, 추적 대상 `.py` 전량 컴파일, `.sh` 전량 파싱,
+python 테스트 21개 파일 + JS 1개 전부 PASS, pyflakes에 undefined name / redefinition 0건
+(남은 지적은 업스트림 Aerial Gym의 star-import 및 sample_factory 예제의 미사용 지역변수).
+대시보드는 재생성 후 `status.json`과 HTML fallback JSON이 일치하고, `getElementById` 대상
+53개가 모두 HTML에 존재하며 탭 앵커도 누락이 없다.
+
+**발견한 실제 결함 — detector SHA 가드가 죽어 있었다.**
+`eval_navrl_v2_density_sweep.sh`가 detector 체크포인트를 해시해서
+`NAVRL_EXPECTED_DETECTOR_SHA256`으로 export 하는데, **저장소 어디에서도 이 값을 읽지 않았다.**
+`navrl_perception.py`는 SHA 확인 없이 `torch.load`만 했다. 즉 `learned_clean` 셀의 결과 JSON에
+기록된 `detector_checkpoint_sha256`은 **실제로 로드된 바이트와 대조된 적이 없는 값**이었다.
+이제 loader가 변수가 설정된 경우 파일을 해시해 불일치 시 RuntimeError로 중단한다. 변수가 없으면
+기존처럼 로드한다(대화형·레거시 실행 보존). 회귀 테스트 3건 추가
+(`tests/test_navrl_perception.py::DetectorCheckpointIntegrityTest`).
+
+**미해결 리스크(내 작업 아님, 기록만)**: `artifacts/navrl_target_detector_v1.pth`와
+`tools/train_navrl_target_detector.py`가 여전히 미커밋이다. 따라서 `learned_clean` 결과는
+저장소만으로 재현할 수 없다. 다음 축이 바로 이 detector이므로, 진행 전에 이 두 파일의
+커밋 여부를 소유자(다른 세션)와 정리해야 한다.
+
+**환경 노브 교차 검증**: 스크립트가 참조하지만 python이 읽지 않는 `NAVRL_*` 19개를 전수 확인했다.
+`NAVRL_EXPECTED_DETECTOR_SHA256`을 제외한 18개는 전부 셸 내부 변수(결과 경로, 워밍스타트 허용
+플래그 등)이거나 문서 내 표기이며, `NAVRL_V2_FIXED_TARGET_SPEED`는 셸이 다른 노브로 변환해
+소비하는 것을 확인했다. 즉 진짜 구멍은 하나뿐이었다.
+
+## 2026-08-07 — dropout 채널: 유령 표적 장애물을 코드에서 격리 (가설 H1은 기각, H1' 확정 대기)
+
+**먼저 내 가설 H1을 기각했다.** "dropout이 `visible`을 깜빡이게 해서 carve-out이 깜빡인다"는
+전제가 틀렸다: carve-out gate는 `fused_visible`(camera OR LiDAR)이고, 이 값은 dropout에서
+21.38%로 clean(21.21%)과 사실상 동일하다 —— LiDAR association이 빠진 카메라 프레임을 메우기
+때문이다. GPU를 쓰기 전에 기각됐다.
+
+**대신 실제 결함을 코드에서 격리했다 (H1')**: 장애물 지도는 **서로 다른 gate를 쓰는 두 경로**로
+편집된다.
+- LiDAR `target_like` carve-out (navrl_perception.py:884) → gate = `fused_visible`
+- depth blanking (`depth_no_target`, :893) → gate = **카메라 전용** `pixels` 마스크
+
+카메라가 놓쳤지만 LiDAR가 트랙을 유지한 프레임 —— dropout 0.3에서 전체의 30% —— 에서는
+LiDAR 쪽이 표적을 지우고 카메라 쪽이 그대로 되살린다. 그 결과 표적이 **정면의 실체 장애물**이
+되어 8개뿐인 obstacle token 하나를 먹는다. 바로 접근해야 할 순간에.
+
+격리 재현 (`tests/test_navrl_latency_compensate.py::TargetMaskBackfill`, latency 0, CPU):
+동일한 visibility·동일하게 carve-out이 작동하는데 전방 지도 거리가
+**카메라 마스크 있음 4.00 m / 없음 3.00 m**. 표적 거리가 그대로 장애물로 남는다.
+
+이 경로가 유력한 이유: dropout은 capture를 −12.70 pp 떨어뜨리면서 fused visibility는 건드리지
+않는다. 즉 손실이 "표적을 덜 본다"로 설명되지 않으므로, **카메라가 놓친 프레임에서만 발화하는**
+채널이 남은 후보다. 이 채널이 정확히 그렇다.
+
+**수정(A/B 대기)**: `NAVRL_TARGET_MASK_BACKFILL`(기본 off). 카메라 마스크가 비었는데 트랙이
+살아 있으면 fused bearing/range로 마스크를 재구성해 두 반쪽이 같은 것을 지우게 한다. 재구성
+로직은 P2 predict와 **같은 헬퍼**(`_reconstruct_target_pixels`, 동일 agreement window)를 쓰므로
+두 수정이 표적의 픽셀 범위에 대해 다른 답을 낼 수 없다. 마스크가 이미 있으면 절대 덮어쓰지
+않는다(테스트로 고정).
+
+**평가** `eval_navrl_v2_target_mask_backfill.sh`, 동일 계약, 2049 ep/cell, arm 4개:
+clean / dropout_raw / dropout+backfill / clean+backfill(무해성 확인). 판정은 자동:
+capture 회복 ≥ 4 pp면 SUPPORTED, ≤ 1.3 pp(arm 간 SE)면 REJECTED. **기각도 결과로 기록한다.**
+
+## 2026-08-07 — target mask backfill A/B: 채널은 실재하나 dropout 손실의 20%뿐 (INCONCLUSIVE)
+
+frozen ep25000+riskcap, seed47 / 205 bars / deterministic, 2049~2050 ep/cell.
+`results/navrl_v2_target_mask_backfill/summary.{md,json}`.
+
+| cell | capture | crash | bar contacts | fused visible | closest mean |
+|---|---:|---:|---:|---:|---:|
+| analytic_clean | 80.54% | 17.17% | 337 | 21.21% | 0.806 m |
+| dropout_0p3_raw | 67.84% | 29.33% | 559 | 21.38% | 0.972 m |
+| dropout_0p3_backfill | 70.38% | 26.65% | 513 | 21.00% | 1.020 m |
+| clean_backfill | 79.11% | 18.55% | 365 | 21.03% | 0.832 m |
+
+**판정 INCONCLUSIVE.** capture +2.54 pp(arm 간 SE 1.3 pp이므로 약 2σ)로 dropout 손실
+12.70 pp의 **20.0%**를 회복했다. 독립적인 두 번째 지표도 같은 크기를 가리킨다: 초과 bar contact
+222건(559−337) 중 46건, **20.7%** 감소. 서로 독립인 두 지표가 같은 비율을 내는 것은 채널이
+실재하고 그 크기가 약 20%라는 뜻이지, 노이즈가 우연히 정렬된 것으로 보기 어렵다.
+
+그러나 **지배적 채널은 아니다.** dropout 비용의 80%는 여전히 설명되지 않는다. P2(11%)에 이어
+두 번째로 "실재하지만 작은" 채널이며, latency에서 P3가 94%를 회수했던 것과는 성격이 다르다.
+
+**채택 보류**: `clean_backfill`이 79.11%로 clean 대비 −1.42 pp(약 1σ)다. 카메라가 프레임을
+놓치지 않을 때는 backfill이 발화하면 안 되는데(마스크가 이미 있으면 덮어쓰지 않도록 테스트로
+고정했다) 값이 내려갔다. 노이즈일 가능성이 높지만, 이득이 +2.54 pp인 상황에서 −1.42 pp의
+무해성 미확인은 무시할 수 없다. **기본 off를 유지하고, 채택은 남은 80%를 설명한 뒤 재검토한다.**
+
+### 다음 가설 H2: LiDAR 대체 측정의 조악함
+
+카메라가 놓친 프레임에서 트래커는 LiDAR association으로 보정된다. LiDAR bearing은 빈 폭
+360/72 = 5°로 양자화되어 있어 5 m 거리에서 측방 오차 0.44 m다 —— P3가 제거한 ego-motion 오차
+(0.26 m)보다도 크다. 즉 dropout은 "표적을 덜 보는" 것이 아니라 **30%의 프레임에서 훨씬 나쁜
+측정으로 트래커를 오염시키는** 것일 수 있다. P1(LiDAR association을 더 열어줌)이 −8.85 pp로
+역효과였던 것도 이 방향과 일치한다.
+
+검정 방법: dropout 상태에서 LiDAR 대체 보정을 끄고 CV 예측으로 coasting 시키는 arm과 비교한다.
+H2가 맞으면 조악한 보정을 버리는 쪽이 낫게 나온다. `fused_visible`이 카메라 전용으로 떨어지므로
+time-since-seen 특징도 함께 변한다는 점을 해석 시 감안해야 한다.
+
+## 2026-08-07 — 밀도×속도 맵의 task-version 표기 누락 수정 (기존 데이터만, 재측정 미실시)
+
+사용자 지적으로 대시보드 히트맵을 재검토했다. **라벨 산수 자체는 맞다**:
+25 bars → 5.2/100m², 85 → 17.8, 150 → 31.4는 전부 v1 배치면적 478 m²
+(24 m 아레나, 막대가 x 0.13~0.96 대역) 기준으로 정확하다.
+
+**문제는 표기 누락이다.** 같은 페이지가 `placement_area_m2 = 1600`(v2, 40 m 아레나)을
+보고하는데 히트맵에는 v1이라는 표시가 없었다. 그래서 85 bars @ 17.8/100m²를 v2의 205-bar
+셀과 나란히 비교하게 되는데, 실제 밀도는 **3.3배** 차이다(85 bars는 v2 기준 5.3/100m²).
+이는 WORKLOG 2026-07-31에 "사이트/논문에서 구분 표기할 것"으로 적어둔 항목이 미이행된
+것이며, 이 그림이 논문 headline figure로 지정돼 있어 위험도가 높았다.
+
+**수정(GPU 미사용, 기존 데이터만)**:
+- `_stamp_density_speed_map()`이 `task_version="v1"`, `arena_xy_m=24`,
+  `placement_area_m2=478`, `comparable_with_v2=False`, superseded 문구를 데이터에 찍는다.
+  478이 코드 내부 상수로만 존재하던 것을 **데이터가 스스로 설명**하게 바꾼 것이다.
+- 배치면적 상수를 `V1_PLACEMENT_AREA_M2` / `V2_PLACEMENT_AREA_M2`로 명명해
+  `_placement_area_m2()`와 스탬프가 같은 값을 공유하게 했다(두 곳이 어긋날 수 없게).
+- 패널은 축에 "per 478m²"를 표시하고, 부제에 "v1 task · 24 m arena"를, 캡션에
+  "85 bars는 여기선 17.8/100m²지만 v2 아레나에선 5.3/100m²"를 데이터에서 계산해 명시한다.
+
+**의도적으로 하지 않은 것**: 각 셀에 v2 환산 밀도를 병기하지 않았다. 면적만 환산해도
+막대 굵기·배치 대역·표적 운동 법칙이 모두 달라서, 환산값은 "비교 가능하다"는 잘못된 인상을
+준다. 비교 불가를 명시하는 편이 정확하다.
+
+**미결(사용자 합의)**: v2 아레나(40 m, 1600 m²)에서 밀도×속도 맵을 **재측정**해야 논문
+figure로 쓸 수 있다. 현재 맵은 그때까지 v1 확정 데이터로만 보존한다.
+
+## 2026-08-07 — H2(LiDAR 대체 보정) + backfill 시드 재현: LiDAR target association이 순손실
+
+두 건을 따로 측정했다. frozen ep25000+riskcap, 205 bars, deterministic, 2049~2051 ep/cell.
+
+### (1) backfill 시드 재현 — 채택 기각
+
+`results/navrl_v2_target_mask_backfill_seed51/`.
+
+| | dropout 이득 | clean 회귀 |
+|---|---:|---:|
+| seed47 | +2.54 pp | −1.42 pp |
+| seed51 | +1.77 pp | −2.39 pp |
+| 평균 | **+2.15 pp** | **−1.91 pp** |
+
+**clean 회귀가 재현됐다** —— 2개 시드에서 같은 방향이므로 노이즈가 아니다. dropout 이득도
+재현되지만(+2.54 → +1.77) 크기가 clean 손실과 거의 같아 **순효과가 상쇄된다. backfill은
+채택하지 않는다**(기본 off 유지).
+
+회귀의 메커니즘도 설명된다: backfill은 카메라 마스크가 비었을 때 **LiDAR 유래 bearing/range**로
+마스크를 재구성하는데, 그 bearing은 5° 양자화돼 있다. ±15° 창으로 depth를 blank 하므로
+**실제 장애물 픽셀까지 지운다.** 원래 버그(표적을 못 지움)를 고치면서 반대 방향 버그(장애물을
+지움)를 만든 셈이고, 조악한 LiDAR 측정을 소비한다는 점에서 원인은 같다.
+
+### (2) H2 — LiDAR 대체 보정을 끄면 오히려 좋아진다
+
+`results/navrl_v2_lidar_fallback/` (seed47).
+
+| cell | capture | crash | bar contacts | fused visible |
+|---|---:|---:|---:|---:|
+| analytic_clean | 80.54% | 17.17% | 337 | 21.21% |
+| clean_no_assoc | 80.35% | 17.50% | 346 | 18.44% |
+| dropout_0p3_raw | 67.84% | 29.33% | 559 | 21.38% |
+| dropout_0p3_no_assoc | **71.25%** | 25.96% | 511 | 14.59% |
+
+dropout에서 **+3.42 pp**(손실의 26.9%), bar contact −48(초과분의 21.6%). 그런데
+**clean에서는 −0.19 pp로 무해**하다. 즉 프로파일이 backfill보다 확연히 낫다.
+
+**핵심 해석**: clean에서 LiDAR association은 fused visibility를 18.44% → 21.21%로 2.8 pp
+올려주지만 capture에는 0.19 pp밖에 기여하지 않는다. 반면 dropout에서는 그 경로가 트래커를
+조악한 측정으로 오염시켜 3.42 pp를 **깎아먹는다**. 즉 **LiDAR target association은 순손실**이다.
+P1(association을 더 열어줌)이 −8.85 pp였던 것이 이 그림에 정확히 들어맞는다 —— 세 번째
+독립 증거다.
+
+두 개입은 배타적이다: assoc를 끄면 `fused_visible`이 카메라 전용이 되어 카메라가 보일 때는
+마스크도 항상 존재하므로 backfill이 아예 발화하지 않는다. 따라서 합산 효과를 기대할 수 없고,
+**assoc-off 쪽만 남는다.**
+
+### 판정과 다음 단계
+
+자동 게이트 기준으로는 여전히 INCONCLUSIVE(+3.42 < 4 pp)이고 단일 시드다. **채택 전에
+seed51 재현이 필요하다** —— backfill이 정확히 이 이유로 기각됐으므로 같은 잣대를 적용한다.
+재현되면 `NAVRL_LIDAR_TARGET_ASSOC=0`을 기본값으로 승격하는 안을 검토한다. 다만 그 경우
+"카메라가 놓친 동안 표적 추적을 포기한다"는 설계 변경이므로, 논문에서는 성능 수치가 아니라
+**LiDAR 각분해능(5° = 5 m에서 0.44 m)이 표적 추적에 부족하다**는 관측으로 서술해야 한다.
+
+여전히 dropout 손실의 약 70%는 미설명이다.
+
+## 2026-08-07 — H2 재현 성공 + H3 발견: LiDAR 보정이 관측하지 않은 축의 공분산을 줄이고 있었다
+
+### H2 재현 (seed51)
+
+| | dropout 이득 | clean 비용 |
+|---|---:|---:|
+| seed47 | +3.42 pp | −0.19 pp |
+| seed51 | +3.09 pp | −1.02 pp |
+| 평균 | **+3.26 pp** (손실의 26%) | −0.61 pp |
+
+이득이 견고하게 재현된다(+3.42/+3.09, bar contact −48/−41 = 초과분의 21.6%/20.2%).
+독립적인 네 수치가 모두 일치하므로 채널은 확정이다. 다만 clean 비용이 두 시드 모두 음수라
+**assoc를 통째로 끄는 것은 운용점(clean)에서 손해를 보고 스트레스점에서 이득을 보는 거래**다.
+
+### H3 — 왜 그런지 찾았다
+
+`_associate_lidar_target`가 만드는 "측정"은 range 하나뿐이다. bearing은 **트래커 자신의 예측**이고
+(`bearing = atan2(rel[1], rel[0])`, rel은 예측 상태), z 성분도 `rel[:, 2]`로 **예측값**이다.
+그런데 이것을 대각 R로 3-D 갱신에 넣는다(`lidar_var = [0.08², 0.15², 0.20²]`). 결과적으로
+**아무도 관측하지 않은 측방·수직 축의 공분산이 줄어든다.**
+
+카메라를 잃은 표적에서 측정한 결과:
+
+| blind steps | 필터가 보고하는 측방 σ | 실제 측방 오차 |
+|---:|---:|---:|
+| 0 | 0.046 m | 0.00 m |
+| 5 | 0.098 m | 0.45 m |
+| 10 | 0.092 m | 1.17 m |
+| 20 | 0.092 m | **3.27 m** |
+
+σ가 사실상 고정된다 —— 프로세스 노이즈에 의한 정상적 증가가 매 스텝 상쇄되기 때문이다.
+**정책은 이 공분산을 관측한다**(`_target_features`의 pos_var). 즉 "표적을 잃었다"는 신호를
+받아야 할 때 "확실하다"는 신호를 받는다. P1(−8.85 pp), H2(+3.26 pp)가 모두 이것으로 설명된다.
+
+### H3 수정
+
+`correct()`에 전체 3×3 `measurement_cov`를 받는 경로를 추가하고, LiDAR 갱신은 R을 측정 광선
+기준으로 구성한다: `σ_r²·uuᵀ + σ_perp²·(I − uuᵀ)`, `σ_perp = LIDAR_UNOBSERVED_SIGMA_M = 50 m`.
+range 정보는 그대로 쓰면서 관측하지 않은 방향은 프로세스 노이즈에 맡긴다. 노브
+`NAVRL_LIDAR_RANGE_ONLY_UPDATE`(기본 off). 수정 후 측방 σ는 20스텝에서 0.16 → **1.47 m**로
+정직하게 증가한다. 테스트 28/28 PASS(기존 perception 23/23 회귀 PASS).
+
+**H2보다 원칙적인 수정이다**: 측정을 버리지 않고 정밀도만 정직하게 만든다. 공분산 거짓말이
+채널이라면 H3는 dropout에서 H2와 같거나 낫고 **clean 비용은 없어야** 한다.
+
+### 부수 수정 — H2 스크립트 헤더가 다른 실험을 기술하고 있었다
+
+`eval_navrl_v2_lidar_fallback.sh`를 backfill 스크립트에서 파생시킬 때 헤더 치환이 조용히
+실패해(치환 대상 문자열 불일치) 주석이 backfill 실험을 설명하고 있었다. 실행부·env·결과는
+정상이며 PREFLIGHT와 receipt로 arm을 확인했으므로 **측정 결과는 유효하다.** 헤더를 바로잡았고,
+H3 스크립트 생성 시에는 모든 치환이 실제로 적용됐는지 assert로 검증했다.
+
+## 2026-08-07 — H3 결과: 공분산 거짓말은 채널의 일부일 뿐(11.5%), 게이트와 자기상쇄한다
+
+`results/navrl_v2_lidar_range_only/summary.{md,json}` (seed47, 2049~2050 ep/cell).
+H2 기준선을 같은 run에 넣어 직접 비교했다.
+
+| cell | capture | crash | bar contacts | fused visible |
+|---|---:|---:|---:|---:|
+| analytic_clean | 80.54% | 17.17% | 337 | 21.21% |
+| clean_range_only | 80.00% | 16.59% | 324 | 20.02% |
+| dropout_0p3_raw | 67.84% | 29.33% | 559 | 21.38% |
+| **dropout_0p3_range_only (H3)** | **69.30%** | 28.06% | 539 | 21.22% |
+| **dropout_0p3_no_assoc (H2)** | **71.25%** | 25.96% | 511 | 14.59% |
+
+H3는 +1.46 pp(손실의 11.5%)에 그친다. arm 간 SE가 1.3 pp이므로 **1.1σ로 유의하지 않다.**
+같은 run에서 H2가 +3.42 pp인 것과 비교하면 **H3는 H2보다 확연히 나쁘다.**
+H2 기준선(71.25%)이 seed47 원래 측정과 정확히 일치해 run 간 비교가 아님도 확인된다.
+
+**즉 공분산 거짓말 가설은 부분적으로만 옳다.** 그것이 전부였다면 H3 ≈ H2여야 했다.
+차이 약 2 pp는 **상태 보정 자체가 해롭다**는 뜻이다: 예측 bearing 방향의 LiDAR 빈이 표적이
+아니라 **막대**를 맞히면, R을 광선 기준으로 바로잡아도 상태가 그 막대 거리로 끌려간다.
+공분산이 아니라 오연관(mis-association)이 남은 손해다.
+
+### 게다가 H3는 자기상쇄한다 (측정된 상호작용)
+
+association 게이트는 `(0.35 + 2.0*pos_sigma).clamp(max=1.0)`으로 **공분산에 비례해 넓어진다.**
+H3가 공분산을 정직하게 키우면 게이트도 같이 커진다:
+
+| blind steps | full-3D: pos_sigma → gate | range-only: pos_sigma → gate |
+|---:|---:|---:|
+| 2 | 0.164 m → 0.679 m | 0.229 m → 0.808 m |
+| 5 | 0.169 m → 0.688 m | 0.492 m → **1.000 m (상한)** |
+| 20 | 0.158 m → 0.666 m | 2.050 m → **1.000 m (상한)** |
+
+기존 코드는 공분산이 고정돼 게이트도 ~0.67 m로 고정됐는데, H3에서는 5스텝 만에 상한
+1.0 m에 도달한다. **불확실성을 정직하게 만든 대가로 오연관 창이 50% 넓어진다.**
+정직한 공분산이 더 나쁜 연관을 불러들이는 구조라, H3 단독으로는 이득이 상쇄된다.
+
+`clean_range_only`는 80.00%로 −0.54 pp(1σ 미만), bar contact는 오히려 337 → 324로 줄었다.
+clean에서는 사실상 중립이다.
+
+### 판단
+
+- **공분산 수정(H3)은 단독 채택하지 않는다** —— 유의하지 않고, 게이트와 자기상쇄한다.
+- 남은 후보: **H3 + 게이트 고정/축소**(공분산에 연동하지 않는 상수 게이트). 이것이 두 결함을
+  동시에 제거하는 유일한 조합이다.
+- 실용적 대안: **H2(assoc off) 채택**. dropout에서 +3.26 pp(2시드 재현), clean −0.61 pp.
+  단순하고 재현됐지만 운용점에서 손해를 본다.
+
+dropout 손실의 여전히 약 70%는 미설명이며, 지금까지 확인된 채널은 유령 장애물(~20%, 순효과
+상쇄로 기각)과 LiDAR 연관 경로(~26%, 형태 미정)뿐이다.
+
+## 2026-08-07 — 게이트 가설 기각: LiDAR 연관은 좁혀도 살아나지 않는다
+
+`results/navrl_v2_lidar_assoc_gate/summary.{md,json}` (seed47, 2049~2050 ep/cell).
+
+| cell | capture | Δ vs raw | crash | bar contacts |
+|---|---:|---:|---:|---:|
+| analytic_clean | 80.54% | — | 17.17% | 337 |
+| clean_ro_gate035 | 80.48% | −0.06 pp | 16.59% | 337 |
+| dropout_0p3_raw | 67.84% | — | 29.33% | 559 |
+| dropout_0p3_ro_gate065 | 69.35% | +1.51 pp | 27.48% | 525 |
+| dropout_0p3_ro_gate035 | 69.55% | +1.71 pp | 28.01% | 546 |
+| dropout_0p3_no_assoc (H2) | 71.25% | +3.41 pp | 25.96% | 511 |
+
+**자기상쇄 가설 기각.** 게이트를 고정·축소해도 H3의 이득이 풀리지 않는다. 게이트 폭에 따른
+추세를 보면:
+
+| 게이트 | auto(≈1.0) | 0.65 m | 0.35 m | off(H2) |
+|---|---:|---:|---:|---:|
+| capture | 69.30% | 69.35% | 69.55% | **71.25%** |
+
+**0.65 → 0.35로 절반 가까이 좁혀도 +0.20 pp뿐인데, 연관을 아예 끄면 +1.70 pp가 더 붙는다.**
+즉 문제는 "연관 창이 너무 넓다"가 아니다. 게이트를 아무리 좁혀도 통과한 연관 자체가 해롭다.
+**LiDAR target association은 정직하게 만들거나 선별적으로 만들어서는 살릴 수 없다.**
+
+부수적으로 `clean_ro_gate035`는 80.48%로 clean 대비 −0.06 pp —— range-only + 좁은 게이트는
+clean에서 완전히 무해하다. 다만 dropout 이득이 +1.71 pp(1.3σ)라 채택 근거가 못 된다.
+
+### 남은 설명: 공분산이 아니라 visible/age 플래그다
+
+`correct()`는 매 LiDAR 보정마다 **`self.age[update] = 0.0`으로 time-since-seen을 리셋**하고,
+`observe()`는 `fused_visible = visible | lidar_visible`로 **visible을 참으로 만든다.** 그런데
+그 "측정"의 bearing·z는 필터 자신의 예측이다. 즉 정책의 target token은 예측을 되먹인 것에
+대해 **"보인다 / 방금 봤다"** 를 통보받는다.
+
+이것이 H2가 통하는 이유를 가장 잘 설명한다. assoc를 끄면 visible이 거짓이 되고 age가 자라서
+정책이 **"표적을 잃었다"** 를 알게 된다. H3(공분산 정직화)와 게이트 축소는 둘 다 이 두 플래그를
+건드리지 않으므로 효과가 없었다 —— 정책이 읽는 것은 공분산 크기보다 **이 이산 신호**다.
+
+**결정적 검정(미실시)**: range 보정은 유지하되 `age` 리셋과 `lidar_visible` 기여를 끈다.
+H2와 같은 이득이 나오면 채널은 플래그로 확정되고, 상태 보정은 무해하다는 뜻이 된다.
+
+### 이 가지의 결론
+
+세 번의 개입(H3 공분산, 게이트 0.65/0.35, backfill)이 모두 유의 미달이고, 통째로 끄는 H2만
++3.26 pp(2시드)로 견고하다. LiDAR 연관 경로에서 더 정교한 수정을 시도할 근거는 소진됐다.
+실용적 선택지는 **H2 채택** 또는 **플래그 검정 1회 후 종료**이며, 어느 쪽이든 dropout 손실의
+**약 70%는 여전히 미설명**이라 그쪽이 기댓값이 크다.
+
+## 2026-08-10 — H4 플래그 검정: dropout 손실의 채널은 상태 보정이 아니라 "봤다" 플래그(69%)
+
+`results/navrl_v2_lidar_silent_correct/summary.{md,json}` (seed47, 2049~2050 ep/cell).
+H2 기준선을 같은 run에 포함해 직접 비교했다.
+
+| cell | capture | Δ vs raw | crash | bar contacts | fused visible |
+|---|---:|---:|---:|---:|---:|
+| analytic_clean | 80.54% | — | 17.17% | 337 | 21.21% |
+| clean_silent | 81.11% | **+0.58 pp** | 16.06% | 320 | 18.60% |
+| dropout_0p3_raw | 67.84% | — | 29.33% | 559 | 21.38% |
+| **dropout_0p3_silent (H4)** | **70.20%** | **+2.36 pp** | 26.78% | 523 | 14.46% |
+| dropout_0p3_no_assoc (H2) | 71.25% | +3.41 pp | 25.96% | 511 | 14.59% |
+
+**채널 분해 성공.** H4는 range 보정을 **그대로 유지**하면서 age 리셋·visibility·confidence
+기여만 차단한다. 그런데도 H2 이득 3.41 pp 중 **2.36 pp(69%)를 회수**한다. 즉
+
+- **플래그 오염 = 채널의 약 2/3** (예측을 되먹인 측정에 "보인다 / 방금 봤다"를 통보)
+- **상태 보정 자체 = 나머지 약 1/3** (≈1.05 pp, 오연관으로 상태가 끌려가는 몫)
+
+두 몫의 합이 H2와 일치하므로 분해가 정합적이다. H3(공분산 정직화 +1.46 pp)와 게이트 축소
+(+1.71 pp)가 왜 실패했는지도 확정된다: **둘 다 플래그를 건드리지 않았다.** 정책이 읽는 것은
+공분산의 크기가 아니라 **visible/time-since-seen이라는 이산 신호**다.
+
+**clean에서 H4는 +0.58 pp로 무해하다** —— H2(−0.19/−1.02 pp)보다 프로파일이 낫다. 다만
+0.45σ이므로 개선 주장은 하지 않고 "무해"로만 기록한다.
+
+**메커니즘 서술(논문용)**: LiDAR 연관은 bearing·수직 성분을 트래커 예측에서 읽어와 측정으로
+되먹인다. 이 측정이 `correct()`에서 `age=0`을 찍고 `observe()`에서 `fused_visible`을 참으로
+만들기 때문에, 정책의 target token은 **자기 예측에 대해 "방금 관측했다"는 증언**을 받는다.
+표적을 잃은 구간에서 정책이 "확실하다"고 믿고 돌진하는 것이 dropout 손실의 주 경로다.
+
+**판정**: 자동 게이트 기준으로는 여전히 INCONCLUSIVE(+2.36 < 4 pp)이고 단일 시드다. 채택은
+보류하되, **이 가지의 진단은 완료**로 종료한다. 세부 개입 4회(P2 backfill, H3 공분산,
+게이트 2값, H4 플래그)와 통짜 차단(H2) 1회로 LiDAR 연관 경로의 내부 구조가 정량화됐다.
+남은 dropout 손실 **약 70%는 이 경로 바깥**이며, 다음 우선순위는 learned detector(−13.9pp)다.
+
+## 2026-08-10 — 대시보드 곡선 전수 감사: 밀도 표기 3.3× 오류 + 키랄리티 이전 데이터 노출 수정
+
+사용자가 "curves 쪽 막대 개수가 옛날 같다"고 지적해 `docs/status`의 모든 데이터 섹션을
+전수 감사했다. **결함 3종을 확인했고, 재학습이 필요한 항목은 없었다.**
+
+### 결함 1 — 밀도(/100m²) 표기가 3.3× 과소
+
+`app.js`의 `perc100()`이 전역 `BAND_AREA`를 쓰는데 이 값은 `placement_area_m2`(v2, 1600 m²)로
+덮어써진다. 그런데 Density 탭이 그리던 곡선은 **v1 데이터(478 m² 배치대역)**였다.
+25막대가 화면에 **1.6/100m²**로 표시됐으나 실제 v1 값은 **5.2**다. 08-07에 고친 히트맵과 같은
+계열의 버그이나 위치가 다르다 —— 맵은 `density_per_100m2`가 데이터에 박혀 있어 무사했고,
+곡선 표는 **화면에서 계산**하기 때문에 틀렸다.
+
+### 결함 2 — Speed 탭이 키랄리티 수정 이전 데이터를 표시
+
+`pickSpeed()`가 고르던 `general_repr_fov240_speed_axis`는 체크포인트 `ppo_260727_0930`,
+즉 **07-27**이다. LiDAR 방위 테이블 거울상 + 카메라 far-plane 팬텀 벽은 **07-29에** 수정됐다.
+WORKLOG 07-29가 "기존 전 결과는 거울 조건의 기록으로만 유효"라고 명시한 바로 그 데이터를
+현재 성능처럼 보여주고 있었다. 같은 이유로 `vision_density_curve`의 GT-injected 열도 노출 중이었다.
+
+### 결함 3 — v2 곡선이 아카이브에 있는데 대시보드에 없음
+
+현재 태스크는 40 m·205막대인데 화면은 v1(24 m·25~150막대)만 보여줬다.
+
+### 수정 (전부 아카이브 데이터, PPO 재학습 0)
+
+- `_stamp_curve_provenance()`가 모든 곡선에 `task_version`·`arena_xy_m`·`placement_area_m2`·
+  `superseded`를 찍는다. 키랄리티 이전 9개 곡선은 `superseded=True`와 사유를 갖는다.
+  **삭제하지 않는다** —— 반증된 증거도 증거이며, 그 조건의 기록으로는 유효하다.
+- `perc100(n, area)`가 **시리즈별 면적**을 받는다. 전역 1개 분모가 원인이었다.
+- 렌더러는 `superseded` 시리즈를 절대 선택하지 않고 v2를 우선한다. GT 열도 소스가
+  superseded면 숨긴다.
+- 아카이브에서 v2 곡선 2개를 복원했다:
+  - `v2_heldout_density_curve` — ep24000 frozen, 130~220막대, 2049~2050 ep/셀
+    (84.77 / 79.66 / 73.99 / 72.44 / 68.49%). 정책이 현재 후보(ep25000+riskcap)가 **아님**을
+    `policy` 필드에 명시.
+  - `v2_riskcap_fixed_speed_axis` — **현재 동결 후보 ep25000+riskcap**, 205막대,
+    표적 0.3/0.9/1.5 m/s에서 81.84 / 80.77 / 75.51%.
+- 패널 부제·캡션이 시리즈의 task version·아레나·면적·정책을 데이터에서 읽어 표시한다.
+  Speed 캡션은 "25 bars · historical FOV ablation"이 하드코딩돼 있어 다른 시리즈를 골라도
+  그 문구가 남았다 —— 이것도 제거했다.
+
+검증: 상태 스냅샷 테스트 11 PASS, arena JS 파리티 PASS, `getElementById` 대상 누락 0,
+fallback JSON 동기화 확인. 렌더러 선택 로직을 재현해 Density=v2(8.12~13.75/100m²),
+Speed=v2 riskcap, GT 열=숨김을 확인했다.
+
+### 남은 선택 항목 (재학습 아님, 평가만)
+
+1. v2 밀도 곡선을 **ep25000+riskcap으로 재측정**(5셀 ≈ 32분). 현재는 ep24000이라 정책 불일치를
+   라벨로만 고지하고 있다.
+2. **v2 밀도×속도 맵**(28셀 ≈ 3시간) —— 논문 헤드라인 그림. 07-31부터 미결.
+
+## 2026-08-10 — v2 재측정 2건: riskcap 이득이 밀도와 함께 커지고, 속도×밀도 상호작용 발견
+
+대시보드가 v1 데이터로 현재 태스크를 설명하던 문제를 실측으로 해소했다. 둘 다 inference-only,
+PPO 재학습 없음. frozen ep25000+riskcap, seed47, deterministic, 2049~2051 ep/cell.
+
+### (1) v2 밀도 곡선 — `results/navrl_v2_density_curve_riskcap/`
+
+ep24000(governor off) 곡선과 **동일 격자**로 측정해 직접 비교 가능하다.
+
+| bars | /100m² | ep25000+riskcap | ep24000 (governor off) | Δ |
+|---:|---:|---:|---:|---:|
+| 130 | 8.12 | 89.31% | 84.77% | +4.54 pp |
+| 160 | 10.00 | 84.63% | 79.66% | +4.97 pp |
+| 190 | 11.88 | 82.77% | 73.99% | +8.78 pp |
+| 205 | 12.81 | 80.54% | 72.44% | +8.10 pp |
+| 220 | 13.75 | 77.76% | 68.49% | +9.27 pp |
+
+**이득이 밀도와 함께 커진다**(+4.54 → +9.27 pp). 205막대 80.54%가 기존 clean 수치와 정확히
+일치해 계약 정합성도 확인된다.
+
+**⚠️ 귀속 주의 — 이 Δ는 riskcap 단독 효과가 아니다.** 두 arm은 **두 가지가 동시에 다르다**:
+체크포인트(ep24000 → ep25000, 1,000 epoch 적응)와 governor(off → riskcap). 따라서 이 비교는
+"현재 동결 후보가 이전 체크포인트보다 낫고 그 격차가 밀도와 함께 벌어진다"까지만 말한다.
+TTC selector가 FOV 240°→360°를 함께 바꿔 pure ranking 효과를 판정 불가로 만들었던 것과
+같은 종류의 confound다.
+
+205막대 한 점에서는 두 효과가 이미 분리돼 있다(`navrl_v2_riskcap_postadapt`, seed45 uniform):
+off **70.03%** → source+riskcap **78.20%**(governor 단독 +8.17 pp) → trained+riskcap **81.94%**
+(적응 단독 +3.74 pp). 즉 205막대에서는 governor가 지배적이지만, **밀도 의존성이 governor에서
+오는지 적응에서 오는지는 미확정**이다. 분리하려면 ep24000+riskcap을 같은 밀도 격자에서
+측정해야 한다(5셀, inference-only).
+
+### (2) v2 밀도×속도 맵 — `results/navrl_v2_density_speed_map/` (20셀)
+
+| bars | /100m² | 0.3 m/s | 0.7 | 1.1 | 1.5 |
+|---:|---:|---:|---:|---:|---:|
+| 130 | 8.12 | 88.29 | 88.82 | 88.82 | 87.41 |
+| 160 | 10.00 | 86.10 | 86.78 | 87.12 | 84.53 |
+| 190 | 11.88 | 82.63 | 84.09 | 82.43 | 80.78 |
+| 205 | 12.81 | 81.21 | 81.21 | 80.77 | 78.15 |
+| 220 | 13.75 | 77.94 | 79.94 | 78.09 | **71.95** |
+
+- 밀도 축 **−11.4 pp**, 표적속도 축 **−2.7 pp** → **비대칭의 형태는 v1에서 재현된다.**
+- 단위 밀도당 기울기로 환산하면 v2 **2.02 pp** vs v1 **2.98 pp**(per 1 bar/100m²)로 같은
+  자릿수다. v1의 −78 pp는 밀도 범위가 5.2→31.4(6배)로 훨씬 넓었기 때문이며, v2 격자는
+  8.12→13.75(1.7배)다. **숫자가 아니라 기울기로 비교해야 한다.**
+
+**새 발견 — 속도 비용이 밀도에 따라 커진다** (v1 헤드라인이 잡지 못한 상호작용):
+
+| bars | 0.3 → 1.5 m/s 비용 |
+|---:|---:|
+| 130 | −0.88 pp |
+| 160 | −1.57 pp |
+| 190 | −1.85 pp |
+| 205 | −3.06 pp |
+| 220 | **−5.99 pp** |
+
+즉 "표적 속도는 난이도 축이 아니다"는 **저밀도에서만 참**이다. 혼잡해질수록 표적 운동이
+비용을 만든다 —— 회피 기동 중 표적이 이동해버리는 상호작용으로 해석된다. 논문에서는
+"속도는 무관"이 아니라 **"속도는 밀도와 곱해져서만 유의미해진다"**로 서술해야 한다.
+
+속도 축이 단조가 아니라는 점도 기록한다: 0.7 m/s가 5개 밀도 중 4개에서 0.3보다 높다.
+205막대 고정속도 4셀 평균 80.33%가 uniform U[0.3,1.5] 실측 80.54%와 일치해 격자 정합성은 확인됐다.
+
+### 대시보드 반영
+
+- 히트맵을 **v2 맵으로 교체**, v1 맵은 `density_speed_map_v1`로 라벨과 함께 보존.
+- 밀도 곡선을 ep25000+riskcap으로 교체하고, 행마다 `ep24000_capture`를 붙여 governor 기여가
+  암시가 아니라 **표시**되게 했다.
+- 기존 v1 스탬퍼가 새 v2 맵을 v1으로 덮어쓰던 버그를 수정(이미 task_version을 선언한 팩은
+  건드리지 않는다).
+
+## 2026-08-10 — Codex 독립 검수: P3 조건부 승인, 밀도 귀속·속도 상호작용·H4 과대해석 지적
+
+Claude가 작성한 `docs/review_brief_2026-08-10.md`와 `715dc76..d9ee124`를 독립 검수했다.
+상세 계산·근거·남은 inference-only 평가 설계는 `docs/codex_review_2026-08-10.md`에 보존했다.
+PPO 재학습이나 정책/실행 코드 변경은 하지 않았다.
+
+- **P3 조건부 동의**: measurement/pose가 동일 ring index를 쓰고 startup `visible=False`, τ=0 early
+  return이 맞다. focused latency tests 33/33 PASS. capture-time pose 변환은 timestamped pose history를
+  쓰는 실기 파이프라인과 맞지만, exact clock/pose 전제를 논문에 명시해야 한다.
+- **밀도 곡선 정정은 아직 부족**: ep24000/off와 ep25000/riskcap은 checkpoint와 governor뿐 아니라
+  seed **42→47**도 다르다. evaluator SHA도 다르고 receipt가 imported source tree를 해시하지 않아
+  revision provenance 공백도 있다. Δ를 method/governor 이득으로 읽히게 하는 문장은 내려야 한다.
+- **속도×밀도 상호작용 반박**: 학습범위 ≤205 aggregate logistic interaction `p=0.337`이고 density별
+  omnibus `p=0.817`. OOD 220 포함 때만 continuous interaction `p=0.022`. 205의 0.3→1.5 m/s
+  차이 −3.06 pp는 명목상 유의하지만 사후 다중비교 결과다. “속도는 밀도와 곱해져서만 의미” 및
+  v1/v2 endpoint 기울기 비교는 발표 문장에서 삭제해야 한다.
+- **H2는 작지만 재현**: 두 seed pooled +3.251 pp, 95% CI [+1.268,+5.234], p=0.00131. 그러나
+  preregistered 4 pp adoption gate는 미달이다. H4 +2.357 pp는 95% CI [−0.473,+5.188], p=0.103이라
+  “69% 분해 성공”은 exploratory로 낮춰야 한다. 69%는 H2 효과 대비이며 전체 dropout loss 대비는 18.6%다.
+- **learned detector 해석 주의**: 현 artifact는 positive pixel 0.054%에 unweighted BCE를 쓴 1×1
+  classifier이며 정면 2–12 m 중심 데이터만 수집했다. −13.9 pp는 이 artifact의 손실이지 learned
+  detector 일반 한계가 아니다. 다음 우선순위는 맞지만 full-FOV/range/occlusion/absent held-out gate와
+  class-balanced loss/calibration이 navigation 재평가보다 먼저다.
+- **dashboard**: pre-chirality 9개 분류·archive 보존은 맞다. post-fix legacy 500-epoch pilot은 유효한
+  역사 자료지만 current-v2 headline fallback 후보에서는 제외해야 한다.
+
+남은 작업은 전부 평가/오프라인 지도학습이다. 최소 평가 순서는 source manifest 고정 → seed47에서
+ep24000 off/riskcap 5밀도 10셀 → in-distribution speed endpoint 16셀/2 new seeds → detector offline
+gate와 새 artifact 평가다. dropout/H4 가지는 추가 A/B 없이 종료한다.
+
+## 2026-08-10 — 다음 주 재개용 동결·handoff
+
+사용자가 이번 주 작업을 정리한 뒤 다음 주부터 재개하기로 했다. 현재 NavRL 학습·평가 프로세스는
+없고 RTX 3070은 유휴 상태다. PPO 재학습은 계속 금지하며, current frozen ep25000+riskcap
+checkpoint(`f7022139...`), decomposition용 ep24000 checkpoint(`82f7978b...`), diagnostic detector
+artifact(`15cb90e...`)의 SHA-256을 다시 확인했다.
+
+재개 순서와 종료 조건을 `docs/NEXT_WEEK_HANDOFF_2026-08-10.md`에 고정했다. 이번 주에는 Claude가
+Codex 검수 결과를 원 문서/dashboard generator에 반영하고, status snapshot 재생성·라벨 재검수·단일
+커밋/push까지만 한다. 새 GPU 평가는 하지 않는다. 다음 주에는 evaluation source provenance 고정 →
+seed47 governor/adaptation 10셀 분리 → in-distribution speed endpoint 16셀/2 seed → detector offline
+dataset/loss/calibration gate 순서로 진행한다. dropout/H4 추가 분해와 새 PPO 실험은 종료/보류한다.
+
+## 2026-08-10 — 최종 강검수: 종료·bootstrap·source receipt·리워드/액션 의미 수정
+
+사용자 요청으로 사이트, 평가 계약, 실험 파라미터, reward/action 의미를 코드부터 다시 감사했다.
+정책 weight를 바꾸거나 PPO를 재학습하지 않았고, 과거 수치를 새 의미로 소급 변환하지 않았다.
+
+### 발견한 중대 결함과 수정
+
+1. **time-limit value bootstrap 불일치**: YAML은 `value_bootstrap: True`지만 설치된 rl_games
+   `a2c_common.py`는 exact key `infos["time_outs"]`만 읽는다. 환경은 `timeouts`만 내보내고 있었다.
+   현재 환경은 동일 tensor를 두 key로 제공하고 checkpoint에 comparator/key/bootstrap 계약을 기록한다.
+2. **600-step가 실제 601 actions**: 증가된 `sim_steps > episode_len_steps`를 `>=`로 바꿔 action 600에서
+   종료한다. 과거 JSON의 timeout outcome step이 전부 601인 것과 대조했다. helper 회귀 테스트와
+   evaluator의 timeout mean/p10/p50/p90=600 실측 gate를 추가했다.
+3. **평가 provenance 부족**: checkpoint와 top-level shell hash만으로는 dirty/imported Python source를
+   재현할 수 없었다. evaluator는 이제 checkpoint/detector immutable snapshot, `aerial_gym` runtime source
+   280개 파일 snapshot+SHA, git commit/dirty status, Python/pip manifest를 schema-v2 receipt에 묶고 각
+   cell 뒤 원본·snapshot 불변성을 검사한다. detector 상대경로도 caller 기준으로 바로잡았다.
+4. **속도 표기 오류**: 2.5 m/s는 vector limit가 아니라 x/y 각 축 limit여서 XY request norm은 최대
+   3.54 m/s다. bulk condition, evaluator, attestation, dashboard를 실제 의미로 통일했다.
+5. **z action 과잉 정정 방지**: z command는 altitude PI가 덮어 직접 actuator authority가 없지만 raw z는
+   다음 관측의 `prev_action`에 남는다. 따라서 dead dimension이 아니라 간접 policy-state channel이다.
+   3-D actor ablation은 이 채널 제거/대체까지 통제해야 하며, 이를 condition/receipt/site에 명시했다.
+6. **reward 명칭**: moving target progress는 target_(t+1)에 두 거리를 재고정한 ego-motion heuristic이다.
+   정적 target에서는 PBRS 대수와 같지만 moving target에 policy-invariance theorem을 적용할 수 없어
+   코드·설명·사이트에서 PBRS 확정 표현을 내렸다.
+7. **safe resume 차단**: 과거 LKG는 새 horizon/bootstrap fields가 없으므로 `recover_safe`가 continuation을
+   고의로 거부한다. 의미가 다른 MDP를 무표식으로 이어 학습하는 것보다 fresh 설계를 요구한다.
+
+### 사이트·연구 문서 정정
+
+- v1/legacy pilot이 current-v2 headline fallback으로 나타나는 경로를 제거했다. 현재 v2 pack이 없으면
+  historical curve를 대신 그리지 않고 unavailable로 표시한다.
+- ep24000/off와 ep25000/riskcap의 checkpoint·governor·seed·evaluator 동시 차이를 한 그래프에서 causal
+  gain처럼 빼던 열을 제거했다. 기존 v2 결과는 `legacy_timeout_at_601`로 명확히 표시한다.
+- 학습범위 speed×density interaction은 LR `p=0.337`, categorical omnibus `p=0.817`로 미확정이다.
+  220 bars OOD가 만든 강한 서술과 v1/v2 endpoint slope 비교를 headline에서 제거했다.
+- detector 행은 learned perception 일반 한계가 아니라 **diagnostic 1×1 artifact**로 낮췄다. 0.1 s latency
+  잔차 −2.5 pp와 0.5 s −15.8 pp를 분리해 “latency benign” 과장을 제거했다.
+- exact task/reward/audit를 보여주는 Contract panel을 추가했고 40×40×3 m, per-axis command, ego-progress,
+  frozen checkpoint의 601/no-bootstrap 한계를 한 화면에 표시한다. app cache key를 `20260810b`로 올렸다.
+- `docs/codex_review_2026-08-10.md`와 `docs/NEXT_WEEK_HANDOFF_2026-08-10.md`에 반박 근거,
+  재개 gate, 중단 조건을 고정했다. status snapshot은 72 runs, active none으로 재생성했다.
+
+### 검증
+
+- Python 전체 회귀: **202/202 PASS** (14.4 s; 기존 ResourceWarning/FutureWarning만 존재).
+- 모든 RL shell `bash -n`, 핵심 Python `py_compile`, `git diff --check`: PASS.
+- site DOM/arena-motion JS parity: PASS. Chrome 1440×5200 렌더에서 Contract·수치·레이아웃을 육안 확인했다.
+  headless `--disable-gpu`의 WebGL canvas 실패는 브라우저 검수 조건 한계이며 정적 DOM 실패가 아니다.
+- RTX 3070 단일 episode 통합 스모크(`/tmp`, 성능 수치 미사용): evaluator가 source 280파일 receipt,
+  checkpoint SHA `f7022139...`, 4-D/z-prev_action/per-axis/600-gte 계약을 실제 bulk JSON에서 검증하고 완료했다.
+- 학습·장기 평가는 시작하지 않았다. 다음 publication cell은 모두 schema-v2 receipt 아래 새로 측정한다.
+
+추가로 GitHub 첫 화면과 운영/연구 계획까지 같은 기준으로 대조했다. README가 frozen policy를 learned
+detector 사용으로 소개하고 ep24000/off 밀도 곡선을 current candidate 표로 표시하던 문제를 수정했다.
+current candidate의 ep25000+riskcap curve로 바꾸되 legacy 601-action archive임을 전면에 표시했고, v1
+`v_max 2.5 m/s`도 per-axis/XY 3.54 m/s로 정정했다. `OPERATIONS.md`와 `RESEARCH_PLAN.md`에는 legacy
+601/no-bootstrap 한계, ego-progress 의미, schema-v2 재측정 gate를 추가했다.
+
+최종 변경은 `4e27dee`(코드·평가기·대시보드 감사)와 `34bd585`(README·운영·연구계획 정합화)로
+`origin/research/navrl-env`에 push했다. 공개 Pages `https://joshualikaist.github.io/MOTAR/status/`는 HTTP
+200, Contract panel과 cache key `20260810b`를 반환했고, 원격 `status.json`은 로컬 snapshot과 byte-level
+JSON 동등하며 z→`prev_action` 계약까지 포함하는 것을 확인했다.
+
+## 2026-08-11 — schema-v2 governor/adaptation A/B/C 15셀 launcher
+
+Gate 1을 세 개의 독립 density sweep 명령으로 실행하면 arm마다 source manifest가 새로 생기는 공백이 있어
+전용 `eval_navrl_v2_governor_adaptation_abc.sh`를 추가했다. canonical 계약은 미사용 seed **53**,
+deterministic/original, 2,049 requested episodes/cell, 130/160/190/205/220 bars이며 다음 15셀이다.
+
+- A: ep24000 / governor off × 5 densities
+- B: 같은 ep24000 / frozen riskcap × 5 densities
+- C: ep25000 / 같은 riskcap × 5 densities
+
+일반 evaluator에는 `NAVRL_V2_SHARED_SOURCE_BUNDLE`을 추가했다. 첫 cell이 runtime source/Python environment
+bundle을 만들고 나머지 14셀은 같은 manifest SHA와 snapshot을 검증한다. 각 cell은 별도 디렉터리라 완료
+후 재실행 시 안전하게 skip할 수 있고, incomplete cell은 자동 삭제하지 않고 중단한다. 최종 summarizer는
+15개 result/receipt/checkpoint/source/horizon/outcome 계약을 다시 검증하고 B−A와 C−B를 밀도별로 출력한다.
+
+검증: 두 checkpoint/세 arm preflight PASS. `/tmp` 1-episode A/B 통합 스모크에서 두 결과가 동일 source
+manifest SHA `a4ecc49b...`(281 runtime files)를 사용했고 off/riskcap, seed53, symlink-resolved canonical
+manifest가 모두 일치했다. 합성 15셀 fixture로 최종 summary/contrast 생성도 PASS했고 전체 Python 회귀는
+**205/205 PASS**, 두 shell과 13개 embedded Python heredoc compile, `git diff --check`도 통과했다. 스모크
+성능값은 사용하지 않는다. 장기 15셀 평가는 사용자가 명령을 실행할 때까지 시작하지 않았다.
+
+## 2026-08-11 — schema-v2 governor/adaptation A/B/C 15셀 평가 완료
+
+`results/navrl_v2_governor_adaptation_abc_seed53_schema2/`가 **15/15 셀 완료**됐다. 전 셀은 미사용
+seed 53, deterministic action, exact 600-step timeout, 약 2,049 episodes/cell이고 동일 runtime source
+manifest SHA `cc71428b0445…`를 사용한다. 별도 무결성 검사에서도 checkpoint snapshot/result receipt,
+source SHA, outcome accounting, horizon 계약이 모두 PASS했다.
+
+| bars | A ep24000/off | B ep24000/riskcap | C ep25000/riskcap | B−A governor | C−B adaptation |
+|---:|---:|---:|---:|---:|---:|
+| 130 | 83.70% | 87.07% | 89.75% | +3.37 pp | +2.68 pp |
+| 160 | 79.17% | 85.26% | 86.34% | +6.09 pp | +1.08 pp |
+| 190 | 75.07% | 81.16% | 81.75% | +6.09 pp | +0.59 pp |
+| 205 | 70.67% | 78.40% | **80.28%** | **+7.73 pp** | +1.88 pp |
+| 220 OOD | 66.37% | 75.55% | **77.06%** | +9.18 pp | +1.51 pp |
+
+### 통계·원인 판정
+
+- **riskcap governor는 성공**: 학습범위 130–205 pooled capture가 77.15→82.97%, **+5.82 pp**
+  (95% CI +4.60..+7.04)다. 다섯 density의 B−A가 모두 양수이고 Holm 보정 뒤에도 모두 유의하다.
+  다만 점추정치가 +3.37→+7.73 pp로 커져도 학습범위 continuous interaction `p=0.358`, density별
+  heterogeneity `p=0.587`이므로 **“밀도가 높을수록 이득이 증가한다”는 확정 주장은 하지 않는다.**
+- governor 이득은 충돌 감소다. 205 bars에서 crash **26.50→17.70%**(−8.80 pp), timeout
+  2.83→3.90%(+1.07 pp), capture +7.73 pp다. 220 OOD도 crash −10.54 pp와 timeout +1.37 pp가 합쳐져
+  capture +9.18 pp다. 안전을 위해 205-bar capture 평균 시간이 11.83→13.08 s로 1.24 s 늘어나는
+  trade-off가 있지만, 정지율 증가는 아니라 의도한 감속 효과다.
+- **추가 1,000-epoch adaptation은 작다**: 학습범위 pooled +1.56 pp(95% CI +0.43..+2.69)지만,
+  density별로는 130 bars만 Holm 보정 후 유의하고 160/190/205는 CI가 0을 포함한다. 특히 205에서
+  crash는 17.70→17.37%(−0.32 pp)에 그치고 timeout 3.90→2.34%(−1.56 pp)가 대부분의 +1.88 pp를
+  만든다. 220에서는 crash가 20.50%로 완전히 동일하고 timeout만 1.51 pp 감소했다. 따라서 적응은
+  고밀도 collision ceiling을 해결했다기보다 timeout/제어 잔차를 줄였다.
+- **남은 핵심 한계는 bar contact**: 최종 C에서 205 bars crash의 97.2%(346/356), 220 bars crash의
+  97.9%(411/420)가 bar contact다. below는 각각 4건/3건뿐이다. 이제 고도·정지·episode length가
+  1순위 병목이라는 해석은 기각하고, 고밀도에서의 국소 경로 선택/장애물 표현/충돌 여유가 남은
+  ceiling이라고 판정한다.
+- legacy seed47 601-action 값 205 bars 80.54%와 새 exact-600 값 80.28%는 0.26 pp 차이여서 기존
+  headline의 크기는 재현됐다. 다만 publication 기준값은 provenance가 완전한 새 schema-v2
+  **80.28/17.37/2.34%**로 교체한다.
+
+Gate 1은 완료다. PPO 추가 학습은 하지 않는다. 다음 순서는 사전등록된 Gate 2
+(`0.3/1.5 m/s × 130/160/190/205 bars × 새 seed 2개`, 16 cells)이며, 여기서 speed×density
+interaction이 재현되지 않으면 밀도 main effect만 결론으로 남기고 해당 가지를 종료한다.
+
+## 2026-08-11 — Gate 2 speed×density 16셀 launcher 구현
+
+`eval_navrl_v2_speed_density_interaction.sh`를 추가했다. frozen ep25000+riskcap 하나만 사용하며
+미사용 seed 59/61 × 고정 표적속도 0.3/1.5 m/s × 학습범위 130/160/190/205 bars의 16셀을 순차 평가한다.
+각 cell은 deterministic/original, exact 600 actions, 2,049 requested episodes이고 하나의 immutable
+runtime-source bundle을 공유한다. 완료 cell skip/partial cell 거부로 중단 후 같은 명령 재개가 가능하다.
+
+primary statistic은 결과 전에 campaign contract에
+`binomial_logit(capture) ~ seed + density + fast + density:fast`로 고정했다. seed fixed effect를 포함한
+reduced/full model의 1-df likelihood-ratio test이며, 220 OOD는 primary grid에서 제외했다. 실행 완료 시
+셀별 표와 interaction p-value를 `summary.{md,json}`으로 자동 생성한다.
+
+검증: launcher `bash -n`, embedded Python 4개 compile, `git diff --check` PASS. `PREFLIGHT=1`에서
+4개 seed×speed invocation 모두 40×40 m/base_sim, deterministic/original, riskcap, exact-600 provenance
+계약을 통과했고 실제 장기 평가는 시작하지 않았다.
+
+### 2026-08-11 08:45 KST 진행 확인
+
+사용자가 Gate 2 launcher를 실행했다. 현재 16셀 중 **7셀 result/receipt 완료**, 8번째
+`seed59 / 1.5 m/s / 205 bars`가 GPU에서 실행 중이다(약 5.35 GiB, GPU utilization 약 57%).
+최종 `summary.{md,json}`은 아직 없으므로 interaction 판정은 보류한다. 완료된 seed59 7셀의 capture는
+0.3 m/s에서 130/160/190/205 bars = 87.96/86.29/83.85/81.32%, 1.5 m/s에서
+130/160/190 bars = 87.60/84.83/79.85%다. 동일 seed의 마지막 셀과 seed61 전량이 남아 있어 이 중간값으로
+가설 결론을 내리지 않는다.
+
+## 2026-08-11 — Gate 2 speed×density 16셀 완료: ID interaction 재현
+
+`results/navrl_v2_speed_density_interaction_seed59_61_schema2/`가 **16/16 셀 완료**됐다. 자동 summary와
+별도 독립 검사 모두 policy/source/receipt SHA, seed/speed/bars, deterministic+riskcap, exact-600 horizon,
+outcome accounting 계약을 통과했다. 모든 셀은 shared runtime source manifest `3303599b48b5…`와 frozen
+ep25000 checkpoint `f7022139…`를 사용한다.
+
+두 seed pooled capture 결과:
+
+| bars | 0.3 m/s | 1.5 m/s | fast−slow |
+|---:|---:|---:|---:|
+| 130 | 88.44% | 87.80% | −0.64 pp |
+| 160 | 86.42% | 84.41% | −2.00 pp |
+| 190 | 83.83% | 79.90% | −3.93 pp |
+| 205 | 81.78% | 75.90% | **−5.87 pp** |
+
+사전등록 primary model `capture ~ seed + density + fast + density:fast`의 likelihood-ratio test는
+χ²(1)=**12.7603**, **p=0.000354**로 interaction을 검출했다. interaction coefficient는 30 bars당
+−0.1161 log-odds(SE 0.0325), odds multiplier **0.890**(95% CI 0.835..0.949)이다. seed별 보조 검정도
+동일 방향으로 seed59 β=−0.1328/p=0.00369, seed61 β=−0.0991/p=0.03198이었다. 따라서 이전 seed47
+legacy grid의 ID interaction 미확정(p=0.337) 결론은 이 two-new-seed/exact-600/schema-v2 primary 결과로
+supersede한다. 220 OOD는 이번 검정에 들어가지 않았다.
+
+outcome identity로 분해하면 해석이 더 정확하다.
+
+| bars | fast−slow crash | fast−slow timeout | fast−slow capture |
+|---:|---:|---:|---:|
+| 130 | +3.40 pp | −2.75 pp | −0.64 pp |
+| 160 | +3.64 pp | −1.63 pp | −2.00 pp |
+| 190 | +5.49 pp | −1.56 pp | −3.93 pp |
+| 205 | +6.73 pp | −0.85 pp | −5.87 pp |
+
+빠른 표적은 전 밀도에서 crash를 늘리지만 저밀도에서는 timeout 감소가 그 손실을 상당 부분 상쇄한다.
+밀도가 높아질수록 crash 위험차가 커지고 timeout 상쇄가 줄어 capture 비용이 드러난다. crash 자체의
+logit interaction은 p=0.614이고 timeout interaction은 p=0.00192이므로, 현재 증거만으로 “회피 중 표적
+이동” 하나를 확정 메커니즘으로 쓰지는 않는다. 확정 가능한 결론은 **학습범위 안에서 표적속도 비용이
+밀도에 의존한다**는 것이다.
+
+Gate 2는 PASS로 종료한다. PPO 재학습이나 추가 speed grid는 하지 않는다. 다음 계획상 작업은 Gate 3
+learned detector offline gate이며, navigation policy를 고정한 채 detector dataset/loss/calibration을 먼저
+검증해야 한다.
+
+## 2026-08-11 — Gate 3 detector offline gate v2 구현
+
+기존 `tools/train_navrl_target_detector.py`는 정면 2–12 m/4,096 frames/unweighted BCE/v1 artifact를 다시
+만드는 코드라 Gate 3에 사용할 수 없음을 확인했다. v1은 덮어쓰지 않고
+`tools/train_navrl_target_detector_v2.py`와 `run_navrl_detector_offline_gate.sh`를 새로 추가했다.
+
+- split: train/validation/test = **8,192/2,048/4,096 frames**, 독립 seed **71/73/79**.
+- coverage: camera full bearing/elevation, 2–20 m 5개 range bin 균등 표집, 20% target-absent,
+  20% rendered obstacle 뒤 강제 occlusion, 자연 partial/full occlusion과 2–5 pixel small target.
+- geometry: current v2의 205 bars / 40×40 m / `navrl_band`; 비싼 layout은 독립 target batch 4개에만
+  재사용해 split당 128/32/64개 layout을 유지한다.
+- candidates: 기존 runtime-compatible 1×1 RGB-D head에 class-balanced BCE와 focal+Dice를 비교한다.
+  현재 simulator 표적은 고정 red appearance라 spatial CNN을 먼저 추가하면 불필요한 confound가 되므로,
+  이 최소 head가 offline gate를 실패할 때만 architecture 확장을 연다.
+- calibration: candidate/loss/37개 threshold 선택은 validation에서만 수행하고 test는 이후 한 번만 연다.
+  test gate는 frame precision/recall, absent/full-occlusion FPR, far/partial/small recall, pixel precision,
+  bearing/range MAE와 각 stratum 최소 표본수를 동시에 요구한다.
+- PPO policy는 이 단계에서 load/train하지 않는다. offline PASS artifact만 후속 frozen-policy
+  analytic-vs-learned navigation A/B에 들어간다.
+
+검증: Python compile, shell `bash -n`, preflight, focused tests 3/3, `git diff --check` PASS. RTX 3070
+소형 end-to-end smoke 두 번에서 renderer 수집→두 loss 학습→validation 선택→held-out report가 끝까지
+완료됐다. 두 번째 smoke는 `navrl_band` 로그까지 확인했다. 64/128-frame smoke의 검출 지표는 모두 1.0,
+gate는 사전등록된 최소 test 표본수 부족만으로 의도대로 FAIL했다. 정규 Gate 3 장기 실행은 아직
+시작하지 않았다.
+
+### Gate 3 정규 실행 완료 — offline PASS
+
+사용자 실행은 중단된 것이 아니라 2026-08-11 10:45 KST에 정상 종료됐다. train/validation/test 전량을
+수집·학습·평가했고 `artifacts/navrl_target_detector_v2.pth`와 receipt, summary를 생성했다. artifact
+SHA-256은 `8da32d6f21bfbd3bdd5ec5de9ef9cb09e8deb4bd5ce511630e19afee33f26f10`이며 summary/receipt/실제
+파일 해시가 모두 일치한다.
+
+- 선택: `balanced_bce`, validation 고정 threshold **0.55**(runtime default와 동일).
+- test seed79: 4,096 frames, visible 1,313, absent 832, non-visible/occluded 1,951,
+  forced-partial 230, small-target 579, far 14–20 m 339.
+- held-out test: frame precision/recall **1.000/1.000**, absent/full-occlusion FPR **0/0**,
+  far/partial/small recall **1/1/1**, pixel precision/IoU **1/1**, bearing/range MAE **0/0**.
+- 사전 고정 gate check **14/14 PASS**. v1의 약 14 m cutoff와 달리 v2 weight는 20 m의 pure-red
+  target score도 threshold 0.55 위에 남는다.
+
+이 PASS의 범위는 정확히 **현재 simulator appearance**다. renderer가 target을 고정된 red RGB로 칠하고
+배경/막대는 neutral이므로 geometry·range·occlusion split이 달라도 pixel class는 완전히 분리 가능하다.
+따라서 “실세계 learned vision이 해결됐다”는 결론은 금지하고, “v1의 데이터/loss 결함을 제거해 현
+simulator에서 analytic mask와 동일한 segmentation을 재현했다”로 제한한다. 다음 단계는 artifact SHA와
+threshold를 고정해 frozen ep25000+riskcap에서 analytic-vs-learned navigation A/B를 실행하는 것이다.
+
+## 2026-08-11 — Gate 3 stage B detector navigation A/B launcher
+
+`eval_navrl_v2_detector_navigation_ab.sh`를 추가했다. frozen ep25000+riskcap / 205 bars / deterministic /
+exact-600에서 미사용 seed 83/89 × `analytic_bootstrap`/`learned_v2`의 4셀을 순차 실행한다. 네 셀은 한
+runtime-source bundle을 공유하고 completed-cell skip/partial-cell 거부로 재개 가능하다. learned arm은
+offline PASS receipt, artifact SHA `8da32d6f…`, validation-selected threshold 0.55를 실행 전에 검증한다.
+
+primary endpoint는 두 seed pooled capture의 learned−analytic 차이다. 결과 전에 비열등성 margin을
+**−2.0 pp**로 campaign contract에 고정했고, 보수적인 독립-binomial 양측 95% CI lower bound가 −2.0 pp보다
+클 때만 PASS한다. crash/timeout은 secondary descriptive endpoint로 남긴다. PPO weight·governor·밀도·seed
+외 조건은 양 arm에서 동일하다.
+
+검증: launcher `bash -n`, embedded Python 3개 compile, 4-cell evaluator preflight, detector focused tests
+6/6, `git diff --check` PASS. 장기 navigation A/B는 사용자가 명령을 실행하기 전까지 시작하지 않았다.
+
+## 2026-08-11 — Genspark 발표 제작용 단일 source-of-truth 작성
+
+사용자가 지금까지의 MOTAR 연구를 Genspark AI Slides로 발표 자료화할 수 있도록
+`docs/GENSPARK_PPT_BRIEF_2026-08-11.md`를 추가했다. 이 파일 하나에 한국어 15장+부록 제작 프롬프트,
+시각 스타일, 권장 slide 순서, 시스템/정보방화벽 계약, 최신 schema-v2 Gate 1·2 수치, timestamp-aware
+latency 결과, Gate 3 offline detector 결과, 음성 결과, 금지 주장, 다음 로드맵과 내부 근거 파일을 묶었다.
+
+특히 legacy v1/v2와 601/exact-600 결과를 섞지 않도록 하고, 220 bars를 OOD로 표시하며, governor 이득의
+density interaction 과대주장과 synthetic detector의 실세계 일반화를 명시적으로 금지했다. detector
+navigation A/B는 현재 seed83 두 cell만 결과가 있고 seed89에서 중단되어 최종 판정이 없으므로 PPT 성과가
+아닌 `후속 검증 대기`로 고정했다. 기존 사용자 변경과 미커밋 실험 파일은 건드리지 않았다.
+
+## 2026-08-11 — Gate 3 stage B 4/4 완료: learned detector navigation 비열등성 PASS
+
+`results/navrl_v2_detector_navigation_ab_seed83_89_schema2/`의 4개 cell이 18:43 KST에 모두 완료됐고
+`summary.{md,json}`과 campaign COMPLETE 로그가 생성됐다. 실행 프로세스는 남아 있지 않다. 자동 summary
+외에 네 receipt와 실제 result/checkpoint/detector/source-manifest bytes를 독립 재해시하고 outcome accounting,
+exact-600 timeout, seed/bars/governor/action 계약을 다시 계산해 전부 PASS했다. policy SHA는 `f7022139…`,
+detector SHA는 `8da32d6f…`, shared source manifest SHA는 `0c813323…`다.
+
+| seed | analytic capture/crash/timeout | learned capture/crash/timeout | learned−analytic capture |
+|---:|---:|---:|---:|
+| 83 | 80.39/16.54/3.07% | 79.86/16.92/3.22% | −0.53 pp |
+| 89 | 80.59/17.07/2.34% | 80.97/16.11/2.93% | +0.38 pp |
+
+두 arm은 각각 4,100 episodes다. analytic은 3300/4100 = **80.49%**, learned는 3297/4100 =
+**80.41%**, learned−analytic은 **−0.073 pp**다. 독립 이항 비율차 95% CI를 별도로 계산한 결과
+**[−1.790,+1.644] pp**로 자동 summary와 일치하며, lower bound −1.790 pp가 사전등록한
+non-inferiority margin −2.0 pp보다 크므로 **Gate 3 navigation NI PASS**다. pooled crash는
+16.80→16.51%, timeout은 2.71→3.07%이며 secondary descriptive endpoint로만 남긴다.
+
+결론 범위는 현 synthetic simulator appearance에 한정한다. pure-red target과 neutral background/bar에서
+학습된 detector가 analytic appearance bootstrap을 대체해도 frozen navigation을 실질적으로 떨어뜨리지
+않는다는 증거다. 실제 lighting/texture/blur/noise/calibration에 대한 sim-to-real 증거는 아니다.
+
+평가 진행 중 작성했던 untracked `docs/GENSPARK_PPT_BRIEF_2026-08-11.md`가 campaign 완료 뒤 작업 디렉터리에
+남아 있지 않은 것을 확인했다. 원인을 추정해 단정하지 않고, 장기 프로세스가 모두 종료된 뒤 Gate 3 최종
+수치까지 포함한 단일 브리프로 재생성했다. 기존 사용자 변경은 보존했다.
+
+## 2026-08-11 — Gate 3 이후 남은 검증 우선순위 동결
+
+현재 simulator nominal condition에서 Gate 1 governor, Gate 2 density×speed interaction, Gate 3 learned
+detector navigation non-inferiority는 종료한다. 같은 seed/cell 반복, pure-red offline frame 증량, frozen
+checkpoint의 205-bar PPO 연장은 정보 가치가 낮아 수행하지 않는다.
+
+남은 검증은 다음 순서로 한정한다. (1) Gate 3 NI CI 하한 −1.79 pp가 margin −2.0 pp보다 0.21 pp만 위인
+점을 고려해 새 seed의 confirmatory replication을 원 primary와 분리해 사전등록한다. (2) lighting/target hue/
+texture/motion blur/depth noise/calibration perturbation에서 detector navigation을 평가해 pure-red synthetic
+appearance의 외적 타당성을 측정한다. (3) timestamp offset·pose interpolation error를 넣어 P3 latency의
+정확한 clock/odometry 전제 민감도를 잰다. (4) 205-bar bar-contact ceiling은 geometry reachability oracle,
+representation coverage, contact-time stopping margin을 순서대로 분리한 뒤에만 새 token/control 학습을 연다.
+(5) 최종 알고리즘 학습 주장을 하려면 legacy 601/no-bootstrap checkpoint와 별도로 exact-600+`time_outs`
+bootstrap fresh lineage를 재학습한다. 현재 결과를 simulator proof-of-concept로 마무리할 경우 (1)–(5)는
+future work로 공개하고 새 GPU 실험 없이 동결해도 된다.
+
+## 2026-08-12 — 일반화 검증 로드맵 확정 + 검증 1(NI 재현) 착수
+
+사용자 승인으로 08-11의 동결된 우선순위 5개를 실행 로드맵으로 확정한다. simulator
+proof-of-concept 동결이 아니라 **일반화 검증 계속** 경로다. GPU가 하나이므로 순차 실행하며,
+(1)~(4)는 inference/진단, (5)만 PPO 학습이다.
+
+1. **검증 1 — Gate 3 NI confirmatory replication**: 원 결과 CI 하한 −1.790 pp가 margin
+   −2.0 pp 대비 여유 0.21 pp뿐. 미사용 seed **97/101**, 4셀, margin 동일 −2.0 pp,
+   **원 결과와 사후 통합 금지·별도 보고**로 사전등록. → 오늘 착수.
+2. **검증 2 — perception domain shift** (가장 중요): 조명/표적 hue, 배경·막대 texture,
+   motion blur, RGB/depth noise, camera calibration 오차, partial occlusion·소형 표적.
+   pure-red appearance의 외적 타당성 측정. renderer/perception 교란 구현 후
+   detector offline gate → frozen-policy navigation A/B 순.
+3. **검증 3 — latency 전제 민감도**: P3의 −2.5 pp는 정확한 timestamp/pose history 조건.
+   clock offset, pose interpolation error, odometry noise 주입 지원을 구현하고 민감도 곡선 측정.
+4. **검증 4 — 205-bar bar-contact ceiling 분리**: crash의 97.2%가 bar contact.
+   ① geometry reachability oracle → ② 8-token representation coverage →
+   ③ 접촉 직전 속도·clearance·stopping margin → 그 뒤에만 token/control 변경을 연다.
+5. **검증 5 — corrected-semantics fresh PPO** (유일한 학습): frozen 계보는 legacy
+   601-action + no-`time_outs`-bootstrap 조건에서 학습됐다. "수정된 알고리즘의 학습 결과"
+   주장을 위해 exact-600 + bootstrap로 fresh lineage 1회 학습. 마지막에 실행
+   (며칠 단위로 GPU를 점유하므로 (1)~(4) 종료 후).
+
+**검증 1 착수**: `eval_navrl_v2_detector_navigation_ab_replication.sh` 추가 — 원 launcher에서
+seeds 83/89 → **97/101**과 result root만 바꾸고 계약은 byte-동일하게 유지. 사전등록 문구
+(별도 보고, 동일 margin)를 헤더에 고정. PREFLIGHT 4셀 PASS. 실행 시작.
+
+## 2026-08-12 — 검증 1 완료: Gate 3 NI confirmatory replication PASS (seed 97/101)
+
+`results/navrl_v2_detector_navigation_ab_replication_seed97_101_schema2/` 4/4 셀 완료.
+독립 무결성 검사 PASS: 4셀 모두 policy SHA `f7022139…`, learned arm detector SHA `8da32d6f…`,
+동일 source manifest, exact-600 timeout(존재 셀 전부 mean/p10/p50/p90=600), seed/bars/action 계약 일치.
+
+| seed | arm | capture | crash | timeout | n |
+|---:|---|---:|---:|---:|---:|
+| 97 | analytic | 80.23% | 17.67% | 2.10% | 2049 |
+| 97 | learned_v2 | 80.06% | 17.70% | 2.24% | 2051 |
+| 101 | analytic | 79.40% | 17.37% | 3.22% | 2049 |
+| 101 | learned_v2 | 79.55% | 17.91% | 2.54% | 2049 |
+
+pooled learned−analytic **−0.015 pp**, 95% CI **[−1.752, +1.723]** → 사전등록 margin −2.0 pp
+대비 **replication PASS**. 원 campaign(seed 83/89: −0.073 pp, CI [−1.790, +1.644])과 사실상
+동일한 0 근방이며, 사전등록대로 **두 결과는 통합하지 않고 별도 보고**한다. CI 하한 여유는
+원 0.21 pp → 재현 0.25 pp로, "PASS지만 강하지 않다"는 성격도 재현됐다 — margin을 좁힌 것이
+아니라 동일 margin에서 독립 재현이 이뤄졌다는 의미다.
+
+**운영 사고 기록**: launcher 파생 시 summarizer 내부의 `seeds = [83, 89]` 리터럴이 남아
+4셀 완료 후 summary 단계에서 크래시했다. 수정하자 campaign contract의 launcher SHA 피닝이
+재실행을 정확히 거부했다(가드 정상 동작). 셀 데이터는 원본 launcher 산출물 그대로이므로,
+summary만 사전등록 공식(pooled 독립 이항 95% CI)으로 **런처 밖에서 재계산**해 저장했고
+그 사실을 summary 파일에 명시했다. 교훈: launcher 파생 시 모든 리터럴을 assert로 검증하는
+규칙(08-07)을 embedded summarizer에도 적용해야 한다.
+
+검증 1 종료. 다음은 검증 2 perception domain shift.
+
+## 2026-08-12 — 검증 2 구현: 렌더러 appearance domain-shift 8축 (기본 0 = 비트 동일)
+
+렌더러 탐색(서브에이전트) 결과 현 렌더는 "warp 기하 + 해석적 색칠"로 **외형 노브가 전무**했다:
+표적색 `[0.88,0.08,0.045]`·배경 명도식 `0.08+0.42·proximity`·틴트 `(0.92,1,1.05)` 전부
+리터럴, 조명/텍스처/블러/캘리브레이션 없음. intrinsics/extrinsics는 렌더러와 perception이
+**각자 계산**하며 교차검증 없음 — 즉 한쪽만 교란하면 실제 캘리브레이션 오차가 재현된다.
+
+`navrl_detector.py`에 8개 노브를 추가했다 (vision cfg, 전부 기본 0 = 종전 렌더와 비트 동일):
+
+| 노브 | 축 | 방식 |
+|---|---|---|
+| `NAVRL_APP_HUE_DEG` | 표적 hue | 회색축 Rodrigues 회전, per-episode 추출 |
+| `NAVRL_APP_LIGHT_GAIN` | 전역 조명 | 표적 페인트 **뒤에** 곱함(표적·배경 동시) |
+| `NAVRL_APP_ALBEDO_JITTER` | 막대/배경 반사율 | base/gain/tint per-env jitter |
+| `NAVRL_APP_TEXTURE_STD` | 텍스처 | per-env 정적 per-pixel 명도 노이즈 |
+| `NAVRL_APP_MOTION_BLUR` | 모션 블러 | EMA 트레일, depth는 블러 안 함(명시적 결정), reset 시 무효화 |
+| `NAVRL_CAM_MOUNT_ROT_DEG` | extrinsic 오차 | **렌더러만** mount quat 합성(perception은 nominal 유지) |
+| `NAVRL_CAM_MOUNT_TRANS_M` | extrinsic 오차 | 렌더러만 offset 이동 |
+| `NAVRL_CAM_FOV_SCALE_ERR` | intrinsic 오차 | ray table만 교란(per-run), 소비자 fx/fy는 nominal |
+
+per-episode 재추출은 `detector.reset_idx → _resample_appearance`. provenance는 checkpoint
+metadata echo + mismatch table(navrl_task.py) + evaluator receipt/pinned export
+(eval_navrl_v2_density_sweep.sh) 3곳에 배선했다.
+
+검증: CPU 단위 테스트 12/12 PASS(hue 회전 항등/120° 순환/in-gamut 명도 보존, mount quat 각도
+상한, source invariant 6종 — light가 표적 페인트 뒤에 오는지, depth 무블러, fov가 ray table만
+건드리는지, perception에 mount 개념이 없는지). GPU 스모크: **zero-knob 렌더가 종전과
+비트 동일**(rgb/depth 모두), 7개 축 각각 이미지가 실제로 변하고 mount/fov만 기하를 움직이며,
+blur는 첫 프레임 동일·둘째 프레임부터 발현(Δ0.28). 스모크 강도에서는 bootstrap/learned 모두
+recall 1.0 유지 — 강도 사다리는 본 평가에서 측정한다.
+
+주의(다음 단계에 반영): offline v2 trainer의 자체 augmentation 리터럴(randn 0.015/0.02)은
+렌더러 노브와 독립이므로, shift 하 재학습 시 분포 정합을 명시적으로 관리해야 한다.
+
+## 2026-08-12 — 검증 2 stage A 완료: hue가 지배 축, learned v2는 bootstrap보다 오히려 취약
+
+`results/navrl_detector_domain_shift/summary.{md,json}` — 28셀 × 1,024 frames/셀, 205 bars,
+seed 103, threshold 0.55, bootstrap과 learned v2를 **동일 프레임**에서 측정.
+
+핵심 판독 (frame recall, nominal 95.0%):
+
+| 축 | 붕괴 지점 | bootstrap | learned v2 |
+|---|---|---:|---:|
+| **hue** | **60°부터 붕괴** | 60°: 79.7% / 90°: 45.0% / 180°: 24.8% | **60°: 62.5%** / 90°: 39.4% / 180°: 21.5% |
+| light_gain | ±0.7에서 열화 | 84.2% | 77.7% |
+| albedo/texture | **무해** (전 구간 92~96%) | — | — |
+| motion_blur | recall 소폭↓ + **FPR 3.2~3.5% 발생** | 91.4~95.3% | 동일 |
+| mount_rot | recall 무해, **bearing MAE 선형 증가** | 0.52°→1.48°(5°) | 동일 |
+| fov 10% | recall 89.6%, **bearing MAE 2.23°** | — | 동일 |
+
+1. **hue가 지배 축이다.** 예측대로 두 검출기 모두 60°부터 무너진다. ±30°까지는 red 우세가
+   유지돼 무해(95%+).
+2. **learned v2가 bootstrap보다 hue·light에 더 취약하다**(60°에서 62.5% vs 79.7%).
+   pure-red 데이터로 학습한 1×1 head는 손제작 red 규칙보다 학습 분포에 더 밀착해 있다.
+   "learned가 더 낫다"는 기대는 이 축들에서 역전된다 — Codex의 "pure-red라 너무 쉽다"
+   지적이 정량으로 확인된 것.
+3. **배경 축(albedo/texture)은 무해** — 표적 색만 보는 규칙이므로 당연하며, 이 축들은
+   detector가 아니라 (있다면) navigation 영향으로만 남는다.
+4. **blur는 유일하게 FPR을 만든다**(고블러에서 3.2~3.5%) — 고스트 트레일이 absent 프레임에
+   위양성을 만든다. 저블러(0.3)에서는 centroid가 끌려 bearing MAE 0.99°.
+5. **캘리브레이션 축은 recall이 아니라 bearing bias로 나타난다** — mount 5°에서 MAE 1.48°,
+   fov 10%에서 2.23°. 설계 의도(렌더러만 교란→back-projection bias) 그대로 계측됐다.
+
+### stage B 설계 결정
+
+- **운용 envelope 안 randomization으로 v3 재학습**: hue ±60°, light ±0.5, albedo 0.3,
+  texture 0.2, blur 0.3 (+기존 노이즈). 주장 형태는 "선언된 외형 envelope 안에서 NI 유지"로
+  한정한다. hue ±180° 전면 randomization은 1×1 색 규칙로는 원리적으로 불가능한 조건이며,
+  offline gate가 실패할 때만 architecture 확장을 연다는 사전등록(Gate 3)을 따른다.
+- 캘리브레이션 축(mount/fov)은 detector 재학습 대상이 아니라 **navigation A/B로 직접** 측정
+  (KF 측정 오염 경로).
+
+## 2026-08-12 — 검증 2 stage B(1): envelope 하 1×1 head gate FAIL → 사전등록 에스컬레이션 발동
+
+envelope(hue ±60°, light ±0.5, albedo 0.3, texture 0.2, blur 0.3)로 v3를 학습했다
+(`results/navrl_detector_offline_gate_v3_domainrand/`, artifact SHA `c5d8b178…`, receipt에
+envelope 기록). 결과 **GATE FAIL** — 14체크 중 4개 실패:
+
+| 실패 체크 | 값 | 기준 |
+|---|---:|---:|
+| **pixel_precision** | **0.172** | ≥0.95 |
+| frame_recall | 0.937 | ≥0.95 |
+| frame_precision | 0.975 | ≥0.98 |
+| full_occlusion_fpr | 0.0134 | ≤0.01 |
+
+pixel precision 0.17이 본질이다: hue ±60° + light ±0.5 + albedo jitter에서는 **per-pixel 색
+규칙로 표적/배경을 분리할 수 없다**(선택된 threshold도 0.55 → 0.425로 내려갔다). 이는 결함이
+아니라 Gate 3에 사전등록된 판정 경로다 — "이 최소 head가 offline gate를 실패할 때만
+architecture 확장을 연다." 실패했으므로 확장을 연다.
+
+**에스컬레이션 구현**:
+- `SpatialTargetSegmenter` (navrl_perception.py): conv 4→16(3×3) → 16→16(3×3, dilation 2) →
+  16→1(1×1), **~2.9k params**, 수용영역 7×7. 공간 문맥(blob vs 세로 막대)을 사되 용량은
+  최소로 유지.
+- artifact가 `meta.architecture`를 실으며 로더가 이를 읽어 올바른 클래스를 생성한다
+  (`build_target_segmenter`). meta 없는 v1-era payload는 1×1로 기본 처리(하위 호환).
+- trainer 후보를 2×2로 확장: {pixel_1x1, spatial_cnn} × {balanced_bce, focal_dice}.
+  **선택은 여전히 validation-only**이므로 nominal 조건에서는 1×1이 다시 뽑힐 수 있다.
+- 테스트: perception 27/27(아키텍처 디스패치 4종 신규 — spatial 로드/legacy 기본/forward
+  계약/파라미터 예산 <5k), latency 33/33, appearance 12/12 회귀 PASS.
+
+v4(동일 envelope, 4후보) 학습 시작. gate PASS 시 stage-A 사다리 재실행 → navigation A/B 순.
+
+## 2026-08-12 — 검증 2 stage B(2): spatial CNN이 gate를 거의 통과 — 남은 결함은 모델이 아니라 선택기
+
+**v4 1차 시도**는 trainer가 1×1 head의 `model.classifier` 속성을 직접 호출해 spatial 후보
+epoch 1에서 크래시(AttributeError). 두 head에 공통 `forward_logits(features)` 계약을 만들어
+해결, `sigmoid(forward_logits)==forward()` 파리티 확인. partial 산출물 없음.
+
+**v4 재실행** (`results/navrl_detector_offline_gate_v4_domainrand/`, SHA `354da116…`):
+4후보 중 **spatial_cnn+focal_dice가 validation 상위 독점** — 아키텍처 확장이 유효함을 확인.
+gate는 14체크 중 **12 PASS**로 v3(10 PASS) 대비 크게 개선:
+
+| 지표 | v3 (1×1) | v4 (spatial) | 기준 |
+|---|---:|---:|---:|
+| frame P / R | 0.975 / 0.937 | **0.984 / 1.000** | ≥0.98 / ≥0.95 |
+| far/small/partial recall | 0.85/0.88/1.00 | **1.00/1.00/1.00** | — |
+| bearing MAE | 0.37° | **0.16°** | ≤1.5° |
+| **pixel_precision** | 0.172 | **0.800 FAIL** | ≥0.95 |
+| **range MAE** | 0.068 m | **0.878 m FAIL** | ≤0.25 m |
+
+남은 2개 실패의 원인은 모델이 아니라 **operating-point 선택기**다: feasibility가 FPR 2개만
+반영해 recall을 좇아 threshold를 **0.075**까지 내렸고, 그 지점에서 마스크 halo가 pixel
+precision을 0.80으로, halo의 배경 깊이가 range MAE를 0.88 m로 끌어내렸다. gate가 요구하는
+정밀도 계열 체크를 선택기가 전혀 모르는 구조 — **자기가 공급하는 gate를 통과할 수 없는
+운영점을 고르는 선택기**였다.
+
+**수정**: feasibility가 validation에서 frame precision ≥0.98, pixel precision ≥0.95,
+range MAE ≤0.25까지 거울하도록 확장(`acb1bef`). 선택은 여전히 validation-only, sealed test
+불변, feasible이 없으면 종전처럼 랭킹 폴백 후 gate가 정직하게 FAIL. v5 학습 시작.
+
+## 2026-08-12 — 검증 2 stage B(3): v5도 FAIL — exploratory 종료 선언 + confirmatory 사전등록
+
+**v5 결과** (`results/navrl_detector_offline_gate_v5_domainrand/`, SHA `eeb332ec…`): 제약 선택기가
+**정반대 극단**을 골랐다. 1×1 focal이 validation에서 pixel precision 1.000(보수적 core-only
+발화)으로 유일하게 feasible해져 선택됐지만, test에서 recall 3종 FAIL(frame 0.850, far 0.822,
+small 0.825)이고 **pixel precision조차 0.657로 붕괴** — validation→test 정밀도 갭이 0.343이다.
+spatial은 validation 전 threshold에서 pixel precision <0.95라 top10에 아예 없다.
+
+**진단 — gate 설계 결함이 드러났다**: motion blur가 표적 색을 인접 픽셀에 섞는데 GT 마스크는
+순간 기하만 라벨하므로, envelope 하 **exact pixel precision ≥0.95는 어떤 모델로도 안정적으로
+만족 불가능**하다. 1×1은 이 지표에서 고분산(appearance 추첨에 따라 1.0↔0.66), spatial은
+안정적이되 0.8 수준. 다운스트림(KF)이 실제로 소비하는 것은 bearing/range/visible이며 그
+지표들은 이미 우수하다(spatial: bearing MAE 0.16°).
+
+**exploratory 선언**: v3/v4/v5는 test를 3회 관찰했으므로 전부 exploratory로 격하한다.
+이 셋에서 확정하는 것은 (a) 1×1은 envelope에서 원리적 불가(v3), (b) spatial 아키텍처 유효
+(v4: 12/14, recall 전 지표 1.0), (c) exact pixel precision은 blur 하 ill-posed(v5)뿐이다.
+
+### confirmatory 사전등록 (실행 전 고정)
+
+- **split seeds**: train/val/test = **113/127/131** (전부 미사용; 기존 71/73/79와 무관).
+  test는 이 run에서 단 1회만 개봉한다.
+- **envelope 불변**: hue ±60°, light ±0.5, albedo 0.3, texture 0.2, blur 0.3.
+- **후보 pool 불변**: {pixel_1x1, spatial_cnn} × {balanced_bce, focal_dice}, 선택은
+  validation-only 제약 랭킹(구현 그대로).
+- **gate = 기존 14체크 중 13개 불변 + pixel_precision 1건만 재정의**:
+  `--pixel-tolerance-px 1` — GT 마스크를 3×3 dilate한 범위 안의 예측을 정밀로 인정
+  (**blur가 물리적으로 만드는 1픽셀 경계 혼합을 벌하지 않되, 표적에서 떨어진 spray FP는
+  그대로 벌한다**). recall/IoU는 exact 유지. 임계 0.95 불변.
+- **판정**: 이 gate 14/14 PASS면 stage-A 사다리 재실행 + navigation A/B로 진행.
+  FAIL이면 "이 envelope은 이 용량(~3k)으로 불가"를 결과로 확정하고 envelope 축소 vs 용량
+  증가 트레이드오프를 사용자 결정으로 올린다. **이 run의 test에 대한 재시도는 없다.**
+
+trainer에 `--pixel-tolerance-px`(기본 0=종전 exact)와 split-seed 오버라이드를 추가했고,
+선택기 feasibility도 동일 tolerance로 판단하게 배선했다(선택과 gate의 지표 정의 일치).
+
+## 2026-08-12 — 검증 2 stage B confirmatory (v6): FAIL 12/14 — 근소 미달 2건, 사전등록대로 종료
+
+`results/navrl_detector_offline_gate_v6_confirmatory/` (SHA `b700778e…`, seeds 113/127/131,
+tolerance 1px, envelope 불변). 선택: **spatial_cnn+focal_dice @ threshold 0.50** (제약 선택기
+정상 작동 — v5의 극단 선택 문제 해소).
+
+| 체크 | 값 | 기준 | 판정 |
+|---|---:|---:|---|
+| frame_precision | 0.9975 | ≥0.98 | PASS |
+| **frame_recall** | **0.9340** | ≥0.95 | **FAIL (−1.6 pp)** |
+| pixel_precision (tol 1px) | 0.9997 | ≥0.95 | PASS — 재정의 의도대로 |
+| absent / full-occ FPR | 0.0012 / 0.0010 | ≤0.01 | PASS |
+| far / small / partial recall | 0.857 / 0.855 / 0.946 | ≥0.85/0.80/0.85 | PASS |
+| bearing MAE | **0.04°** | ≤1.5° | PASS |
+| **range MAE** | **0.274 m** | ≤0.25 m | **FAIL (+0.024 m)** |
+
+**사전등록된 판정을 그대로 집행한다**: 이 test에 대한 재시도 없음. 확정되는 결과는 —
+"선언한 envelope(hue ±60°, light ±0.5, albedo 0.3, texture 0.2, blur 0.3)은 ~2.9k 파라미터
+spatial head로 **거의 도달하나 미달**이다(12/14; recall −1.6 pp, range +2.4 cm)."
+
+수확도 명확하다: tolerance 재정의는 의도대로 작동했고(0.9997, spray FP는 FPR 0.001이
+잡음), bearing 0.04°는 KF 소비 품질로는 사실상 포화다. 남은 미달 2건은 둘 다
+"어려운 프레임(원거리·소형·강한 blur 추첨)의 검출 여부" 계열이다.
+
+**다음 선택지 (사용자 결정, 사전등록에 따라)**:
+- (a) **용량 증가**: 16→32ch 또는 1층 추가(~10k params, 런타임 여전히 무시 가능) 후 fresh
+  seeds로 confirmatory 재등록·1회 실행. 근소 미달 2건을 닫을 가능성이 가장 높다. ~1h GPU.
+- (b) **envelope 축소**: hue ±45° 또는 blur 0.2로 줄여 재등록. 논문 주장이 약해진다.
+- (c) **측정된 한계로 확정하고 진행**: "12/14, recall 93.4%"를 stage-B 결과로 공개하고
+  검증 3(latency 전제)~5(fresh PPO)로 이동. navigation A/B는 offline-PASS 전제(Gate 3
+  프로토콜)라 이 경우 실행하지 않는다.
+
+## 2026-08-12 — 자체 검증(Codex 방식) 후 v7 confirmatory 사전등록
+
+사용자 지시로 Codex 위임 전 자체 감사를 수행했다. 4개 판정:
+1. **frame_recall 미달은 실체다**: 0.9340, n=1,258, 95% CI [0.9203, 0.9477] — 상한이 0.95
+   아래. 게다가 validation의 **어떤 운영점도 recall 0.925를 못 넘었다**(feasible set 최고
+   0.925) → 선택 튜닝으로 불가, 모델 용량 한계.
+2. 프로토콜 준수 확인: v6 메타에 seeds/tolerance/envelope/gate_passed 완비, SHA 일치.
+3. 선택기 신뢰성 회복: val→test 갭 recall +0.9pp, pixel precision −0.0003 (v5 병리 해소).
+4. **range MAE 미달의 기제**: 선택점의 validation rMAE 0.2458 — 제약(≤0.25)을 0.4 cm 차로
+   통과 후 test에서 +2.8 cm 표류. feasible set(0.218~0.246)이 경계에 몰려 있는데 선택기는
+   recall 최대화로 최악 rMAE 지점을 골랐다 → **선택 안전마진 필요**.
+
+### v7 confirmatory 사전등록 (실행 전 고정)
+
+- split seeds **137/139/149** (미사용), test 1회 개봉, **재시도 없음**.
+- envelope·gate 불변 (tolerance 1px 포함).
+- 후보 pool: **{spatial_cnn(7×7/16ch), spatial_cnn_wide(9×9/24ch, ~11.3k params)} × {bce, focal}**.
+  1×1은 제외 — v3가 envelope 하 원리적 불가를 확정했으므로 재학습은 확정된 음성에 GPU를
+  쓰는 것. Wide는 conv 1층 추가 + 폭 24로 v6 미달 프레임(원거리·소형·강블러) 겨냥.
+- **선택 안전마진**: validation feasibility의 range MAE 상한을 0.25 → **0.23**으로
+  (감사 4의 측정 표류 +0.028 근거, `--selection-range-mae-max`). gate 기준 자체는 0.25 불변.
+- 구현: `SpatialTargetSegmenterWide` + prefix dispatch(긴 태그 우선 — Wide가 좁은 태그로
+  startswith 매칭되는 함정 테스트로 고정), 테스트 28/28 PASS.
+- 판정 규칙: 14/14 PASS → stage-A 사다리 재실행 + navigation A/B. FAIL → envelope 대비
+  용량 사다리 2점(3k, 11k)의 측정된 한계로 확정하고 사용자 결정으로 복귀.
+
+## 2026-08-12 — v7 confirmatory: 14/14 PASS — envelope 하 detector 확보
+
+`results/navrl_detector_offline_gate_v7_confirmatory/` (SHA `85c7974b…`, seeds 137/139/149,
+1회 개봉). 선택 `spatial_cnn_wide+focal_dice @ threshold 0.70`.
+
+| 지표 | v6 | **v7** |
+|---|---:|---:|
+| frame recall | 0.9340 | **0.9938** |
+| range MAE | 0.274 m | **0.178 m** |
+| far/small/partial recall | 0.857/0.855/0.946 | **0.997/0.987/0.992** |
+| pixel precision(tol)/IoU | 0.9997/0.893 | **1.0000/0.969** |
+| bearing MAE | 0.040° | **0.024°** |
+
+감사에서 겨냥한 두 지렛대가 각각 작동했다: recall 미달(용량 한계)은 wide head가,
+range 미달(선택이 경계 rMAE 지점을 고름)은 선택 마진 0.23이 닫았다.
+
+**확정**: 선언한 appearance envelope(hue ±60°, light ±0.5, albedo 0.3, texture 0.2,
+blur 0.3) 안에서 offline detector gate를 통과하는 학습형 검출기(~11.3k params)를 확보했다.
+사전등록 판정대로 stage-A 사다리 재실행 + navigation A/B로 진행한다.
+
+### navigation A/B (envelope) 사전등록 — 실행 전 고정
+
+frozen ep25000+riskcap, 205 bars, deterministic, exact-600, 2,049 ep/cell.
+**2×2 factorial × 2 seeds = 8셀**: appearance {nominal, envelope} × detector
+{analytic_bootstrap, learned_v7} × seeds **{151, 157}** (미사용). learned arm은 artifact SHA
+`85c7974b…`·threshold **0.70**(meta의 validation 선택값) 고정, analytic arm은 종전 0.55.
+
+- **E1 (primary, NI gate)**: nominal에서 pooled capture(learned_v7) − capture(analytic),
+  독립 이항 95% CI 하한 > **−2.0 pp**면 PASS (Gate 3와 동일 margin·공식).
+- **E2 (headline, descriptive)**: capture(envelope, learned_v7) − capture(nominal, analytic)
+  — 외형 shift 전체의 navigation 비용. gate 없음, CI만 보고.
+- **E3 (counterfactual, descriptive)**: capture(envelope, analytic) — bootstrap의 붕괴 폭.
+  detector 붕괴가 navigation을 실제로 무너뜨리는지의 직접 증거.
+- 이 8셀 test에 재시도 없음. 부차 지표(crash/timeout)는 descriptive.
+
+## 2026-08-12 — stage-A 사다리 재실행(v7): envelope 안 robust + 밖에서 우아한 열화
+
+`results/navrl_detector_domain_shift_v7/summary.{md,json}` — v2와 동일 28셀·동일 seed 103.
+v7(9×9/24ch, threshold는 사다리 공통 0.55로 측정)과 bootstrap을 동일 프레임에서 비교:
+
+| hue | bootstrap | v2(참고, 이전 측정) | **v7** |
+|---:|---:|---:|---:|
+| nominal | 95.0% | 95.0% | **96.9%** |
+| 60° (envelope 경계) | 79.7% | 62.5% | **96.2%** |
+| 90° (밖) | 45.0% | 39.4% | **91.2%** |
+| 120° (밖) | 40.9% | 34.4% | **83.7%** |
+| 180° (밖) | 24.8% | 21.5% | **62.6%** |
+
+light ±0.7(밖)에서도 98.9%(bootstrap 84.2%), texture/albedo envelope 안 96~99%.
+**v2의 "learned가 bootstrap보다 취약" 역전이 완전히 뒤집혔다** — randomization + 용량으로
+envelope 안 균일 robust, 밖에서도 bootstrap 대비 2.5배(180°) 유지.
+
+주의 신호 1건: **albedo 0.5(envelope 밖)에서 learned FPR 7.6%** 발생(envelope 안 0.0%).
+분포 밖 배경 반사율에서 위양성 모드가 열린다 — envelope 선언의 실증적 근거이자,
+실기 전 배경 분포 확장이 필요하다는 표지로 기록한다.
+
+### navigation A/B 재실행 사고 기록
+
+1차 실행이 2번째 셀에서 거부됐다: 평가 가드가 checkpoint의 학습 당시
+`cfg_detector_threshold=0.55`와 실행값 0.70(v7의 validation 선택 운영점)의 불일치를
+사고로 취급. **의도된 불일치**이므로 learned arm에만 `NAVRL_V2_FORCE=1`을 명시하고
+(analytic arm은 전체 가드 유지 — 환경 불일치는 거기서 잡힘), 완주 1셀 포함 루트를 삭제 후
+클린 재실행. 요약을 낸 적 없으므로 선택적 재시도가 아니다.
+
+## 2026-08-12 — 검증 2 종결: navigation A/B — 인지 robustness ≠ 시스템 robustness
+
+`results/navrl_v2_appearance_navigation_ab_seed151_157/summary.{md,json}` — 사전등록 8셀 완주,
+재시도 없음. pooled (2×2049~2050 ep/arm):
+
+| arm | capture | crash | timeout |
+|---|---:|---:|---:|
+| nominal + analytic | **80.92%** | 16.52% | 2.56% |
+| nominal + learned_v7 | 75.89% | 21.59% | 2.51% |
+| envelope + analytic | 49.88% | 26.94% | **23.18%** |
+| envelope + learned_v7 | 66.62% | 30.60% | 2.79% |
+
+- **E1 (primary NI, nominal): FAIL** — learned_v7 − analytic = **−5.02 pp**,
+  CI [−6.80, −3.24] (margin −2.0). v2 detector가 NI였던 것(−0.07 pp)과 대조적으로,
+  **robustness 학습이 nominal 성능을 실제로 깎았다.**
+- **E2 (envelope 비용, v7)**: −14.29 pp, CI [−16.17, −12.41] (80.92 → 66.62%).
+- **E3 (bootstrap 붕괴)**: **−31.04 pp**, CI [−32.99, −29.09] (→ 49.88%), **timeout 23.2%**
+  — hue 변형 표적을 red 규칙이 못 봐서 탐색만 하다 끝나는 프로파일.
+
+### 판독
+
+1. **robust detector는 envelope 붕괴의 절반 이상을 구조한다**: E3 −31.0 → E2 −14.3
+   (+16.7 pp 회수), timeout 23.2% → 2.8% (표적은 계속 찾는다).
+2. **그러나 nominal NI가 깨졌다.** 원인 후보(미검증, 다음 진단 대상):
+   (a) v7의 offline gate는 **envelope 하에서만** 측정됐다 — nominal appearance의 offline
+   지표는 한 번도 게이트되지 않았다(검증 설계의 공백, 이번에 드러남).
+   (b) v7은 픽셀 마스크 통계(크기·경계·threshold 0.70)가 analytic과 달라
+   surface_range/carve-out/visible 분포를 바꾼다 — **정책은 analytic 통계에 적응돼 있으므로**
+   detector 교체 자체가 관측 분포 이동이다. crash +5.1 pp가 이 경로와 부합.
+3. **논문 서사**: "인지 모듈의 robustness는 시스템 robustness로 자동 승격되지 않는다 —
+   정책이 인지 통계에 결합돼 있기 때문"이 검증 2의 최종 결론. E1/E2/E3 세 숫자가
+   이 문장을 정량화한다.
+
+### 검증 2 종결 선언
+
+렌더러 8축 → stage-A 사다리(v2 취약) → v3(1×1 불가) → v4(용량) → v5(선택기) →
+v6(근소 미달) → v7(14/14 PASS) → 사다리 재실행(envelope 안 robust) → navigation A/B
+(E1 FAIL·E2/E3 정량화)까지, 사전등록·1회 개봉·재시도 없음 원칙을 유지하며 완료.
+후속 후보(로드맵 재논의 대상): nominal-포함 offline gate 재설계, threshold의 nominal
+재보정(새 사전등록 필요), 그리고 **검증 5의 fresh PPO를 v7+envelope randomization 위에서
+학습**하는 설계(정책-인지 결합을 학습으로 푸는 정공법).
+
+## 2026-08-12 — 검증 3 사전등록 + 구현: P3 전제(정확한 clock/pose) 민감도
+
+**구현** (`navrl_perception.py`): 링 버퍼 슬롯을 steps+3으로 늘려 capture 슬롯 양쪽 1스텝의
+pose 이력을 보존하고, `_perturbed_capture_pose()`가 세 교란을 적용한다 —
+- `NAVRL_POSE_CLOCK_OFFSET_S`: 지연 측정을 (capture+δ) 시점 pose로 변환. 소수 스텝은
+  인접 odometry 샘플 간 **보간**(pos lerp, quat sign-aligned nlerp)이므로 clock skew와
+  pose interpolation을 동시에 연습한다. **δ=+τ는 현재 pose에 정확히 도달 = naive 변환 재현**
+  (사다리에 내장된 검증 앵커).
+- `NAVRL_POSE_NOISE_POS_M` / `NAVRL_POSE_NOISE_YAW_DEG`: buffered pose 자체의 odometry 오차
+  (축별 gaussian 위치, world-z yaw).
+zero-knob이면 종전 경로 그대로(bit 동일, `torch.equal` 테스트). 테스트 38/38 PASS
+(δ=0 정확 capture pose, δ=+τ=현재 pose, δ=τ/2=중점 보간, δ=−τ=한 스텝 이전, yaw noise 단위노름).
+
+**사전등록** (`eval_navrl_v2_pose_premise.sh`, 실행 전 고정): frozen ep25000+riskcap,
+τ=0.1+P3 ON, analytic bootstrap(검증 2와 분리), seed **163**(미사용), 2049 ep/cell, **12셀**:
+exact 앵커 / clock ±0.02·±0.05·+0.10 / pos noise 0.01·0.03·0.10 m / yaw noise 0.5·2·5°.
+판정: 셀별 Δ vs exact(95% CI). **clk_p0p10이 naive 수준(~38%대)으로 떨어지지 않으면 노브
+자체가 무효 → 캠페인 void**. 재시도 없음.
+
+## 2026-08-12 — 검증 3 완료 (부분 superseded): P3 전제 민감도
+
+`results/navrl_v2_pose_premise_seed163/summary.{md,json}` — 12/12셀, 사전등록 그대로, 재시도 없음.
+
+**노브 검증 앵커 PASS**: clk_p0p10(=+τ, 수학적으로 naive 변환과 동일)이 **39.30%**로
+naive 수준(타 시드 37.8~38%)에 안착 — 캠페인 유효.
+
+| 교란 | Δ vs exact (79.06%) | 판독 |
+|---|---:|---|
+| clock −0.05 s | −2.82 pp | **음수(pose가 이름)는 온화** |
+| clock −0.02 s | −3.12 pp | |
+| clock +0.02 s | −3.37 pp | 여기까지 허용 |
+| clock **+0.05 s** | **−17.28 pp** | **양수(pose가 늦음)는 급붕괴** |
+| clock +0.10 s | −39.77 pp | = naive (앵커) |
+| pos noise 0.01~0.10 m | +0.20 ~ −2.78 pp | **10 cm까지 사실상 무해** (비단조는 SE 안) |
+| yaw 0.5° | −0.59 pp | 무해 |
+| yaw 2° | −4.29 pp | 경계 |
+| yaw 5° | −12.49 pp | 불가 |
+
+**발견 — clock offset의 부호 비대칭** (−2.8 vs −17.3 pp @ ±0.05 s): pose가 **늦으면**(양수)
+측정이 드론 진행 방향으로 +v·δ 이동한 위치에 놓인다. 그 오염된 표적 추정이 **진행 방향의**
+carve-out을 구동해 비행 경로 위 실제 막대를 장애물 지도에서 지운다(P2에서 규명한 채널의
+재발화 — crash 35.5% vs 21.3%가 부합). pose가 **이르면**(음수) 같은 크기의 오차가 뒤쪽을
+지우므로 무해하다. 즉 이 비대칭은 P2 채널의 독립 재확인이기도 하다.
+
+> **2026-08-12 Codex 교정**: 아래의 `+20 ms 허용`, `yaw≤1°`, `위치≤10 cm 무료`는
+> 사전등록된 허용 gate가 아니며 1°는 직접 측정하지도 않았다. 또한 이 캠페인의 pos/yaw arm은
+> 전역 RNG를 소비했다. clock-offset 셀은 유효한 상수 offset 민감도이지만 hardware spec이 아니고,
+> pos/yaw 수치는 뒤의 isolated-RNG 교정 캠페인으로 대체한다.
+
+## 2026-08-12 — 검증 4 사전등록: 205-bar bar-contact ceiling 3단 분리
+
+frozen ep25000+riskcap의 잔여 crash 97.2%가 bar contact다(Gate 1). 동결된 순서(08-11)대로
+**측정 후에만** token/control 변경을 연다. 실행 전 고정:
+
+- **단일 계측 셀**: 205 bars, deterministic, riskcap, exact-600, seed **167**(미사용),
+  2,049 ep, `NAVRL_BAR_PROBE=1` + 신설 `NAVRL_EPISODE_DUMP` 동시 활성.
+- **① geometry oracle** (`tools/analyze_navrl_v2_reachability.py`): bar-contact 에피소드의
+  spawn→최종 표적 위치 정적 연결성을 3반경으로 괄호 — 낙관 0.40 m(최소 반폭+드론) /
+  governor 0.65 m(riskcap 반폭+드론) / 비관 0.766 m(최대 반대각+드론). 판정:
+  비관에서도 연결 ≥95% → "기하는 천장을 강제하지 않음" 확정.
+- **② representation coverage**: bar-probe v2 로그(`hit_in_token_fov`, `hit_token_given_fov`,
+  crowding, duplicate)를 셀 로그에서 회수. v1(07-24)의 "충돌의 35%가 입력에 없던 막대"를
+  현 정책·205 bars에서 재측정.
+- **③ contact kinematics**: governor contact 통계(clearance/executed speed/stopping margin)를
+  결과 JSON에서 회수.
+- dump는 GT를 **디스크로만** 내보낸다(actor/critic/reward/종료 무접촉 — bar probe와 동일 원칙).
+  이 셀에 재시도 없음. 판정 규칙: ①이 "기하 무죄"면 ②/③의 상대 크기가 다음 개입
+  (표현 vs 제어)을 정한다.
+
+## 2026-08-12 — 검증 4 완료(교정됨): 정적 연결성 통과, 접촉시점 표현·제어 진단
+
+계측 셀 `results/navrl_v2_bar_ceiling/instrumented/` (seed 167, 2,049 ep,
+capture/crash/timeout **80.09/16.98/2.93%** — 앵커 정합). dump 1,989 에피소드
+(timeout 60건은 종료 경로가 달라 미포함 — contact oracle에는 무영향), contact 표본 333.
+
+### ① geometry oracle — 좌표계 교정 후 정적 연결성 100%
+
+`results/navrl_v2_bar_ceiling/reachability.json`, bar-contact 333 에피소드 전수:
+
+| 팽창 반경 | 연결률 |
+|---|---:|
+| 낙관 0.40 m (최소 반폭+드론) | **100.0%** |
+| governor 0.65 m (riskcap 반폭+드론) | **100.0%** |
+| 비관 0.766 m (최대 반대각+드론) | **100.0%** |
+
+독립 검수에서 episode dump 좌표가 **0..40 m**인데 oracle이 **−20..20 m**로 해석한 결함을
+발견했다. 교정·회귀 테스트 후 같은 333건을 재계산하니 세 반경 모두 100%로 사전등록 기준을
+통과했다. 단, 이것은 **spawn→종료 시점 표적 위치의 정적 2-D 경로 존재**만 뜻한다. 선회·제동
+동역학, 이동 표적 궤적, 600-step 예산은 시험하지 않았으므로 `기하 무죄`라는 강한 표현은
+철회하고 **정적 연결 단절은 관측된 충돌의 주원인이 아님**으로 한정한다.
+
+### ② representation coverage (barprobe v2, n=333)
+
+- **hit_token 0.832** — **접촉 순간** 충돌 막대의 16.8%가 정책 입력(8토큰)에 없었다
+  (v1 07-24의 35%에서 절반으로 개선됐지만 여전히 실재). FOV 분해: hit_fov 0.853
+  (14.7%는 240° 토큰 섹터 밖에서 충돌), hit_token_given_fov 0.852.
+- crowding: 반경 내 46.9개 / 토큰 FOV 내 31.7개 vs **capacity 8** — 4배 과밀.
+- **rank 0.0**: 표현된 경우 충돌 막대는 항상 최근접 토큰이었다 — 즉 "먼 막대를 놓친" 게
+  아니라 **가까운 위협은 잘 고르는데, 놓친 15~17%가 치명적**이라는 구조.
+- 위치 정확도는 양호: center_offset 0.35 m, cross_track 0.23 m, radial_gap 0.20 m.
+
+### ③ contact kinematics (n=333)
+
+- 접촉 시 평균 clearance **0.84 m**, actual speed 1.15 m/s (executed 2.02, requested 3.03).
+- **stopping margin: executed −0.157 m, requested −1.162 m** — 접촉 직전 요청 속도는
+  물리적으로 세울 수 없는 수준이었고, governor가 2/3를 깎아도 executed 기준 **평균이 이미
+  음수**다. negative-margin(executed) 비율 9.3%.
+
+### 종합 판정 (교정된 보수적 해석)
+
+정적 연결 단절은 기각됐다. 반면 **접촉 순간** representation miss와 음의 평균 제동 여유는
+관측됐지만 서로 독립 원인이라고 볼 수 없다. clearance 자체가 충돌 막대를 놓쳤다면 둘은 같은
+인지 실패의 두 증상일 수 있고, 막대가 접근 2~5 step 전에는 토큰에 있었는지도 아직 모른다.
+따라서 capacity/FOV 또는 governor 변경을 바로 여는 대신 pre-contact 시계열과 성공 near-miss
+대조군을 계측해야 한다. 전체-run negative-margin 비율 9.3%와 contact 시점 평균 −0.157 m는
+서로 다른 집계이므로 직접 비교하지 않는다.
+
+## 2026-08-12 — Codex 독립 검수 교정 및 후속 진단 사전등록
+
+Claude 검증 1~4의 원자료·receipt·SHA·집계식을 독립 재검산했다.
+
+- 검증 1: fresh seed 97/101 pooled learned−analytic **−0.0145 pp**, CI
+  **[−1.752, +1.723]**, NI margin −2 pp → **PASS 유지**.
+- 검증 2: E1 −5.02 pp는 detector 구현과 threshold 0.55→0.70을 동시에 바꿔 원인 분리 불가.
+  learned arm의 광역 `NAVRL_V2_FORCE=1`도 threshold만 허용하는 좁은 override로 교체했다.
+- v7 receipt가 실제 artifact meta의 seeds 137/139/149 대신 상수 71/73/79를 기록하던 provenance
+  결함을 수정하고 기존 receipt도 실제 값으로 교정했다.
+- 검증 3: pos/yaw noise가 전역 torch RNG를 소비해 환경 reset/배치 난수열까지 바꾸는 교란을
+  발견. `NAVRL_POSE_NOISE_SEED` 전용 generator로 분리했고, 전역 RNG 불변·재현성 테스트 통과.
+  clock offset 셀은 난수를 쓰지 않으므로 기존 결과가 유지된다.
+- 검증 4: 위 좌표계 결함과 함께, dump 활성 여부가 정상 perception/prev_action reset을 가르던
+  indentation 회귀를 발견·수정했다. dump를 켠 검증 4 셀은 reset이 실행되어 기존 계측 자체에는
+  영향 없지만, 이후 일반 평가/학습은 수정 없이는 오염될 수 있었다.
+
+### D2 threshold 분리 진단 — 실행 전 고정
+
+`eval_navrl_v2_detector_threshold_diagnostic.sh`: frozen ep25000+riskcap, nominal, 205 bars,
+deterministic, exact-600, fresh seeds **191/193**, 2,049 ep/cell. 3 arms × 2 seeds:
+`analytic@0.55`, `learned-v7@0.55`, `learned-v7@0.70`.
+
+- D1 `v7@.55 − analytic@.55`: threshold를 맞춘 detector 통계 교체 효과.
+- D2 `v7@.70 − analytic@.55`: 기존 E1의 결합 효과 재현.
+- D3 `v7@.70 − v7@.55`: 같은 v7 안 threshold 단독 효과.
+- 모두 독립 이항 95% CI로 보고하며, **이 데이터로 threshold를 선택·채택하지 않는다**.
+  재시도 없음. v7@.70만 threshold mismatch narrow override를 사용한다.
+
+초기 seed 173/179 실행은 2셀 뒤 narrow override의 Python 지역변수 누락을 고치는 과정에서
+shared source bundle과 런타임 evaluator가 달라져 무결성 가드가 3번째 셀을 차단했다. 숫자가
+노출된 뒤였으므로 같은 seed를 재시도하지 않고 **캠페인 전체를 VOID**로 보존한다. endpoint와
+arms는 바꾸지 않고, 수정 완료 후 미사용 seed 191/193을 새 confirmatory diagnostic으로 고정했다.
+
+### D3 pose RNG 교정 진단 — 실행 전 고정
+
+`eval_navrl_v2_pose_noise_rng_audit.sh`: frozen ep25000+riskcap+P3, tau=0.1, analytic,
+205 bars, deterministic, exact-600, fresh environment seed **181**, fixed pose-noise seed **9181**,
+2,049 ep/cell. exact + pos {0.01,0.03,0.10 m} + yaw {0.5,2,5°} = 7 cells.
+셀마다 simulator 전역 RNG는 동일하고 pose 교란의 표준정규 draw만 전용 stream에서 동일하게
+재생한다. 셀별 Δ vs exact와 95% CI만 보고하며 기존 단일시드 `실기 스펙`은 이 결과 전까지
+보류한다. 재시도 없음.
+
+## 2026-08-12 — Codex 후속 진단 완료: detector 결합 원인 분리 + pose RNG 교정
+
+### D2 detector threshold 분리 — 손실 원인은 threshold가 아니라 actor–detector 결합
+
+`results/navrl_v2_detector_threshold_diagnostic_seed191_193/summary.{md,json}`. 6/6 셀 완료,
+각 arm 4,098~4,100 episodes, policy SHA `f7022139…`, detector SHA `85c7974b…`, 셀 간
+source/evaluator/checkpoint SHA 동일. 원본 success/n과 receipt `result_sha256`를 독립 재계산했다.
+
+| arm | pooled capture | 대비 효과 (95% CI) |
+|---|---:|---:|
+| analytic @ 0.55 | **80.58%** | 기준 |
+| v7 @ 0.55 | **75.38%** | **−5.192 pp [−6.982, −3.401]** |
+| v7 @ 0.70 | **76.82%** | analytic 대비 **−3.752 pp [−5.523, −1.981]** |
+
+같은 v7 내부 threshold 효과(0.70−0.55)는 **+1.439 pp [−0.407, +3.285]**로 CI가 0을
+포함한다. 따라서 기존 E1 −5.02 pp를 `0.70 threshold 오정합`으로 설명하는 가설은 기각한다.
+threshold를 0.55로 맞춰도 약 −5.2 pp가 재현되므로 핵심은 v7의 mask/range/visibility/carve-out
+통계와 analytic detector로 학습된 actor의 결합이다. 0.70은 나빠지는 방향조차 아니었으나,
+이 진단으로 운영 threshold를 선택·변경하지 않는다.
+
+초기 seed173/179 캠페인은 두 셀 완료 뒤 narrow-override 변수 scope 결함을 수정하면서 source
+manifest가 달라졌고 post-run guard가 3번째 셀을 차단했다. 결과를 본 뒤 같은 seed를 재시도하지
+않고 `results/navrl_v2_detector_threshold_diagnostic_seed173_179_VOID_source_drift/`로 VOID 보존했다.
+
+### D3 pose isolated-RNG — 위치 결론 약화, yaw 2°/5° 민감도 재현
+
+`results/navrl_v2_pose_noise_rng_audit_seed181/summary.{md,json}`. 7/7 셀 완료, 셀당
+2,049~2,050 episodes, environment seed 181, 전용 pose-noise seed 9181. 모든 receipt/result/source
+SHA와 실제 seed/bars/noise seed를 독립 검증했다.
+
+| cell | capture | Δ vs exact (95% CI) |
+|---|---:|---:|
+| exact | **78.49%** | 기준 |
+| position 1 cm | 78.68% | +0.20 pp [−2.32, +2.71] |
+| position 3 cm | 77.79% | −0.69 pp [−3.22, +1.84] |
+| position 10 cm | 77.01% | −1.47 pp [−4.02, +1.07] |
+| yaw 0.5° | 77.79% | −0.69 pp [−3.22, +1.84] |
+| yaw 2° | **75.21%** | **−3.28 pp [−5.86, −0.70]** |
+| yaw 5° | **65.74%** | **−12.75 pp [−15.47, −10.03]** |
+
+직접 결론은 다음뿐이다. 이 **step-wise iid Gaussian** 모델·단일 환경 seed에서는 위치 10 cm와
+yaw 0.5°까지 유의한 손실을 검출하지 못했다. 이것은 `무료`나 허용 spec이 아니다. yaw 2°부터
+유의한 손실, 5°에서 큰 붕괴가 재현됐다. 1°는 측정하지 않았고, 실제 odometry의 bias/drift/jitter
+모델은 평가하지 않았으므로 하드웨어 요구조건으로 외삽하지 않는다. 기존 clock 결과도 `constant
+timestamp offset sensitivity`로만 부르며 clock skew나 jitter 결과로 부르지 않는다.
+
+### 검증 5 설계 판정 — C 금지, A smoke 후 분리된 fresh lineage
+
+한 번의 fresh PPO에 exact-600/bootstrap + v7 + appearance randomization + token/governor 변경을
+모두 넣는 선택지 C는 원인 분리가 불가능하므로 금지한다. 다음 순서를 고정한다.
+
+1. **5A engineering smoke (성과 자료 아님)**: exact-600 + `time_outs` bootstrap만 반영하고,
+   analytic detector·현 representation/control을 유지한 fresh run. 500~1,000 epoch에서 NaN/KL,
+   reset, timeout=600, curriculum state/receipt를 검증한다.
+2. **5B corrected-semantics baseline**: 5A가 통과하면 같은 최소 계약으로 full-budget fresh PPO.
+   단일 training seed는 pipeline demonstration일 뿐 알고리즘 효과 증거가 아니며, 성능 주장을
+   하려면 최소 2개(가능하면 3개) training seed와 별도 held-out evaluation seeds가 필요하다.
+3. **5C perception adaptation**: v7 nominal 학습을 baseline과 seed/budget/architecture matched로
+   비교한 뒤에만 v7+appearance randomization을 별도 arm으로 연다. 그래야 detector 교체 적응과
+   domain randomization 효과가 분리된다. 현재 E1/D2는 이 arm의 필요성을 입증하지만 성공을
+   보장하지 않는다.
+4. pose perturbation은 초기 fresh PPO에 넣지 않는다. 현재 검증은 iid 모델 한 종류뿐이고,
+   clock offset은 학습 randomization보다 timestamp calibration/동기화로 다룰 문제다.
+5. token capacity/FOV와 governor margin 변경도 검증 4의 pre-contact 시계열 및 matched near-miss
+   대조 측정 전에는 fresh PPO와 결합하지 않는다.
+
+검증 5를 지금 full run으로 시작하지 않는다. 먼저 5A launcher가 `fresh/no-checkpoint`, exact-600,
+`time_outs`, detector/appearance 계약, source receipt, 고정 budget과 중단 규칙을 기계적으로 검사하도록
+구현·preflight한 뒤 사용자에게 실행 계약을 제시한다.
+
+## 2026-08-12 — 발전 방향 문헌 접지 로드맵 작성 (검증 5는 Codex로 이관)
+
+사용자 지시로 검증 5(fresh PPO)는 Codex 세션이 진행한다(설계 질문은 브리프 #3 §3에 이관,
+`09fbb1e`). 본 세션은 "다음 주 이후 어디를 발전시킬 것인가"를 문헌 접지로 정리했다 —
+`docs/development_directions_2026-08.md`. 병렬 문헌 조사 2건(제어·요격 / 인지·강건성,
+2023–2026 중심, 검색 ~29회 + 원문 12편).
+
+**핵심 수확 — 우리가 이미 가진 신규성 3개를 두 조사가 독립적으로 확인**:
+1. 정책-인지 결합 비용의 직접 측정(E1 −5.0 pp) — 선행 부재 (Swift도 ablation까지만)
+2. "충돌 유발 장애물의 입력 탈락률" 측정(16.8%) — 측정 방법론 자체가 기여
+3. 단일기체 dense-clutter **요격** 설정(80.5% @ 12.8 bars/100m² = Wild 최고 밀도의 3.2배) —
+   밀집 SOTA는 전부 정지 표적 goal-reaching
+
+**방향 D1~D9** (실측 동기 → 문헌 → 실험 → 비용 형태): D1 backup-CBF 제동 필터(eval-only,
+FastBridge 계보 — margin −0.157 m 직격), D2 토큰 확장/어텐션(16.8% 직격), D3 Swift식
+노이즈모델 fine-tune(E1 직격), D4 velocity→CTBR 전환(ICRA'22 벤치마크: LV는 구조적 상한;
+dense-clutter 요격에서 이 비교는 미발표), D5 지연 랜덤화(−17.3 pp 절벽), D6 불확실성
+토큰(H4 직격), D7 탐색 목적함수, D8 학습형 추정기(병리 4종 실측이 동기), D9 distractor
+envelope(eval-only). 실행 순서와 RA-L 1편 구조(측정 주도 서사) + 2편째 후보(D4/D8)까지 제안.
+
+## 2026-08-12 — Codex 검수 결과 수용 + 시뮬/실기 격차 문서화 + 디스크 정리
+
+### Codex 검수(`docs/codex_review_2026-08-12.md`)가 잡은 내 결함 3건 — 전부 수용
+
+1. **검증 4 oracle이 아레나 좌표계를 틀렸다.** dump는 0..40 m 프레임인데 oracle이 −20..20을
+   가정했다. 내가 보고한 연결률 100/97.3/**94.6%는 무효**다. 수정 후 **333/333 = 세 반경 모두
+   100%**. 결론(기하 무죄) 방향은 오히려 강화됐지만 **내가 낸 숫자는 틀렸다.**
+2. **검증 3의 위치/yaw 교란이 전역 PyTorch RNG를 소비했다** — arm마다 시뮬 리셋·장면
+   난수가 달라지는 교란. 격리 RNG 재실행(seed181) 결과: 위치 1/3/10 cm는 **전부 CI가 0 포함**,
+   yaw 2° −3.28 pp, 5° −12.75 pp, **1° 셀은 존재하지 않음**. 따라서 내가 쓴
+   "실기 스펙 +20 ms / yaw ≤1° / 위치 ≤10 cm 무료"는 **사전등록도 계측도 안 된 주장**이므로
+   하드웨어 스펙으로 제시하면 안 된다. clock offset 사다리 자체는 유효(난수 미소비).
+3. **episode-dump 패치의 들여쓰기가 정상 리셋을 dump 활성 여부에 종속시켰다** — perception,
+   prev_action, visibility 리셋이 `if self._episode_dump_path:` 블록 안으로 들어갔다.
+   컴파일·테스트를 통과했고 계측 셀은 dump가 켜져 있어 정상 동작했으나, **dump가 꺼진 실행에서
+   리셋이 누락되는 잠재 결함**이었다. Codex가 수정 + AST 가드 추가.
+
+추가 지적 수용: 검증 2의 E1은 검출기와 threshold를 동시에 바꾼 비교였고, 분리 진단
+(seed191/193) 결과 **threshold는 원인이 아니다**(v7@0.55 −5.19 pp vs v7@0.70 −3.75 pp,
+둘의 차 +1.44 pp CI가 0 포함). 즉 원인은 **학습형 검출기의 출력 통계**이며 내 브리프 §1-A의
+"대안 설명(threshold 오정합)"은 기각됐다 — 결합 서사가 오히려 지지된다. 다만 v6→v7은
+"연속적 모델 개발"이지 무결한 confirmatory 체인이 아니므로 1-pixel tolerance와 envelope 선택을
+논문에 명시 공개해야 한다.
+
+### 시뮬 기체 vs 실기 하드웨어 격차 (`docs/sim_vs_hardware_gap_2026-08.md`)
+
+> **SUPERSEDED:** 아래 472 g 합계·56%·“TensorRT 문제” 표현은 같은 날짜 뒤의 ref5in 전면
+> 재감사(§ `ref5in 전면 재감사`)로 폐기됐다. 최신 값은 명시 단품 부분합 404.2~411.8 g이며,
+> carrier/냉각/전원/배선/마운트가 빠져 완성 payload가 아니다.
+
+저장소에서 직접 읽은 시뮬 기체: **총 질량 250 g**(URDF), 충돌박스 0.28×0.28×0.08 m,
+모터 2 N×4 = 8 N, **T/W 3.26**, 최대 틸트 45°, 모터 시상수 0.04 s, IMU 비활성(상태는 시뮬 제공).
+
+이 인지 스택을 실기로 올리는 데 필요한 무게: Orin NX ~100 g + Livox Mid-360 **265 g** +
+RealSense ~72 g + Pixhawk ~35 g = **472 g** (프레임·배터리 제외).
+**→ 페이로드만 시뮬 기체 전체 질량의 1.9배.** 실기는 1.2~1.5 kg 급이 되고 T/W 유지에 ~40 N이
+필요하다. 현재 정책은 **실을 수 없는 기체의 기동 성능을 전제로 학습**됐다는 것이 1순위 격차.
+무게의 56%가 LiDAR 하나이므로 D8(학습형 융합)이 하드웨어 경량화와 직결된다.
+
+**연산은 제약이 아님(실측)**: 정책 추론 0.399 ms(장애물 8) vs 0.396 ms(16) vs 0.399 ms(32) —
+`navrl_transformer_network.py:31-34`대로 용량을 올려도 **토큰이 늘지 않고 Linear 입력 폭만**
+넓어져 어텐션 비용이 불변이다. 10 Hz 예산의 0.4%. 진짜 비용은 검출기(160×90에서 1.5 ms,
+640×480에서 **43 ms**)이며 이는 TensorRT/GPU 문제다.
+
+### 디스크 정리 (2.05 GB 회수, 손실 0)
+
+- `results/**/checkpoint_snapshot.pth` 167개가 **고유 5종의 복사본**이었다 → 하드링크로 전환.
+  경로·해시·receipt 검증이 모두 그대로 유지되며 **1.34 GB 회수**(results 1.5 GB → 158 MB).
+  삭제가 아니라 dedupe이므로 provenance 손실이 없다.
+- WORKLOG·results 어디에서도 인용되지 않는 **고아 run 37개(711 MB) 삭제**(7월 v1 계보).
+  참조 run 5개와 Codex의 활성 스모크 run은 보호했다.
+- **미실행 정리 후보(사용자 판단 필요)**: `runs/**/nn/*.pth` 902개 중 WORKLOG·results 인용은
+  50개뿐 — 나머지 852개(~7 GB)는 중간 체크포인트다. 다만 CLAUDE.md의 "밀도 run 평가는
+  last_gen_ep_XXXX" 규칙상 특정 epoch 체크포인트가 사후에 필요해질 수 있어 **자동 삭제하지
+  않았다.**
+- md 파일은 정리 대상에서 제외했다: 추적 중인 문서 전체가 ~750 KB(WORKLOG 548 KB 포함)로
+  디스크 실익이 없고, 전부 연구 기록·검수 이력이다.
+
+## 2026-08-12 — 검증 5A corrected-semantics fresh PPO engineering smoke 완료
+
+사용자 승인 범위대로 full-budget 검증 5B는 실행하지 않고, 5A만 fresh seed 197 / 128 env /
+1,000 epoch로 실행했다. 전용 closed-contract launcher
+`train_navrl_v2_v5a_semantics_smoke.sh`를 추가해 checkpoint/CLI를 거부하고 상속된 `NAVRL_*`
+실험 변수를 제거한 뒤 canonical v2의 analytic detector, cluster-sector 8토큰/240°, squashed Gaussian,
+governor/pose-noise off를 고정했다. hostile-env preflight와 exact-600/timeout source 회귀 테스트를
+추가했다.
+
+실런 `ppo_260812_1620_navrl_v2-v5a-semantics-smoke-s197`는 약 59분 후 exit code 0,
+`max_epochs`, 완료 마커 `epoch=1000`으로 끝났다. canonical endpoint는
+`last_gen_ppo_ep_1000_rew_140.1189.pth`, SHA-256 `f53489aa9158…`이다. 체크포인트에서
+`cfg_episode_len_steps=600`, `cfg_rlgames_timeout_info_key=time_outs`, detector checkpoint 없음,
+selector `cluster_sector`, FOV 240°, squashed Gaussian, bars 70을 직접 재확인했다. timeout 경로는
+실제 학습 중 530회 실행됐고, capture/crash/timeout 합계 불변식도 전 파싱 epoch에서 통과했다.
+
+PPO 안정성: 1,000 scalar 전부 finite, PPO KL 최대 **0.015831**, behavior-KL audit 최대
+**0.022902**(< rollback 0.04), rollback **0**, skipped minibatch **0**, x/y/z/yaw raw OOB 최대
+전부 **0**. 사전 고정한 의미론 핵심 4파일 SHA도 전후 동일했다.
+
+성과 주장이 아닌 on-policy 기술 수치(실제 episode 분모로 가중 집계):
+
+| window | episodes | capture | crash | timeout |
+|---|---:|---:|---:|---:|
+| 전체 파싱 epoch | 44,383 | 73.02% | 25.78% | 1.19% |
+| speed ramp 1–300 | 15,533 | 66.95% | 31.63% | 1.42% |
+| post-ramp 301–1000 | 28,850 | 76.29% | 22.63% | 1.07% |
+| 마지막 100 epoch | 4,134 | 78.69% | 20.30% | 1.02% |
+| 마지막 50 epoch | 2,088 | 78.40% | 20.59% | 1.01% |
+
+판정은 **조건부 engineering PASS**다. corrected timeout 의미론이 fresh PPO 학습을 막거나
+optimizer를 발산시키지 않는다는 좁은 목적은 통과했다. 그러나 `DENSITY_WARMUP=1000`이라 endpoint가
+정확히 warmup 경계(num_task_steps=32,000)이고 post-warmup evidence는 한 건도 수집되지 않았다.
+따라서 density gate/승급은 **미검증**이다. held-out 평가도 없고 training seed 하나뿐이므로 위
+78~79%를 최종 성능이나 legacy 대비 개선으로 인용하면 안 된다. dirty worktree에서 실행해 핵심
+4파일의 수동 SHA 불변은 확인했지만 full runtime source manifest는 없다는 provenance 한계도 남는다.
+
+추가 관찰: x action은 epoch1000에서 edge95 49.8%, edge99 18.6%(run 최대 64.6%/43.0%)로
+경계 집중이 남았다. raw OOB=0이므로 과거 unbounded-action 결함은 아니지만 고밀도 제동 연구의
+경고 지표로 보존한다. 자동 summary의 peak capture 97.1%는 작은 단일 epoch 표본이라 폐기한다.
+
+종료 시 epoch1000이 50-epoch 주기 저장과 max-epoch 저장에 동시에 걸려 서로 다른 이름의 checkpoint
+두 개가 생겼다. 재귀 비교 결과 model/optimizer/env_state 차이 **0개**로 동일 상태였다. 기존 파일은
+증거로 보존하고, 이후에는 주기 저장과 겹치면 terminal 중복 저장을 건너뛰고 canonical scalar-reward
+이름 하나만 남기도록 `early_stop_a2c_agent.py`를 수정·회귀 테스트했다.
+
+상세 결과: `results/navrl_v2_v5a_semantics_smoke_seed197/summary.{md,json}`. 다음 5B 전 필수 조건은
+현재 소스 clean commit, 전체 training source receipt, 2–3 matched training seeds와 별도 held-out
+evaluation seeds 사전등록이다. 사용자 요청대로 full-budget 5B는 이번에 시작하지 않았다.
+
+## 2026-08-13 — 검증 5B까지 반영할 PPT 보완·검수 요청서 작성
+
+다음 PPT 개정에서 검증 5B 결과까지 사용할 수 있도록
+`docs/CLAUDE_PPT_REVIEW_REQUEST_VERIFICATION5B_2026-08-13.md`를 작성했다. 기존
+`GENSPARK_PPT_BRIEF_2026-08-11.md`는 Gate 1–3 수치 원천으로 보존하되 새 요청서가 supersede한다는
+경고를 추가했다.
+
+새 요청서는 검증 1 learned-v2 NI replication, 검증 2 v7 threshold 분리, 검증 3 pose isolated-RNG,
+검증 4 corrected reachability/contact-time 한계, 검증 5A engineering smoke를 슬라이드별로 연결한다.
+특히 5A의 최근 78~79%는 70-bar on-policy single-seed 수치이므로 benchmark 사용을 금지했고,
+`DENSITY_WARMUP=1000` 경계라 density promotion이 미검증임을 별도 슬라이드로 요구했다.
+
+5B는 아직 미실행이므로 결과 표를 전부 `[미실행]` placeholder로 두고, clean commit/full source
+receipt/2–3 training seeds/공통 held-out evaluation seeds/full-budget를 충족한 실제 summary에서만
+채우도록 고정했다. PASS/MIXED/FAIL 세 분기 서술을 미리 정의해 성공 seed만 선택하거나 실패를
+숨기지 못하게 했다. 본문 16장+부록 6장 구조, 유지/교체/삭제 목록, claim strength 3단계 표,
+Claude 최종 체크리스트와 그대로 복사할 전달 프롬프트를 포함한다.
+
+## 2026-08-12 — 기준 플랫폼 수정안 (검증 5 시작 전 결정 필요)
+
+> **SUPERSEDED — 수치 사용 금지:** 이 절은 팔 중점을 모터로 오독한 당시 기록이다. 바로 뒤
+> `2026-08-13 — 기준 플랫폼 구현·검증 완료`가 1차 정정이고, 이후
+> `ref5in 전면 재감사`가 현재 증거 수준을 다시 제한한다.
+
+사용자가 "시뮬 기체 스펙 자체가 잘못 접근된 것 아닌가"를 제기해 URDF·config를 실사했다.
+
+**진단 — 현 URDF는 자기모순이다.** 질량 0.225 kg과 모터 추력 2 N은 Aerial Gym **기본
+`quad.urdf`/`base_quad_config` 값을 그대로 상속**한 것이고(선택된 값이 아님), 07-22에
+충돌 기하만 의도적으로 0.05 m 구 → **0.28 m 박스**로 키웠다. 그 결과:
+- 모터가 ±0.065 m에 있어 **실제 기체 폭은 18 cm**인데 충돌박스는 28 cm (1.5배 과대)
+- 관성 ixx 4.23e-4는 28 cm 균일박스 근사(1.77e-3)의 **1/4.2** — 관성은 작은 기체, 충돌은 큰 기체
+- 각가속 ≈870 rad/s²로 비현실적
+즉 **"18 cm 기체의 회전 민첩성 + 28 cm 기체의 충돌 단면"**이며 어떤 실제 빌드와도 대응하지 않는다.
+낙관(회전)과 보수(충돌)가 상쇄되는 구조라 결과가 무효인 것은 아니지만, 하드웨어 주장은 불가.
+
+**제안 — 5인치급 기준 플랫폼** (`docs/reference_platform_proposal_2026-08.md`):
+질량 1.20 kg(페이로드 472 g 포함), 모터 9.6 N×4(**T/W 3.26 유지**), 모터 반경 0.125 m(대각 25 cm),
+충돌박스 **0.32 m**, 관성 ixx 1.12e-2 / izz 2.05e-2, 모터 τ 0.08 s.
+
+**핵심 발견 — 수정 비용이 예상보다 훨씬 작다**:
+- **수평 가속 9.8 m/s², 상승 22.2 m/s² 모두 불변** (수평은 g·tan(틸트)로 질량 무관, 상승은
+  T/W 유지). 정책이 실제로 쓰는 속도 명령의 물리 한계가 그대로다.
+- **충돌폭 28 → 32 cm, +4 cm뿐**. 막대 간극 160 cm 대비 여유가 82% → 80%로 2%p 감소.
+- 나빠지는 것은 각가속(0.25배)과 모터 응답(2배 느림)뿐이며, 이는 검증 4가 지목한
+  stopping-margin 축과 **같은 축**이라 오히려 측정 가치가 있다.
+
+따라서 앞서 검토했던 "충돌박스만 키우는 eval-only 민감도 스윕(0.28→0.45)"은 **정보 가치가
+작아 폐기**한다(현실 플랫폼이 0.32 cm라 4 cm 차이). 기체 전체를 현실화하는 편이 낫다.
+
+**소요 추정**: 파라미터 작성+정합성 검증 3~4 h → 스모크 1~2 h → **본학습 3~5일**(시드 1개,
+기존 v2 fresh 커리큘럼 실측 ~2.5일 + 여유). 검증 5 전체 4단계를 기준 플랫폼으로 가면
+**11~17일**(시드 1개), Codex 권고대로 시드 3개면 1개월+.
+
+**권고**: 파라미터 작성 + 스모크(반나절)만 먼저 해서 "이 기체로 학습이 되는가"를 판정한 뒤
+본학습 여부를 결정한다. 변경 범위는 URDF 1개 + robot_config 1개 + `robot_name` 1줄이며
+**코드 변경 없음**. legacy 계보와는 기체가 다르므로 **비교 불가**(v1↔v2 원칙 동일 적용).
+
+## 2026-08-13 — 기준 플랫폼 구현·검증 완료, 그리고 08-12 진단의 정정
+
+> **부분 SUPERSEDED:** 아래 472 g, “유일한 실질 회귀”, 출처가 고정되지 않은 cross-check,
+> 초기 5/5 검증, “0.12 m 높이는 바닥/천장만 바꾼다”는 설명과 k/RPM을 식별된 하드웨어
+> propulsion 값으로 읽는 해석은 이후 `ref5in 전면 재감사`에서 교정됐다. 현재 height 해석은
+> 45° projected support 약 **+2.83 cm**의 3-D geometry confound이고, `k=4.401e-5`와 implied
+> **28,023 RPM**은 fixed coordinate calibration일 뿐 thrust-stand 검증이 아니다. 역사적 진행
+> 기록으로만 읽고 현재 주장에는 26/26 repository consistency와 21/21 canonical simulator gate를 사용한다.
+
+사용자 지시 "파라미터 작성부터 시작해"에 따라 5인치 기준 플랫폼을 구현하고 두 층으로 검증했다.
+그 과정에서 **08-12 진단이 URDF 오독이었음**을 발견해 함께 정정한다.
+
+### 정정 — 08-12 항목의 수치는 무효다
+
+`arm_motor_N` 조인트(팔 실린더의 **중점**, ±0.065 m)를 모터 위치로 착각했다. 실제 모터 링크
+`motor_N`은 **±0.13 m**이고 `base_quad_config`의 allocation matrix도 ±0.13이다.
+
+| 08-12 주장 | 실제 (재계산) |
+|---|---|
+| 모터 ±0.065 m, 기체 폭 18 cm | **±0.13 m, 모터간 대각 36.8 cm** (7~8인치급) |
+| 충돌박스 28 cm가 기체보다 **1.5배 과대** | 박스가 그 프레임(7인치 프롭 시 44 cm)보다 **과소** |
+| 관성이 28 cm 박스 대비 **4.2배 작음** | 조립 ixx 8.45e-4 = 균일 28 cm 박스의 **0.48배, 정상 범위** |
+| 각가속 ≈870 rad/s² | **377 rad/s²** (로터 평행축 기여 누락이었음) |
+| 제안: 박스 0.32 m, 반경 0.125 m, τ 0.08 s | **박스 0.28 m 유지, 반경 0.110 m, τ 0.04 s 유지** |
+
+"자기모순이다 / 5인치로 맞추는 것이 답이다"라는 방향은 유지되지만 **모순의 내용이 다르다**.
+관성이 아니라 **팔(±0.13, 7인치급)과 박스(0.28, 5인치급)의 충돌**이 핵심이고, 그다음이
+질량이다 — 이 정책이 전제하는 인지 스택 472 g은 250 g 기체의 1.9배다. 관성 리터럴은 stock
+잔재(두께 0인 0.150 m 평판)가 맞지만 조립 후 값은 평범하다. **그래서 3주간 눈에 띄지 않았다.**
+
+### 확정 파라미터 — `navrl_ref5in_quad`
+
+핵심 발견: **5인치 프롭 끝 AABB = 2×(0.0778+0.0635) = 0.2826 m**로, 현재 충돌박스 0.28 m와
+사실상 같다. 즉 **충돌 기하를 바꿀 필요가 없다.** 08-12가 예상한 "+4 cm, 여유 82→80%"는 무효.
+
+| | legacy | ref5in |
+|---|---:|---:|
+| 질량 | 0.250 kg | 1.200 kg |
+| 추력/모터 | 2.0 N | 9.60 N (T/W 3.2617 유지) |
+| 모터 팔 x=y | 0.130 m | 0.0777817 m (반경 0.110 = 220 mm 대각) |
+| 충돌박스 XY | 0.28 m | **0.28 m (불변)** |
+| 박스 높이 | 0.08 m | 0.12 m (바닥/천장만) |
+| ixx / izz (조립) | 8.45e-4 / 1.69e-3 | 4.142e-3 / 5.769e-3 |
+| 추력계수 k | 1.376e-5 | 4.401e-5 (467 rps 기준 재정규화) |
+| 모터 τ | 0.04 s | **0.04 s (불변)** |
+| 수평/상승 가속 | 9.81 / 22.19 m/s² | **동일** |
+| 롤 각가속 | 377 rad/s² | 221 rad/s² (**0.586배** — 유일한 실질 회귀) |
+
+교차검증: Agilicious(5~6", 0.75 kg) Ixx 2.5e-3을 1.2 kg으로 스케일 → ~4.0e-3, 우리 4.14e-3.
+
+### 검증 결과
+
+**정합성 26/26 PASS** (`tests/test_navrl_ref5in_platform.py`, CPU, isaacgym 불요).
+URDF 조인트 ↔ allocation matrix ↔ 박스 ↔ 관성의 상호 일치를 기계 검사한다. 이 세 가지는
+런타임에서 서로 대조되지 않으므로 legacy 결함이 조용히 생존했던 지점이다. legacy 결함 자체도
+4개 테스트로 고정했다. **테스트가 내 초안의 오류를 잡았다** — "legacy 조립 관성이 균일박스의
+0.25배 미만"이라는 단정이 실측 0.478에서 실패해, 관성 서사를 사실에 맞게 축소했다.
+
+**비행 포락선 5/5 PASS** (`tools/verify_navrl_ref_platform.py`, 16 env, seed 911, 막대 0,
+governor off, vision mode = vehicle-frame 속도 명령):
+
+| 기동 | legacy | ref5in |
+|---|---|---|
+| hover 고도오차 / 표류 | +0.003 m / 0.001 m/s | +0.001 m / 0.001 m/s |
+| forward 정상상태 / t90 | 2.490 m/s / 0.8 s | 2.490 m/s / 0.8 s |
+| reversal 0-교차 / t90 | 0.5 s / 1.0 s | 0.5 s / 1.0 s |
+| yaw 정상상태 / t90 | 2.500 rad/s / 0.3 s | 2.499 rad/s / **0.2 s** |
+
+병진 지표가 네 자리에서 일치 — T/W와 틸트 한계를 보존했으므로 설계상 당연하다.
+yaw가 빨라진 것은 izz 3.4배 증가보다 yaw 토크(`thrust_to_torque_ratio`×총추력) 4.8배 증가가
+크기 때문으로, 설계 시 계산하지 않았던 유리한 부수효과다.
+
+**미검출 명시**: 각가속 0.586배 회귀는 이 하네스로 **관측되지 않았다**. reversal이 동일한 것은
+두 기체가 같아서가 아니라 10 Hz 제어 주기가 자세 동역학보다 느려 0.1 s 분해능에 묻히기
+때문이다. 회귀 자체는 단위테스트가 계산·고정한다. 학습 가능성·과제 성능은 일절 미측정.
+
+### 하네스 설계에서 배운 것 (다음 세션 절약용)
+
+- 로봇당 **별도 프로세스** 필수. (a) `task_config`가 `robot_name`을 클래스 정의 시점에 읽으므로
+  이후 `os.environ` 쓰기는 무효, (b) 한 프로세스에서 Isaac Gym sim 2개 생성 시 segfault.
+- `NAVRL_VISION=1`이 아니면 action이 **goal frame**이라 스텝 응답을 읽을 수 없다. 첫 실행에서
+  두 기체 모두 정상상태 0.879/0.884 m/s가 나와 "양쪽 다 FAIL"이 됐는데, 기체 결함이 아니라
+  내 측정 프레임 오류였다.
+
+### 변경 범위 / 다음 단계
+
+신규 4파일 + 기존 2파일 1줄씩(`aerial_gym/robots/__init__.py` 등록,
+`navrl_task_config.py`의 `robot_name`을 `NAVRL_ROBOT` 옵트인으로). **기본값은 `navrl_quad`
+그대로**라 frozen `ep25000+riskcap` provenance와 진행 중인 캠페인에 영향 없음. 코드 로직 변경 없음.
+
+다음은 스모크 500~1,000 epoch(1~2시간). 그 결과로 검증 5의 baseline arm을 기준 플랫폼으로
+바꿀지 확정한다. legacy와 ref는 **기체가 다르므로 비교 불가**(v1↔v2 원칙 동일 적용).
+상세: `docs/reference_platform_proposal_2026-08.md`(전면 개정),
+`results/navrl_ref_platform_verification/summary.md`.
+
+## 2026-08-13 — PPT 검수 요청서에 기준 플랫폼 분기 반영
+
+PPT 요청서 초안 작성 뒤 같은 날 구현된 `navrl_ref5in_quad` 기록을 재감사해 5B 계약에 반영했다.
+5B가 legacy `navrl_quad`를 유지할지 ref5in을 새 본선으로 쓸지는 아직 학습 스모크 전이라 확정할 수
+없다. 따라서 Claude가 실제 5B summary의 `robot_name`과 URDF/config SHA를 확인하기 전에는 결과
+슬라이드를 만들지 못하게 했다.
+
+본문 구성을 17장으로 조정해 ref5in을 별도 슬라이드로 추가했다. 정합성 26/26 및 무장애물 command
+tracking 5/5 PASS는 확정이지만, 10 Hz 하네스가 roll angular-acceleration 0.586배 회귀를 관측하지
+못했고 learning/capture는 미측정임을 watermark로 요구했다. ref5in 채택 시 5A legacy-vehicle run과
+연속 계보로 그리지 않고 새 corrected-reference-platform lineage로 표시한다. 5B 결과 placeholder에도
+robot/URDF/config SHA 행을 추가했다.
+
+## 2026-08-13 — Claude PPT 검수 자료 전달 번들 생성
+
+Claude에 PPT 검수·보완을 요청할 때 필요한 최신 문서와 수치 근거를 단일 ZIP으로 묶었다.
+저장소 안에는 PPT/PPTX 원본이 없고 논문 PDF만 확인되어, 현재 PPT가 Claude 대화에 없다면 사용자가
+보유한 PPT 원본은 별도로 첨부해야 한다.
+
+번들: `/home/fair/workspaces/aerial_gym_ws/MOTAR_Claude_PPT_bundle_2026-08-13.zip`
+
+- 내부 파일: 11개 (`01_CLAUDE_PPT_REVIEW_REQUEST.md`부터 `11_BUNDLE_README.md`까지)
+- 크기: 274,452 bytes
+- SHA-256: `506a065f624358b3a53de9f7e8dbe74c04bddbff4ca535c9fb47d21a490f3861`
+- `unzip -t`: 11/11 OK
+
+번들 README에는 최신 사실 우선순위, 5B 미실행 수치 추정 금지, legacy/ref5in 계보 분리,
+ref5in 검증의 범위가 정합성·무장애물 command tracking에 한정된다는 점을 명시했다.
+
+## 2026-08-13 — ref5in 전면 재감사: 과대주장 제거, provenance 보강, canonical P0 PASS
+
+사용자 요청에 따라 Claude가 만든 `navrl_ref5in_quad` 파라미터·검증·README를 코드부터 다시
+감사했다. 이 항목은 위의 08-12/13 “기준 플랫폼 구현 완료” 기록 중 다음 주장을 **supersede**한다.
+
+- `ref5in`은 buildable/real/flight-proven reference platform이 아니라
+  **hardware-informed simulation candidate**다.
+- 기존 payload `472 g` 합계는 Orin NX module과 compute assembly allowance를 혼동했고 Pixhawk
+  질량도 부정확했다. 1.20 kg은 아직 BOM으로 닫히지 않은 synthetic design point다.
+- 0.28×0.28 m XY literal은 level에서 legacy와 같지만 높이 0.08→0.12 m는 45° tilt에서 한 축의
+  projected support를 약 **0.2546→0.2828 m(+2.83 cm)**로 바꾼다. “바닥/천장만 달라지고 bar
+  contact는 동일”이라는 기존 설명은 폐기한다.
+- 377/221 rad/s²는 최대 각가속이 아니라 constant-total-hover-thrust 조건의 roll authority다.
+- 같은 Lee gains를 쓰는 응답은 plant 차이와 controller tuning이 섞인 closed-loop 조건이다.
+
+### 코드·실험 계약 수정
+
+1. checkpoint `env_state`에 robot name/config class/config SHA/URDF SHA를 저장하고 source bundle
+   manifest/SHA/git commit/runtime dirty/file count를 함께 저장한다. 저장 때마다 source receipt를
+   재검증해 run 중 executable edit를 차단한다.
+2. `eval_navrl_v2_density_sweep.sh`가 checkpoint robot을 import 전에 복원하고, 현재 config/URDF
+   SHA가 다르면 Isaac Gym 시작 전에 실패한다. evaluation source receipt에 `resources/robots/**/*.urdf`
+   도 포함한다. legacy checkpoint만 contract-v0 fallback을 허용한다.
+3. `tools/create_navrl_source_bundle.py`를 추가했다. `aerial_gym`, `resources/robots`와 receipt tool의
+   실행 바이트, Python environment를 snapshot/hash한다. 결과·문서가 dirty인 것은 기록하되 학습을
+   막지 않고, 실행 source가 dirty일 때만 closed launcher가 실패한다.
+4. `NAVRL_SAVE_FREQUENCY` runtime override를 추가하고 ref5in smoke는 250 epoch마다 저장한다.
+   기존 50-epoch 주기로 30k×3 seed를 저장하면 약 16 GB가 필요해 현재 여유 디스크에서 안전하지
+   않았기 때문이다.
+5. `train_navrl_v2_ref5in_smoke.sh`를 fresh/no-checkpoint, seed197, 500 epochs, 70 bars,
+   corrected exact-600, analytic/cluster-sector/240°, squashed Gaussian, governor/pose/appearance off,
+   yaw3.0/tilt45 조건으로 닫았다. hostile environment와 CLI override 회귀 테스트를 추가했다.
+6. `tools/analyze_navrl_ref5in_smoke.py`를 추가해 completion/checkpoint finite/TensorBoard KL/rollback/
+   skipped minibatch/raw OOB/source+robot SHA/distance curriculum/last-100 pooled outcome gate를 한 번에
+   판정한다. PASS는 held-out 70-bar 한 셀만 허용하고 performance claim은 허용하지 않는다.
+
+### CPU P0
+
+`tests/test_navrl_ref5in_platform.py`를 buildability 검사가 아니라 repository consistency 검사로
+고쳤다. 가짜 motor-strength k-spread 주장을 제거하고 `min=max=4.401e-5`, implied 28,023 RPM의
+fixed coordinate calibration을 고정했다. 0.12 m tilted support 차이와 조건부 mass allowance도
+검사한다. 결과 **26/26 PASS**. ref5in run/provenance 계약 테스트도 **7/7 PASS**였다.
+
+### canonical GPU P0
+
+기존 `results/navrl_ref_platform_verification/flight_envelope.json`은 yaw 2.5였고 forward 15/16,
+reversal 13/16 생존자만 평균한 결과라 폐기했다. schema 2 verifier는 exact center, identity/zero
+kinematics, runtime `mg/4`, 매 기동 controller/motor midpoint 재고정, 1 s settle 후 recenter를
+사용한다. 실제 actor mass/inertia/body order/motor application mask, 모든 env 생존, finite state/
+actuator, altitude/slip/reversal/yaw, raw pre-clamp allocator saturation과 100 Hz fixed-gain roll/pitch를
+검사한다. absolute Python 실행에서 conda `ninja`가 PATH에 없어 첫 시도가 import 전에 실패했고,
+verifier가 실행 interpreter의 `bin/`을 PATH 앞에 고정하도록 고친 뒤 재실행했다.
+
+최종 결과는 **21/21 PASS**, 16/16 생존이었다.
+
+| metric | legacy | ref5in |
+|---|---:|---:|
+| hover altitude error | +0.0001 m | +0.0001 m |
+| forward steady / t90 | 2.490 m/s / 0.8 s | 2.490 m/s / 0.8 s |
+| reversal zero-cross / t90 | 0.5 s / 1.0 s | 0.5 s / 1.0 s |
+| yaw steady / t90 (3.0 command) | 3.000 rad/s / 0.2 s | 2.999 rad/s / 0.2 s |
+| 100 Hz pitch 20° / peak rate | 0.15 s / 5.363 rad/s | 0.13 s / 3.844 rad/s |
+| 100 Hz roll 20° / peak rate | 0.15 s / 5.363 rad/s | 0.13 s / 3.844 rad/s |
+
+ref5in worst raw allocator limit fraction은 1.3%, forward/reversal peak altitude error는 각각
+0.011/0.027 m였다. 이 결과는 same-unretuned-controller simulator gate일 뿐 intrinsic agility,
+hardware feasibility 또는 navigation 성능이 아니다. 원자료 SHA-256은
+`35c315603af0afc41bd03adc7cbcaee35cd2d032fd01e86150d983e24bccf5a8`이며 상세는
+`results/navrl_ref_platform_verification/summary.md`다.
+
+다음 단계는 runtime source clean commit → fresh 500-epoch P1 smoke → 자동 gate PASS 시에만
+미사용 **evaluation seed 313** held-out 70-bar 평가다. 이어지는 full 학습은 training seed 211을
+사용해 decision-cell 평가 seed와 분리한다. P1/P2 전에 full-budget 학습을 시작하지 않는다.
+
+### 재감사 마감과 P1 진입 조건
+
+MOTAR 최상위 `README.md`를 실제 사용 순서 중심으로 다시 썼다. corrected-v2/archived-v2,
+legacy/ref5in, training proxy/held-out 결과를 분리하고, 존재하지 않는 Git checkpoint를 바로 실행할 수
+있는 것처럼 보이던 안내와 일반 `train_navrl.sh` 권고를 제거했다. `ref5in`은 전 문서에서
+**hardware-informed simulation candidate**로 한정했다. 기존 `472 g` payload 합계도 폐기했다. 제조사
+단품 수치의 단순 합은 compute carrier·냉각·전원·배선·마운트가 빠진 값이므로 buildable BOM이 아니다.
+
+실행 계보 감사에서 두 shape-compatible 기체를 checkpoint가 구별하지 못하는 결함을 고쳤다. 새
+checkpoint는 robot name뿐 아니라 config/URDF의 저장소 상대경로와 SHA-256을 기록한다. contract-v1
+checkpoint를 다른 기체 또는 수정된 robot source로 불러오면 경고만 남기지 않고 fail-closed한다.
+training source receipt도 파일명 대신 저장소 상대경로로 active config/URDF를 결합하고 중복 경로를
+거부한다. historical contract-v0 checkpoint는 evaluator에서만 `navrl_quad`로 명시적 fallback한다.
+
+최종 CPU 회귀검사는 `python -m unittest discover -s tests -p 'test_navrl*.py' -v` 기준
+**212/212 PASS**였다. ref5in 전용 repository/run 계약은 **33/33 PASS**, launcher hostile-env
+preflight와 legacy corrected-v2 epoch-1000 checkpoint의 held-out evaluator preflight도 PASS했다.
+따라서 P0는 CPU 26/26 + canonical GPU 21/21(양 기체 각 16/16 생존) + 전체 NavRL 212/212로
+닫는다. 아직 P1 fresh 500-epoch와 P2 held-out navigation은 실행 전이므로 README/PPT의 과제 성능
+placeholder는 채우지 않는다.
+
+## 2026-08-13 — ref5in P1a fresh 500 epoch: 성능 gate 통과, 안전 gate FAIL
+
+clean runtime commit `578b4bf`에서 `train_navrl_v2_ref5in_smoke.sh`를 실행했다. source receipt는
+310개 runtime file, `git_dirty=false`를 기록했고 실제 Isaac Gym actor는 질량 1.200000 kg,
+관성 대각 약 `[0.004,0.004,0.006]`으로 생성됐다. run은
+`ppo_260813_0406_navrl_v2-ref5in-smoke-s197`, terminal checkpoint는
+`last_gen_ppo_ep_500_rew_117.70658.pth`(SHA-256
+`59f993811b2f358dc144544998cf0d230756198b19a33b658d0b82c22bebd26c`)다.
+
+최근 100 epoch pooled 3,709 episodes의 capture/crash/timeout은
+**2,675/910/124 = 72.12/24.53/3.34%**였다. checkpoint finite, PPO KL max 0.03182,
+4축 raw OOB 0, timeout path exercised, robot/config/URDF/source 결합은 모두 PASS였다. 초반
+100% crash에서 회복했고 distance gate도 7→9→...→27 m로 10번 승급했다. 따라서 ref5in에서 PPO가
+학습 자체를 못한다는 가설은 기각한다.
+
+그러나 사전등록한 전체 판정은 **FAIL**이다. epoch 432에서 pre-update KL 0.05043,
+independent behavior-KL audit 0.05842가 0.04 gate를 넘어 minibatch 1회가 skip됐고 PPO epoch 전체가
+rollback됐다. transaction guard가 model/optimizer를 복구하고 LR을 3e-5→1.5e-5로 낮춰 corrupted
+continuation은 막았지만, P1a는 rollback/skipped 0을 요구했다. 또한 최종 distance state는
+`[20,27] m`로 28 m promotion 한 번이 부족했다. 마지막 25→27 m evidence window capture가 0.745였으므로
+27 m plateau라기보다 500-epoch budget 부족으로 판정한다.
+
+결과를 본 뒤 gate를 완화하지 않는다. P1b는 같은 seed197, fresh weights, 동일 task/robot 계약에서
+안전장치가 선택한 초기 LR **1.5e-5**와 budget **750 epochs**만 바꾼다. P1a와 동일 outcome/KL/OOB
+gate에 exact-750, `[20,28]`, rollback/skipped 0을 요구한다. P1b PASS 전에는 held-out P2와 full
+training을 시작하지 않는다. 상세: `results/navrl_ref5in_smoke_seed197/summary.{md,json}`.
+
+## 2026-08-13 — ref5in P1b fresh 750 epoch: 안전·outcome PASS, 거리 budget FAIL
+
+clean runtime commit `227b874`에서 `train_navrl_v2_ref5in_smoke_b.sh`를 fresh seed 197로
+실행했다. run은 `ppo_260813_0441_navrl_v2-ref5in-smoke-b-s197`, terminal checkpoint는
+`last_gen_ppo_ep_750_rew_135.66144.pth`(SHA-256
+`5174695ac0d6ab8dcc81a4351afea378db55be2b00b2a4669de5ea1e80a6a2cf`)다. source receipt는
+311 files, commit `227b874cfaa358a4f0040885b6dbe45a06878084`, clean runtime과 manifest SHA
+`1b5209686c696ab9242111a3a1af54d60fa91e6cd31707021db7ae53fab628d6`을 기록했다.
+
+마지막 100 epoch pooled 3,780 episodes의 capture/crash/timeout은
+**2,629/1,063/88 = 69.55/28.12/2.33%**로 세 outcome gate를 통과했다. 정확히 epoch 750에서
+정상 종료했고, checkpoint 전체 tensor와 60개 TensorBoard scalar tag가 finite였다. PPO KL max
+`0.01300`, behavior-audit KL max `0.01980`, rollback/skipped minibatch/4-axis raw OOB는 모두 0이었다.
+초기·최종 actor LR도 `1.5e-5`로 같았고 robot config/URDF 및 original/snapshot runtime 311개를
+모두 다시 해시해 source receipt를 검증했다. 즉 P1a의 epoch-432 불안정성은 낮춘 LR에서 재현되지
+않았다.
+
+그럼에도 strict P1b verdict는 **FAIL**이다. terminal distance state가 `[20,27] m`라 사전등록한
+`[20,28] m`를 만족하지 못했다. 승급 epoch는 372/403/434/467/500/534/571/611/657/709였다.
+장거리에서 episode가 길어져 동일 2,048 completed-episode evidence를 모으는 epoch 수가 늘었고,
+750은 마지막 27→28 window 전에 끝났다. outcome이나 KL gate를 사후 완화하지 않으며 P2/full
+training도 아직 금지한다. 상세는 `results/navrl_ref5in_smoke_seed197/p1b/summary.{md,json}`다.
+
+P1c는 결과를 본 뒤 **budget만 750→900**으로 바꾸는 마지막 corrective engineering smoke로
+사전등록한다. seed 197, fresh weights, LR `1.5e-5`, task/robot/representation과 모든 gate는 그대로다.
+900은 예상 28 m saturation 뒤 온전한 last-100 window를 남긴다. 전용
+`train_navrl_v2_ref5in_smoke_c.sh`는 CLI/CKPT를 거부하고 clean runtime receipt를 강제한다.
+
+같은 감사 중 README의 3-D 재생 경로가 current 898D checkpoint를 구형 574D로 판정해 거부하고,
+그 검사 전에 Isaac Gym까지 import하는 결함도 실제 P1b epoch-250 checkpoint로 재현했다. P1c/P2의
+runtime byte 계보를 먼저 닫은 뒤 checkpoint metadata로 robot/sensor/token/action 계약을 import 전에
+복원하는 fail-closed playback으로 교체한다. 그 전까지 current 898D policy replay 명령은 작동한다고
+주장하지 않는다.
+
+### P1c 첫 launch 무효화 — source-receipt fail-closed 실증
+
+commit `89afe43`에서 P1c를 fresh로 시작했으나, Codex가 실행 중
+`navrl_ref5in_quad_config.py`의 하드웨어 claim **주석**을 정리했다. 수치·실행 로직은 바뀌지
+않았지만 source byte가 receipt와 달라졌고, epoch 117의 best-checkpoint save에서
+`RuntimeError: NavRL training runtime source changed`가 발생해 run
+`ppo_260813_0532_navrl_v2-ref5in-smoke-c-s197`가 중단됐다. 이는 학습 실패나 P1c 데이터가 아니라
+운영자에 의한 provenance 오염이며 해당 run은 **VOID**다. `.aerial_training_finished`도 없고 P1c
+판정에 사용하지 않는다.
+
+source guard가 오염된 checkpoint 저장을 막은 것은 의도한 fail-closed 동작이다. 주석 정리와 문서
+수정을 먼저 commit한 뒤, 동일한 사전등록 계약(seed/LR/task/budget/gate 변경 없음)으로 P1c를 fresh
+재실행한다. 재실행 중에는 `aerial_gym/`, `resources/robots/`, source-bundle 도구를 수정하지 않는다.
+
+### P1c 두 번째 launch — 유효한 fresh run 진행 중
+
+문서와 runtime 주석 정리를 commit `0a570bffe67bef4e9ab033ba496dc6f34202af0e`로 닫은 뒤 같은
+사전등록 계약으로 P1c를 다시 fresh launch했다. 유효 run은
+`ppo_260813_0540_navrl_v2-ref5in-smoke-c-s197`, session log는
+`aerial_gym/rl_training/rl_games/train_session_logs/ref5in_smoke_c_260813_054048.log`다. seed 197,
+LR `1.5e-5`, 128 env, 70 bars, max 900 epoch이며 checkpoint resume 없이 fresh weights에서 시작했다.
+
+launch receipt는
+`aerial_gym/rl_training/rl_games/train_source_receipts/ref5in_smoke_c_s197_260813_054048_2228846/source_manifest.json`이고,
+runtime source **312 files**, commit `0a570bf`, `git_dirty=false`, manifest SHA-256
+`ce4a52b850014eab85ee57315ee1834da2d5d16a92e78dc86d2fa6996efcd1ff`를 기록했다. 이 항목 작성
+시점에는 run이 **진행 중**이므로 outcome/PASS/FAIL을 판정하지 않는다.
+
+이 run이 정상 종료되거나 명시적으로 VOID 처리될 때까지 `aerial_gym/**`, `resources/**`, `tools/**`
+runtime byte를 수정하지 않는다. 문서 변경은 runtime receipt 밖에서 수행하되, 실행 source를 건드린
+변경은 수치·로직 영향이 없어 보여도 source drift로 간주하고 해당 run을 판정에 사용하지 않는다.
+
+### P1c 종료·채점 — PASS, P2 한 셀만 해제
+
+유효 P1c는 epoch 900에서 `max_epochs`로 정상 종료했다. terminal checkpoint는
+`last_gen_ppo_ep_900_rew_137.08087.pth`, SHA-256은
+`f1670a1d74dd92cb00d6a58898e9cc1b96eb9cbe155d1e85812a345e7aaae6bf`다. 기계 분석기는 900개
+outcome block과 60개 TensorBoard scalar tag, checkpoint 전체 tensor, original/snapshot runtime
+source를 다시 검사했다.
+
+마지막 100 epoch pooled **3,338 episodes**의 capture/crash/timeout은
+**2,429/799/110 = 72.77/23.94/3.30%**였다. distance state `[20,28]`, PPO KL max
+`0.01239`, behavior-KL max `0.01774`, rollback/skipped minibatch/4축 raw OOB는 모두 0이었다.
+모든 P1c gate가 PASS했지만 이는 on-policy engineering result이므로 성능 주장은 허용하지 않고
+seed 313 held-out 70-bar P2 한 셀만 해제했다. 상세는
+`results/navrl_ref5in_smoke_seed197/p1c/summary.{md,json}`다.
+
+### P2 held-out seed 313 — timeout 경계 초과로 STRICT FAIL
+
+전용 `tools/run_navrl_ref5in_p2.sh`와 `tools/attest_navrl_ref5in_p2.py`를 추가했다. inherited
+`NAVRL_*`, profile, detector, force override를 제거하고 deterministic/original/governor-off,
+70 bars, target U[0.3,1.5] m/s, full goal/FOV, 2,049 requested episodes를 고정한다. P1c training
+manifest, 현재 repository, schema-2 eval manifest의 `aerial_gym/** + resources/robots/**` **311개
+path→SHA/size map**이 exact set-equality이고 Python environment/evaluator/checkpoint/robot SHA도
+일치해야만 결과를 쓴다. hostile-env/threshold/provenance CPU test는 **8/8 PASS**했다.
+
+실제 ref5in decision cell 결과는 다음과 같다.
+
+| outcome | count | rate | gate | verdict |
+|---|---:|---:|---:|---|
+| capture | 1,399 / 2,049 | 68.28% | ≥65% | PASS |
+| crash | 536 / 2,049 | 26.16% | ≤33% | PASS |
+| timeout | 114 / 2,049 | 5.56% | ≤5% | **FAIL** |
+
+timeout 상한은 최대 102건이라 12건 초과했다. Wilson 95% CI는 4.65–6.64%로 5%를 포함하지만,
+point estimate/count로 정한 사전등록 gate를 완화하지 않아 전체는 **STRICT FAIL**이다. primary
+PASS 후에만 실행하기로 한 legacy anchor와 P3 seed 211 장기학습은 시작하지 않았다.
+
+진단상 초기거리 사분위 capture는 `80.90→73.51→66.84→53.17%`로 하락했지만 속도 사분위는
+`68.79/70.65/67.67/66.51%`로 비교적 평평했다. crash 536건은 bar contact 416, OOB 120건이고,
+접촉 순간 actual speed 평균 1.109 m/s, stopping margin 평균 −1.098 m였다. timeout 114건은 모두
+exact action 600에서 발생해 legacy 601-step 회귀는 아니다. 현행 strata가 distance별 capture만
+보존해 crash/timeout 분리가 불가능하므로, 다음 허용 작업은 outcome-aware strata를 추가한 별도
+diagnostic evaluation이다. 원자료와 proof는 `results/navrl_ref5in_p2_seed313/`에 있다.
+
+### P2 후속 진단 구현·사전등록 — 학습과 decision 재시험은 금지
+
+P2를 좋은 seed로 다시 돌리거나 timeout 상한을 사후 완화하지 않고, 원인 분리용 계측을 추가했다.
+bulk evaluation의 distance/speed/pattern 각 bin은 이제 capture뿐 아니라 crash/timeout과
+`bar_contact/below/above/out_of_bounds` crash 원인을 별도 eval-only tensor에 누적한다. 이 tensor는
+checkpoint의 density curriculum window와 분리돼 학습 episode가 held-out denominator에 섞이지
+않는다. export 직전 각 axis의 episode/capture/crash/timeout/cause 합계가 global outcome과 정확히
+같지 않으면 `RuntimeError`로 결과 저장을 막는다.
+
+`tools/run_navrl_ref5in_outcome_diagnostic.py`와 닫힌 shell launcher를 추가했다. 계약은 P1c epoch 900,
+seed 317, 70 bars, deterministic/original, governor off, speed `U[0.3,1.5]`, distance `U[6,28]`,
+8,193 requested episodes다. P2 attestation이 FAIL/none 상태이고 checkpoint SHA가 맞아야 하며 tracked
+source가 clean한 commit이 아니면 실제 run을 거부한다. preflight는 evaluator provenance와
+robot/runtime/condition을 모두 확인해 PASS했고 output을 만들지 않았다. 이 평가는 descriptive이며
+`decision_authority=none`, `p3_unlocked=false`로 고정한다. 자세한 사전 판독 기준은
+`RESEARCH_PLAN.md` §8.24에 있다.
+
+첫 seed-317 진단은 8,194 episodes에서 global capture/crash/timeout
+`68.03/25.98/5.99%`를 기록했다. distance q0→q3는 capture `78.05→55.94%`, crash
+`21.89→29.09%`, timeout `0.06→14.97%`로 두 failure channel이 함께 증가했다. 다만 결과 검증 중
+speed bin이 실제 지원범위 `[0.3,1.5]`가 아니라 역사적 `[0,1.5]`로 나뉘어 q0가 509 episodes만
+담은 계약 오류를 발견했다. speed별 해석은 즉시 VOID 처리하고, 빈 circle cell의 Wilson CI를 JSON
+`NaN` 대신 `null`로 고쳐 기존 artifact 재검증은 PASS시켰다.
+
+정정 v2는 eval speed bin만 `[0.3,0.6,0.9,1.2,1.5]`로 바꾸고 distance×pattern joint outcome을
+추가한다. density training gate의 역사적 `[0,max]` bin은 건드리지 않는다. 동일 seed/checkpoint를
+재생해 global outcome/crash cause/distance/pattern/bearing가 v1과 완전히 같지 않으면 telemetry-only
+변경 주장을 기각한다. 이 replay도 P2 재시험이나 독립 seed가 아니다.
+
+### outcome diagnostic v2 종료 — parity PASS, 장거리 CV non-capture 분리
+
+동일 seed-317 replay는 global `captured/crash/timeout=5,574/2,129/491`과 distance/pattern/bearing/
+crash-cause가 v1과 완전히 같아 telemetry-only parity를 통과했다. corrected speed bins는 각 약 2천
+episode를 담았고 timeout이 `8.49→6.84→5.65→3.10%`로 감소했다. 빠른 표적이 timeout 주원인이라는
+설명은 기각한다.
+
+distance q0→q3의 capture/crash/timeout은 `78.05/21.89/0.06% → 55.94/29.09/14.97%`였다.
+q3에서 CV는 `48.84/29.00/22.16%`, waypoint는 `62.87/29.17/7.96%`였다. crash는 pattern과
+무관하게 비슷하게 증가하고, 추가 timeout은 CV에서 집중된다. global crash 2,129건의 81.59%는
+bar contact, 18.41%는 OOB이고 고도 crash는 0이었다. P2 seed313과 diagnostic seed317의 전체
+capture/crash/timeout 차이는 각각 `-0.25/-0.18/+0.43pp`이고 단순 두-비율 95% 구간이 모두 0을
+포함해, global 성능도 P2와 양립한다.
+
+사이트와 README는 P2 strict FAIL/P3 BLOCKED를 유지하면서 이 descriptive 진단을 최신 headline으로
+표시하도록 갱신한다. 다음 candidate는 full P3가 아니라 D1 1,000-epoch saturated-distance adaptation
+probe다. episode horizon 증가는 timeout을 crash로 바꿀 수 있어 원인 ablation으로만 남긴다.
+
+### 거리 curriculum 계약 정정 — `k_min_cur`는 general-spawn minimum이 아니었다
+
+D1 launcher를 준비하기 전에 reset sampler를 다시 추적해 문서상 큰 의미 오류를 발견했다.
+`_general_goal_distance_bounds()`는 training에서 `k_max_cur`만 upper bound로 사용하고 lower bound는
+항상 별도 `NAVRL_GENERAL_GOAL_DIST_MIN=6`을 쓴다. 따라서 P1b/P1c checkpoint state
+`[20,27]`/`[20,28]`은 실제 sampler range가 아니라 state pair이며, 적용 range는 각각
+`[6,27]`/`[6,28] m`였다. P2/D0 평가도 `[6,28]`이라 결과는 유효하고 P1c의 max=28 saturation 및
+engineering safety PASS도 유지된다. 다만 “20 m minimum mastery”와 “hard window에서 100 epoch”
+주장은 철회한다.
+
+`train_navrl_v2_search.sh`의 general goal min/max를 closed child launcher가 명시적으로 override할 수
+있게 하되 기본 `[6,28]`은 유지했다. D1은 이 수정으로 `[22.5,28] m`를 실제로 적용해 q3 exposure만
+늘린다. analyzer의 gate 이름도 sampler range처럼 보이지 않도록 `distance_curriculum_state_saturated`
+로 바꿨고 P1b/P1c report Markdown, PPT/review/site 문구에 erratum을 남겼다. immutable P1c JSON과
+그 SHA를 참조하는 P2 attestation은 변경하지 않았다.
+
+D1 판정을 결과 전에 고정했다. training은 seed 197/P1c epoch 900 warm-start/terminal epoch 1900,
+70 bars, `[22.5,28] m`, mixed target, LR `1.5e-5`이며, held-out은 새 seed 331과 최소 8,193 requested
+episodes를 사용한다. 통과에는 q3 CV timeout `<=12%`, 전체 crash `<=27%`, q3 crash `<=30%`와
+rollback/OOB/NaN 0이 모두 필요하다. D1은 P2 FAIL을 소급 변경하거나 P3 성능 주장에 쓰지 않는다.
+
+### D1 첫 launch — 0 epoch VRAM OOM으로 VOID
+
+commit `0877158`에서 D1을 시작했지만 run
+`ppo_260813_1633_navrl_v2-ref5in-d1-q3-adapt-s197`는 첫 backward의 130 MiB 추가 할당에서 OOM으로
+종료됐다. 완료 epoch/학습 data/checkpoint는 0/없음이며 성능 판정에 쓰지 않는다. 시작 로그는
+`[22.5,28] m`, 70 bars, ref5in, mixed target과 checkpoint 분포 mismatch에 따른 density-window reset이
+정상 적용됐음을 보여준다. 종료 직전 PyTorch reserved-but-unallocated는 216 MiB였고 학습 종료 뒤 GPU
+free는 6.2 GiB로 회복됐다. 따라서 batch/env/과제 의미론을 바꾸기 전에 launcher가
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`를 고정하도록 했다. 이 설정은 allocator segment만
+바꾸며 128-env PPO 계약은 그대로 둔다. 0-epoch 폴더는 삭제하지 않고 runtime source root 밖의
+`results/navrl_ref5in_d1_void_oom0/run/`에 보존한다.
+
+## 2026-08-13 — 상태 대시보드를 6페이지로 재편, 실험 인덱스 신설
+
+사용자 요청: "변수 하나하나가 어떻게 적용됐고 결과가 어땠는지"를 한 묶음으로 보기엔 너무 길다.
+조사해 보니 **문제는 길이가 아니라 데이터가 없다는 것**이었다.
+
+| 갖고 있다고 생각했던 것 | 실제 |
+|---|---|
+| `status.json.runs[]` 77건 = 실험 기록 | 학습 중 롤링 통계뿐. held-out 결과·시드·에피소드 수·SHA·판정 **전무** |
+| A/B 판정이 구조화돼 있음 | **현재 캠페인 1건**만, `research_update`의 영문 산문 안에 |
+| CI·시드가 필드로 있음 | 전부 문자열 (`"95% CI [-0.51,+3.66]"`). 구조화 delta는 2곳뿐 |
+| 통제 실험 ~60건 | **`WORKLOG.md` 산문에만 존재** |
+
+따라서 작업의 본체는 페이지 분할이 아니라 **실험 인덱스라는 데이터셋을 새로 만드는 것**이었다.
+
+### 착수 전 발견한 잠복 버그 (Phase 0, 단독 처리)
+
+`update_status_snapshot.py:write_snapshot()`이 압축 JSON을 `re.subn`의 **치환 템플릿**으로 넘기고
+있었다. 치환 템플릿에서는 백슬래시가 재해석되므로 재현 결과:
+
+- JSON 문자열 안 `\n` → 실제 개행 → `JSON.parse` 실패 → try/catch가 삼켜 **조용히** 초기 페인트 소실
+- `\\` → `\`로 붕괴, `\uXXXX` → `re.error: bad escape`로 스크립트 사망
+
+현재 `status.json`의 백슬래시가 `\"` 2개뿐이라 우연히 살아 있었다. 한국어 실험 산문을 넣는 순간
+깨졌을 것이다. `write_js_data()` + `docs/status/status.fallback.js`로 교체하고 round-trip
+자체검증으로 fail-loud 성질을 유지했다. 부수효과로 `index.html`이 112 KB → 23 KB가 됐다
+(88 KB짜리 한 줄이 매 스냅샷마다 diff에 찍히던 문제도 사라짐).
+
+### 결과 — 6페이지
+
+| 페이지 | 내용 |
+|---|---|
+| 개요 | 라이브 상태, 성공 기준, 현재 캠페인, 학습 운영 기록 |
+| 초기 세팅 | 동결 계약, 정보 방화벽 다이어그램, 3D 아레나 |
+| 기체 · 센싱 | legacy vs ref5in 스펙 17행, 포락선 게이트 21항, 센싱·제어 13행, 실기 격차 |
+| 파라미터 | `NAVRL_*` **176개** 카탈로그 |
+| 실험 인덱스 | 통제 실험 **58건** master/detail |
+| 결과 | 밀도 곡선 · 속도 축 · 밀도×속도 맵 · 인지 강건성 |
+
+좌측 고정 사이드바(`js/shell.js` 런타임 주입, 마크업 6벌 복제 회피), 테마 localStorage 영속화.
+
+### 신규 데이터 층 — 생성기 2 + 린터 1
+
+- `tools/generate_parameter_catalog.py` — AST로 `NAVRL_*` 전량 수집. regex로는 못 하는 5가지가
+  있다: 여러 줄 호출, 비리터럴 기본값, `.strip() or "x"` 후처리, 중첩 클래스 스코프, 동일 파일 내
+  중복 이름. **주석은 tokenize로 수확**(`latency_ego_motion_fix`의 9줄 설명이 이 페이지의 핵심 가치).
+  authoritative 176 / echo-only 83으로 분류 — 함수 본문 안의 `os.environ.get` 대부분은 영수증
+  기록용 재읽기라 동작 knob이 아니다. 파생 필드 3개가 특히 값어치 있다:
+  `mirrors`(5개 — 소스가 "동기화 필수"라 경고하는 것들), `swept_but_not_ablated`(런처가 값은
+  지정했지만 통제 A/B는 없음), `frozen_by_contract`(건드리면 898-D 계보가 끊김).
+- `tools/generate_platform_spec.py` — URDF + robot config에서 질량·관성·추력·기하를 **재계산**.
+  legacy URDF가 3주간 모순 상태였던 이유가 아무도 그 숫자들을 서로 대조하지 않은 것이므로,
+  대시보드가 손으로 옮겨 적은 표를 들고 있으면 안 된다.
+- `tools/lint_experiments.py` — 스키마·열거형·참조 무결성·`results_paths` 실재 여부를 fail-closed로.
+
+### 실험 인덱스의 설계 결정 — `verdict`와 `validity` 분리
+
+둘은 **직교한다**. 키랄리티 수정 이전 결과는 `PASS`(게이트 통과) + `superseded`(수치 무효)다.
+철회를 `FAIL`로 적으면 우리 기록을 우리가 왜곡하는 것이다. 그래서 칩 2개를 띄우고,
+기본 필터는 유효 근거만, **"검증으로 무효화 17건"**은 *긍정적* 라벨의 토글로 연다.
+
+현재 58건: 유효 36 · 대체됨 12 · 철회 5 · 탐색적 5 / PASS 32 · FAIL 13 · 미결 13.
+철회 5건은 사유별로 전부 노출된다 — RNG 오염, 좌표계 오류, 과대주장(+20 ms 스펙), 범위 이탈,
+구현 버그. `experiments.html?validity=void`가 그 목록의 공유 링크다.
+
+파라미터 ↔ 실험은 env var 이름으로 **단방향 조인**한다(생성기가 experiments.json을 읽어
+parameters.json에 `experiments[]`를 쓴다). 조인 결과 knob 38개에 실험 이력이 붙었다.
+
+### 함께 고친 것
+
+- `renderRuns`가 run **이름**으로 정렬 후 `.reverse()`해서 "최근 12개"가 사전순이었다
+  (`density_120`이 모든 `ppo_*`보다 앞). `finalized_at` 내림차순으로 수정하고,
+  한 번도 노출된 적 없던 `exit_reason`·`epochs_logged`·`reward_collapse`를 열로 추가했다.
+- `renderLive` 꼬리의 아레나 슬라이더 동기화 16줄을 `syncArenaToRun`으로 분리.
+  Live 패널(개요)과 아레나(초기 세팅)가 다른 페이지가 됐는데 이 코드는 전부 null-guard라
+  **조용히** 실패했을 것이다 — 슬라이더가 HTML 기본값에 머물고 HUD가 그럴듯하지만 틀린 밀도를
+  콘솔 에러 없이 표시. 인수 조건으로 "슬라이더가 캠페인 막대 수와 일치"를 박았다(현재 70).
+- `app.js`(966줄)를 `js/core.js` + `panels-{status,setup,results}.js`로 분할.
+  렌더러별 `try/catch`를 넣었다 — 이전에는 하나가 던지면 나머지가 통째로 중단됐다.
+
+### 검증
+
+Chrome headless(`--use-gl=swiftshader`)로 6페이지 전부 렌더 확인. 분할 전후 출력 동일:
+개요 패널 4 · runs 12행, 초기세팅 슬라이더 70 / HUD 밀도 4.4 / canvas 생성, 결과 곡선 SVG 2712 B
++ 히트맵 6500 B, 기체 스펙 17행, 파라미터 177행, 실험 36행(기본 필터). 3D 실패 0건.
+`--disable-gpu`에서만 WebGL이 없어 실패하는데 이는 헤드리스 환경 제약이지 회귀가 아니다.
+
+재현: `python3 -m http.server 8000 --directory docs` 후 6페이지 육안 확인.
+생성기는 `tools/generate_parameter_catalog.py`, `tools/generate_platform_spec.py`,
+`tools/lint_experiments.py` 순으로 돌린다.
+
+### 남은 것
+
+`research_update`의 5-branch 다형성은 그대로 뒀다. experiments.json이 자리잡으면
+"`research_update.experiment_id`인 실험을 렌더"로 축약되어 근원에서 사라지므로,
+재편 중에 손대지 않고 후속으로 남긴다. experiments.json은 손 큐레이션이며 린터가 규율을 강제한다 —
+자동 추출은 하지 않는다("이 실험이 무엇을 확립했는가"는 기계가 유도할 수 없다).
+
+## 2026-08-13 — ref5in D1 종료·held-out 판정: 개선은 실재, 절대 gate는 FAIL
+
+D0에서 최장 거리 CV timeout이 22.16%였던 원인을 노출 부족과 능력 한계로 분리하기 위해,
+결과 전에 고정한 D1 계약을 끝까지 실행했다. lineage는 P1c epoch 900, training seed 197,
+70 bars, 실제 goal range `[22.5,28] m`, mixed CV/waypoint, LR `1.5e-5`, governor off이며
+epoch 1900까지 정확히 1,000 epoch를 추가했다. 첫 시도는 첫 backward 전 VRAM fragmentation OOM으로
+0 epoch 종료돼 `results/navrl_ref5in_d1_void_oom0/`에 VOID로 보존했다. allocator만
+`expandable_segments:True`로 고친 재실행은 batch/env/과제 계약을 바꾸지 않고 완료됐다.
+
+terminal checkpoint SHA-256은
+`197ea26999d6bb9cf23c4e5a55acbe945f89985e2384687d60ab1dbae66a278e`다. PPO/behavior-KL max는
+`0.01155/0.01547`, rollback/skipped minibatch/raw action OOB는 모두 0이었다. 학습 last-100 pooled
+capture/crash/timeout은 `71.87/18.72/9.41%`; branch 초반 comparable trailing window의
+`56.52/34.80/8.68%`보다 capture와 crash는 크게 회복됐고 timeout은 거의 그대로였다.
+
+사전등록한 held-out seed 331, requested 8,193은 실제 8,194 episodes를 끝냈다.
+
+| stratum | capture | crash | timeout |
+|---|---:|---:|---:|
+| global | 76.82% | 18.62% | 4.55% |
+| q3 `[22.5,28] m` | 70.22% | 19.96% | 9.82% |
+| q3 / CV | 64.03% | 19.98% | **15.98%** |
+| q3 / waypoint | 76.25% | 19.94% | 3.80% |
+
+global crash `≤27%`와 q3 crash `≤30%`는 통과했지만 q3/CV timeout `15.98% > 12%`라 최종
+판정은 **D1 FAIL**이다. 기준을 사후 완화하지 않고 P2 strict FAIL과 P3 BLOCKED를 유지한다.
+
+D0→D1은 서로 다른 eval seed의 독립 비율 근사 비교이며 adaptation과 q3 학습분포 변경이 함께
+들어간 기술적 비교다. global capture/crash/timeout 변화는 `+8.80/-7.36/-1.44pp`, q3는
+`+14.28/-9.13/-5.15pp`, q3/CV는 `+15.19/-9.02/-6.17pp`였다. q3/CV의 95% normal approximation
+구간은 각각 `[+10.94,+19.44]`, `[-12.74,-5.31]`, `[-9.57,-2.77]pp`다. 따라서 “추가 노출이
+무의미했다”가 아니라 **유의한 개선은 있었으나 사전 절대 성능에 못 미쳤다**가 정확하다.
+
+D1 eval에서는 q3 학습 checkpoint를 full `[6,28] m` held-out에 재생해야 해 generic evaluator의
+훈련분포 일치 guard와 의도적으로 충돌했다. 강제 실행 전에 유일한 mismatch가
+`cfg_general_goal_dist_min: 22.5 vs 6.0`인지 확인하는 narrow preflight를 추가했고, 다른 mismatch가
+하나라도 있으면 거부한다. train/eval Python receipt 차이는 editable MOTAR 행의 commit metadata뿐임을
+양쪽 source manifest와 대조한 뒤에만 허용했다. D1 summary verifier는 FAIL artifact를 정상 검증할 때
+exit 0으로 끝난다.
+
+action negative-y rate는 D0 98.53%, D1 97.82%로 강한 키랄리티가 D1 전부터 존재했다. 대칭 arena의
+과거 mirror aggregate에서는 outcome penalty가 검출되지 않았으므로 D1 실패 원인으로 단정하지 않는다.
+다만 다음 tangent 진단에서 좌우를 합치면 이 축을 숨길 수 있어 tangent-left/right를 별도 cell로 둔다.
+
+다음 단계는 PPO 연장이 아니라 D1 terminal policy를 동결한 CV initial-heading 진단이다. 계약은
+`RESEARCH_PLAN.md` §8.25에 결과 전에 고정했다: 70 bars, `[22.5,28] m`, CV-only,
+`U[0.3,1.5] m/s`, exact 600, seed 337, cell당 requested 2,049, toward/tangent-left/
+tangent-right/away 네 cell이다. 결과는 P2/D1을 재판정하거나 P3를 자동 해제하지 않는다.
+
+### CV initial-heading 진단 구현·preflight PASS
+
+`NAVRL_EVAL_CV_INITIAL_HEADING=random|toward|tangent_left|tangent_right|away`를 추가했다. 기본
+`random`은 기존 RNG와 동작을 유지한다. controlled 값은 bulk evaluation + CV-only에서만 허용하고
+training 또는 mixed/waypoint/circle과 결합하면 task 초기화가 실패한다. 모든 cell에서 random angle을
+먼저 동일하게 소비한 뒤 CV velocity만 덮어써 이후 waypoint/avoid-sign RNG draw의 순서를 보존한다.
+
+방향 정의는 pursuer→target radial을 기준으로 away `(+1,0)`, toward `(-1,0)`, tangent-left
+`(0,+1)`, tangent-right `(0,-1)`이다. 요청 문자열만 기록하는 자기증명을 피하려고 reset마다 실제
+velocity의 radial cos/sin과 최대 계약오차를 누적하며, cell export가 mean/maximum `1e-5` 허용오차를
+벗어나면 generic evaluator가 결과 저장을 거부한다.
+
+generic evaluator는 기본 `[6,28] m`/mixed를 그대로 유지하면서 닫힌 diagnostic만
+`NAVRL_V2_GOAL_DIST_MIN/MAX`와 `NAVRL_V2_TARGET_PATTERN`으로 범위/pattern을 요청할 수 있게 했다.
+checkpoint와 다른 항목을 자동 허용하지 않는다. 새 orchestrator는 force 없이 먼저 거부시켜 mismatch가
+정확히 `cfg_target_pattern: mixed→cv` 한 건인지 증명한 다음에만 force preflight/run을 허용한다.
+checkpoint SHA, D1 FAIL, P3 locked, runtime clean/source map 동일성, cell condition/receipt/count/heading
+audit를 모두 fail-closed 검증한다.
+
+CPU 단위 테스트 7개, ref5in contract unittest 15개, shell syntax/py_compile을 통과했고 실제 GPU를
+할당하지 않는 preflight도 PASS했다. 결과 전 screen의 `all timeout high`는 모호하지 않게 모든 cell
+timeout `>=12%`로 고정했다.
+
+첫 toward 실행은 task 생성 중 0 episode에서 fail-closed됐다. evaluator는 checkpoint provenance를
+맞추기 위해 `NAVRL_GENERAL_TRAIN=1`을 유지하면서도 실제 실행은 `NAVRL_BULK_EVAL=1`인 구조인데,
+초기 guard가 `general_train_mode` 플래그만 보고 실제 학습으로 오판했다. 성능 JSON은 생성되지 않았고
+checkpoint/source bundle/log만 남은 폴더는 `_VOID_guard`로 이동해 결과에서 제외했다. guard는 실제
+실행 권한인 bulk mode + non-empty bulk-result path + `NAVRL_EVAL_CHECKPOINT` 세 조건으로 수정했다.
+일반 training은 이 세 조건을 함께 갖지 않으므로 controlled heading을 사용할 수 없다.
+
+### CV initial-heading 동결 진단 완료 — radial channel은 강하지만 단일 원인은 아님
+
+수정된 guard로 seed 337, 70 bars, CV-only, `[22.5,28] m`, `U[0.3,1.5] m/s`, deterministic,
+exact 600의 네 cell을 완료했다. 실제 episode 수는 toward/tangent-left/tangent-right/away 순으로
+2,050/2,049/2,050/2,050이며, reset direction audit 최대 계약오차는 모두 `2.4e-7` 이하라 요청한
+초기 방향이 실제 속도에 적용됐음을 확인했다.
+
+| initial heading | capture | crash | timeout |
+|---|---:|---:|---:|
+| toward | 78.20% | 18.59% | 3.22% |
+| tangent-left | 63.74% | 20.20% | 16.06% |
+| tangent-right | 62.49% | 19.27% | 18.24% |
+| away | 53.51% | 19.95% | 26.54% |
+
+away−toward는 capture `-24.68pp [-27.49,-21.88]`, timeout `+23.32pp
+[+21.26,+25.38]`, crash `+1.37pp [-1.05,+3.78]`였다. tangent L−R 최대 outcome 차이는 timeout
+`-2.19pp [-4.49,+0.12]`로 사전 5pp 기준 미만이다. 따라서 초기 radial heading 채널은 강하지만,
+고정된 action chirality가 좌우 outcome을 지배한다는 설명은 지지되지 않는다.
+
+이 개입은 순수 path-length 실험이 아니다. toward→away에서 step-weighted target-hidden fraction이
+`74.37→90.95%`, non-crash closest mean이 `1.16→7.01 m`, capture mean step이 `153→300`으로
+함께 움직였다. away speed q0→q3 timeout도 `38.17→16.55%`로 역전되어 finite arena에서 빠른 표적이
+벽에 더 일찍 닿아 반사되는 효과와 양립한다. 그러므로 결론은 **경로길이·가림·벽 반사를 결합한
+radial-heading 환경 채널**까지로 제한한다. P2/D1 FAIL과 P3 BLOCKED는 유지한다.
+
+다음 동결 평가는 §8.26에 결과 전 고정했다. 같은 policy/거리/속도/episode 계약에서 density만
+1 bar로 낮추고 seed 347 toward/away 각 requested 2,049회를 비교한다. away−toward timeout 차이가
+`<=8pp`면 dense obstacle/occlusion 필요성을, `>=15pp`면 장애물 가림 없이도 kinematic/FOV/
+wall-reflection 채널이 충분하다는 설명을 지지하며, 8–15pp는 혼합 판정한다. 어느 결과도 새 PPO나
+P3 해제를 자동 허가하지 않는다.
+
+### 1-bar near-open heading 대조 완료 — dense obstacle occlusion 필요성 기각
+
+커밋 `0e29134`의 fail-closed orchestrator로 seed 347 toward/away를 실행했다. 두 cell은 같은 D1
+terminal checkpoint SHA, source byte map, `[22.5,28] m`, CV-only, `U[0.3,1.5] m/s`, deterministic,
+exact 600 계약을 통과했고 direction audit 최대오차는 `2.4e-7` 이하였다.
+
+| 1 bar | episodes | capture | crash | timeout | target hidden |
+|---|---:|---:|---:|---:|---:|
+| toward | 2,050 | 95.51% | 4.34% | 0.15% | 65.53% |
+| away | 2,049 | 36.85% | 8.69% | 54.47% | 95.09% |
+
+away−toward timeout은 `+54.32pp [+52.16,+56.48]`, capture는 `-58.66pp
+[-60.94,-56.39]`, crash는 `+4.35pp [+2.84,+5.85]`다. 70-bar timeout 차이 `+23.32pp`보다
+near-open에서 더 커졌으므로 **dense obstacle occlusion이 있어야만 실패한다는 설명은 기각**한다.
+막대 접촉은 toward 2건, away 1건뿐이라 이 결론과도 일치한다.
+
+단, target-hidden은 순수 occlusion이 아니라 camera FOV 밖도 포함한다. away의 non-crash closest
+mean `13.03 m`, capture mean step `392`, speed q0→q3 timeout `77.16→30.95%`는 slow-away target이
+60초 안에 벽 반사로 되돌아오지 않는 finite-arena 기하와 양립한다. 따라서 다음은 학습이 아니라
+outcome별 visible-step 비율과 wall/bar reflection 횟수를 추가한 seed 353 재평가다. 계약과 판정
+기준은 `RESEARCH_PLAN.md` §8.27에 결과 전에 고정했다.
+
+### outcome telemetry 구현·preflight PASS
+
+bulk evaluation에만 작동하는 네 개의 per-episode counter를 추가했다: target-visible observation
+steps, total observation steps, wall reflection 횟수, bar reflection 횟수. 종료 시 capture/crash/timeout
+별 합계와 speed quartile × wall-reflection(0/≥1) × outcome 표로 집계하며, 두 표의 outcome 합계와
+visibility step 합계가 전체 held-out 집계와 다르면 결과 export 전에 예외로 중단한다. 이 값은 actor,
+critic, reward, controller, termination, checkpoint state에 들어가지 않는다.
+
+schema-2 source manifest의 `git_dirty`가 결과 CSV까지 포함하던 문제도 수정했다. 이제 기존 이름은
+snapshot 대상 runtime root만 뜻하고 전체 repository 상태는 `repository_git_dirty/status`로 별도
+보존한다. 과거 진단 verifier는 오늘의 runtime과 억지로 같음을 요구하지 않고 당시 immutable source
+snapshot과 cell 간 byte-map 동일성을 검증한다.
+
+seed 353 orchestrator는 seed 347 near-open 양성 screen, D1 checkpoint SHA, P2/D1 fail-closed 상태,
+유일한 forced mismatch `cfg_target_pattern: mixed→cv`, 1 bar/두 heading/2,049 episode 계약을 모두
+검사한다. py_compile, shell syntax, target-motion 7개와 P2 contract 9개, historical artifact verify,
+GPU를 시작하지 않는 forced preflight를 통과했다.
+
+### outcome telemetry 완료 — FOV 단독 screen 미달, 초기 sensor-range 불일치 발견
+
+seed 353 toward/away는 각각 2,050/2,049 episode를 완료했고 `verify`가 source manifest, receipt,
+cell 합계, outcome telemetry와 speed×reflection 합계를 모두 재검증했다. 결과는 다음과 같다.
+
+| 1 bar | capture | crash | timeout | capture visible | timeout visible | capture wall-any | timeout wall-any |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| toward | 94.29% | 5.37% | 0.34% | 35.38% | 1.52% | 0.21% | 57.14% (n=7) |
+| away | 35.97% | 9.42% | 54.61% | 15.02% | 0.59% | 99.73% | 99.64% |
+
+away capture−timeout step-weighted visibility는 `+14.43pp`로 방향은 맞지만 사전등록 20pp에 못
+미쳤다. FOV-memory/tracker를 단독 최우선 개입으로 선언하지 않는다. away wall reflection 평균도
+capture/timeout `4.024/4.630`으로 둘 다 높다. speed별 반사 집단 capture가 높아 보이지만 무반사
+118회가 반사 전에 OOB로 끝난 짧은 episode에 집중되어 있어 인과효과가 아니라 survival selection이다.
+
+두 평가 seed 재현은 양호했다. seed 347→353의 toward timeout은 `0.15→0.34%`, away timeout은
+`54.47→54.61%`, away capture는 `36.85→35.97%`였다. 성능 drift보다 구조적 채널이 훨씬 크다.
+
+후속 코드 감사에서 D1/heading hard-distance `[22.5,28]m`가 camera detector 최대 `20m`와 LiDAR
+최대 `12m`를 모두 초과함을 확인했다. tracker inactive일 때 15-D target feature 전체에 0을 곱하므로
+actor는 최초 취득 전 target state를 받지 못한다. 모든 episode는 초기 표적 비관측이고, target spawn의
+전방 위치 prior로 먼저 움직여야 한다. toward/away가 acquisition time과 wall turnaround를 함께
+바꾸는 것이 현재 가장 강한 구조적 설명이다. `RESEARCH_PLAN.md` §8.28에 seed 359 first-acquisition
+telemetry replay를 결과 전에 고정했다. PPO, sensor range, arena, horizon은 바꾸지 않는다.
+
+## 2026-08-13 — 4-1 결합 진단: v7 오차를 analytic에 주입, 손실의 82% 재현 (게이트 실패로 판정 보류)
+
+사용자 요청: v7 교체 손실 −5.19 pp가 (a) 정책이 analytic 통계에 결합된 탓인지 (b) v7 출력이 덜
+쓸모있는 탓인지를 **재학습 없이** 가른다. 사전등록 `docs/prereg_2026-08-13_detector_coupling.md`
+(측정 전 작성).
+
+### 착수 전에 명시한 한계 — 하나는 확증, 하나는 해소
+
+L1로 "주변분포만 맞춘 iid 주입은 상관구조를 과소재현하므로 **재현 실패가 (b)를 지지하지 않는다**"를
+박아뒀다. 프로파일링이 절반씩 갈랐다:
+
+- **드롭아웃 Markov 우려 → 해소.** v7이 analytic 대비 놓치는 비율이 **2.1e-5**로 사실상 0.
+- **range 상관·이분산 → 확증.** lag-1 자기상관 **0.644**, 거리 4분위별 std 0.42/0.37/0.23/**1.07** m.
+
+그래서 **arm 실행 전에** 주입을 AR(1)+이분산으로 확정하고(§4-b에 기록) 해석적으로 검증했다
+(주입 std 0.7051/목표 0.7053, lag1 0.6439/0.6440). 결과를 본 뒤 고친 것이 아니다.
+
+### v7이 analytic과 다른 지점 (seed 419, 53,871 동시검출 프레임)
+
+| 축 | 값 |
+|---|---|
+| 검출률 analytic / v7 | 0.1787 / 0.1809 — **v7이 더 봄** |
+| bearing 오차 std | 0.047° (무시 가능) |
+| **range 오차 std** | **0.705 m** ← 사실상 유일한 채널 |
+| range 오차 mean, 거리 4분위 | +0.205 / +0.305 / +0.224 / **−0.554 m** (원거리에서 **부호 반전**) |
+
+**v7은 표적을 덜 보는 것이 아니라 거리를 다르게 잰다.**
+
+### 5-arm 결과 (seed 409, 205 bars, riskcap, 임계값 0.55 전 arm 고정)
+
+| arm | capture | Δ vs clean | 95% CI |
+|---|---:|---:|---:|
+| analytic_clean | 81.60% | 기준 | — |
+| analytic_noise_0.5× | 80.98% | −0.63 pp | [−3.01, +1.76] |
+| **analytic_noise_1.0×** | **78.15%** | **−3.45 pp** | **[−5.91, −1.00]** |
+| analytic_noise_1.5× | 74.50% | −7.10 pp | [−9.63, −4.58] |
+| **learned_v7** | **77.40%** | **−4.20 pp** | **[−6.67, −1.73]** |
+
+사다리 단조(0.63 < 3.45 < 7.10), Δ₃의 CI가 Δ₅ 점추정을 포함 → 사전등록 1차 조건 **충족**.
+
+### 그런데 게이트 0을 내 기준으로 재니 실패했다
+
+게이트 0은 "주입 std가 0.705 m의 ±10% 이내"를 요구한다. **실측 0.6134 m (−13.0%)**.
+
+원인 분해: `pooled var 0.4974 = 구간내 분산 0.3765 + 구간간 평균 분산 0.1210`.
+주입은 구간내 분산만 재현하고 **구간별 평균(계통 편향)을 단일 전역 bias로 뭉갰다**.
+
+사전등록이 "게이트 0 미충족 시 어떤 판정도 하지 않는다"고 못박았으므로 형식 판정은
+**INCONCLUSIVE(잡음 모델 불충분)**. 결과를 보고 게이트를 완화하지 않는다.
+
+**단 실패 방향이 보수적이다**: v7보다 **약한** 잡음으로 손실의 **82%**(−3.45/−4.20)를 재현했다.
+사다리 선형보간으로 −4.20 pp는 scale≈1.10에서 나오는데 13% 과소주입을 보정하면 실효 ≈0.96 —
+사실상 1.0×다(이 산술은 사후 계산이며 판정의 일부가 아니다).
+
+방어 가능한 진술: **analytic 출력에 v7의 측정 오차 통계를 주입하는 것만으로 교체 손실 대부분이
+재현된다. 결합 가설과 정합적이며 D3(matched fresh training)를 정당화한다.** 확정은 아니다 —
+(L2) 이것은 "이 오차가 이 정책을 해친다"이지 "이 정책이 analytic에 특별히 결합돼 있다"가 아니며,
+후자는 정의상 재학습을 요구한다.
+
+### 실수 하나와 재발 방지
+
+첫 프로파일링(seed 401)을 평가기 직접 호출로 돌리며 `NAVRL_SPEED_GOVERNOR=riskcap`을 빠뜨려
+governor **off**로 돌았다(capture 71.50%). 계약 위반이라 `..._VOID_governor_off/`로 폐기하고
+시드 401을 소진 처리했다. 재발 방지로 계약을 런처 `eval_navrl_v2_detector_coupling.sh` 한 곳에서
+export하도록 바꿨다 — ad-hoc 환경변수로 계약을 넘기지 않는다.
+
+### 코드
+
+`navrl_perception.py`: 전용 RNG(전역 무소비, 검증 3 교훈)로 AR(1)+이분산 range 잡음,
+2-상태 Markov 드롭아웃, centroid 경유 bearing 잡음(직접 `bearing` 수정 시 KF와 맵 carve-out이
+desync되므로 `u`를 움직인다), 그리고 관측 전용 페어 프로파일링 헤드.
+`tests/test_navrl_detector_noise.py` 15/15 — Markov 정상률·연속길이 폐형식, 전역 RNG 무오염,
+사다리가 p10을 건드리지 않음, 프로파일 헤드가 live 경로에 무접촉을 전부 고정.
+회귀 3종(perception/latency/appearance) 통과.
+
+### 다음 (재사전등록 필요)
+
+주입에 **구간별 bias**를 추가하면 13% 격차와 누락된 계통항이 동시에 닫힌다. 새 평가 시드로
+3-arm(clean / 보정 1.0× / v7)을 재사전등록해 약 15분 돌리면 확정 가능하다.
+**5C 재학습은 요청대로 미착수.** 임계값 재튜닝 없음. 판정 기준 사후 변경 없음.
+상세: `results/navrl_detector_coupling_probe_seed409/summary.md`.
+## 2026-08-14 — 발표 전 4건 확인: detector bin-bias gate 통과, footprint·OPEN·5B 상태 확정
+
+- 첫 detector-coupling probe의 품질 게이트 실패 원인(거리 quartile별 mean bias 누락)만 수정했다.
+  `docs/prereg_2026-08-14_detector_coupling_binbias.md`에 seed 431, noise seed 9431, 3 arms와 기존
+  ±10% 게이트를 GPU 실행 전에 고정했다.
+- 주입 std 0.7085 m vs v7 profile 0.7053 m(+0.45%)로 gate PASS. 결과는 clean 80.29%, bin-bias
+  1.0× 76.72%(−3.57 pp [−6.09,−1.06]), v7 76.04%(−4.26 pp [−6.78,−1.73]). 고정 판정은
+  output-coupling hypothesis supported이나 causal confirmation에는 matched retraining이 필요하다.
+- bar W,D는 independent U(0.4,0.8)m. 이론 평균 area 0.36m², 205/1600m² gross occupancy 4.6125%.
+  실제 seed-42 40-file pool은 mean area 0.365313m², gross 4.6806%. touching overlap을 뺀 union
+  occupancy는 layout별 값이라 이 수치와 구분한다.
+- RA-L 2025 예외는 Chen et al., “Online Planning for Multi-UAV Pursuit-Evasion in Unknown
+  Environments Using Deep Reinforcement Learning,” RA-L 10(8), 8196–8203, DOI
+  10.1109/LRA.2025.3583620으로 특정했다.
+- 5B는 2026-08-14 01:34 KST 기준 미착수. full-budget summary/receipt와 실행 process 모두 없다.
+- 통합 보고: `docs/presentation_followup_2026-08-14.md`; 실험 결과:
+  `results/navrl_detector_coupling_binbias_seed431/summary.md`.
+
+## 2026-08-14 — MOTAR 발표 v21 read-only QA
+
+- `/home/fair/Downloads/MOTAR_발표_v21.pptx`의 17개 슬라이드·발표자 노트·OOXML 구조를 읽고,
+  LibreOffice PDF 렌더와 원자료를 교차검증했다. PPTX 자체는 수정하지 않았다.
+- 최신 detector bin-bias 3-arm 수치, 205-bar nominal 면적 점유율 4.61%, OPEN 서지, 5B
+  `NOT RUN / PENDING`은 본문에 정상 반영됐다.
+- 발표 전 필수 정정으로 (1) slide 12의 0.705 m를 v7 절대오차가 아닌 `v7−analytic paired output
+  difference std`로 명시, (2) slide 15의 corridor-token 상태를 제안에서 `pilot completed / gate
+  FAIL`로 변경, (3) slide 15·17의 contact-time 16.8%를 `never entered`가 아니라 `at contact
+  absent`로 제한, (4) slide 10 노트의 timeout 역산 문구 제거, (5) slide 3 동영상 poster/fallback
+  재생 확인을 판정했다.
+- 추가 정정 후보: slide 4에 moving-target 선행인 YOPOv2-Tracker를 명시하고 정지-goal 절대문장
+  제거, slide 6의 imitation/RL 필연성 완화 및 실제 reward 항 공개, slide 7 static-token 노트 오류,
+  slide 9 crash 감소 전량이 capture로 전환됐다는 서술, slide 14의 모든 within-lineage A/B가
+  자동 유효하다는 일반화를 제한한다.
+
+## 2026-08-14 — 발표 slide 6 reward 계약 계수 대조
+
+- 환경 원계수는 range-rate `+1.0`, ego-progress `+1.0`(gamma `0.99`), static safety `+1.5`,
+  detector-visible `+0.02/step`, time `−0.05/step`, velocity-change smoothness `−0.1`, height
+  violation `−8.0`, yaw alignment `−0.3`, yaw-command damping `−0.02`, capture `+30`, collision
+  overwrite `−20`이다. timeout terminal bonus는 없고 corrected semantics에서는 value bootstrap한다.
+- PPT 초안의 `action smoothness`는 실제 구현 `||v_t−v_{t−1}||`와 달라 `velocity smoothness`로
+  고쳐야 한다. capture는 기존 step reward에 +30을 더하지만 crash는 step reward 전체를 −20으로
+  덮어쓰므로 두 terminal 연산도 구분한다.
+- rl_games가 환경 total reward에 `scale_value=0.1`을 적용한다. 발표에는 위 환경 원계수를 쓰고
+  `PPO input: total reward ×0.1`을 각주로 분리한다.
+
+## 2026-08-14 — NavRL/NavRL++ 밀도 및 감지-footprint 주장 감사
+
+- NavRL RA-L 본문 계약은 50×50 m, static 350 고정, dynamic 60→120 curriculum이며 best는
+  dynamic 100에서 저장된다. 따라서 논문 기준 static 14.0, best total 18.0, maximum total
+  18.8 objects/100 m²이다. 다만 공개 코드 commit `3725bcc`는 `map_range=[20,20,4.5]`, 즉
+  40×40 m이고 기본 설정은 static 350 + dynamic 80이다. 논문 수치와 공개 코드 수치를 섞지 않는다.
+- NavRL++ Table I의 S5는 static 400 + dynamic 140임을 원문에서 확인했다. 원문이 명시한
+  40×40 m는 evaluation arena이며 training-stage arena 크기는 해당 문장에 직접 결속되어 있지 않아,
+  S5를 21.6/100 m²(50×50 가정)로 발표하는 것은 근거가 없다. 같은 40×40이라고 가정하면
+  33.75/100 m²지만 반드시 `inference`로 표시해야 한다.
+- `results/navrl_v2_bar_ceiling/episodes_seed167.npz`의 1,989개 205-bar episode를 재계산했다.
+  12 m 내 bar-center 개수는 spawn 평균 45.84(SD 10.56, p10–p90 31–59), terminal drone
+  평균 49.47(SD 9.78, p10–p90 35–60), target terminal 평균 49.60이다. 4 m에서는 각각
+  6.07, 6.20, 6.10이다. 이는 저장된 spawn/terminal snapshot 통계이며 trajectory-time 평균은 아니다.
+- `58`은 `205/1600 × π×12²`의 무경계 균일분포 기대값(57.96)으로, 40 m arena 경계와 실제
+  위치분포를 무시한다. 실제 평균으로 발표하지 않는다. NavRL의 `7`도 같은 방식의 nominal
+  expectation(`350/2500 × π×4²=7.04`)이며 측정값이 아니다.
+- 더 근본적으로 이를 "정책이 동시에 처리하는 장애물 수 49 vs 7"이라고 부를 수 없다. NavRL은
+  4 m ray distances와 nearest dynamic obstacle 5개를 입력한다. MOTAR는 12 m 4×72 scan을 한
+  static CNN token으로 압축하고, 8개 proposal을 각 history token 안에 넣는다. 따라서 footprint
+  안의 bar-center 수는 scene context 폭이지 개별 object-token 처리량이 아니다.
+- 발표 권고: density-superiority 주장은 철회하고 density를 task descriptor로만 둔다. NavRL을 숨기지
+  말고 `global density / sensing contract / task` 3행 표로 공개한다. MOTAR의 차별점은 moving-target
+  interception, actor information firewall, perception-policy coupling 및 timing/representation/braking
+  진단으로 둔다. 보조 혼잡도는 이미 측정된 `31.7 candidates in token FOV / K=8`과 contact-time
+  token absence `16.8%`를 사용하되, 후자는 접촉 순간 snapshot임을 명시한다.
+
+## 2026-08-14 — 현재 drone safety 거리 용어 확인
+
+- inference `riskcap`의 sensor-surface hard margin은 **0.45 m**이고 command corridor half-width도
+  **0.45 m**이다. 3.0 m 이내에서는 기본 2.0 m/s cap, 3.0→5.0 m에서 free cap으로 완화된다.
+- 0.45 m는 인증된 minimum separation이 아니다. riskcap은 근거리에서 강제 정지하지 않으며,
+  `usable clearance = LiDAR surface range − 0.45 m`로 stopping margin을 진단하는 최소개입 필터다.
+- 실제 upright collision proxy는 0.28×0.28 m이므로 중심 기준 face half-width는 0.14 m,
+  half-diagonal은 약 0.198 m이다. static-safety reward는 고정 임계 거리가 아니라 12 m까지의
+  LiDAR log-distance 연속 shaping이고, target/bar placement clearance 1.0 m는 별도 조건이다.
+
+## 2026-08-14 — RNN 대비 Transformer 발표 주장 감사
+
+- MOTAR 계보에는 동일 입력·학습예산·seed로 수행한 LSTM/GRU 대 Transformer held-out ablation이
+  없다. LSTM은 2026-07-17 당시 10 epoch 저장/배선 sanity만 확인했으므로 성능 비교 자료가 아니다.
+- 따라서 MOTAR 결과로 "Transformer가 RNN보다 수치적으로 우수하다"고 말할 수 없다. 현재 slide 7의
+  `longer memory than an RNN? no, 2.0 s fixed window`는 올바른 제한 문구다.
+- NavRL++의 직접 ablation도 RNN 비교가 아니라 single-step convolutional NavRL-IT 대 temporal
+  Transformer NavRL-IT-T이다. combined success는 92.85→90.54%로 2.31 pp 낮아졌지만 control
+  effort는 0.093→0.043 m/s²로 53.8% 감소했다. full NavRL++ 94.08%는 Transformer와
+  perturbation-aware fine-tuning의 결합 결과라 backbone 단독 효과로 귀속하지 않는다.
+- 발표 답변은 우월성 대신 선택 근거로 제한한다: 5-step 고정 history에서 static/obstacle/robot/target
+  modality-time token에 직접 접근하고 NavRL++ 계보와 맞추기 위해 채택했다. RNN은 더 긴 history를
+  compact hidden state에 보존할 수 있고 유효한 대안이며, parameter/compute/seed-matched recurrent
+  ablation이 없다는 점은 명시적 limitation이다.
+
+## 2026-08-14 — seed 359 최초취득 진단: away timeout의 87.52%가 표적을 한 번도 못 봤다
+
+RESEARCH_PLAN 8.28 사전등록대로 실행했다. 정책·보상·센서 range·아레나·horizon 무변경,
+D1 terminal checkpoint(SHA `197ea269…`), 1 bar, CV-only, `[22.5,28] m`, deterministic, governor off,
+exact 600, seed 359, toward/away 각 2,049 episodes.
+
+### 왜 이걸 쟀나
+
+seed 353 telemetry는 away timeout의 step-weighted visible fraction이 `0.59%`, capture가 `15.02%`로
+`+14.43 pp` 차이였고 사전 20 pp screen에 미달했다. 그런데 visible fraction은 **"한 번 잡았다 놓쳤다"와
+"한 번도 못 잡았다"를 구분하지 못한다.** 두 경우의 처방은 정반대다(tracker memory vs range 계약).
+게다가 hard-distance `[22.5,28] m`는 camera `20 m`·LiDAR `12 m` 밖이라 모든 episode가 target token
+0으로 시작한다. 그 상태를 벗어나기는 하는지를 센 적이 없었다.
+
+### 결과
+
+| heading | outcome | episodes | never-acq | first-visible 평균 | 중앙값 | vis→hid /ep |
+|---|---|---:|---:|---:|---:|---:|
+| toward | capture | 1,932 | **0.00%** | 82.1 | 72 | 2.068 |
+| toward | crash | 115 | 99.13% | 77.0 | 77 | 0.026 |
+| toward | timeout | 2 | 100.00% | — | — | 0.000 |
+| away | capture | 762 | **0.00%** | 318.8 | 312 | 2.142 |
+| away | crash | 189 | 93.12% | 360.8 | 381 | 0.249 |
+| away | timeout | 1,098 | **87.52%** | 565.2 | 569 | 0.173 |
+
+outcome split은 toward `94.29/5.61/0.10%`, away `37.19/9.22/53.59%`로 seed 353을 재현했다.
+
+**사전등록 primary: away timeout − capture never-acquired = `+87.52 pp` (임계 30 pp) → 통과.**
+판정 `initial_acquisition_range_contract_channel_supported`. secondary(first-visible 지연)는
+primary 통과 시 미적용이며, 값 `+246.4 step`을 "미달"로 적지 않도록 summary 표기를 고쳤다.
+
+가장 강한 신호는 임계가 아니라 **두 capture cohort가 모두 정확히 0.00%**라는 것이다. 이 조건에서
+최초 취득은 capture의 필요조건처럼 동작한다. away capture는 평균 318.8 step에야 처음 보고도
+잡아냈고, away timeout 중 취득한 12.48%는 평균 565.2 step으로 600 상한 직전이었다.
+
+### 말할 수 있는 것 / 없는 것
+
+말할 수 있다: 이 조건에서 timeout은 압도적으로 **표적을 한 번도 취득하지 못한 episode**다.
+말할 수 없다: 그것이 timeout의 **원인**이라는 것. outcome은 궤적의 결과이고, 일찍 crash한
+episode는 취득 기회 자체가 적다. 이건 연관 계측이지 인과가 아니며 해결책도 아니다.
+P2 STRICT FAIL·D1 FAIL·P3 BLOCKED 모두 그대로다.
+
+### VOID 2건 — 둘 다 가드가 작동했다
+
+1. 내가 새로 쓴 export 가드가 `fa_outcomes`를 list로 만들어 tuple인 `expected[1:]`과 비교했다.
+   list는 tuple과 절대 같지 않으므로 카운트와 무관하게 항상 발화한다
+   (`[1932,115,2] != (1932,115,2)`). export 앞단이라 결과 JSON·receipt 모두 미기록.
+   → `..._VOID_export_guard_bug/`. 회귀 테스트로 고정.
+2. `verify_all`이 `verify_cell`의 두 번째 반환값(receipt)을 runtime byte map으로 오인했다.
+   receipt는 timestamp·nonce·셀별 해시를 담으므로 셀 간 비교는 항상 실패한다. 이를 고치자
+   가드가 **실제 위반**을 잡았다 — 다른 세션의 untracked 런처가 `aerial_gym/` 아래 있어 두 셀
+   모두 dirty tree에서 실행됐다. 강제 우회하지 않고 런처를 커밋해 clean으로 만든 뒤 재실행.
+   → `..._VOID_dirty_runtime/`.
+
+두 경우 모두 `summary.json`이 생성되지 않았고 **primary screen은 계산된 적이 없다.** 관측된
+수치는 outcome split뿐이며 이는 seed 353을 재현하는 보조 지표라 어떤 screen에도 들어가지 않는다.
+따라서 "판정을 보고 재시도"가 아니라 "산출물 없는 실행 실패의 재실행"으로 보고 같은 시드를 썼다.
+근거를 각 VOID.md에 남겼으니 동의하지 않으면 새 시드로 재사전등록하면 된다.
+
+### 부수적으로
+
+- 기존 계약 테스트가 조용히 깨져 있었다. heading diagnostic의 screen key가
+  `path_length_support` → `radial_heading_channel_support`로 개명됐는데 테스트 리터럴이
+  갱신되지 않아 존재하지 않는 키의 존재를 단언하고 있었다. 함께 고쳐 11/12 → 20/20.
+- Codex 세션이 내가 남긴 detector-coupling 후속(거리 구간별 bias 주입)을 이미 구현·통과시켰다.
+  내 우선순위에서 제거한다. 그 미커밋 변경은 runtime-clean 게이트를 막고 있어 사용자 승인 후
+  저자를 명시해 별도 커밋했다.
+
+### 다음
+
+RESEARCH_PLAN 8.29에 **하나만** 사전등록했다: seed 367, away 단일 heading, 2 arm —
+target camera range `20 m`(대조) vs `28 m`(개입), **오직 이 한 값만** 변경. primary gate는
+timeout rate 20 pp 이상 감소. 목표거리를 줄이는 task-contract 대조는 D0에서 이미 6–11.5 m
+timeout이 `0.06%`로 알려져 정보가치가 낮고 경로길이·시간예산이 함께 바뀌어 교란되므로 택하지
+않았다. 사전 명시한 한계: 정책은 20 m로 학습됐으므로 **timeout이 줄지 않아도 "비관측이 원인이
+아니다"로 읽을 수 없다.** 감소가 관측될 때만 단방향으로 강한 증거다.
+
+### 독립 검증 (별도 세션 재계산)
+
+`verify` PASS(exit 0). raw cell JSON에서 9필드 × 3 outcome × 2 cell = 54개 값과 outcome
+카운트·비율·`actual_episodes`를 summary와 대조해 **불일치 0건**, 모든 비율이 자기 카운트에서
+1e-12 이내로 재도출된다. 불변식 전부 PASS: never+acquired=episodes, outcome 합=2,049,
+acquired=0 cohort가 0이 아닌 `null` 보고, 두 셀 manifest byte-identical(314 runtime files),
+runtime git status clean(commit `c01de65e`), checkpoint SHA `197ea269…` 일치.
+
+검증자가 짚은 해석 플래그 2개를 기록한다:
+
+1. **fused == camera가 6개 cohort 전부에서 정확히 같다.** 두 카운터는 코드상 독립인데
+   (`_fa_ep_first_fused` vs `_fa_ep_first_camera`) 값이 일치했다는 것은, camera `20 m` /
+   LiDAR `12 m` 구성에서 **LiDAR가 camera보다 먼저 최초취득을 준 적이 한 번도 없다**는
+   경험적 결과다. 따라서 사전등록 primary(fused)는 이 조건에서 camera 채널 이상의 정보를 담지
+   않으며, 이 발견은 사실상 **camera range 발견**이다. 8.29에서 camera range만 바꾸기로 한
+   선택이 이 관측과 정합적이다.
+2. toward/timeout은 n=2라 100% never-acquired가 의미 있게 추정된 값이 아니다. 어느 screen에도
+   들어가지 않는다.
+
+## 2026-08-20 — 문서 통합 (검증 단계용 6개 + archive)
+
+검증만 남은 단계에 맞춰 planning/review/PPT/handoff/prereg 일자별 md 17개와 RESEARCH_PLAN §8.1–8.22를
+`docs/archive/`로 이동했다. 실행 authority는 신규 [`VERIFICATION.md`](VERIFICATION.md)로 통합.
+
+| 유지 (루트) | 역할 |
+|---|---|
+| `README.md` | 입문 + 현재 결론 표 |
+| `VERIFICATION.md` | ref5in gate·진단 요약·다음 실험 |
+| `RESEARCH_PLAN.md` | charter (§1–7 + §8 pointer), 1231→353 lines |
+| `WORKLOG.md` | 날짜별 기록 |
+| `OPERATIONS.md` | 설치·launcher 명령 |
+| `CRASH_TUNING_LOG.md` | crash-cause 진단 |
+
+`results/*/summary.md`는 실험별 canonical 수치로 그대로 둔다. seed 367 camera-range A/B 원자료는
+`results/navrl_ref5in_camera_range_control_seed367/`에 있으나 formal summary는 아직 없음 — VERIFICATION.md에
+스냅샷만 기록.
+
+## 2026-08-20 — seed 367 camera-range 인과 대조: 초기 미관측이 timeout의 지배적 원인
+
+RESEARCH_PLAN 8.29 / VERIFICATION.md 사전등록대로 실행·동결했다. 정책·보상·아레나·horizon·heading
+불변, D1 terminal checkpoint(SHA `197ea269…`), seed 367, away heading, 1 bar, CV-only,
+`[22.5,28] m`, deterministic, governor off, exact 600, 2,049 요청/arm. **조작 변수는 오직
+`vision.detector_max_range` 하나**다.
+
+| arm | camera range | capture | crash | timeout | pooled never-acq |
+|---|---:|---:|---:|---:|---:|
+| A | 20 m | 36.39% | 7.80% | **55.80%** | 57.22% |
+| B | 28 m | 74.96% | 6.88% | **18.16%** | 20.30% |
+| Δ | — | +38.57 pp | −0.92 pp | **−37.65 pp** | −36.92 pp |
+
+**primary gate 통과** (timeout 감소 ≥ 20 pp). **guard 깨끗** — crash가 오르기는커녕 0.92 pp
+내렸으므로 "timeout을 crash로 바꾼 것"이 아니다. 판정
+`initial_unobservability_dominant_cause_supported`.
+
+### 조작이 실제로 먹혔는지를 receipt가 아니라 행동으로 확인했다
+
+receipt는 `NAVRL_DETECTOR_MAX_RANGE`를 요청했다는 것만 증명하지, 인지 모듈이 그 값을 썼다는 것을
+증명하지 않는다. seed 359에서 붙여둔 first-acquisition telemetry가 그 증거를 갖고 있어서
+manipulation check로 넣었다: pooled never-acquired가 `57.22% → 20.30%`로 떨어졌다. 임계를 두지
+않고 **방향 검정**(treated < control)으로 설계해 사후 조정 여지를 없앴다.
+
+### 말할 수 있는 것 / 없는 것
+
+말할 수 있다: 이 조건에서 **초기 표적 미관측이 timeout의 지배적 원인**이다. seed 359의 연관
+(never-acquired 87.52% vs 0.00%)이 단일 변수 개입으로 재현됐다.
+
+말할 수 없다: (1) camera range 확장이 **해결책**이라는 것 — 진단이지 채택이 아니며, 28 m 검출은
+정책의 학습 분포 밖이라 잘 활용한다는 보장이 없다. capture 36.4→75.0%는 부수 관측이지 gate가
+아니다. (2) 실기 함의 — 20 m는 시뮬 파라미터이지 센서 사양이 아니다. (3) **P2 STRICT FAIL ·
+D1 FAIL · P3 BLOCKED는 전부 그대로다.**
+
+### 요약 생성이 두 번 막혔다 (둘 다 내 verifier 오류, 데이터 무관)
+
+두 셀 평가는 08-14에 이미 끝나 있었고 요약만 못 만들고 있었다.
+
+1. `KeyError: target_camera_max_range_m` — 평가기가 그 값을 result `condition`이 아니라
+   **receipt**에 기록하는데 내가 condition에서 찾았다. receipt는 result와 해시로 묶여 있으므로
+   provenance 강도는 동일하다. receipt에서 읽도록 고치고, 대신 위의 행동 확인을 추가했다.
+2. `episode count does not match` — 내가 `== 2049`로 단정했는데 평가기는 128-env 배치를 비우므로
+   요청치를 살짝 넘긴다(A arm 2,050). 감사받은 base verifier와 동일하게
+   `requested == N and actual >= N`으로 맞췄다. 계약 위반이 아니라 내 단정 오류다.
+
+재실행 없이 `finalize`만으로 해결됐고 시드는 소모되지 않았다.
+
+### 다음은 진단이 아니라 설계 결정이다
+
+병목이 특정됐으므로 남은 선택은 **(a) 과제를 센서에 맞추기**(goal 거리를 관측 범위 안으로) vs
+**(b) 센서를 과제에 맞추기**(장거리 검출 전제로 재학습)다. 둘 다 재학습이 필요하므로 P3 차단
+해제 조건과 함께 **별도 사전등록**한다. 이번 결과만으로 재학습을 시작하지 않는다.
+
+상세: `results/navrl_ref5in_camera_range_control_seed367/summary.{md,json}`, `VERIFICATION.md`.
+
+## 2026-08-21 — seed 367 결과 인수검사와 다음 단계: 28 m는 진단 knob, hardware spec 아님
+
+- 첨부 보고와 canonical `results/navrl_ref5in_camera_range_control_seed367/summary.md`를 대조했다.
+  20→28 m 단일변수 개입에서 capture `36.39→74.96%`, crash `7.80→6.88%`, timeout
+  `55.80→18.16%`, pooled never-acquired `57.22→20.30%`; primary와 guard 판정은 유효하다.
+- 결론은 hard-distance/CV/away/1-bar 조건에서 **초기 미관측이 timeout의 지배적 원인**이라는
+  진단까지다. 28 m camera가 실기 해결책이거나 P2/D1/P3 gate를 통과시킨다는 뜻은 아니다.
+- 중요한 fidelity gap: 조작은 detector의 거리 cutoff만 바꿨다. 현재 renderer는 160×90,
+  HFOV 87°, target diameter 0.30 m이며, pinhole 근사상 28 m target 직경은 약 0.90 pixel
+  (22.5 m에서도 약 1.12 pixel)이다. 따라서 range cutoff 연장만으로 생긴 spawn acquisition은
+  실제 카메라의 해상도·MTF·노출·blur·배경·검출확률·거리추정 성능을 증명하지 않는다.
+- 다음 authority는 PPO가 아니라 hardware/perception feasibility gate다: (H0) 22.5–28 m에서 필요한
+  detection/range/latency 계약 정의, (H1) exact camera/lens/native resolution 및 range-source 후보 선정,
+  (H2) 실거리 정지·이동표적 bench로 recall/false-positive/range error/latency 측정, (H3) exact BOM·전력·
+  cooling·mount·CG 폐쇄, (H4) 측정한 distance-dependent observation model을 simulator에 반영한다.
+- 그 뒤에만 task를 20 m 안으로 축소할지, 28 m 장거리 RGB bearing + 근거리 LiDAR/depth의 단계형
+  인지를 유지할지 결정하고, fresh short gate→P2를 재사전등록한다. P3 full training은 계속 BLOCKED.
+
+## 2026-08-21 — 사용자 의도 재정의: 장거리 미관측은 sensor mismatch가 아니라 active search 과제
+
+- 사용자 목표는 28 m 표적을 spawn부터 보는 것이 아니라, **미관측 상태에서 안전하게 탐색→최초취득→
+  추적·요격**하는 것이다. 이 의도라면 task range와 sensor range가 같을 필요는 없고 seed 367은
+  해결책 선택이 아니라 현 정책에 search capability가 없음을 드러낸 진단으로 다시 해석한다.
+- episode horizon만 무한정 늘리는 것은 해결이 아니다. 현 PPO `gamma=0.99`, 0.1 s/step에서 reward
+  weight는 step 600에 `0.99^600=0.002405`, step 1200에 `5.78e-6`이다. actor temporal window는
+  2 s, tracker memory는 5 s라 이미 지나간 탐색 영역을 기억하지 못한다. visibility bonus도 보이는
+  동안 `+0.02`일 뿐 first-acquisition/새 영역/information gain을 직접 보상하지 않는다.
+- 더 근본적으로 unacquired target token은 zero인데 range-rate와 ego-progress reward는 GT target을
+  사용한다. actor가 방향을 관측하지 못한 상태에서는 대칭 위치의 hidden directional gradients가
+  평균상 상쇄되므로, 길이만 늘려도 체계적인 coverage policy가 생긴다고 보장할 수 없다. search용
+  visited/belief memory와 first-acquisition/coverage objective를 별도 설계해야 한다.
+- pursuer limit은 현재 **축별 2.5 m/s**(수평 norm 최대 3.536 m/s), target은 최대 1.5 m/s다.
+  전역 limit 상향은 acquisition을 직접 해결하지 않고 frozen policy의 action semantics를 바꾸며,
+  brake=2 m/s²·reaction=0.1 s 가정의 정지거리는 2.5 m/s에서 1.81 m, 3.0 m/s에서 2.55 m로
+  약 41% 증가한다. search/chase 속도와 clearance-aware cap을 분리한 fresh policy가 필요하다.
+- 현재 소스의 target motion을 70 bars, mixed CV/waypoint, exact 1.5 m/s, 64 env×300 step으로 재-probe:
+  CV `1.50 m/s`, waypoint `1.50 m/s`, 양쪽 stall/overspeed/clearance<1m 모두 `0.0%`.
+  `tests/test_navrl_target_motion.py`도 PASS. 즉 70-bar 기하에서는 막대를 정상 회피한다.
+- 단 target은 동역학 없는 virtual point다. 0/±30/±60/±90/±120/180° 후보 방향으로 0.1 s마다
+  full-speed 재지정하고 wall/bar에서 즉시 반사할 수 있어 실제 표적 드론의 acceleration/yaw-rate/
+  inertia를 재현하지 않는다. 따라서 "회피 동작 정상"은 geometry contract이고 hardware realism은 아니다.
+- 다음 실험은 학습 전 horizon-only frozen replay(60/120/180 s)로 `P(acquire by t)`와 capture CDF를
+  확인하고, speed-only는 2.5/3.0 m/s를 별도 arm으로 둔다. 그 결과와 무관하게 본 설계 후보는
+  SEARCH(coverage/belief memory)와 TRACK/INTERCEPT를 명시적으로 나누는 hierarchical policy다.
+
+## 2026-08-21 — 표적 물리성 감사와 opt-in bounded trajectory prototype
+
+- 사용자 지적대로 기존 표적은 물리 드론이 아니었다. `target_position`을 직접 갱신하는 virtual
+  point가 0.1 s마다 `0/±30/±60/±90/±120/180°` full-speed 후보를 골랐고, 벽에서는 즉시 반사,
+  막대 안에서는 위치 push-out을 했다. 기존 speed/clearance probe는 기하 결과만 검사했으므로 이
+  순간 가속·회전을 검출하지 못했다.
+- 기존 체크포인트 재현을 위해 default `NAVRL_TARGET_DYNAMICS=legacy`는 보존했다. 새 opt-in
+  `bounded`는 별도 model id `bounded_planar_drone_v1_rollout`을 checkpoint에 저장하므로 legacy
+  moving-target checkpoint와 resume guard가 불일치를 거부한다.
+- bounded prototype은 (1) XY vector acceleration ≤ **4.0 m/s²**, (2) 유의미한 이동 중 travel-heading
+  slew ≤ **150°/s**, (3) speed ≤ episode limit, (4) **1.0 s** forward rollout, (5) 보수적 bar-centre
+  clearance **0.77 m**를 계약으로 둔다. 4 m/s²는 `atan(a/g)=22.2°` tilt로 ref5in controller의
+  45° envelope 안이고, 1.5 m/s에서 `a/v=152.8°/s`라 150°/s 곡률 한계와 일관된다. 0.77 m는
+  max 0.8 m square half-diagonal 0.566 + target half-width 0.14 + modelling margin 0.06의 보수 proxy다.
+- planner는 방향만 바꾸지 않고 full/half/quarter/stop 목표속도를 함께 rollout한다. stop도 속도를
+  즉시 0으로 쓰지 않고 acceleration bound로 제동한다. 새 모드에서는 wall reflection, final clamp,
+  bar push-out을 전혀 사용하지 않는다. 초기 target velocity도 0에서 ramp한다.
+- reset 감사에서 general target sampler가 96회 rejection 뒤에도 실패하면 검증되지 않은 최초 난수를
+  쓰는 silent fallback을 발견했다. bounded mode는 1024회 뒤 fail-closed하며, 움직이는 표적 spawn은
+  capture-sphere clearance 1.0 m가 아니라 자기 충돌 계약 0.77 m를 적용한다. `probe_target_motion.py`의
+  `NAVRL_MAX_BARS=150` 하드코딩도 고쳐 205/300 probe가 실제 요청 밀도를 만들게 했다.
+
+### 측정 결과 (64 env × 300 target steps, exact 1.5 m/s, seed 42)
+
+| bars | pattern | realized mean | stall | clearance violation | rollout infeasible | accel / turn violation |
+|---:|---|---:|---:|---:|---:|---:|
+| 150 | CV | 1.32 m/s | 1.8% | **0.0%** | **0.0%** | **0.0 / 0.0%** |
+| 150 | waypoint | 1.39 m/s | 0.2% | **0.0%** | **0.0%** | **0.0 / 0.0%** |
+| 205 | CV | 1.11 m/s | 3.9% | **0.0%** | **0.0%** | **0.0 / 0.0%** |
+| 205 | waypoint | 1.13 m/s | 0.5% | **0.4%** | **0.4%** | **0.0 / 0.0%** |
+| 300 | CV | 0.84 m/s | 11.1% | **0.2%** | **0.2%** | **0.0 / 0.0%** |
+| 300 | waypoint | 0.76 m/s | 19.9% | **0.0%** | **0.0%** | **0.0 / 0.0%** |
+
+- 해석: 최고속 1.5 m/s는 명령 상한이지 고밀도에서 유지해야 할 실제 속도가 아니다. 물리 planner가
+  150→300 bars에서 평균속도를 약 1.3→0.8 m/s로 낮추는 것이 정상적인 결과다. 다만 205/300의
+  잔여 infeasible은 local constant-command rollout이 obstacle cluster의 cul-de-sac를 미리 기억하지
+  못하는 전역 계획 병목이다. 따라서 **bounded mode 본학습은 BLOCKED**다. 다음은 grid/global route
+  memory 또는 target collision을 명시적인 target-crash/reset 종료로 정의하고, 70/150/205/300에서
+  `initial/clearance/infeasible/accel/turn violation == 0` gate를 다시 통과시키는 것이다.
+- 이 prototype은 trackable planar trajectory 계약이지 6-DoF target rigid-body/rotor simulation의
+  증명이 아니다. 최종 “실제 드론” 주장을 위해서는 ref5in actor가 생성 궤적을 추종하는 closed-loop
+  harness에서 tracking error, tilt, motor saturation, energy를 추가 검증해야 한다. 새 PPO 학습은 하지 않았다.
+
+## 2026-08-21 — 물리 동역학 전면 감사: bounded trajectory와 실제 drone physics를 구분
+
+사용자 요청에 따라 현재 코드의 “실제 동역학” 주장을 표적·추적 드론·센서·환경으로 분리 감사했다.
+결론은 **추적 드론은 PhysX 강체로 동작하지만, 표적은 실제 동역학 시뮬레이션이 아니며, ref5in도
+실기 식별 모델이 아닌 합성 설계점**이라는 것이다. bounded prototype을 physical drone이라고 부르면 안
+되며, 아래 문제를 해결하기 전 새 본학습·논문 수치의 physical claim은 BLOCKED다.
+
+### 발견 사항과 심각도
+
+1. **BLOCKER — 표적은 PhysX actor가 아니다.** `NavRLBarsEnvCfg.env_config.include_asset_type`에는
+   `bars`만 들어가고 `navrl_target_params`/`navrl_target_drone.urdf`는 실제 환경에 등록되지 않는다.
+   `_advance_target()`가 매 RL step(0.1s) `target_position`과 `target_vel_w`를 직접 갱신하며, target의
+   질량·관성·추력·자세·모터 상태·접촉·중력은 PhysX에 존재하지 않는다. `collision_mask=0`,
+   `fix_base_link=True`, `disable_gravity=True`인 target asset 문서도 이 사실을 명시하지만 현재 env에서
+   asset 자체가 unused다. 따라서 bounded mode의 4.0 m/s²/150 deg/s는 강체에서 유도된 값이 아니라
+   trajectory envelope 상수다.
+
+2. **BLOCKER — target 기하가 세 경로에서 다르다.** (a) unused URDF는 0.30×0.30×0.14m box,
+   (b) camera analytic renderer는 `camera_target_radius=0.15m` sphere,
+   (c) LiDAR analytic injection은 `target_radius=0.20m` sphere다. 센서별 관측 크기와 실제 충돌
+   기하가 같지 않다. 28m에서 0.9px 수준의 표적을 논할 때 이 차이는 검출/가시성 결과를 바꿀 수 있다.
+
+3. **HIGH — 표적의 z/attitude가 고정이다.** 표적은 z=1.0m에 고정되고 XY만 움직인다. 실제 쿼드라면
+   4.0m/s² 횡가속에는 tilt와 `T=mg/cos(tilt)`가 필요하고, yaw/roll/pitch 동역학 및 자세 지연이
+   뒤따라야 한다. 현재 bounded planner는 travel-heading만 제한할 뿐 이 coupling을 계산하지 않는다.
+
+4. **HIGH — ref5in 자체가 실기 식별값이 아니다.** `1.20kg`, `9.60N/motor`, `4.401e-5 thrust k`,
+   `0.04s motor tau`, `0.01m thrust/torque ratio`, 관성은 문서상 analytic/synthetic design point다.
+   thrust stand, 모터·프롭·ESC·배터리 조합, 전압/열/전력, CG와 CAD가 없다. self-consistency test는
+   URDF/config 내부 일치만 보장하며 hardware truth를 보장하지 않는다.
+
+5. **HIGH — 현재 주 학습은 ref5in이 아니다.** `NAVRL_ROBOT` 기본값은 `navrl_quad`이고
+   `train_navrl_v2_search.sh`도 `NAVRL_ROBOT=navrl_ref5in_quad`를 설정하지 않는다. 기존 학습 결과는
+   0.25kg legacy robot lineage다. ref5in 결과로 해석하려면 새 robot 선택·fresh 학습·별도 checkpoint가
+   필요하다.
+
+6. **MEDIUM — 환경 경계가 물리 벽/바닥이 아니다.** `create_ground_plane=False`이고 arena bound는
+   task-level 수치 검사다. 추적 드론은 z<0.1에서 종료되지만 실제 바닥 접촉이 아니며, target/trajectory
+   bound도 수학적 clamp/샘플링이다. 실제 비행 환경을 주장하려면 floor/wall 또는 명시적인 boundary
+   collision contract가 필요하다.
+
+7. **MEDIUM — target update와 PhysX 시간 해상도가 다르다.** 추적 드론은 physics dt 0.01s × 10 =
+   RL step 0.1s로 실제 physics를 진행하지만, target은 RL step당 한 번 좌표를 바꾼다. 이는 “10Hz
+   trajectory command”로는 정의할 수 있으나 target rigid body contact를 0.01s에서 검증한 것이 아니다.
+
+8. **MEDIUM — target clearance가 실제 bar collision과 같은 수식이 아니다.** bars는 인스턴스별
+   0.4–0.8m axis-aligned box인데 planner는 모든 bar를 center-distance 0.77m circle로 본다. 이 값은
+   `0.566 + 0.14 + 0.06` 보수 proxy일 뿐 실제 AABB/tilted prop envelope와 동일하지 않다. 따라서
+   bounded probe의 `clearance=0%`는 “PhysX 충돌 0%”가 아니라 “proxy 위반 0%”다.
+
+9. **MEDIUM — 추적 드론도 완전한 실기 모델은 아니다.** 추적 기체는 PhysX rigid body + Lee velocity
+   controller + motor lag을 사용하지만, action은 축별 velocity setpoint이고 acceleration/norm cap이
+   직접 정의되지 않는다. yaw 2.5rad/s, tilt 45° 및 altitude PI는 task/controller engineering knob이다.
+   motor tau/thrust/inertia가 측정값이 아니므로 “물리적으로 가능한 시뮬레이션”과 “실기와 정량적으로
+   일치하는 시뮬레이션”을 구분해야 한다.
+
+### 현재 판정
+
+- `legacy`: 기존 결과 재현용 virtual-target 실험. physical claim 불가.
+- `bounded`: 가속도·travel-heading·속도·proxy clearance를 지키는 **동역학 가능 궤적 prototype**.
+  실제 target drone simulation 아님. 150 bars에서는 proxy gate가 통과했지만, 205/300의 local-planner
+  infeasible 표본과 target geometry mismatch가 남아 본학습 BLOCKED.
+- `ref5in`: 내부 수치 정합성 후보일 뿐 실기 동역학 검증 완료가 아님. 현재 main 학습에는 사용되지 않음.
+
+### physical claim을 열기 위한 필수 순서
+
+1. target도 `navrl_ref5in_quad` 계열 PhysX actor로 등록하거나, 최소한 동일 URDF/6-DoF rigid-body와
+   low-level controller를 별도 actor로 구현한다.
+2. camera/LiDAR/충돌에 동일 target mesh와 동일 pose/orientation을 사용한다. analytic sphere를 유지하면
+   센서 모델과 collision proxy를 동일 반지름/근거로 명시하고 실측 크기와 대조한다.
+3. exact BOM 기반 mass/CG/inertia, thrust-vs-RPM, motor rise/fall tau, torque ratio, battery sag를
+   식별하고 ref5in config를 교체한다.
+4. 0.01s physics substep에서 target actor를 제어하고, target tracking error/tilt/motor saturation/
+   contact를 계측한다. 70/150/205/300 bars에서 collision 및 infeasible gate를 다시 정의한다.
+5. 그 후에만 target dynamics를 포함한 fresh PPO를 시작한다.
+
+## 2026-08-21 — 실제 6-DoF target actor 구현 및 1–6단계 사전검증 완료
+
+- `NAVRL_TARGET_DYNAMICS=physical`을 새 lineage로 구현했다. target은 이제 gravity/contact가
+  활성화된 PhysX actor이며 task의 `target_position`, `target_orientation`, `target_vel_w`는 actor
+  root-state view다. 0.1 s 좌표 덮어쓰기는 physical 경로에서 사용하지 않는다.
+- ref5in 등가 rigid body(1.20 kg, I=0.004142/0.004142/0.005769 kg·m²), 4×9.60 N motor,
+  arm XY 0.0777817 m, motor τ=0.04 s, yaw ratio 0.01 m를 사용한다. velocity/attitude controller와
+  motor lag/saturation은 0.01 s physics substep마다 갱신한다. 초기 legacy gain을 그대로 쓴 첫
+  smoke는 tilt 143.7°로 실패했고, inertia-scaled gain(0.08/0.04 계열)으로 고쳐 최종 max tilt를
+  5.3° 수준으로 안정화했다.
+- transient target contact가 마지막 substep 전에 사라지는 결함을 발견해, 10개 physics substep
+  전체 contact를 OR 누적하도록 수정했다. target contact/invalid state는 명시적 episode crash/reset이다.
+- 센서/충돌 target 기하를 모두 actor pose의 **0.28×0.28×0.12 m OBB**로 통일했다. physical mode는
+  stale dynamic Warp mesh를 만들지 않고 camera/LiDAR가 같은 oriented box를 analytic ray-test한다.
+  legacy/bounded sphere는 재현성을 위해 그대로 남겼다.
+- 모든 bar URDF의 실제 collision half-extents를 tensor로 노출하고 physical planner를 center-circle
+  proxy에서 target OBB support를 포함한 point-to-AABB rollout으로 바꿨다. full-horizon constant-heading
+  후보가 없을 때는 safe-prefix 길이를 우선하는 receding-horizon fallback을 사용한다.
+- `NAVRL_ROBOT=navrl_ref5in_quad`가 아니면 physical mode가 fail-closed한다. 신규
+  `train_navrl_physical_fresh.sh`는 `CKPT/CHECKPOINT`를 exit 4로 거부한다. 실측이 아닌 ref5in 값을
+  hardware 검증으로 오독하지 않도록 `docs/navrl_hardware_identification_manifest.yaml`에 BOM/CG/CAD
+  inertia/thrust curve/tau/torque ratio/battery sag/thermal의 미측정 상태를 명시했다.
+
+### 고정 gate 결과 — 새 PPO는 아직 BLOCKED
+
+`results/navrl_physical_target_verification/summary.json`, seed 503, 32 env × density별 280 measured
+steps, mixed CV/waypoint, target command 1.5 m/s. 기준은 결과 전에 고정했고 사후 완화하지 않았다.
+
+| bars | speed ratio | tracking RMSE | contact | immediate infeasible | invalid | motor sat | max tilt |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 70 | 0.919 | 0.233 | 0.257% | 1.574% | 0.089% | 0.000% | 5.26° |
+| 150 | 0.880 | 0.279 | 0.525% | 1.417% | 0.089% | 0.000% | 5.27° |
+| 205 | 0.832 | 0.316 | 0.904% | 1.384% | 0.045% | 0.000% | 5.25° |
+| 300 | 0.738 | 0.351 | 1.373% | 2.042% | 0.011% | 0.000% | 5.26° |
+
+- gate: RMSE≤0.35, speed ratio≥0.80, contact≤1%, infeasible≤1%, motor sat≤15%, tilt≤60°,
+  invalid=0. 네 밀도 모두 strict 전체 PASS는 아니다. 205부터 contact/speed 경계, 300은 명확한
+  physical density limit다. 따라서 학습을 시작하지 않았다.
+- 검증: py_compile PASS, ref5in/target URDF 27/27, run contract 12/12, target motion/AABB 11/11,
+  physical camera+LiDAR live smoke PASS, fresh-launcher checkpoint reject PASS.
+- 상세 설계·해석: `docs/navrl_physical_target_audit_2026-08-21.md`. 다음 선택은 target global/corridor
+  planner 또는 density-conditioned physical speed envelope이며, 같은 frozen gate 재통과 후에만 PPO smoke다.
+
+### 최종 교차감사 정정
+
+- 첫 잠정 gate 뒤 `EnvManager`의 실행 순서를 다시 추적해, target wrench 계산이 Isaac Gym force
+  tensor 제출보다 늦어 명령이 물리 1 substep(0.01 s) 지연되던 결함을 발견했다. callback을
+  `IGE_env.pre_physics_step()` 앞으로 이동해 같은 substep에 적용되도록 고쳤다.
+- target contact threshold의 0.05 N literal을 제거하고 활성 env의
+  `collision_force_threshold`를 controller에 주입했다.
+- general target reset의 legacy 1.0 m wall inset이 physical planner의 기본 admissible inset
+  1.25 m보다 작던 결함을 고쳤다. invalid-state 판정도 actor center가 아니라 회전된 전체 OBB가
+  arena 안에 있는지 검사한다.
+- 위 표는 이 세 수정 뒤 동일 seed 503/동일 frozen gate로 재실행한 최종 canonical 수치다. 이전
+  잠정 수치는 폐기한다. 205 bars까지 tracking/speed/contact는 통과하지만 planner/state gate가
+  남고, 300 bars에서는 tracking/speed/contact도 실패한다. PPO는 실행하지 않았다.
+- 최종 회귀검사: py_compile/diff-check PASS, ref5in platform 27/27, run contract 12/12,
+  target-motion 11/11, physical launcher의 env/CLI checkpoint 거부 PASS. legacy mode도 실제
+  Isaac Gym 2-env 1-step에서 finite observation `(2,156)`, `bar_offset=0`으로 PASS해 기존 계보를
+  깨지 않았음을 확인했다.
+
+## 2026-08-21 — navrl_band 중심거리·실제 footprint 중첩 감사
+
+- `navrl_band`는 최소 중심거리 1.6 m 규칙이 아니다. 모든 막대 쌍을 `d≤0.4 m`의 의도적
+  touch/overlap 또는 `d≥1.6 m`의 분리 상태로만 허용하고 중간 band를 금지한다. 막대 XY 한 변은
+  실제 `bars_h3` URDF에서 0.4–0.8 m, 회전은 0이므로 `d≥1.6`이면 AABB 중첩은 수학적으로
+  불가능하다. 축방향 중심 배치의 표면 gap은 0.8 m지만 대각 배치의 이론적 corner gap은 약
+  0.469 m까지 줄 수 있다. 반대로 `d≤0.4`는 모든 크기 조합에서 접촉 또는 중첩되어 compound
+  obstacle을 만든다.
+- 실제 40개 footprint pool과 배치기 mirror로 밀도별 50 layouts를 감사했다. merge fallback,
+  `0.4<d<1.6` 위반, `d≥1.6` overlap, `d≤0.4`인데 비접촉인 쌍은 모두 0건이었다. 의도적 overlap
+  pair는 70/150/205/300 bars에서 각각 총 `47/301/639/1926`쌍(평균 `0.94/6.02/12.78/38.52`
+  쌍/layout)으로 증가했다.
+- 따라서 고밀도에서 1.6 m를 자동 축소하지 않는다. 그러면 nominal count와 corridor width를 동시에
+  바꾸는 교란이 생긴다. 현 centre rule의 이론적 corner gap은 약 0.469 m이며, physical target의
+  level OBB 0.28 m + 양측 tracking reserve 0.45 m가 요구하는 축방향 1.18 m보다 이미 좁다. 먼저
+  hard-OBB/operational-reserve 두
+  configuration space의 연결성과 compound-wall/cage를 분리 측정한 뒤, 중심거리 상수가 아니라
+  footprint-aware surface-gap 및 connectivity 계약으로 재설계한다.
+
+### 300 bars의 실제 독립 덩어리 수와 no-cluster 가능성
+
+- 실제 `bars_h3` footprint와 배치기 mirror로 300 bars × 200 layouts를 연결성 계수했다. AABB가
+  접촉/중첩하면 같은 component로 묶었을 때 독립 덩어리는 평균 `263.785`, 중앙값 `264`, 범위
+  `252–276`개였다. 독립 단일 막대는 평균 `229.425`개, 2개 이상 군집은 평균 `34.36`개이고,
+  군집에 포함된 막대는 평균 `70.575/300`개였다.
+- 최대 군집 크기는 평균 `2.92`, 전체 200 layouts에서도 최대 `4`개였다. 따라서 이 표본에서는
+  거대한 compound wall/cage가 만들어진다는 앞선 우려는 지지되지 않으며, physical 경로 불능의
+  주원인으로 단정하지 않는다.
+- 군집을 완전히 금지해도 40×40 m 안에 300개 독립 배치가 가능하다. 최대 0.8 m footprint가 경계
+  안에 있도록 centre를 0.4–39.6 m에 둔 20×15 constructive grid는 최소 중심거리 `2.0632 m`로
+  1.6 m 계약을 여유 있게 통과하며 정확히 300 components를 만든다. 다만 규칙적인 grid는 현재
+  random layout 분포와 다르므로 실제 대체안은 footprint-aware Poisson/blue-noise sampler와 별도
+  connectivity audit가 필요하다.
+
+### 300 bars 통로 여유거리 감사 — centre gap 1.6 m의 대각선 함정 정정
+
+- 300 bars × 200 layouts에서 모든 비중첩 AABB 쌍 약 897만 개의 표면거리를 계산했다. layout별
+  최협 gap은 최소 `0.5495 m`, 5% `0.6073 m`, 중앙값 `0.6841 m`, 평균 `0.6806 m`, 95%
+  `0.7482 m`였다. 막대별 nearest-gap 분포는 5% `0.8040 m`, 중앙값 `1.1313 m`다.
+- `d≥1.6`에서 표면 gap이 항상 0.8 m라는 앞선 설명은 잘못이었다. 두 최대 0.8 m square의 중심이
+  대각선으로 1.6 m 떨어지면 이론적 AABB gap은
+  `sqrt(2)*(1.6/sqrt(2)-0.8)=0.4686 m`까지 감소한다. 코드 주석도 함께 정정했다.
+- 관측된 최협 `0.5495 m` 통로 중앙을 통과한다고 단순 보수 계산하면, level 0.28 m box는 총
+  `0.2695 m`/편측 `0.1347 m`, yaw-45° 수평 대각 0.396 m는 총 `0.1535 m`/편측 `0.0767 m`,
+  3-D box 외접폭 0.4138 m는 총 `0.1357 m`/편측 `0.0679 m`만 남는다. 이는 정적 기하 여유이며
+  tracking error·PhysX contact margin을 포함하지 않는다.
+
+## 2026-08-21 — OOB exit forensics 추가, 그리고 두 `0.45 m` 계보 분리
+
+### 정정: seed 367 pursuer와 300-bar physical target을 같은 planner로 설명하면 안 된다
+## 2026-08-21 — OOB exit forensics 추가, 그리고 두 `0.45 m` 계보 분리
+
+### 정정: seed 367 pursuer와 300-bar physical-target WIP를 같은 planner로 설명하면 안 된다
+
+앞선 설명과 첫 정정은 서로 다른 코드의 `0.45 m`를 하나로 취급했다. 실제 계약은 다음 두 개다.
+
+1. **동결 ref5in pursuer / seed 367:** 전역 또는 국소 경로 planner가 없다. riskcap은 속도 크기만
+   깎는 필터이며 재계획·진입거부를 하지 않는다. `speed_governor.path_half_width_m=0.45`는 명령축
+   좌우 0.45 m 안의 LiDAR 광선만 clearance 계산에 포함시키는 **광선 선택창**이다
+   (`speed_governor.py:166`). 게다가 이 계보의 governor는 `mode=off`, 실측 intervention 0이다.
+2. **미커밋 physical-target fresh 계보 / 300-bar gate:** `bounded_drone_target_step()`이 1초 동안
+   여러 방향·속도 후보를 rollout하고 충돌 없는 후보를 선택하는 **receding-horizon local planner**다.
+   여기의 별도 `target_motion.physical_tracking_margin=0.45`는 target OBB로 팽창한 막대 표면 바깥에
+   추가하는 closed-loop tracking reserve다. riskcap의 동명 숫자와 무관하다. 전역 경로를 찾거나
+   통로를 위상적으로 판정하지는 않으며, 전 후보가 막히면 가장 긴 safe prefix의 bounded step을
+   실행하고 다음 control step에서 다시 계획하면서 `feasible=False`를 노출한다.
+
+따라서 `0.28 + 0.45×2 = 1.18 m`는 level OBB가 축정렬 평행 통로의 양쪽에서 tracking reserve까지
+지키려 할 때의 **운용 폭** 계산으로만 유효하다. pursuer의 물리 통과 한계도, 임의 yaw/대각 통로의
+일반식도, planner가 반드시 돌아선다는 증거도 아니다. 300-bar 기하 probe의 최협 표면간격
+0.55–0.68 m와 대각 배치 이론 최저 0.469 m는 physical-target 환경 난이도를 설명하지만 seed 367의
+실패 원인에는 사용할 수 없다.
+2. **별도 physical-target WIP / 300-bar gate:** `bounded_drone_target_step()`이 1초 동안 여러
+   방향·속도 후보를 rollout하는 receding-horizon local planner이며, 별도 tracking margin 0.45 m를
+   사용한다. 이 코드는 본 OOB 전용 branch에는 포함하지 않는다. riskcap의 동명 숫자와 무관하고,
+   전역 경로를 찾거나 통로 연결성을 판정하는 planner도 아니다.
+
+따라서 `0.28 + 0.45×2 = 1.18 m`는 physical-target WIP의 level OBB가 축정렬 평행 통로에서 양쪽
+tracking reserve까지 지키려 할 때의 **운용 폭** 계산으로만 유효하다. pursuer의 물리 통과 한계도,
+임의 yaw/대각 통로의 일반식도, seed 367 실패의 증거도 아니다. 300-bar 기하 probe의 최협
+표면간격 0.55–0.68 m와 대각 배치 이론 최저 0.469 m 역시 seed 367 원인에는 사용할 수 없다.
+
+seed 367은 **막대 1개**이고 crash의 약 98%가 OOB다: `camera_20m` crash 160 = bar_contact 2 /
+OOB 158, `camera_28m` 141 = 3 / 138. 이 체제는 아래 OOB 계측으로 따로 진단한다.
+
+riskcap 자체에 관한 확인은 유지한다. riskcap cap은 clearance 0.3/1.0/3.0 m에서 모두 2.0 m/s이고
+강제 zero-speed를 만들지 않는다. `hard_margin_m`은 riskcap의 cap 계산에는 쓰이지 않지만
+clearance/TTC mode 및 stopping-margin 진단에는 쓰인다.
+
+**riskcap 파라미터 탐색은 금지 규칙이다**(`CLAUDE.md:56`, `CRASH_TUNING_LOG.md:523`). 값들은
+제동 프로브(p10 감속 2.9609 m/s², 정지거리 1.047 m)에서 사전 도출됐다.
+
+### 추가: OOB exit forensics
+
+기존 `_diag`의 `oob_w/e/s/n`과 평균 step은 이미 있었다. 그것으로 답할 수 없는 것만 추가한다 —
+**"쫓다가 넘어감"과 "헤매다 흘러나감"의 구분**이다. 처방이 정반대다.
+
+| 필드 | 가르는 것 |
+|---|---|
+| `never_acquired_share` | 나갈 때까지 표적을 한 번도 못 봤는가 (first-acquisition과 연결) |
+| `goal_closing_speed_mean_mps` | 음수면 목표에서 멀어지며 나감 |
+| `outward_radial_speed_mean_mps` | 양수면 능동적으로 밖으로 몰고 감(표류 아님) |
+| `speed_mean_mps` / `goal_distance_mean_m` / `step_median` | 속도·거리·중앙값 |
+
+초안은 acquisition 비율과 운동학 전체 평균만 따로 내서 두 집단이 평균 안에서 상쇄될 수 있었다.
+실행 전 감사에서 이를 발견해 `by_acquisition.{never_acquired,acquired}`마다 exit 수·비율·속도·목표거리·
+closing·outward를 교차 집계한다. 두 strata 합이 전체 exit와 다르거나 never-acquired 수가 기존 카운터와
+다르면 export를 중단하며, `robot_linvel`/first-acquisition 원천이 없을 때도 0으로 기록하지 않고 중단한다.
+README의 `camera range A/B = 다음 실험` 잔존 문구도 완료된 seed 367 진단으로 고쳤다. 사용자가 원한
+active-search 과제에서는 28 m camera가 positive control이지 자동 채택안이 아니라는 범위를 명시했다.
+
+구현에서 잡은 것 둘:
+
+1. **원인 귀속 마스크를 써야 했다.** 처음엔 raw `oob`에 걸었는데 crash 원인 표는
+   `d_oob = oob & ~contact & ~below & ~above & crashed_out`을 쓴다. 같은 step에 막대 접촉이
+   겹치면 원인이 그쪽으로 귀속되므로 두 집단이 다르다. 귀속 마스크로 옮겨
+   `crash_causes.out_of_bounds`와 직접 비교 가능하게 했다.
+2. **`sim_steps`가 env별 텐서였다.** 스칼라 변환이 실패해서 발견했고, 덕분에 episode별 정확한
+   exit step을 쓰게 됐다.
+
+**교차검증**: 제 카운터와 `_diag["oob"]`를 독립으로 세고 export 전에 일치를 강제한다(불일치 시
+RuntimeError). 스모크 32 env/400 step에서 `126 = 126`, 방향버킷 `[25,36,28,38]` 동일. 네 방향
+버킷은 기존 진단과 마찬가지로 **비배타적**이다. 코너 이탈 한 건이 두 버킷에 들어가므로 이 예에서도
+합은 127이며, `edge_shares`를 합계 100%인 categorical distribution으로 해석하면 안 된다.
+bulk eval 전용이며 관측·보상·종료·체크포인트에 무접촉이다.
+
+### 문서: CRASH_TUNING_LOG를 archival-in-place로 표시
+
+2026-08-05 이후 미갱신이지만 **삭제·이동 금지**다. 소스 4곳이 경로를 주석으로 참조하고
+(`navrl_task_config.py:611`, `navrl_task.py:3883`, `navrl_lidar_config.py:17`,
+`results/general_12m_lookahead_speed_axis.csv:4`), crash 계측 방법론·07-22/23 원인 분해·
+one-lever 후보 결과·Phase-1 부록은 다른 문서에 사본이 없다. riskcap 금지 규칙도 `CLAUDE.md`
+외에는 여기에만 있다. 헤더에 사유를 명시하고 CLAUDE.md/README/RESEARCH_PLAN 라벨을 맞췄다.
+
+### 부수 기록: 속도·틸트 상한은 한 번도 ablate된 적이 없다
+
+`NAVRL_MAX_VELOCITY`(2.5), `NAVRL_MAX_TILT_DEG`(45), `NAVRL_YAW_RATE_MAX`(2.5) 모두 파라미터
+카탈로그에서 `ablated=False`, 실험 0건이다. `free_speed_cap_mps=3.5355`는 최적화 값이 아니라
+`2.5×√2`라는 축별 제한의 기하학적 귀결이다. 다만 `max_velocity`는 관측 정규화의 분모라
+(`navrl_task.py:3914,3958`) 바꾸면 동결 체크포인트와 계약이 어긋난다 — 사실상 재학습 knob이다.
+물리적으로도 정지거리 `v²/2a`와 선회반경 `v²/a`가 제곱으로 커진다(2.5 m/s에서 1.06/0.64 m,
+4.0 m/s에서 2.70/1.63 m). 올리려면 틸트 상한도 함께 올려야 하고, 틸트는 필요추력을 `1/cosθ`로
+키운다(60° 2배, 70° 2.9배; 현재 T/W 3.26).
+
+### 다음
+
+재학습 전에 OOB 계측을 seed 367 조건으로 한 번 돌린다(2셀 ~10분). 후보는 A(camera range
+20→28 m, seed 367에서 인과 확인) / B(속도·틸트 상향, 근거 없음) / C(목표거리 축소)이며 한 run에서
+두 축을 바꾸지 않는다(`VERIFICATION.md:115`).
+
+## 2026-08-21 — N1 사전등록 + import-origin 버그 실증·fail-closed 가드
+
+`docs/diagnostic_synthesis_2026-08-21.md`의 N1(real-frame reflection audit) 착수. 별도 worktree
+`.codex_worktrees/navrl_reflection_audit` / branch `codex/reflection-audit`를 9f6929d에서 분기했다
+(dirty primary와 physical-target WIP에 merge하지 않는다는 조건).
+
+### N1은 중복이 아니지만 절반은 이미 존재한다 (감사 결과)
+
+| 이미 있는 것 | 위치 |
+|---|---|
+| 898-D reflection 변환(유일본, bin permutation은 물리 판정 완료) | `ppo_update_safety.py:357-417` |
+| involution·schema 단위테스트 | `test_navrl_action_models.py:205-275` |
+| real-frame side-forward(원본+거울 2회, `fork_rng`로 env RNG 격리) | `navrl_players.py:135-192` |
+| 실제 프레임 chirality 수치 | 2026-08-02, 548,736 obs — **legacy `navrl_quad` ep24000 계보** |
+
+따라서 N1이 새로 답하는 것은 (a) frozen ref5in 계보에서 실제 프레임 재현 여부, (b) 맥락 의존성,
+(c) 분포 꼬리(p90/p95/p99)다. 맥락 라벨은 새로 정의하지 않고 `navrl_task.py:3281
+_record_action_diagnostics`가 관측 소비 시점에 이미 계산하는 `front_blocked`/`front_clear`,
+`_visible_now`, `valid_y_now`를 그대로 기록한다.
+
+**재사용 시 반드시 고쳐야 하는 함정**: `mirror_navrl_structured_observation`의 env-var 기본값이
+`HBEAMS=36/VBEAMS=4/MAX_OBSTACLES=5`라 574-D를 기대하고 **898-D 입력에서 예외를 던진다**
+(`ppo_update_safety.py:362-364`). 값을 checkpoint metadata에서 읽도록 사전등록에 고정했다.
+
+### import-origin 버그 — 실측으로 확인, 저장소 전체에 가드 0곳이었다
+
+`find_spec("aerial_gym").origin` 실측:
+
+| cwd | PYTHONPATH | 해석 결과 |
+|---|---|---|
+| `<worktree>` | 없음 | `<worktree>/aerial_gym/__init__.py` |
+| `<worktree>` | `<worktree>` | `<worktree>/aerial_gym/__init__.py` |
+| **`<worktree>/aerial_gym/rl_training/rl_games`** | **없음** | **`src/aerial_gym_simulator/aerial_gym/__init__.py`** |
+| 〃 | `<worktree>` | `<worktree>/aerial_gym/__init__.py` |
+
+원인 3중첩: (1) `site-packages/__editable__.aerial_gym-2.0.0.pth`의 PEP 660 finder가 MAPPING을
+PRIMARY 절대경로로 하드코딩하고 `sys.meta_path`에 **append**(=PathFinder 뒤)한다, (2)
+`play_navrl.sh:19`가 `aerial_gym/rl_training/rl_games`로 `cd`하는데 거기엔 `aerial_gym/` 패키지
+디렉터리가 없다, (3) `attest_navrl_ref5in_p2.py:245`가 child env에서 `PYTHONPATH`를 삭제한다.
+
+→ **worktree에서 시작한 평가는 PRIMARY 소스를 실행하면서 worktree 바이트를 해싱해 영수증에
+적는다.** 영수증은 내부적으로 일관되지만 실행되지 않은 코드를 기술한다. 이는 codex의
+geofence/mode-probe/joint-telemetry/topology 4개 branch에 모두 해당하는 구조적 조건이다.
+실행된 파일 바이트가 두 트리에서 동일했다면 수치는 유효하므로 **어떤 기존 판정도 소급
+변경하지 않는다**. 동일성 확인은 별도 작업으로 남긴다.
+
+### 추가한 것
+
+- `aerial_gym/rl_training/rl_games/navrl_import_origin.py` — stdlib 전용, torch/isaacgym 불필요.
+  `NAVRL_REQUIRE_SOURCE_ROOT` 미설정 시 완전 무해(기존 run 영향 0), 설정 시 패키지 디렉터리가
+  `<root>/aerial_gym`과 **정확히 일치**하지 않으면 RuntimeError. 이미 import된 경우
+  `sys.modules["aerial_gym"].__file__`을 본다 — `find_spec`은 "지금 다시 찾으면 어디서 나올지"를
+  답하므로 "무엇이 실행 중인지"와 다를 수 있고, 그 차이가 바로 이 가드가 잡으려는 실패다.
+- `runner.py:20-31` 배선. `isaacgym`·`torch` import **이전**, `aerial_gym` 로드 **직후**라
+  Isaac Gym의 import 순서 요구를 건드리지 않으면서 GPU 작업 전에 fail-closed한다.
+- `tests/test_navrl_import_origin.py` — 10 tests, 전부 통과. 무해성, 발화, 정확 동등(부모 디렉터리
+  거부), py3.8 호환(`is_relative_to` 미사용), 무거운 의존성 미import를 검사한다.
+- 실증: cwd를 `aerial_gym/rl_training/rl_games`로 두고 worktree를 요구하면 가드가 발화하며
+  `actual origin`으로 PRIMARY 경로를 정확히 지목한다.
+
+`_is_within` 헬퍼는 삭제했다. 엄격 동등 매칭으로 바꾼 뒤 죽은 코드였고, 남으면 "하위경로도 허용"으로
+오독된다.
+
+### 사전등록
+
+`docs/prereg_2026-08-21_n1_real_frame_reflection_audit.md` (측정 개시 전 확정). 정책 ref5in D1
+ep1900 SHA `197ea269…`, 70 bars, **신규 seed 373**(전수검색 0건), deterministic, governor off,
+rollout의 reflection_mode는 `original`.
+
+설계의 핵심은 **rollout과 반사를 시간적으로 분리**한 것이다. rollout 중에는 표준 평가만 하고
+관측·맥락·outcome을 디스크에 덤프하며, 반사 forward는 rollout 종료 후 오프라인으로 한다.
+"probe action을 시뮬레이터에 투입하지 않는다"가 시간 순서로 자명해지고, 저장된 npz로 제3자가
+전 수치를 재계산할 수 있다(현재 저장소에 없는 성질).
+
+품질 게이트 Q1–Q9(involution=0.0, isometry≤1e-3, schema=898, index-set 정확 일치, scan 순열
+`i→(−i) mod 72` 고정점 `{0,36}`, import origin, checkpoint SHA/manifest, 결정론 bitwise, n≥4,096)를
+**정책 판정보다 먼저** 통과해야 하며, 하나라도 실패하면 `FAIL_CLOSED_TRANSFORM_QUALITY`로
+정책에 대한 주장을 하지 않는다.
+
+판정 임계(결과 보기 전 확정, `[-1,1]` 정규화 행동 단위이므로 기존 1.235/73.08%/1.8332와 직접 비교):
+`median(conj_err_lat) ≥ 0.30` **및** sign agreement `≤ 0.60` → CONFIRMED /
+`≤ 0.10` **및** `≥ 0.90` → ABSENT / 그 외 INCONCLUSIVE. 맥락 셀은 비교가능 행 ≥256에만 판정을 준다.
+
+측정 개시 전 개정 2건을 문서에 명시적으로 기록했다(§3-b, §3-c). §3-b: 고정 stride 37은 총 호출
+수를 미리 알아야 해서 조기 종료율에 따라 최소 표본 미달 또는 앞부분 편향이 된다 → 스트리밍
+데시메이션(매 `stride_eff`번째 보관, 상한 초과 시 하나 걸러 버리고 `stride_eff`를 2배)으로 교체해
+총 호출 수와 무관하게 전 구간 균일·8,192–16,384행을 보장한다.
+
+### 다음
+
+`NAVRL_OBS_DUMP` 훅과 오프라인 evaluator 구현 → CPU 단위테스트 → GPU smoke → 본 평가.
+이 항목 시점에 GPU 실행은 아직 없다.
+
+## 2026-08-21 — N1 구현 완료, 그리고 내 커밋 921fb1d가 ref5in 평가를 전면 차단하고 있다
+
+### 구현 (GPU 실행 전, 전부 CPU 테스트 통과)
+
+| 산출물 | 줄수 | 테스트 |
+|---|---|---|
+| `aerial_gym/task/navrl_task/navrl_task.py` `NAVRL_OBS_DUMP` 훅 | +298 / −1 | `tests/test_navrl_obs_dump.py` 20/20 |
+| `tools/navrl_reflection_offline_audit.py` 오프라인 evaluator | 1,331 | `tests/test_navrl_reflection_offline_audit.py` 47/47 |
+| `aerial_gym/rl_training/rl_games/navrl_import_origin.py` + `runner.py:20-31` | 145 + 16 | `tests/test_navrl_import_origin.py` 10/10 |
+| `tools/run_navrl_ref5in_reflection_audit.py` schema-v2 런처 | 700 | `ReflectionAuditContract` 11/11 |
+
+`navrl_task.py`에서 삭제된 유일한 줄은 `_record_action_diagnostics`의 조기 반환 가드이며
+`if not self._action_diag_enabled and not self._obs_dump_enabled:`로 넓혔다. `_action_diag_enabled`는
+`_bulk_eval_mode`에서 항상 True이므로(`navrl_task.py:824`) 본 실험에서 **행위 변화는 0**이다.
+나머지 297줄은 순수 추가다.
+
+**오프라인 forward가 live 경로와 동일함을 증명했다** — 손으로 만든 네트워크가 아니라 실제
+`NavRLPpoPlayerContinuous.restore()`를 시뮬레이터 없이 구동했다(`config['env_info']`를 주입하면
+rl_games가 vecenv를 만들지 않는다; `player.env is None` 확인).
+
+| 등가성 | 값 |
+|---|---|
+| 파라미터 sha256 (모델 / 체크포인트) | `b197ffbe4b128dd2…` / 동일 |
+| 파라미터 개수 | 428,953 / 428,953 |
+| `running_mean`/`running_var`/`count` bitwise 일치 | true |
+| `selected − tanh(mus)` 최대 | **0.0** |
+| `selected − mus` 최대 | **1.3355** |
+| Q8 결정론(2회 forward) | `torch.equal` true |
+
+함정 2건을 잡았다. (1) `cfg_action_mu_scale = [1.0, **0.4**, 1.0, 1.0]` — lateral만 pre-tanh
+스케일이 0.4다. 이걸 복원하지 않으면 다른 컨트롤러를 평가하게 된다. (2) 데시메이션에서 호출
+카운터가 1-based면 첫 보관 표본이 최종 stride 격자에서 영구히 벗어난다. 증가 **전에** 읽도록
+고쳐 200k 호출 시뮬레이션으로 고정했다(`test_uniform_after_decimation`).
+
+정규화기 대칭화(S1, 비게이트)의 대수도 명시해 둔다. mirror는 부호 있는 순열
+`(Mx)_j = s_j x_{p(j)}`이고, `N(Mx) = M N(x)`를 요구하면 정확히 `v_j = v_{p(j)}`,
+`m_j = s_j m_{p(j)}`가 나온다. 따라서 분산은 단순 쌍평균, 평균은 `(m_j + s_j m_{p(j)})/2`이며
+**부호 반전 필드는 `p(j)=j, s=−1`이라 평균이 0으로 붕괴한다** — 부호가 뒤집혀야 하는 좌표가
+가질 수 있는 유일한 평균이다. 단순 평균을 썼다면 아무것도 제거되지 않았을 것이다.
+
+### 차단: robot config provenance drift — 원인은 내 커밋이다
+
+`preflight`가 exit 2로 거부했다.
+
+```
+[eval_v2] robot config source drift: checkpoint=ebb71802f19b630b… runtime=cc8d90b6cf08bb1c…
+```
+
+| | sha256 |
+|---|---|
+| frozen ref5in 체크포인트가 기록한 값 | `ebb71802f19b630ba6c2ac4c04b113c269d8bbd3e40e094e126913caa8731297` |
+| 현재 런타임 | `cc8d90b6cf08bb1cd21ea01429ab5e953e7beaf6e16a453c4161b71dce22f7d9` |
+
+차이는 `aerial_gym/config/robot_config/navrl_ref5in_quad_config.py`의 **docstring 한 줄**이다
+(`docs/…` → `docs/archive/…`). 커밋 `921fb1d`(2026-08-20, 내가 함). 그 커밋 메시지 자체가
+"leaving them dirty would block the runtime-clean gate"라고 적혀 있다 — **runtime-clean 게이트를
+풀려고 커밋해서 robot-config provenance 게이트를 깼다.** 게이트 하나를 다른 게이트와 맞바꿨다.
+
+`eval_navrl_v2_density_sweep.sh:240-242`은 무조건 `exit 2`이며 `NAVRL_V2_FORCE`가 닿기 전에 죽는다.
+우회 수단이 없다.
+
+범위는 N1보다 넓다. `921fb1d`는 `research/navrl-env`를 포함한 **8개 브랜치 전부**에 있고 origin에
+푸시됐다. 즉 **현재 어느 브랜치 tip에서도 frozen ref5in 체크포인트를 byte-exact로 평가할 수 없다.**
+`navrl_mode_probe` worktree가 통과했던 건 체크아웃이 브랜치 tip보다 뒤에 있었기 때문이다.
+robot URDF(`5c160b0d…`)와 legacy `navrl_quad_config.py`는 영향 없다.
+
+**교훈**: `aerial_gym/config/robot_config/**`와 `resources/robots/**`는 기존 체크포인트에 대해
+**provenance-frozen 아티팩트**다. 주석 한 줄만 바꿔도 그 이전에 학습된 모든 체크포인트의
+byte-exact 평가가 막힌다. 문서 경로 정리 같은 무해해 보이는 편집을 이 파일들에 하면 안 된다.
+
+이 항목 시점에 GPU 실행은 없고 `results/navrl_ref5in_reflection_audit_seed373/`도 없다.
+
+### 다음
+
+사용자 결정 2건이 필요하다 — (a) `navrl_ref5in_quad_config.py`를 `ebb71802…`로 되돌릴지,
+(b) 지금까지의 코드를 커밋할지(런처의 dirty-runtime 게이트가 커밋을 요구한다). 둘 다 없이는
+`run`을 시작할 수 없다.
+
+## 2026-08-21 — N1 결과: frozen ref5in의 chirality는 실제 프레임에서 압도적이고 맥락 무관하다
+
+seed 373, 70 bars, 1,024 에피소드, frozen ref5in D1 ep1900(SHA `197ea269…`), governor off,
+deterministic, rollout reflection_mode=`original`. 유효 프레임 **15,488**(사전등록 최소 4,096).
+`results/navrl_ref5in_reflection_audit_seed373/`. `run`/`finalize`/`verify` 3단계 모두 PASS.
+
+### 품질 게이트 — 정책 판정보다 먼저 전부 통과
+
+| 게이트 | 임계 | 실측 |
+|---|---|---|
+| Q1 involution `max abs(M(M(x))−x)` | `== 0.0` | **0.0** |
+| Q2 isometry | `≤ 1e-3` | 1.907e-06 |
+| Q3 schema (checkpoint metadata) | `== 898` | 72×4, obstacles 8, corridor 0 |
+| Q4 index-set byte-level | 완전 일치 | 부호반전 110 / 순열 280 / 불변 508 |
+| Q5 scan 순열 고정점 | `{0, 36}` | `{0, 36}` |
+| Q6 import origin | 강제 | worktree, sha `1ec09850…` |
+| Q7 checkpoint SHA / manifest | 일치 | 일치 |
+| Q8 결정론 2회 forward | bitwise | 원본·거울 모두 `torch.equal` |
+| Q9 표본 | `≥ 4,096` | **15,488** |
+
+### 판정: `CHIRALITY_CONFIRMED_REAL_FRAME`
+
+사전등록 임계는 `median(conj_err_lat) ≥ 0.30` **및** sign agreement `≤ 0.60`이었다.
+
+| context | n | median | p95 | p99 | agreement | signed bias | 판정 |
+|---|---|---|---|---|---|---|---|
+| **overall** | 15,488 | **1.454** | 1.703 | 1.764 | **0.0249** | −0.693 | CONFIRMED |
+| target_visible | 2,695 | 1.288 | 1.693 | 1.780 | 0.0427 | −0.631 | CONFIRMED |
+| target_hidden | 12,793 | 1.476 | 1.705 | 1.762 | 0.0212 | −0.706 | CONFIRMED |
+| front_blocked | 5,906 | 1.519 | 1.740 | 1.787 | 0.0243 | −0.722 | CONFIRMED |
+| front_clear | 9,582 | 1.419 | 1.650 | 1.714 | 0.0253 | −0.676 | CONFIRMED |
+| outcome_capture | 8,968 | 1.424 | 1.702 | 1.769 | 0.0292 | −0.679 | CONFIRMED |
+| outcome_crash_bar_contact | 1,373 | 1.422 | 1.705 | 1.772 | 0.0469 | −0.669 | CONFIRMED |
+| outcome_timeout | 3,492 | 1.504 | 1.707 | 1.754 | **0.0066** | −0.736 | CONFIRMED |
+| outcome_crash_oob | 125 | 1.129 | 1.675 | 1.736 | 0.0756 | −0.531 | 표본부족(<256) |
+| front_unknown / crash_other | 0 | — | — | — | — | — | 표본 0 |
+
+**맥락 의존성은 없다.** 표본이 충분한 7개 셀 전부가 CONFIRMED이고 median 범위는 1.42–1.52,
+agreement는 0.66–4.7%다. 즉 chirality는 "표적이 안 보일 때"나 "앞이 막혔을 때"의 국소 현상이
+아니라 정책의 전역 성질이다. 가장 심한 셀이 timeout(agreement 0.66%)인 것은 방향 편향이
+탐색 실패와 함께 나타난다는 뜻이지만, 이 자료로 인과는 말할 수 없다.
+
+**가장 결정적인 수치는 부호다.** `mean π(o)[1] = −0.623`, `mean π(Mo)[1] = −0.763`. equivariance라면
+둘은 부호가 반대여야 하는데 **둘 다 음수다.** 정책은 세계가 좌우로 뒤집혀도 같은 몸통 방향으로
+돈다. p99가 1.76이고 행동 범위가 `[-1,1]`(폭 2.0)이므로, 꼬리에서는 반사쌍이 사실상 정반대 극단에
+있다.
+
+yaw도 함께 chiral하다(median 1.029). x는 0.600, z는 0.222로 축별 크기 순서는 lateral > yaw > x > z다.
+
+### S1 — chirality는 정규화기가 아니라 네트워크에 있다 (exploratory, 비게이트)
+
+반사 짝 인덱스에 대해 running_mean_std를 대칭화하고(`v'_j=(v_j+v_{p(j)})/2`,
+`m'_j=(m_j+s_j m_{p(j)})/2`; 부호반전 필드는 `p(j)=j, s=−1`이라 평균이 0으로 붕괴) 동일 계산을 반복했다.
+
+| context | raw median | symmetrised median | 축소 |
+|---|---|---|---|
+| overall | 1.454 | 1.283 | **11.7%** |
+| target_visible | 1.288 | 0.988 | 23.3% |
+| front_clear | 1.419 | 1.231 | 13.3% |
+| outcome_timeout | 1.504 | 1.385 | 7.9% |
+
+sign agreement는 0.0249 → 0.0947로만 올랐다. **정규화기 통계의 비대칭은 관측된 chirality의
+10–20%만 설명한다.** 나머지는 네트워크 가중치에 있다. 따라서 관측 재정규화로는 고칠 수 없고,
+학습 신호(reflection augmentation 또는 equivariance consistency)가 올바른 레버다.
+
+### 이 결과가 주는 권한과 주지 않는 권한
+
+사전등록 §8에 따라 `CHIRALITY_CONFIRMED_REAL_FRAME`은 **reflection augmentation/consistency의
+사전등록을 작성할 자격**만 준다. 구현·실행 권한은 아직 없으며 별도 사전등록이 필요하다.
+
+주장하지 않는 것: 이 실험은 outcome을 측정하지 않았다(사전등록 L3). 2026-08-02에 legacy 계보의
+대칭 아레나에서 mirror outcome 차이는 capture −0.81 pp(95% CI −2.78..+1.17)로 **검출되지 않았다.**
+따라서 "chirality가 성능을 해친다"는 아직 근거가 없다. 단일 checkpoint·단일 seed·70막대 1셀이며
+계보 전반으로 일반화하지 않는다(L4). 장애물 토큰 순서는 반사 시 재배열되지 않는다(L1) —
+mode-probe가 그 영향을 0.0078로 측정해 무시 가능함을 보였고 본 실험은 재측정하지 않았다.
+
+2026-08-02 legacy ep24000의 sign mismatch 73.08%(=agreement 26.92%)와 비교하면 ref5in의
+agreement 2.49%는 한 자릿수 더 심하다. 다만 계보·아레나·조건이 모두 다르므로 엄밀한 비교가 아니다.
+
+### 부수 확인: import-origin 가드가 자기 값어치를 증명했다
+
+run 로그에 `[origin] aerial_gym <worktree>/aerial_gym/__init__.py sha256=1ec09850… (enforced)`가
+찍혔고, 그 sha가 source manifest의 `aerial_gym/__init__.py` 항목과 일치함을 verify가 확인했다.
+가드가 없었다면 이 run은 **PRIMARY의 dirty 소스**(physical-target WIP 22파일 포함)를 실행하면서
+worktree 바이트를 영수증에 적었을 것이다.
+
+### 다음
+
+reflection intervention의 사전등록 작성이 다음이며, 그 전에 사용자·Codex와 순서를 조율한다.
+N2(prospective geofence replication)와 N3(205막대 원인 분리)는 이 결과에 영향받지 않는다.
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED는 변경 없다.
+## 2026-08-22 — Codex 진단 4개 import-origin 소급 감사
+
+PEP 660 editable finder가 worktree 실행을 primary import로 바꿀 수 있다는 지적에 따라 geofence,
+mode probe, joint telemetry, topology 네 branch를 소급 감사했다. source manifest만 신뢰하지 않고
+manifest의 모든 runtime file을 worktree와 재해시하고, raw log의 imported `motor_model.py` 절대경로를
+확인했으며, 보존한 primary physical-target WIP 바이트와도 비교했다.
+
+- geofence: manifest/worktree **315/315 일치**, primary와 20파일 불일치, log import는 geofence
+  worktree → VALID.
+- mode probe: **316/316 일치**, primary와 22파일 불일치, log import는 mode worktree → VALID.
+- joint canonical rerun: **317/317 일치**, primary와 22파일 불일치, log import는 joint worktree → VALID.
+- joint 첫 run: log import가 primary였고 새 telemetry가 없어 evaluator가 fail-closed한 기존 VOID 유지.
+- topology: simulator package를 import하지 않는 offline NumPy 분석이라 PEP 660 영향 없음. 기존
+  exploratory-only 범위에서 VALID.
+
+따라서 기존 세 simulator 결과와 topology 판정은 바꾸지 않는다. 상세 증거와 경로는
+`docs/navrl_import_origin_audit_2026-08-22.md`에 기록했다. 앞으로 worktree launcher는
+`NAVRL_REQUIRE_SOURCE_ROOT`와 local `PYTHONPATH`를 canonical environment 생성 **뒤에** 주입해야 한다.
+
+## 2026-08-22 — paired-reflection consistency 사전등록 (실행 전, 구현 아님)
+
+N1이 `CHIRALITY_CONFIRMED_REAL_FRAME`을 냈으므로 사전등록 §8에 따라 개입 실험의 **사전등록을 쓸
+자격**이 생겼다. 구현·실행 권한은 아직 없다. `docs/prereg_2026-08-22_paired_reflection_consistency.md`.
+
+### 새로 만들 코드는 없다
+
+레버는 이미 배선돼 있다. `early_stop_a2c_agent.py:428-466`이 `NAVRL_REFLECTION_COEF`를 읽어
+`reflection_equivariance_loss(mu, reflected_mu)`를 더한다. 보조 forward 동안 running_mean_std를
+`eval()`로 얼려 정규화 표본을 이중 계수하지 않도록 이미 처리돼 있다.
+
+두 번째 레버 `NAVRL_LATERAL_BIAS_COEF`(`lateral_batch_bias_loss`, `:421`)는 **0으로 고정**한다.
+한 run 두 축 금지이기도 하지만 설계상으로도 부적합하다 — batch 평균 `mu[:,1]`만 눌러도 관측별
+chirality는 남는다(절반 좌·절반 우면 평균 0, equivariance는 아님). N1의 primary는 평균이 아니라
+관측별 `conj_err_lat`이다.
+
+### 설계상 함정: 손실과 지표가 다른 스케일에 있다
+
+손실은 `mus`(pre-tanh, 무계)에 걸리고 N1 지표는 `tanh(mu_scale ⊙ mus)`(post-tanh, `[-1,1]`)에서
+읽는다. `mu_scale`이 축별이고 tanh가 홀함수라 `M(tanh(s⊙mu)) = tanh(s⊙M(mu))`이므로 **영점은
+일치하지만** 포화 영역 불일치가 손실에서 과대 가중된다. 따라서 계수를 감으로 정하면 안 된다.
+
+계수는 **arm 실행 전 프로파일링 1회**로 정한다: optimizer step 없이 minibatch 64개를 통과시켜
+`median(|a_loss|)`와 `median(symmetry_penalty)`를 재고,
+`c = round_1sig(0.10 × median(|a_loss|) / median(symmetry_penalty))`. 보조항 초기 기여를 정책 손실의
+10%로 맞춘다는 뜻이며, 1 유효숫자 반올림이 "측정값이지 튜닝값이 아님"을 강제한다. 스윕은 금지다
+(`VERIFICATION.md` fail-closed 2).
+
+2026-07-27 Ablation B의 `0.01`은 재사용하지 않는다. 그 run은 **잘못된 mirror 연산자** 위에서 돌았고
+2026-07-29에 무효화됐다 — 현재 연산자에 대한 증거가 아니며, 동시에 새 실험의 근거로 인용할 수도 없다.
+
+### 계약과 게이트
+
+학습 seed **383**, 평가 seed **389**(둘 다 전수검색 0건). 양 arm 모두 ref5in D1 ep1900
+(SHA `197ea269…`)에서 warm-start, 1,000 epoch / 4.096M samples. 조작 변수는 `NAVRL_REFLECTION_COEF`
+하나뿐. 평가 rollout 1회가 `70bars.json`(성능)과 `reflection_audit.json`(chirality)을 동시에 낸다.
+
+| 게이트 | 조건 | 실패 시 |
+|---|---|---|
+| **Gate 0** 설계 타당성 | control이 chirality 유지: median ≥ 1.00 **및** agreement ≤ 0.20 | `INCONCLUSIVE_CONFOUNDED_BY_ADAPTATION` |
+| **Gate M** 메커니즘 | treatment median ≤ 0.50 **및** agreement ≥ 0.70 | `REFLECTION_CONSISTENCY_INEFFECTIVE` |
+| **Gate P** 성능 guard | capture ≥ control−2.00 pp **및** crash ≤ control+2.00 pp | `MECHANISM_PASS_PERFORMANCE_REGRESSION` |
+
+Gate 0이 핵심이다. control이 손실 없이도 chirality를 잃는다면 원인은 적응 예산 자체이지 손실이
+아니므로, treatment에 대해 아무 주장도 할 수 없다. 기준선은 1.454 / 0.0249이고 Gate M의 0.50은
+66% 축소, 0.70은 우연 수준 0.50보다 위다. N1의 `CHIRALITY_ABSENT` 구역(≤0.10/≥0.90)은 1,000 epoch
+예산에서 비현실적이라 채택하지 않았다.
+
+`INEFFECTIVE`가 나오면 그대로 기록하고 계수를 올려 재시도하지 않는다 — 그게 곧 금지된 스윕이다.
+
+### 우선순위 긴장을 문서에 박아뒀다
+
+P2/D1의 **진단된 병목은 chirality가 아니다.** 초기 표적 미관측(camera 20 m vs goal 22.5–28 m)이며
+seed 367에서 camera 20→28 m로 timeout `55.80 → 18.16%`(−37.65 pp)가 인과 확인됐다. 즉 인과가
+확인된 처방이 이미 있고 chirality는 성능 근거가 없는 별개 결함이다. 이 실험을 먼저 하는 것은
+"인과 확인된 것"보다 "메커니즘적으로 흥미로운 것"을 앞세우는 선택이며, 사전등록 §2에 그 선택을
+명시했다. 문서는 그 선택을 정당화하지 않는다 — 실행 여부는 별도 결정이다.
+
+비용: arm당 약 52분(`ppo_260813_1636_ref5in-d1-q3-adapt-s197` 실측), treatment는 update당 정책
+forward 1회 추가라 더 느리다. 평가 2셀 약 40분, 프로파일링 약 10분. **총 GPU 2.5–3시간.**
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 변경 없음. 이 항목 시점에 학습·평가 실행은 없다.
+
+## 2026-08-22 — N1 코드 적대적 감사 4갈래: 결함 16건 수정, 측정은 비트 단위로 불변
+
+camera-first 착수 전 전면 점검. 감사 4건(각각 "고장났다고 가정하고 증명하라") → 수정 4건.
+**N1 판정을 무효화하는 결함은 0건**이며, 오히려 측정의 신뢰도가 올라갔다.
+
+### 측정은 독립 재구현으로 비트 단위 재현됐다
+
+감사자가 mirror 연산자를 사전등록 문서에서 다시 옮겨 적고, 정규화기를 원시 체크포인트 텐서에서
+직접 읽고, 통계를 따로 구현해 전량 재계산했다.
+
+| | 기록값 | 독립 재계산 |
+|---|---|---|
+| overall median `conj_err_lat` | 1.4539868831634521 | 1.453986883163452 |
+| sign agreement | 0.024904718096990405 | 0.024904718096990 |
+| comparable rows | 15,218 | 15,218 |
+| S1 median | 1.283378228545189 | 1.283378228545189 |
+| 11개 맥락 셀 | — | 전부 마지막 자리까지 동일 |
+
+**반증 가능성 확인 — 틀렸다면 이렇게 나왔을 값들**: 정규화를 건너뛰면 0.741, 정규화→반사로 순서를
+바꾸면 1.333, 부호를 `|π(Mo)−π(o)|`로 잘못 쓰면 **0.278(판정이 INCONCLUSIVE로 뒤집힘)**.
+실측 1.454는 셋 중 어느 것과도 맞지 않고 정답 경로와만 맞는다.
+
+**종단 교차검증**: rollout 중 완전히 다른 코드 경로가 실시간 누적한 `70bars.json:action.signed_mean_y
+= −0.6251` vs 오프라인 재forward `−0.6232`. 같은 로그의 `negative_y_rate = 98.12%`,
+`positive_y_rate = 0.51%`. 덤프된 관측이 실제로 정책이 소비한 그것임을 보인다.
+
+또 `70bars.json`의 `crash_causes.bar_contact = 162`와 npz outcome 코드 1 = 162가 정확히 일치했고
+(capture 716/716, crash 215/215, timeout 93/93, 합 1,024/1,024), 이는 단위 테스트가 잡을 수 없는
+종류의 검증이다.
+
+미매칭 1,530 프레임은 **정상**으로 판명 — 종료 시점 미완결 에피소드(128 env 중 117)의 프레임이며,
+outcome이 필요 없는 맥락에는 정상 포함된다(13,958 + 1,530 = 15,488).
+
+### 수정한 결함 16건
+
+**`navrl_task.py` (F1–F7)**
+- F1: 다중 밀도 스윕이 같은 npz를 덮어썼고, `atexit` 예외가 **exit 0**이라 런처의
+  `require(frames.is_file())`가 **낡은 파일로 통과**했다. 이제 구성 시점에 충돌을 거부하고(수 시간
+  롤아웃 전 즉사), 실패 시 `<path>.FAILED` 마커를 남기며, `os.replace`로 원자적 발행한다.
+  npz에 run 식별자(bars/seed/num_envs/pid)를 기록한다.
+- F2: 병합이 `d_contact`를 `(crashed | target_contact | target_invalid) & crashed_out`로 넓혀
+  **표적이 아레나를 벗어난 장부상 종료**가 `crash_bar_contact`로 기록됐다. 코드를 분리했다.
+
+  ```
+  0 capture   1 crash_bar_contact   2 crash_oob   3 crash_other   4 timeout   5 unattributed
+  6 crash_below_floor   7 crash_above_ceiling   8 crash_target_contact   9 crash_target_invalid
+  ```
+
+  **0–5는 commit `cff96c2` 시점 의미에 동결한다.** 공개된 seed-373 npz가 디스크에 그 코드로 존재하고
+  재도출이 불가능하기 때문이다. 코드 1은 병합 이전 의미(기체 접촉만)로 되돌아갔고, 병합이 1에
+  접어넣었던 표적 원인 둘은 번호를 빌리지 않고 8/9를 받았다. 3은 유지하되 더 이상 방출하지 않아
+  공개 덤프의 기존 행이 계속 읽힌다. 코드 맵을 npz 안에 실어 소비자가 하드코딩하지 않게 했다.
+- F3: 전체 `reset()`이 프레임 존재 중 일어나면 export guard가 덤프 **전체를 폐기**했다(수 시간 run이
+  파일 0개). 이제 reset 고아만 계수·보고 후 드롭하고, 진짜 불일치는 여전히 치명이다.
+- F4: obs 폭 검사가 동어반복(같은 값을 자기 자신과 비교)이었다. 지각 스키마 + 라이브 LiDAR 텐서
+  shape에서 독립 재도출해 비교한다. 다만 프로세스 안에 **완전히 독립적인 폭 출처는 없으므로**
+  (전부 같은 env var 파생) 구성요소/할당 불일치만 잡고 일관된 재설정은 못 잡는다고 명시했다.
+- F5: outcome 행 리스트가 무제한이었다(학습 run에 켜면 OOM으로만 발견). 상한 초과 시 절단이 아니라
+  예외를 던지고, 조인이 불완전한 덤프는 쓰기를 거부한다.
+- F6: 가드를 넓혔는데 `reset_idx`의 `_action_diag_prev` 초기화는 안 넓혀 dump-only run에서
+  `delta_y`가 에피소드 경계를 넘어 누적됐다. 두 gate를 일치시켰다.
+- F7: `atexit` 단일 flush였다. `close()`에서 결정론적으로 flush하고 둘을 멱등하게 만들었으며,
+  종료 시점 GPU 접근을 호스트 미러로 제거했다. **주기적 중간 저장은 여전히 없어 `close()` 전
+  SIGKILL은 롤아웃을 잃는다.**
+
+**런처 (G1–G5)**
+- G1: Q6가 **검증자 자신의 경로**에 고정돼 worktree 산출물을 primary에서 검증하는 것이 원리적으로
+  불가능했다. 게이트가 지켜야 할 불변식은 "실행된 코드 = 해싱된 코드"인데 구현은 "실행된 코드 =
+  검증자가 서 있는 트리"를 봤다. 기대 루트를 **영수증의 매니페스트 `repository_root`**에서 유도하도록
+  고쳤다. 오히려 강화됐다 — 다른 트리를 가리키는 `[origin]` 줄이 예전엔 조용히 무시됐으나 이제
+  `foreign`으로 거부된다.
+- G2: 영수증의 절대경로 때문에 결과 이관이 불가능했다. cell-local → 영수증 기록 순으로 해석하고
+  둘 다 없으면 양쪽을 명시하며 실패한다. 위치는 움직여도 **바이트는 못 움직인다**(다이제스트 고정).
+- G3: `goal_dist_min/max`(사전등록 §3-d)가 설정·기록만 되고 검증되지 않았다. 양쪽에 추가했고
+  실행값과 검증값이 갈라질 수 없게 `canonical_env`에서도 단언한다.
+- G4: `VERDICT_FAIL_CLOSED`가 죽은 상수였고 불변식이 주석뿐이었다. 쌍조건으로 강제한다.
+- G5: `"9개 평가, 실패 0개"`가 성공 경로에서 동어반복이었다(`Q6`가 `passed: None`이라 실패 목록에
+  들어갈 수 없었고, `len(gates)`는 dict 키 수였다). 이제 평가/위임/malformed를 구분해 세고,
+  위임 게이트는 런처가 **실제로 그 검사를 수행했다는 증거**를 요구한다.
+
+**오프라인 감사 (H1–H6)**
+- H1: 같은 JSON 블록에서 `"unattributed"`가 두 뜻이었다(코드 5 vs 조인 실패 −1). `no_outcome_row`로
+  분리하고 `13,958 + 1,530 + 0 = 15,488` 재조정을 단언한다.
+- H2: 맥락 분할 완전성 검사가 없어, 도메인 밖 라벨이 모든 셀에서 조용히 사라질 수 있었다. 각 family가
+  모집단을 분할하는지, 셀이 서로소인지 fail-closed로 검사한다.
+- H3: Q6/Q7가 자기 신고였다. 평가/위임/malformed 3상태로 나누고, Q7의 실제 검증분(체크포인트 sha)만
+  평가로 계상한다. `delegated_gates` 필드로 호출자가 단언할 수 있게 했다.
+- H4: Q5의 fixed_points가 **도구 자신의 기대 맵**에서 계산돼 증거가 아니었다. 관측된 연산자에서 계산한다.
+- H5: `.astype(bool)` 강제(int8 −1이 VISIBLE로 계수됨), 표본 부족 시 금지된 판정 부여, NaN이
+  게이트를 안 건드리고 INCONCLUSIVE로 착지, uint8 덤프의 `/255` 누락 — 전부 fail-closed로 막았다.
+- H6: 제외된 1,530 프레임이 **무작위 결측이 아님**을 데이터에서 자동 산출해 공시한다(전부
+  `call_index ≥ 1360`/최대 1920, 100%가 중앙값 이상, 70.2 백분위). timeout 셀의 median이 가장 크므로
+  **outcome 분할 비교에 약한 편향**이 있다. 판정은 overall 15,488 전체로 계산되므로 헤드라인은 무관하다.
+
+**테스트 인프라**
+- `tests/test_navrl_target_motion.py`의 11개가 **한 번도 실행된 적이 없었다.** pytest 스타일인데
+  이 환경에 pytest가 없어 `unittest discover`가 `Ran 0 tests / OK`를 찍었다 — 위양성이다. 하필 물리
+  표적(병합에서 가장 새롭고 위험한 서브시스템)의 궤적 계약이다. 직접 호출해보니 **11/11 통과**하므로
+  현재 버그가 아니라 안전망 구멍이었다. 단언은 원문 그대로 두고 어댑터만 덧댔다(+50/−0).
+- `tests/test_test_suite_collection.py` 신설. 39개 파일을 `ast`로 스캔해 "모듈 레벨 `test_*`가 있는데
+  수집도 자체실행도 안 되는" 파일을 **구조적으로** 탐지한다(파일명 허용목록 없음). 수정 전 파일을
+  git에서 복원해 검사하니 그 파일만 정확히 실패했다.
+
+### 아티팩트 이관 — 증거가 임시 worktree에만 있었다
+
+`frames.npz`·`70bars.log`(Q6 증거)·`checkpoint_snapshot.pth`·번들 스냅샷 315개가 gitignore라
+병합으로 따라오지 않아 `.codex_worktrees/navrl_reflection_audit`에만 있었다. 그 worktree를 정리하면
+결과가 재계산 불가능해지고 Q6 증거가 사라진다.
+
+32 MB를 primary의 정식 위치로 이관하고(전량 해시 대조 일치), 셀의 절대 심볼릭 링크를 상대경로로
+교체했으며 누락돼 있던 `source_snapshot` 링크를 보강했다. 이제 링크가 primary 안에서 닫혀
+**worktree를 삭제해도 안전**하다.
+
+절대 심볼릭 링크 자체는 **저장소 전반의 기존 설계**(추적된 결과 셀 ~80개가 전부 이 머신의 체크아웃을
+가리키는 절대 링크, `eval_navrl_v2_density_sweep.sh:989-993`)이며 N1이 만든 문제가 아니다. 클론하면
+전부 죽는 링크가 된다. 기존 80개는 모든 과거 결과를 건드리는 별건이라 **미해결로 남긴다.**
+
+### 통합 검증
+
+개별 수정은 각자 통과했으나 A·B·C가 서로 맞물린 계약을 동시에 바꿨으므로 조합을 직접 확인했다.
+
+| 검증 | 결과 |
+|---|---|
+| 전체 CPU 테스트 | **544개, 종료코드 비0 없음** (감사 전 423) |
+| 동결 아티팩트 `verify` (primary) | **PASS, `CHIRALITY_CONFIRMED_REAL_FRAME`** |
+| 오프라인 감사 재실행 | median/agreement **완전 동일**, 741개 수치 leaf 중 **0개 이동** |
+| 신형식 JSON → 런처 `verify_cell`→`build_summary`→`write_summary` | **전부 OK, 동일 판정·동일 키 집합** |
+| 제3의 루트에서 `verify` | **PASS** (수정 전 런처로는 Q6 실패 — 통과시킨 건 수정이지 느슨함이 아님) |
+
+요약 줄도 정직해졌다: `9개 평가, 실패 0개` → `오프라인 판정 8개, 런처 위임·검증 2개, 실패 0개`.
+
+### 남긴 것
+
+- 기존 결과 셀 ~80개의 절대 심볼릭 링크 (별건, 과거 결과 전량 수정 필요)
+- F7의 주기적 중간 저장 부재 (`close()` 전 SIGKILL은 롤아웃 손실)
+- F4의 완전 독립 폭 출처 부재
+- **사전등록 개정 필요**: 덤프가 코드 6–9를 방출하는데 오프라인 도구의 동결된 `OUTCOME_CODES`는
+  0–5만 안다. 그런 덤프는 이제 조용히 누락되지 않고 **fail-closed**한다(H2가 의도한 동작). 그런
+  run을 감사하려면 사전등록에 outcome 맵 개정이 선행돼야 한다.
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 변경 없음. 어떤 기존 판정도 소급 변경하지 않았다.
+
+### 다음
+
+camera-first. 1단계는 GPU도 코드도 쓰지 않는 **28 m 하드웨어 실현성 관문**이다 — 표적이 20 m에서
+1.26 px, 28 m에서 0.90 px로 1픽셀 미만인 각해상도 계산을 실제 부품 스펙에 대고 닫는다. 검출기가
+0.9 px 표적을 잡을 수 없다면 28 m 재학습은 시뮬레이터 안에서만 참인 결과가 되므로, 답을 모르고
+2.5시간 학습을 돌리는 것보다 이쪽이 싸다.
+
+## 2026-08-22 — camera-first 1단계(코드 측): 28 m 검출은 시뮬레이터 자신의 기하에서 이미 불가능하다
+
+camera-first의 하드웨어 관문을 열기 전에 각해상도 사슬을 코드에서 전부 재도출했다(기억 금지).
+결론은 계획을 바꾼다. **하드웨어 부품 조사는 미완이며 다음 세션으로 넘긴다.**
+
+### 센서 사슬 (전부 코드 도출, `navrl_task_config.py`)
+
+`navrl_ref5in_quad`는 카메라 sensor_config를 **아예 인스턴스화하지 않는다** —
+`navrl_quad_config.py:43`이 `enable_camera = False`다. "카메라"는 태스크 안의 별도 Warp
+레이캐스터이며 내부값이 `navrl_task_config.py`에 하드코딩돼 있다.
+
+| 항목 | 값 | 출처 |
+|---|---|---|
+| 해상도 (표적 검출) | **160 × 90** (env 훅 없음) | `:152-153` |
+| FOV | **87.0° × 58.0°** | `:149-150` |
+| far clip (표적) | 20.0 m = `detector_max_range` | `:148`, `navrl_detector.py:405` |
+| 장애물 depth | 40 × 24, far 10 m → 160×90으로 bilinear 업샘플 | `:177-179`, `navrl_detector.py:436-448` |
+| 표적 반경 | 0.15 m | `:154` |
+| `min_target_pixels` | **2** | `:221` |
+
+`fx = (W/2)/tan(hfov/2)` = **84.302 px/rad**, `fy` = 81.182 px/rad (비등방). 화소당 **0.68°**(광축상).
+
+### `min_target_pixels`는 지름이 아니라 면적이다
+
+`navrl_perception.py:1207-1210`: `count = mask.sum(dim=(1,2)); visible = count >= self.min_pixels`.
+H·W 양축 합이므로 **분할 픽셀 개수(면적 px²)**다. 지름 2 px가 아니라 면적 2 px², 즉 지름 약 1.6 px.
+
+| R [m] | 지름 [px] | 면적 [px²] |
+|---|---|---|
+| 15 | 1.686 | 2.15 |
+| **20** | **1.265** | **1.21** |
+| **28** | **0.903** | **0.62** |
+
+지름 1 px 손익분기 R = 25.29 m, 면적 2 px² 손익분기 R = **15.55 m**.
+
+### 결정적 수치: 28 m 광축 검출은 확률 0이다
+
+마스크는 안티에일리어싱도 서브픽셀 커버리지도 없는 **정확한 광선-구 교차를 화소 중심에서 표본화**한
+것이다(`navrl_detector.py:110-119`). 따라서 `count`는 투영 타원 안에 떨어진 격자 표본 수인 난수이며
+**1의 하한이 없다**. 동일 광선 테이블로 서브픽셀 배치를 몬테카를로한 결과:
+
+| R [m] | 광축상 P(count≥2) | FOV 평균 P(count≥2) | 평균 count |
+|---|---|---|---|
+| 15 | 0.855 | 0.986 | 3.6 |
+| **20** | **0.246** | 0.742 | 2.07 |
+| 25 | ~0.000 | 0.322 | 1.29 |
+| **28** | **0.000** | 0.167 | 1.05 |
+
+즉 공칭 `detector_max_range = 20 m`에서도 **광축 프레임당 검출률이 25%**에 불과하고, 28 m에서
+광축 표적은 `min_pixels = 2`를 **원리적으로 통과할 수 없다**. 장거리 검출을 떠받치는 것은 전적으로
+**광축 밖 기하**다 — 핀홀에서 FOV 가장자리의 각해상도가 중심보다 1.7–2.9배 조밀하기 때문이며,
+물리 현상이 아니라 투영 기하의 부산물이다. seed 367 영수증의 `target_hidden_fraction`
+0.952(20 m) / 0.775(28 m)와 정합한다. **이 광학 사슬의 신뢰 검출 거리는 12–15 m다.**
+
+### seed 367이 증명한 것은 하드웨어 실현성이 아니라 정보의 가치다
+
+두 arm의 `navrl_task_config.py`·`navrl_detector.py`·`navrl_perception.py` 스냅샷이 **md5 동일**이고
+영수증에서 실질적으로 다른 필드는 `target_camera_max_range_m`(20.0 vs 28.0) **하나뿐**이다. 양 arm
+모두 160×90 @ 87°×58°, 동일 표적, 동일 `min_pixels`, 잡음 없음. **소프트웨어 far-plane만 풀렸다.**
+
+**추가 교란 (기록 필요)**: `detector_max_range` 변경은 순수 clip 변경이 아니다. actor의 표적 토큰이
+함께 재정규화된다 — `rel_pos / max_camera_range`, `pos_var / max_camera_range²`
+(`navrl_perception.py:1574,1578`). 28 m arm은 20 m로 학습된 정책에 **0.714배로 스케일된 위치**를
+먹였다. timeout −37.65 pp 중 일부는 관측성이 아니라 **관측 인코딩 변화**다.
+
+이는 seed 367의 공식 판정을 **소급 변경하지 않는다**(사후 재판정 금지). 해석상의 한계로 기록하며,
+어떤 후속 사전등록도 이 교란을 명시적으로 다루어야 한다.
+
+### 시뮬-실기 격차는 양방향이다
+
+- **낙관**: 시뮬 검출기는 1–2 픽셀 blob에 오탐 0·블러 0·모션스미어 0·완벽 대비로 발화한다. 분류기는
+  문자 그대로 `3R − 2G − 2B − 0.9`(`navrl_perception.py:524-529`)이고, canonical_env에서는
+  `training=False`(`navrl_task.py:4785`)라 RGB/depth 잡음·드롭아웃·거리오차가 **전부 꺼져 있다**.
+- **비관**: `navrl_task_config.py:149`의 주석 "matches the D455-style forward depth camera"는
+  **FOV만 맞고 해상도는 아니다.** 실제 D455는 848×480에서 `fx ≈ 447 px/rad`로 **5.3배 조밀**하며,
+  그것만으로 지름 2 px가 약 67 m에 온다.
+
+두 오차가 부분 상쇄되지만 올바른 곳에서 상쇄된다는 보장이 없다.
+
+### 계획 변경
+
+**"28 m로 재학습"은 틀린 다음 단계다.** 시뮬레이터 자신의 기하가 28 m 광축 검출을 불가능하다고
+말하는데 그 위에서 학습하면 존재할 수 없는 센서를 배우게 된다. 진짜 문제는 range clip이 아니라
+**센서 모델의 해상도가 실기보다 훨씬 조악하다**는 것이다. 방향은 "clip을 늘린다"가 아니라
+**"해상도를 실제 부품에 맞춘다"**이며, 그러면 28 m가 물리적으로 성립하면서 sim-to-real 격차도
+함께 줄어든다. 다만 해상도 변경은 관측 계약·계보에 영향을 주므로 별도 사전등록이 필요하다.
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 변경 없음. GPU 실행 없음.
+
+### 다음 (정확히 여기부터)
+
+**하드웨어 부품 조사를 끝낸다** — 1.20 kg 5인치 기체가 실을 수 있는 카메라(OAK-D 계열, D4xx,
+글로벌셔터 모듈)의 해상도·FOV·질량·전력·온보드 추론 가능성. 그 결과로 "시뮬 해상도를 어떤 실제
+부품에 맞출 것인가"가 정해지고, 그때 비로소 해상도 변경 사전등록을 쓸 수 있다. 이번 세션에서
+조사를 시작했으나 회수하지 못했다.
+
+## 2026-08-22 — camera-first 1단계 완료: 28 m는 가능하다, 단 해상도·임계·거리를 함께 고쳐야 한다
+
+하드웨어 조사 회수. **1단계 종료.** 판정: 28 m 검출은 물리적으로 충분히 가능하며, 현재의
+12–15 m 한계는 **시뮬레이터 인공물**이다.
+
+### 권장 구성 — AR0234급 2.3 MP 글로벌셔터, 1920×1200 @ 82°
+
+| | 현재 시뮬 | 권장 |
+|---|---|---|
+| fx | 84.3 px/rad (0.680°/px) | **1104 px/rad** (0.052°/px), 13.1배 |
+| 28 m에서 표적 | 0.90 px / 0.62 px² | **11.8 px / 110 px²** |
+| 20 m에서 | 1.27 px / 1.21 px² | 16.6 px / 216 px² |
+| 지름 4 px 도달 거리 | 6.3 m | 83 m |
+
+질량 +150–210 g(카메라 모듈 + Jetson Orin Nano Super급 연산) → AUW 1.35–1.41 kg,
+**T/W 3.26 → 2.72–2.84**. 전력 +12–26 W. 비용 약 $430.
+
+렌더 비용이 문제면 하한은 **1280×800 @ 82°(fx 736)** — 28 m에서 7.9 px. **640×360(fx 337)로는
+가지 말 것** — 지름 10 px가 10 m에서야 나와 지금 진단한 문제가 재현된다.
+
+### 해상도만 고치면 실패 모드만 옮긴다
+
+조사가 계획의 결함을 하나 잡았다. **`min_pixels = 2 px²`는 지름 약 1.6 px이고, 이는 Johnson
+검출 기준(고대비·무잡동사니에서 지름 2–2.5 px)보다도 낮다.** 존재하는 어떤 검출기의 모델도 아니다.
+
+| 기준 | 지름 | 조건 |
+|---|---|---|
+| Johnson 검출 한계 | 2–2.5 px | 50% 확률, 고대비, 무잡동사니, 사람 관측자 |
+| **현재 시뮬 임계** | **≈1.6 px** | 이론적 하한보다 아래 |
+| 단일프레임 CNN 신뢰 검출 | 8–10 px | 하늘 배경 |
+| 잡동사니 배경 | 15–20 px | Det-Fly 하늘 mAP 88.3 → 도심 62.0 (−26점) |
+
+따라서 **해상도와 임계는 반드시 함께 바꾼다.** 임계는 지름 ≥8 px(면적 ≈50 px²)로 올린다.
+그러면 권장 카메라에서 신뢰 거리는 하늘 배경 기준 여유롭게 28 m, 잡동사니 배경 기준 15–20 m다.
+설계 기준으로 삼을 숫자: **공칭 25 m, 스트레치 28 m(하늘), 잡동사니 15 m.**
+
+다운스케일이 공짜가 아님을 LRDDv3가 직접 증명한다 — 같은 모델·같은 데이터에서 입력을 640 대신
+1920으로 주는 것만으로 **mAP@50 0.543 → 0.822**.
+
+### 세 번째 sim-to-real 격차: 정책이 측정 불가능한 거리를 받고 있다
+
+`navrl_detector.py:130`이 `target_depth[env_id, row, col] = t_target`로 **정확한 해석적 광선-구
+교차 거리**를 표적 픽셀에 직접 쓴다. canonical_env에서 `NAVRL_RANGE_ERROR_M = 0.0`이므로 거리
+오차가 전혀 없다. 즉 시뮬은 임의 거리에서 표적까지의 거리를 **오차 0**으로 준다.
+
+실제로는 비행 가능한 어떤 베이스라인으로도 28 m 스테레오 거리는 나오지 않는다 —
+D435(50 mm) 시차 1.20 px, D455(95 mm) 2.29 px, OAK-D(75 mm) 2.36 px. 28 m에서의 거리는
+스테레오가 아니라 **방위 + 겉보기 크기**에서 나와야 한다. 거리를 좁혀야 하는 정책에게 이것이
+아마 가장 치명적인 격차다. LiDAR 연관은 12 m 이내에서만 보정하며 획득은 못 한다.
+
+### 부수 결정
+
+- **단일 카메라로 충분하다.** FOV 긴장은 해상도가 고쳐지면 해소된다 — 82°를 유지하면서 28 m에서
+  11.8 px이 나온다. 좁은 FOV 보조 카메라는 28 m에서 얻는 게 없고(광각이 이미 검출함) ~50 m를
+  넘길 때에야 값어치가 생기며, 그때는 cueing 사슬이 별도 서브시스템이 된다.
+- **OAK-D LR 기각** — 415 g으로 기체 질량의 35%. T/W가 연산 전에 이미 2.4로 떨어진다.
+- **OAK-D Lite 기각** — mono가 640×480, fx 433으로 너무 조악하다.
+- **D435 계열 주의** — RGB가 69.4° 롤링셔터인데 depth는 87°다. 검출을 RGB로 하면 depth가 보는
+  가장자리 표적을 놓친다. D455는 RGB가 87° 글로벌셔터로 둘 다 해결한다.
+- **모션 블러는 현재 모델링돼 있지 않다.** 5인치 기체가 고 yaw rate에서 10 ms 노출이면 12 px
+  표적이 여러 픽셀로 번진다. 권장 후보를 전부 글로벌셔터로 고른 이유이며, 별도 항목으로 남긴다.
+
+### 해상도 변경의 코드 비용 — 관측 계약을 깨지 않는다
+
+`camera_width`/`camera_height`를 읽는 곳은 `navrl_perception.py:644-645`와
+`navrl_detector.py:163-164` 둘뿐이다. `STRUCTURED_OBS_DIM`은 `HBEAMS`/`VBEAMS`/`MAX_OBSTACLES`/
+`CORRIDOR_TOKENS`에만 의존한다. 따라서 **actor 관측 898-D 불변, 체크포인트 shape 불변,
+ref5in D1 ep1900에서 warm-start 가능**하다.
+
+착수 전 처리할 것 3가지:
+1. `camera_width = 160`이 하드코딩이라 `_env_int("NAVRL_CAMERA_WIDTH", 160)` 훅이 필요하다.
+   `navrl_task_config.py`는 provenance byte-gate 대상이 아니므로(그건 `navrl_ref5in_quad_config.py`와
+   URDF뿐) 안전하다.
+2. 렌더 비용이 픽셀 수에 선형이다. 160×90 → 1920×1200은 **160배**다. 학습 속도 실측이 필요하며,
+   이 때문에 1280×800이 현실적 타협점일 수 있다.
+3. 최소 픽셀 knob이 둘이다 — `camera_min_target_pixels = 1`(`:151`, 레거시 detector 경로)과
+   `NAVRL_DETECTOR_MIN_PIXELS = 2`(`:221`, perception 경로). 사전등록에서 어느 쪽을 조작하는지 명시.
+
+### 다음 (정확히 여기부터)
+
+**2단계 — 센서 충실도 사전등록을 쓴다.** 조작 축은 "해상도 + 검출 임계"를 하나의 묶음으로 본
+**센서 모델 충실도** 하나다(둘을 따로 바꾸면 실패 모드만 옮기므로 분리하지 않는다는 근거를 문서에
+명시). 먼저 **평가 전용**으로 동결 정책을 새 센서에서 재평가해 획득률·timeout이 어떻게 변하는지
+보고, 그 다음에 적응 학습 여부를 결정한다. 재학습은 이 사전등록의 권한 밖이다.
+
+사전등록에 반드시 들어갈 한계: 거리 오차 0(위), 모션 블러 미모델링, 잡동사니 배경 미모델링
+(분류기가 `3R − 2G − 2B − 0.9`), 그리고 seed 367의 토큰 재정규화 교란.
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 변경 없음. GPU 실행 없음.
+
+## 2026-08-22 — 센서 충실도 사전등록 (구현 전, 실행 전)
+
+`docs/prereg_2026-08-22_sensor_fidelity.md`. 평가 전용이며 학습은 권한 밖이다. 구현 기계가
+존재하기 전에 동결한다.
+
+### 조작 축은 하나다 — "센서 모델 충실도"
+
+해상도와 검출 임계를 분리하지 않는다. 해상도만 올리면 임계가 여전히 Johnson 기준 미만이라
+**실패 모드만 옮기고**(더 조밀한 센서에서 여전히 존재하지 않는 검출기를 모델링), 임계만 올리면
+현재 해상도에서 28 m 표적이 0.62 px²라 검출이 전면 붕괴한다. 두 값은 한 물리량(각해상도 대비
+검출 가능성)의 두 얼굴이므로 `VERIFICATION.md` fail-closed 3을 위반하지 않는다. 결과가 나쁘게
+나와도 사후에 "해상도만 따로 볼걸"로 분해하지 않는다.
+
+### 해상도·임계 짝은 유도됐다
+
+임계는 면적이고 `A = 0.785 d²`다. 문헌의 단일프레임 CNN 신뢰 하한 지름 8 px(하늘 배경) →
+**면적 50 px²**를 채택. 그 임계에서 교전 계약 22.5–28 m를 덮는 해상도를 풀면:
+
+| 해상도 | fx | 28 m 면적 | 50 px² 신뢰 거리 |
+|---|---|---|---|
+| 160×90 (현재) | 84.3 | 0.62 px² | 3.1 m |
+| 1280×800 | 675 | 41 px² | 25.3 m — 상단 미달 |
+| **1920×1200** | **1013** | **92 px²** | **38.0 m** |
+
+잡동사니 배경 기준(15–20 px)을 쓰지 않은 이유는 현재 렌더가 잡동사니를 모델링하지 않기 때문이며,
+따라서 결과는 여전히 낙관 편향이다(L1).
+
+### 계약
+
+frozen ref5in D1 ep1900, **seed 421**(미사용), 70막대, arm당 2,049 에피소드, deterministic,
+governor off. arm A = detect 160×90 / `MIN_PIXELS=2`(현행). arm B = detect 1920×1200 /
+`MIN_PIXELS=50`. RGB 해상도는 양 arm 160×90 동일.
+
+**`detector_max_range`는 20 m로 고정한다.** seed 367이 그것을 바꾸면서 actor 표적 토큰까지
+재정규화한 것(`navrl_perception.py:1574,1578`)이 교란이었다. range를 건드리지 않으므로 토큰
+정규화가 양 arm에서 동일하고, 조작은 "같은 20 m 안에서 검출이 얼마나 정직해지는가"로 좁혀진다.
+
+### 판정 방향을 뒤집었다
+
+임계가 25배 올라가므로 검출은 **반드시 더 어려워진다**. 따라서 "좋아지는가"는 틀린 질문이다.
+
+| 판정 | 조건 |
+|---|---|
+| `FIDELITY_COST_CONFIRMED` | arm B never-acquired가 arm A 대비 **+10.00 pp 이상** |
+| `FIDELITY_NEUTRAL` | ±3.00 pp 이내 |
+| `INCONCLUSIVE_SENSOR_FIDELITY` | 그 외 |
+
+**arm B가 나빠지는 것은 실패가 아니라 예상된 결과**이며, 그 크기가 곧 "지금까지의 성적 중 얼마가
+존재할 수 없는 센서 덕분이었는가"의 추정치다. 이 실험의 값어치는 개선이 아니라 **정직한 기준선의
+확립**이다. capture/crash/timeout은 원값으로 보고하되 판정에 쓰지 않는다 — 동결 정책은 부정직한
+센서로 학습됐으므로 정직한 센서에서의 저하는 정책 결함이 아니라 계보의 결과다.
+
+### 게이트 0 — 구현 타당성이 판정보다 먼저다
+
+검출 해상도를 RGB/perception 해상도와 분리하는 것은 knob이 아니라 **설계 변경**이므로 사전등록에
+명시했다. 근거는 실측이다 — 광선 추적은 해상도에 대해 사실상 공짜(픽셀 10배에 +0.8 ms)이고
+비용은 전부 하류(합성 RGB 생성 + 전체 해상도 분할)인데, 그 RGB는 표적을 평평한 순수 빨강으로
+칠한 합성물이고 분할기가 `3R − 2G − 2B − 0.9`라 appearance 교란 0에서 정보적으로 항등 왕복이다.
+
+채택 조건 3개: detect == camera에서 현재 코드와 **bit-identical**, appearance 교란이 0이 아닌데
+detect ≠ camera면 **fail-closed 거부**, 모든 조합에서 actor 관측 **898-D 유지**. 하나라도 실패하면
+`FAIL_CLOSED_IMPLEMENTATION`이며 센서 모델에 대한 주장을 하지 않는다.
+
+### 명시한 한계
+
+L1 잡동사니 배경 미모델링(낙관 편향) · L2 모션 블러 미모델링 · **L3 거리 오차 0** — 본 실험은
+그것을 고치지 않으므로 결과는 "거리는 여전히 공짜로 주어진 상태에서의 검출 충실도"만 말한다 ·
+L4 단일 정책·seed·조건 · L5 임계 50 px²는 문헌 이식이지 이 시스템에서 측정된 값이 아니다.
+
+거리 충실도는 **별개 사전등록**이 필요하다. 함께 바꾸면 축이 둘이 되고, 무엇보다 거리 오차 모델은
+검출 임계와 달리 물리적으로 독립된 양이다.
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 변경 없음. 실행 없음.
+
+## 2026-08-22 — 계획 문서가 하루 뒤처져 있었다: PLAN SYNC 규칙 신설 + VERIFICATION 갱신
+
+사용자 지적으로 발견. 오늘 WORKLOG에 정직한 항목을 6개 썼는데 **`VERIFICATION.md`는 기준일
+2026-08-21 그대로**였고, "다음 실험"이 camera-first 1단계가 이미 뒤집은 선택지를 가리키고 있었다.
+
+`CLAUDE.md`가 canonical 상태를 "WORKLOG + VERIFICATION + docs/status"로 규정하는데, 그중 **실행
+authority인 VERIFICATION이 낡은 계획을 가리키면 다음 세션이 틀린 것을 실행한다.** WORKLOG가
+정확한 것으로는 구제되지 않는다 — 9,000줄을 읽어 계획이 바뀐 걸 알아낼 사람은 없다.
+
+### `.claude/skills/navrl/SKILL.md`에 PLAN SYNC RULE 추가
+
+WORKLOG RULE 바로 위에 놓았다. 요지: **계획이 바뀌면 그것을 바꾼 작업과 같은 커밋에서 계획 문서를
+갱신한다.** WORKLOG는 무슨 일이 있었는지를 기록하지 다음 세션에 무엇을 하라고 말하지 않는다.
+그건 `VERIFICATION.md`(gate·판정·다음 실험)와 `RESEARCH_PLAN.md`(가설·방법)의 일이다.
+
+갱신 트리거: 다음 실험이나 그 이유, gate·임계·차단 해제 조건, 병목에 대한 믿음, 선행조건의
+충족·무효화, 그리고 파일을 건드릴 때마다 `기준일`.
+
+**동기화 중에 해서는 안 되는 것**을 명시했다 — 기록된 판정을 바꾸는 것. P2/D1/P3 상태줄과 동결된
+결과의 판정은 역사적 사실이다. 새 증거가 옛 결과를 재해석하면 **판정을 고치는 게 아니라 옆에
+한계로 기록**한다. plan sync가 조용히 FAIL을 무르게 만드는 것이 이 규칙의 최악의 결과다.
+
+세션 종료 전 자가점검도 넣었다: `git log --oneline -5`를 보고 각 커밋에 대해 "VERIFICATION.md만
+읽은 새 세션이 옳은 다음 일을 할까?"를 묻는다.
+
+### `VERIFICATION.md` 갱신 (기준일 2026-08-21 → 2026-08-22)
+
+- 기존 "이제 남은 것은 설계 결정이다"(선택지 a/b)를 **"2026-08-22 정정 — 그 선택지 둘 다 전제가
+  틀렸다"**로 교체했다. seed 367이 광학을 바꾸지 않았다는 것(스냅샷 md5 동일), 시뮬 기하로 28 m
+  광축 검출이 불가능하다는 것, 토큰 재정규화 교란을 한계로 기록했다.
+- **다음 실험(in force)** 절 신설 — 센서 충실도 평가 전용, seed 421, arm A/B 계약, 판정 규칙,
+  판정 방향 주의(arm B가 나빠지는 것이 예상된 결과), 게이트 0.
+- **대기 중** 절 신설 — paired-reflection consistency(동결·미실행·우선순위 낮음), 거리 충실도(별도
+  사전등록 필요).
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED **변경 없음**(확인함). §8.29 seed 367의 공식 판정도 변경 없음.
+
+## 2026-08-22 — 게이트 0 PASS: 검출 해상도를 RGB 경로에서 분리했다
+
+사전등록 `docs/prereg_2026-08-22_sensor_fidelity.md` §4의 구현 타당성 게이트를 통과했다.
+
+### 설계
+
+`NAVRL_DETECT_WIDTH/HEIGHT` 신설, 기본값은 `camera_width/height` **knob**(리터럴 160/90이 아니라)
+이므로 카메라 해상도만 올려도 조용히 분리되지 않는다.
+
+**검출 해상도가 소유**: 표적 픽셀 수 → `visible`, 정수 centroid 합 → bearing/elevation, 마스크된
+depth 합 → `surface_range`, 표적 픽셀의 분할 점수 → `confidence`, `sigma_r`의 픽셀 지지.
+전부 `detect_fx/fy/cx/cy`로 변환하며 주입 bearing 오프셋(`u = u - detect_fx * d_bearing`)과
+`sigma_lat = 0.03 + range/detect_fx`도 포함한다.
+
+**카메라 해상도가 유지**: RGB 이미지, 합성 depth, 장애물 depth에서 지워내는 분할 마스크,
+LiDAR 열 매핑, `_reconstruct_target_pixels`, 프로파일 헤드. 섞으면 bearing이 `detect_W/W` 배로
+편향된다(1920 vs 160에서 12배). 단위 테스트가 5.65° vs 49.9°로 그 차이를 고정한다.
+
+**핵심 기법**: 검출 해상도에서 **이미지를 만들지 않는다.** 기존 커널을 검출 해상도 광선 테이블에
+행 블록(`NAVRL_DETECT_PIXEL_BUDGET`, 16 Mpx 상한)으로 재실행해 행별 부분합으로 리듀스한다.
+VRAM이 84 B/px가 아니라 **0.7 B/px**이고 블록 크기에 무관함이 16배 범위에서 bit-identical로
+확인됐다. 렌더러는 perception에 **env당 스칼라 요약**만 넘긴다 — 이미지도 마스크도 아니다.
+
+### fail-closed
+
+detect ≠ camera이면서 다음 중 하나라도면 raise: appearance 5종(hue/light/albedo/texture/blur),
+검출기 체크포인트 설정, 분할기가 bootstrap 1×1이 아님, depth 채널 가중 ≠ 0, `enable_perturbations`
+하의 RGB/depth 잡음, `detection_latency_s > 0`(지연 링버퍼가 카메라 해상도 마스크를 담으므로
+검출 해상도 카운트를 같은 박자로 지연시키는 건 미구현). detect < camera도 `ValueError`.
+GPU에서 5개 대표 케이스가 실제로 raise함을 확인했다.
+
+**검토 후 명시적으로 허용**: `camera_mount_*`(검출 렌더가 같은 교란 자세를 씀), `camera_fov_scale_err`,
+`NAVRL_TARGET_DYNAMICS=physical`, `detection_dropout_prob`, `range_error_m`, `detector_noise_*`,
+`target_mask_backfill`, `lidar_*`, `pixel_threshold`, `min_target_pixels` — 양 해상도에 동일하게
+작용하거나 env당 스칼라에 작용한다.
+
+### 증명
+
+| 게이트 | 요구 | 실측 |
+|---|---|---|
+| 동일 해상도 항등성 | bit-identical | `torch.equal=True`: obs(898)·states(906)·visible·camera_visible·confidence·track_state·track_age·det_vec·det_visible, 160×90과 480×300 양쪽. torch peak 201.97/388.30 MB 양쪽 동일 |
+| 비동일 해상도 동등성 | appearance 0에서 | 가시성 결정·픽셀 수 **정확히 일치**. bearing ≤1.19e-07 rad, range ≤1.43e-06 m, confidence ≤1.19e-07 — 부동소수 합산 순서 차이뿐 |
+| fail-closed | 거부 | 5/5 확인 |
+| 898-D | 모든 조합 | 9개 조합 전부 actor 898 / critic 906 |
+
+**해석상 결정적**: 분리 arm의 `static_scan`·`obstacle_history`·`robot_history`가 평범한 160×90
+실행과 **bit-identical**이고 `target_history`만 움직인다(≤2.4e-2). 즉 arm B는 "오늘의 장애물
+파이프라인 + 고충실도 검출"이며 **깨끗한 단일 축 조작**이 실제로 성립한다. `static_scan`/
+`obstacle_history`가 전체 고해상도 실행과 최대 0.88 다른 것은 결함이 아니라 설계다 — 그것들은
+40×24 장애물 카메라의 bilinear 업샘플에서 나오므로 카메라 해상도에 묶여 있다.
+
+### 비용 (128 env, 30 step)
+
+| 구성 | ms/step | 배수 | torch peak | device peak |
+|---|---|---|---|---|
+| (a) 160×90 both | 87.2 | 1.00 | 202 MB | 5586 MB |
+| (b) 480×300 both | 105.4 | 1.21 | 1529 MB | 7368 MB |
+| **(c) detect 1920×1200 + cam 160×90** | **167.6** | **1.92** | **402 MB** | 5864 MB |
+| (d) full 1920×1200 | **CUDA OOM** | — | 외삽 409 ms(4.7배)·23.6 GB | 카드의 3배 |
+
+분리 경로는 픽셀당 시간 4.0배·VRAM **118배** 싸고, 무엇보다 **실행된다**. 다만 "공짜"는 과한
+표현이다 — 295 Mpx에서 광선 추적이 +80 ms/step이다. **살아남는 주장은 상대값이다.**
+
+### 부수: 내 테스트가 전체 discovery에서 깨져 있었다
+
+`tests/test_navrl_import_origin.py`가 파일별 실행에서는 통과하고 **전체 `unittest discover`에서는
+5개 실패**했다. 앞서 "544개 전부 통과"라고 보고한 것은 **틀렸다** — 파일별로 돌려서 상호작용을
+놓쳤다. 원인은 다른 테스트가 Isaac Gym을 피하려고 `sys.modules`에 `aerial_gym` 스텁을 넣어두는데,
+`resolve_origin`이 의도적으로 `find_spec`보다 라이브 모듈을 신뢰하기 때문이다(가드의 존재 이유가
+그것이다). 스텁을 테스트 동안 걷어내고 정확히 되돌리도록 고쳤다. 하필 "조용한 오작동을 막는"
+가드의 테스트가 조용히 깨져 있었다.
+
+전체 discovery **578개 전부 통과**(구현 전 544, 신규 34). 단독 실행도 통과.
+
+### 다음
+
+센서 충실도 schema-v2 런처 구축 → preflight → arm A/B 실행.
+
+## 2026-08-22 — 재학습 사전등록을 결과 보기 전에 조건부로 동결
+
+`docs/prereg_2026-08-22_honest_sensor_adaptation.md`. 센서 충실도 평가가 아직 실행되지 않은
+시점에 쓴다 — 결과에 맞춰 재단됐다는 의심을 구조적으로 배제한다.
+
+**조건부다**: 센서 충실도가 `FIDELITY_COST_CONFIRMED`일 때만 실행한다. `FIDELITY_NEUTRAL`이면
+고칠 것이 없다는 뜻이고 `INCONCLUSIVE`면 무엇을 고치는지 모른다는 뜻이므로 둘 다 실행하지 않는다.
+이 조건을 결과를 본 뒤 완화하지 않는다("생각보다 작지만 그래도 돌려보자"는 금지).
+
+**묻는 것**: 동결 정책은 존재할 수 없는 센서로 학습됐다. 센서 충실도 평가가 그 **비용**을 재고,
+본 실험은 **정직한 센서에서 다시 학습하면 얼마나 되찾는가**를 잰다. 되찾지 못하는 부분이 곧
+과제 자체의 난이도이며 P2/D1 병목의 정직한 크기다.
+
+**arm A가 필수인 이유**: 부정직한 센서에서 같은 1,000 epoch를 더 학습시키는 control이 없으면
+개선을 예산 덕인지 센서 덕인지 가를 수 없다.
+
+**판정을 대칭으로 잡았다** — 센서 충실도가 "+10 pp 이상 나빠지면 비용 확인"이므로 재학습은
+"`NA_B ≤ NA_frozen − 10 pp` **및** `NA_B ≤ NA_A − 5 pp`"여야 회복이다. 입힌 만큼 되찾았는지를
+같은 자로 묻는다. 5 pp는 예산만으로도 얼마간 좋아질 수 있으므로 그보다 명확히 나아야 센서 덕이라고
+말할 수 있다는 마진이다.
+
+capture/crash/timeout은 **원값 보고, 판정 제외** — 서로 다른 센서에서 측정된 성능은 직접 비교
+가능한 양이 아니다.
+
+**이것은 P3가 아니다.** P3는 70→205 bars · 30k epoch · seed 211이고 본 실험은 70 bars 고정
+1,000 epoch다. `VERIFICATION.md` fail-closed 5를 위반하지 않으며 **P3 차단은 유지된다.**
+`ADAPTATION_RECOVERS`가 나와도 정책을 채택하지 않는다 — 채택은 P2 gate 통과가 필요하다.
+
+한계 명시: 거리는 여전히 공짜(L1, 별도 사전등록 필요), 잡동사니 배경 미모델링(L2, 낙관 편향),
+모션 블러 미모델링(L3), warm-start가 이미 D1 FAIL인 계보(L4), 단일 seed·예산(L5).
+
+seed 433(학습)·449(평가) 전수 검색 0건 확인.
+
+`VERIFICATION.md`도 같은 커밋에서 갱신했다(PLAN SYNC 규칙) — "그 다음(조건부)" 절 신설.
+
+## 2026-08-22 — 센서 충실도 런처를 만들고 preflight에서 막혔다: 평가기 provenance가 `detector_min_pixels`를 체크포인트에 고정한다
+
+`tools/run_navrl_ref5in_sensor_fidelity.py`(schema-v2, `preflight|run|finalize|verify`)를
+사전등록 `docs/prereg_2026-08-22_sensor_fidelity.md` §5/§6/§9/§10대로 구축했다. 계약 상수는
+seed 421 / 70 bars / arm당 2,049 / 목표 22.5–28 m / arm A(160×90, 2 px) · arm B(1920×1200, 50 px),
+판정 임계는 never-acquired 델타 **+10.00 pp / ±3.00 pp**다.
+
+### preflight 결과 (실행 로그 그대로)
+
+```
+[sensor-fidelity] arm baseline: evaluator preflight PASS (no override)
+[sensor-fidelity] FAIL: fidelity: generic evaluator preflight did not pass cleanly (returncode=2);
+this run is preregistered to need NO provenance override, so it stops here instead of forcing.
+mismatch lines: ['cfg_detector_min_pixels: checkpoint=2 expected=50.0']
+```
+
+**arm A는 통과, arm B는 거부다.** 원인은 우회가 아니라 구조다:
+`eval_navrl_v2_density_sweep.sh:675`가 `cfg_detector_min_pixels`를
+`float(os.environ["NAVRL_DETECTOR_MIN_PIXELS"])`와 **같아야 한다**고 요구한다. 즉 평가기는 검출
+임계를 "체크포인트가 학습된 값과 동일해야 하는 표현 계약"으로 취급한다. 동결 정책은 2 px²로
+학습됐으므로 **임계를 올리는 어떤 arm도 이 게이트를 통과할 수 없다.** 탈출로는 두 개뿐이고 둘 다
+현재 권한 밖이다 — (a) `NAVRL_V2_FORCE=1`(사전등록 §5가 "override 없음"을 명시), (b)
+`NAVRL_V2_ALLOW_DETECTOR_THRESHOLD_MISMATCH`와 같은 전용 허용 플래그를 min_pixels에도 추가
+(런타임 소스 변경 + 사전등록 개정).
+
+가설 기각: "detect 해상도 분리가 끝났으니 arm B는 그대로 돌아간다" — **틀렸다.** 분리는
+`navrl_detector.py`/`navrl_perception.py` 쪽에서 끝났지만 **평가기 provenance 게이트는 손대지
+않았고**, 임계 축은 그 게이트를 통과하지 못한다.
+
+### 그 밖에 기록해 둘 것
+
+- **p90을 기록하지 못한다.** `navrl_task.py first_acquisition_payload()`는 outcome별
+  `first_visible_step_mean`과 lower median만 export하고 히스토그램
+  (`_fa_eval_outcome_first_hist`)은 결과 JSON에 쓰지 않는다. 어떤 기록 필드에서도 p90을 유도할 수
+  없어 `first_visible_step_p90: null` + 사유 문자열로 남긴다(사전등록 §6은 중앙값·p90 둘 다 요구).
+- never-acquired는 **발명하지 않았다**:
+  `result["target_motion"]["first_acquisition"][outcome]["never_acquired"]`를 capture/crash/timeout
+  세 코호트에 대해 합산해 같은 코호트의 episode 합으로 나눈다(seed 367 `manipulation_check`와 동일
+  필드). 코호트 합 == `actual_episodes` 회계를 assert한다.
+- detect **해상도**는 receipt에도 `v2_evaluation_contract`에도 기록되지 않는다. 따라서 arm 정체성의
+  독립 증명은 `detector_min_pixels` 하나뿐이며, 요약에
+  `detect_resolution_not_recorded_by_evaluator: true`로 명시한다.
+- 테스트: `python -m unittest discover -s tests` **592개 전부 통과**(기존 578 + 신규
+  `SensorFidelityContract` 14).
+
+### 다음
+
+평가기 provenance가 임계 축을 막는 문제를 **결정한 뒤** 진행한다. 코드 우회는 하지 않았고 GPU
+시간도 쓰지 않았다.
+
+## 2026-08-22 (이어서) — 사전등록 §5-b 개정으로 해소: 담요식 force가 아니라 **좁은 단일 필드 override**
+
+사전등록에 §5-b(좁은 provenance override)와 §5-c(기록되지 않는 두 가지)가 **측정 전에** 추가됐고,
+런처가 그대로 구현했다. 해법은 새 플래그가 아니라 **저장소의 기존 패턴**
+(`run_navrl_ref5in_cv_heading_near_open.py:107-120` `verify_narrow_override`)이다.
+
+`verify_narrow_override()`는 arm B에 대해 **force 없이 먼저** preflight를 돌려
+`returncode == 2`이고 불일치 라인 집합이 **정확히** `["cfg_detector_min_pixels: checkpoint=2
+expected=50.0"]` 하나임을 증명한 **뒤에만** `NAVRL_V2_FORCE=1`을 적용한다. 두 줄이거나 다른
+필드면 중단한다. arm A는 override를 아예 쓰지 않으며, `arm_requires_force()`가 arm 이름의 함수라
+호출자가 실수로도 arm A에 force를 줄 수 없다(명시적 `force=True`는 거부된다).
+
+**이것은 담요식 force보다 느슨한 게 아니라 더 엄격하다.** 담요식 `NAVRL_V2_FORCE`는 다른 모든
+불일치까지 함께 가려주지만, 이 절차는 실행 시점에 불일치가 그 한 필드뿐임을 증명한다. 검증은
+`preflight`와 `run` **양쪽**에서 수행되므로 검증되지 않은 override 아래에서 셀이 생성될 수 없다.
+요약에는 arm별로 `narrow_provenance_override`가 기록된다 — baseline `{used: false}`,
+fidelity `{used: true, sole_verified_mismatch, reason}`.
+
+### preflight 결과 (양 arm 통과)
+
+```
+[sensor-fidelity] arm baseline: evaluator preflight PASS (no override)
+[sensor-fidelity] arm fidelity: narrow provenance override VERIFIED (sole mismatch: cfg_detector_min_pixels: checkpoint=2 expected=50.0) then preflight PASS
+[sensor-fidelity] PREFLIGHT PASS | seed=421 bars=70 episodes=2049/arm | narrow override on fidelity only
+[sensor-fidelity]   NAVRL_DETECTOR_MIN_PIXELS: {'baseline': '2', 'fidelity': '50'}
+[sensor-fidelity]   NAVRL_DETECT_HEIGHT: {'baseline': '90', 'fidelity': '1200'}
+[sensor-fidelity]   NAVRL_DETECT_WIDTH: {'baseline': '160', 'fidelity': '1920'}
+[sensor-fidelity]   NAVRL_V2_FORCE: {'baseline': None, 'fidelity': '1'}
+[sensor-fidelity]   NAVRL_DETECTOR_MAX_RANGE: never exported (config default 20.0 m, identical in both arms)
+```
+
+테스트: 전체 discovery **598개 전부 통과**(578 기존 + `SensorFidelityContract` 20). 신규 6개는
+기대 불일치 문자열이 모듈 상수일 것, arm A가 절대 force하지 않을 것, 검증이 `preflight`·`run`
+양쪽에서 일어날 것, 불일치 집합 길이가 1이 아니면(두 줄·다른 필드·불일치 없음·평가기가 거부를
+멈춤) 중단할 것을 고정한다.
+
+### 다음
+
+`run`은 사용자가 직접 시작한다. 런타임 루트는 clean이므로 dirty-runtime 게이트는 통과한다.
+
+## 2026-08-22 — 센서 충실도 결과: FIDELITY_NEUTRAL. 구속 조건은 임계가 아니라 20 m 클립이다
+
+seed 421, 70막대, arm당 2,049 에피소드, frozen ref5in D1 ep1900. 사전등록
+`docs/prereg_2026-08-22_sensor_fidelity.md`(§5-b/§5-c 개정 포함). 학습 없음.
+
+### 조작이 실제로 적용됐음을 두 갈래로 증명했다
+
+영수증이 `detect_width/height`를 기록하지 않는다는 §5-c의 약점을 직접 메웠다.
+
+| 증거 | |
+|---|---|
+| config 직접 인스턴스화 | `detect 1920×1200`, `decoupled=True`, `fx = 1011.6 px/rad` |
+| 20 m 표적 | 지름 **15.17 px**, 면적 **180.8 px²** (임계 50의 3.6배) |
+| 실행 시간 | arm B **646 s** vs arm A **307 s** = **2.10배** (미적용이면 동일해야 함) |
+
+예측 1.92배와 일치한다. 두 arm의 유일한 다른 점이 해상도와 임계인데 임계 비교는 스칼라라
+공짜이므로, 2.10배 감속은 1920×1200 광선 추적에서만 올 수 있다.
+
+### 결과
+
+| | baseline (160×90, 임계 2) | fidelity (1920×1200, 임계 50) | 델타 |
+|---|---|---|---|
+| **never-acquired** | **18.89%** (387/2049) | **19.08%** | **+0.195 pp** |
+| target_hidden_fraction | 0.8212 | 0.8223 | +0.0011 |
+| capture | 70.52% | 71.06% | +0.54 |
+| crash | 19.81% | 18.59% | −1.22 |
+| timeout | 9.66% | 10.35% | +0.68 |
+| capture cohort never-acq | 0.00% | 0.00% | — |
+| crash cohort never-acq | 54.19% | 55.91% | +1.72 |
+| timeout cohort never-acq | 84.34% | 83.96% | −0.38 |
+
+사전등록 밴드 ±3.00 pp → **`FIDELITY_NEUTRAL`**.
+
+### 왜 그런가 — 데이터가 답한다
+
+`target_hidden_fraction`이 양 arm 모두 **0.82**다(델타 +0.001). 표적이 프레임의 82%에서 안 보이는데
+그것은 임계 때문이 아니라 **`detector_max_range = 20 m` 하드 클립** 때문이다. 목표 거리가
+22.5–28 m이므로 표적은 대부분 클립 **밖**에 있다.
+
+**구속 조건은 픽셀 임계가 아니라 20 m 클립이다.** 클립 안에서는 조악한 센서로도 충분히 보이고
+(20 m에서 baseline 면적 1.3 px² vs 임계 2 — 한계선이지만 더 가까우면 통과), 클립 밖에서는 아무리
+좋은 센서라도 렌더러가 표적을 그리지 않는다.
+
+**따라서 "지금까지의 성적이 존재할 수 없는 센서 덕분이었는가"에 대한 답은 아니다(NO)이다.**
+검출 임계의 부정직함은 성적을 설명하지 않는다.
+
+### 재학습을 실행하지 않는다
+
+`docs/prereg_2026-08-22_honest_sensor_adaptation.md` §1이 `FIDELITY_COST_CONFIRMED`일 때만
+실행하라고 못박았고 결과는 `NEUTRAL`이다. 사용자가 오늘 학습을 승인했으나 **조건이 충족되지
+않았다.** "생각보다 작지만 그래도 돌려보자"는 그 문서가 명시적으로 금지한 것이다.
+
+### 부수: 런처 자신의 무결성 단언이 발화했다
+
+`run`이 `G5_import_origin is owned by this launcher, but verify_cell() produced no import_origin
+evidence`로 실패했다. 진단 결과 `verify_import_origin()`의 반환 딕셔너리에 `checked_by_launcher`
+키가 빠져 있었다 — 옆의 `manifest_provenance`는 넣는데 origin 쪽만 누락. 게이트 검사 자체는 전부
+통과했고(로그 origin 경로·sha가 매니페스트와 일치) **증거의 형식만 어긋났다.** 데이터가 온전하므로
+GPU를 재실행하지 않고 검증층만 고쳐 `finalize`했다.
+
+이것은 오탐이 아니다. 잘못된 형식의 증거는 증거가 아니며, 단언은 제 할 일을 했다.
+
+### 이 결과가 지목하는 다음 실험
+
+`detector_max_range`를 28 m로 올리되 **이번엔 정직한 고해상도 센서와 함께.** detect 1920×1200에서
+28 m 표적은 지름 10.8 px·면적 92 px²로 임계 50을 넘는다 — **처음으로 물리적으로 실현 가능한
+28 m 검출**이며, seed 367이 sub-pixel 사건으로 흉내만 냈던 것을 실제로 하는 것이다.
+클립 변경은 표적 토큰 정규화를 바꾸므로 동결 정책 평가로는 교란되지만 재학습에서는 일관된다.
+**별도 사전등록이 필요하다.**
+
+P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 변경 없음.
+
+## 2026-08-22 — main 머지 + codex 결과 통합 (논문 초안용) + 규율 재검
+
+### research/navrl-env → main
+
+`5e75056`. 267 커밋. 충돌은 `.gitignore` 한 곳뿐이었고 세 hunk 전부 main 쪽이 비어 있어 합집합으로
+해소했다(main의 로컬 아티팩트 규칙과 우리 규칙 양쪽 보존 확인). 머지 후 provenance
+`ebb71802…`/`5c160b0d…` 유지, 테스트 598 통과.
+
+### codex 결과 6개 브랜치 — 런타임 코드를 빼고 결과·문서만 가져왔다
+
+**왜 전체 머지를 하지 않았나.** 6개 브랜치가 전부 main과 같은 4개 파일에서 겹친다:
+`navrl_ref5in_quad_config.py`(provenance-frozen), `navrl_perception.py`(오늘 넣은 검출 해상도 분리),
+`navrl_task.py`(오늘 넣은 obs dump 훅, 5,300줄), `test_navrl_ref5in_run_contract.py`.
+
+진짜 위험은 하나다 — perception/task에서 충돌을 잘못 해소해 **fail-closed 가드가 조용히 사라지는
+것**. provenance 깨짐은 오늘 만든 잠금 테스트가 잡지만 저 두 파일의 가드에는 그런 보호가 없고,
+6번 머지는 6번의 기회다.
+
+반면 `results/**`·`docs/**` 경로는 6개 브랜치 **전부 main과 겹침 0**이다. 논문이 인용할 것은
+코드가 아니라 결과·영수증·사전등록 문서이므로, 그것만 가져오면 위험 지점이 통째로 사라진다.
+
+가져온 것(18개 신규, 덮어쓰기 0): `docs/diagnostic_synthesis_2026-08-21.md`(evidence ledger),
+사전등록 3종(active-search geofence, joint speed, topology snapshot contract),
+결과 5종 — `navrl_ref5in_active_search_geofence_seed367`,
+`navrl_ref5in_oob_exit_forensics_seed367`, `navrl_ref5in_symmetric_corridor_mode_probe_seed431`,
+`navrl_v2_joint_speed_allocation_seed379`, `navrl_v2_bar_ceiling_topology_assumed0p60_summary`.
+
+**가져오지 않은 것**: codex의 런타임 도구(mode probe 스크립트, joint telemetry 평가기, topology
+도구, active-search 학습 런처). 그 실험들을 **재실행**할 때 필요하며, 그때 브랜치별로 머지한다.
+따라서 지금 main의 결과들은 인용 가능하지만 일부는 main만으로 재현 불가다 — 논문에 쓸 때
+이 사실을 알고 있어야 한다.
+
+### 규율 전면 재검 (사용자 요청)
+
+`docs/discipline_review_2026-08-22.md`. 요지:
+
+**한 이름 아래 두 가지가 섞여 있다.** (A) 주장 보호 = 측정 전 게이트·지표·seed 동결.
+(B) 기계 무결성 = 영수증·매니페스트·fail-closed·동등성 증명. **VOID 5건이 전부 (B)가 잡은
+것이고, (A)가 막은 사고는 이 저장소 기록에 없다** — 셀당 2,000+ 에피소드라 잡음이 적이 아니며,
+이 프로젝트의 실패 유형은 p-hacking이 아니라 조용한 기계 고장이다. (A)도 값어치는 있으나
+(오늘 +0.195 pp에서 밴드가 미리 고정돼 있지 않았다면 "방향은 맞다"는 서술이 가능했다) **싼 것에
+비싼 의식을 치르고 있다.**
+
+**규제가 실제로 막은 축이 하나 있다.** `NAVRL_MAX_VELOCITY`(2.5)·`NAVRL_MAX_TILT_DEG`(45)·
+`NAVRL_YAW_RATE_MAX`(2.5) 실험 이력 0건. riskcap 사후튜닝 금지 + 한 run 한 축 + max_velocity가
+관측 정규화 분모라는 것이 겹쳤다. 세 번째는 진짜 물리 제약이지만 **첫 번째는 오염된 데이터 때문에
+부과됐고 그 오염은 이미 수정됐다.** 아무도 "아직 필요한가"를 묻지 않았다 — **금지 조항에 만료나
+재검 트리거가 없는 것이 구조적 결함이다.**
+
+**가장 아픈 자기비판**: 오늘 가장 값어치 있는 발견 셋이 전부 코드 읽기와 계산에서 나왔고 GPU 0분이다.
+그중 "구속 조건은 20 m 클립"은 실험 전에 예측 가능했다 — 목표 22.5–28 m에 하드 클립 20 m면
+표적은 대부분 클립 밖이다. 30분 계산이 16분 GPU와 2–3시간 기계 구축을 대체할 수 있었다.
+실험이 무용하진 않았으나(예측을 측정으로 바꿨다) **최우선 다음 단계는 아니었다.**
+
+권고 4가지: (A)/(B) 문서 분리하고 (A)의 의식 축소 · 모든 금지에 이유와 재검 트리거 부착 ·
+비싼 기계 전에 싼 계산(사전등록에 "계산으로 예측 가능한가, 예측이 무엇인가"를 먼저 적는다) ·
+속도·틸트 축을 "금지"가 아니라 "비용이 큰 미탐색 축"으로 재분류.
+
+이 재검은 (B)를 느슨하게 하는 근거가 **아니다**. 줄일 것은 의식이지 가드가 아니다.
+어떤 기존 판정도 변경하지 않는다.
+### clean 분리와 재평가 사전등록
+
+- physical-target WIP와 섞이지 않도록 `codex/oob-forensics-seed367` worktree를 HEAD `9f6929d`에서
+  분리했다. 이 branch에는 OOB 교차계측·문서 정정·전용 evaluator만 둔다.
+- checkpoint 이후 ref5in config의 문서 링크 한 줄이 `docs/`→`docs/archive/`로 바뀌어 파일 SHA가
+  달라진 것을 preflight가 차단했다. 이 evidence branch에서만 checkpoint가 기록한 exact config SHA
+  `ebb71802…`의 바이트를 복원하고 wrapper가 그 SHA를 다시 강제한다. 동역학 값 변경은 없다.
+- `tools/run_navrl_ref5in_oob_exit_forensics.py`는 기존 seed 367 base orchestrator의 checkpoint/seed/
+  1 bar/away CV/2,049 episodes/20·28 m arms를 그대로 재사용하며 실험 knob를 재정의하지 않는다.
+  출력은 새 경로 `results/navrl_ref5in_oob_exit_forensics_seed367/`이고 decision authority는 없다.
+- 결과를 보기 전 preflight PASS. 다음은 clean commit 후 두 셀 실행이다.
+
+첫 `camera_20m` 시도는 episode 실행 전에 VOID 처리됐다. host의 editable install이 primary dirty
+workspace를 가리켜 worktree evaluator가 그쪽 `aerial_gym`을 import했고, task의 robot-source guard가
+checkpoint `ebb71802…` vs 잘못 로드한 primary `cc8d90b…`를 검출해 중단했다. 결과 JSON은 없으며
+부분 artifact는 `results/navrl_ref5in_oob_exit_forensics_seed367_VOID_primary_editable_import/`에
+보존했다. wrapper가 자기 worktree를 `sys.path`/child `PYTHONPATH` 첫 항목으로 강제하고 import된
+`aerial_gym.__file__`이 worktree 밖이면 실행을 거부하도록 보완한 뒤 새 출력에서 재시도한다.
+
+### 실행 완료: blind search가 OOB의 주 채널이며 actor는 경계를 관측하지 못한다
+
+import pin 보완 뒤 같은 사전등록을 새 출력에서 재실행했고 verifier가 PASS했다.
+
+| arm | episodes | capture | crash | timeout | OOB | OOB never-acquired |
+|---|---:|---:|---:|---:|---:|---:|
+| camera 20 m | 2,050 | 36.39% | 7.80% | 55.80% | 158 | **152 / 158 (96.20%)** |
+| camera 28 m | 2,049 | 74.96% | 6.88% | 18.16% | 138 | **120 / 138 (86.96%)** |
+
+20 m never-acquired exit는 평균 speed 1.359 m/s, arena 중심 기준 outward radial
+**+1.002 m/s**, 실제 target closing **-0.834 m/s**, exit-step median 84였다. 따라서 표적을 못 본
+채 정지하거나 수동 표류한 것이 아니라, 약 8.4초 안에 목표에서 멀어지며 능동적으로 경계를 넘는다.
+28 m acquired OOB 18건은 target closing +0.371 m/s와 outward +0.619 m/s가 함께 양수라, 소수의
+“취득 후 arena 밖 표적을 추격” 채널도 별도로 존재한다. arm 간 평균 운동학 차이는 cohort selection이
+달라 causal delta로 읽지 않는다.
+
+관측 계약도 재감사했다. 898-D actor에는 world XY, arena 크기, 네 벽까지 거리, geofence,
+episode progress가 없다. `_arena_xy_norm`은 asymmetric critic의 privileged GT target distance에만
+쓰인다. 네트워크는 RNN이 아니며 5-step history는 0.1 s 기준 약 0.5 s다. arena boundary는 물리
+wall/LiDAR return도 아니므로 blind actor가 경계를 직접 관측할 경로가 없다.
+
+결론: episode 600을 늘리는 것은 median 84-step OOB를 막지 못하고, speed/tilt 상향은 이미 outward
+1.0 m/s인 채널과 정지거리·선회반경을 악화시킬 수 있다. 28 m camera는 계속 positive control이다.
+사용자가 원하는 sensor-outside active search의 다음 단일 변경축은 **boundary observability**다.
+실기 VIO/GPS/known-map geofence 계약을 명시한 body-frame boundary range 4개를 actor에 주는 fresh
+policy A/B를 먼저 사전등록한다. global localization을 허용하지 않으면 recurrent coverage belief가
+대안이지만 architecture+memory 동시변경이라 2순위다. 상세 수치·gate는
+`results/navrl_ref5in_oob_exit_forensics_seed367/analysis.md`에 고정했다. P2 STRICT FAIL, D1 FAIL,
+P3 BLOCKED는 바뀌지 않는다.
+
+## 2026-08-21 — Active-search geofence를 별도 branch에 opt-in 구현
+
+OOB 증거 branch `e6fe790`을 고정한 뒤 `codex/boundary-observable-search`를 분기했다. 기존
+898-D 정책과 physical-target WIP를 건드리지 않기 위해 기본값은 off다.
+
+### 구현 계약
+
+- `NAVRL_GEOFENCE_ACTOR=1`일 때만 actor 끝에 8-D를 append한다: body-frame
+  forward/left/back/right geofence ray range 4개(아레나 XY 대각선으로 정규화) + validity 4개.
+- Transformer에는 geofence projection token 1개를 마지막에 append한다. v2 search 실제 계약은
+  **898→906 D, 17→18 tokens**다. off는 898/17 그대로다.
+- feature는 target GT가 아니라 VIO/GPS pose + known-map flight boundary를 전제로 한다. 이 센서를
+  실기에 제공하지 않는다면 결과를 camera/LiDAR-only exploration으로 주장할 수 없다.
+- noise/dropout은 별도 provenance(`cfg_geofence_*`)로 checkpoint에 저장하고 resume mismatch를
+  preflight가 거부한다. 첫 A/B는 둘 다 0으로 고정한다.
+- schema 변경이므로 warm-start는 지원하지 않는다. fresh policy만 허용한다.
+
+`docs/preregistration_active_search_geofence_2026-08-21.md`에 결과 전 gate를 고정했다. 두 arm은
+seed197/P1c 900-epoch 계약에서 geofence off/on 한 값만 다르다. held-out seed367 primary는
+never-acquired OOB/all episodes이며 최소 3.0pp 개선(기존 약 7.4% 기준 약 40% 상대 감소)이 필요하다.
+이 3pp는 n≈2,049에서 단순 표본오차보다 충분히 크도록 정한 practical gate다. non-OOB crash +2pp
+guard와 token-mask inference ablation도 결과 전에 고정했다.
+
+### 검증
+
+- perception unit: off **30/30 PASS**, geofence-on **30/30 PASS**
+- checkpoint preflight: **15/15 PASS** (legacy off default와 on mismatch reject 포함)
+- ref5in run contract: worktree에 P1c run을 read-only symlink한 뒤 **26/26 PASS**
+- 실제 v2 env 상수로 network forward: off `898 D / 17 tokens`, on `906 D / 18 tokens` 모두 PASS
+- launcher `bash -n`, control/geofence child preflight 모두 PASS
+- Python compile와 `git diff --check` PASS
+
+학습은 아직 시작하지 않았다. 비교의 최소 단위가 두 fresh 900-epoch arm이므로 한쪽만 먼저 장시간
+돌려 결과를 해석하지 않는다. 실행기는
+`aerial_gym/rl_training/rl_games/train_navrl_ref5in_active_search_geofence_ab.sh`다.
+
+### 첫 launch VOID: editable install import를 source guard가 차단
+
+첫 control launch는 task 생성 중, PPO epoch 0 이전에 중단됐다. local `runner.py`를 실행했지만 host
+editable install이 primary dirty workspace의 `aerial_gym`을 import했고, clean branch에서 만든 source
+receipt와 실제 `navrl_ref5in_quad_config.py`가 다르다고 runtime guard가 거부했다. checkpoint와 유효
+run 결과는 생성되지 않았고 geofence arm도 `&&` 때문에 시작되지 않았다.
+
+launcher가 `PYTHONPATH` 첫 항목을 현재 git root로 고정하고, receipt 생성 전에
+`importlib.util.find_spec("aerial_gym").origin`이 해당 worktree의 `aerial_gym/__init__.py`와 정확히
+같은지 검사하도록 수정했다. OOB evaluator에서 잡았던 동일 계열 문제를 training launcher에도
+fail-fast로 일반화한 것이다.
+
+## 2026-08-21 — Active-search held-out evaluator 사전 구현 (학습 결과 열람 전)
+
+두 training arm이 진행되는 동안 별도 `codex/active-search-geofence-eval` worktree에서 평가기를
+작성했다. training worktree의 runtime bytes는 건드리지 않았다.
+
+- `tools/run_navrl_ref5in_active_search_geofence_eval.py`가 완료 marker와 유일한 raw ep900
+  checkpoint를 요구한다. latest/best checkpoint를 임의 선택하지 않는다.
+- held-out 계약은 seed367, 1 bar, camera20m, goal 22.5..28m, away CV, 600 step,
+  deterministic, arm당 최소 2,049 episodes다.
+- 3 cells: fresh control / fresh geofence / 같은 geofence checkpoint의 token-force-invalid.
+- primary는 never-acquired OOB/all episodes `control - geofence >= 3pp`, guard는 non-OOB crash
+  `geofence - control <= 2pp`다.
+- mechanism gate의 “material return”을 결과 전에 수치화했다: force-invalid가 normal geofence
+  primary gain의 **50% 이상을 잃어야** token 사용을 지지한다.
+- evaluator result/receipt에 geofence on/noise/dropout/force-invalid를 명시했다. force-invalid는
+  906-D schema를 보존하며 range `[1,1,1,1]`, validity `[0,0,0,0]`만 주입한다.
+- P2/D1/P3 판정 권한은 없다.
+
+검증: force-invalid perception **31/31 PASS**, checkpoint preflight **15/15 PASS**, Python compile,
+shell syntax, `git diff --check` PASS. 현재 `status`는 control 진행 중/geofence 미시작을 정확히
+PENDING으로 표시하며, 두 `.aerial_training_finished`가 생기기 전 preflight/run은 fail-closed다.
+
+### 완료 후 첫 held-out preflight 차단과 계약 수정
+
+두 arm의 epoch-900 완료 뒤 첫 preflight는 평가를 시작하기 전에 차단됐다. held-out은 의도적으로
+학습 계약의 `goal_dist_min=6.0`을 `22.5`로, `target_pattern=mixed`를 `cv`로 바꾸는데, 평가기가
+후자 한 줄만 허용 mismatch로 등록해 전자도 source drift로 오인했다. 결과 episode는 0개였고
+checkpoint에는 영향이 없다. 관측된 두 mismatch 문자열을 순서까지 정확히 고정하고, 그 외 차이는
+계속 거부하도록 수정했다. 수정 후 세 arm preflight를 다시 통과해야만 실제 평가를 시작한다.
+
+### Held-out 3-arm 완료: 성능 이득은 크지만 사전등록 기전 gate는 미통과
+
+seed367, 1 bar, away-CV, camera 20m, goal 22.5..28m, 2,049 episodes/arm 평가를 완료했다.
+
+| arm | capture | crash | timeout | OOB | never-acq OOB/all | non-OOB crash |
+|---|---:|---:|---:|---:|---:|---:|
+| control | 39.04% | 22.21% | 38.75% | 21.96% | 21.28% | 0.24% |
+| geofence | 85.75% | 7.91% | 6.34% | 7.47% | 7.32% | 0.44% |
+| geofence masked | 39.78% | 5.22% | 55.00% | 4.93% | 4.88% | 0.29% |
+
+primary 개선은 **+13.96pp**로 3pp gate를 통과했고 non-OOB crash 증가는 **+0.20pp**로 2pp
+guard 안이다. 그러나 사전등록 mechanism 지표는 `never-acquired OOB/all`의 masked loss였고,
+masked 정책은 밖으로 나가는 대신 느리게 움직이며 timeout이 55.00%로 증가했다. 따라서 masked
+never-acquired OOB가 오히려 2.44pp 더 낮아져 50% loss gate를 통과하지 못했다. capture가
+85.75→39.78%로 붕괴한 것은 경계 token 사용의 강한 사후 증거지만, 결과 뒤에 지표를 바꾸지 않고
+공식 판정은 **PASS_MECHANISM_UNRESOLVED**로 유지한다.
+
+첫 finalize는 task result의 `condition`에 없는 evaluator-only intervention 필드까지 찾다가 종료 코드
+2로 fail-closed했다. raw 3-cell 결과와 receipt는 모두 완성·해시 고정돼 있었다. task/runtime 필드는
+result에서, evaluator intervention 필드는 receipt에서 각각 검증하고 두 artifact의 evaluation nonce도
+일치시키도록 verifier를 수정했다. 재실행 없이 `finalize`와 `verify`가 PASS했다. 결과는
+`results/navrl_ref5in_active_search_geofence_seed367/{summary.md,summary.json}`이다. P2 STRICT FAIL,
+D1 FAIL, P3 BLOCKED는 바뀌지 않는다.
+
+## 2026-08-21 — 병렬 진단 종합과 다음 gate 고정
+
+active-search, symmetric mode probe, 205-bar joint speed telemetry, legacy topology label의 결과를
+`docs/diagnostic_synthesis_2026-08-21.md`에 계보별로 분리해 정리했다. 결론은 (1) speed/riskcap을
+바로 튜닝하지 않음, (2) chirality 때문에 multi-candidate head를 바로 구현하지 않음, (3) mapped
+geofence만 추가 fresh-seed confirmatory 후보로 승격, (4) timeout과 실제 bar footprint가 포함된 dump
+전에는 topology curriculum을 만들지 않음이다.
+
+다음 순서는 real-frame reflection audit → prospective geofence replication → frozen 205-bar 위험 step의
+시간적 원인 분해 → future dump contract다. 현재 masked 결과에서 OOB가 timeout으로 치환된 사실을
+반영해, **향후** replication의 mechanism 지표는 결과 전에 acquisition-failure/all로 고정한다. 이는
+현재 `PASS_MECHANISM_UNRESOLVED` 판정을 소급 변경하지 않는다.
+## 2026-08-21 — 동결 ref5in 단일행동 mode-averaging probe 사전등록 구현
+
+고밀도 정지가 하나의 연속 action head가 좌·우 경로를 평균내는 현상인지 분리하기 위해, 학습과
+실행 명령을 바꾸지 않는 side-forward 진단을 별도 branch `codex/mode-probe`에 구현했다. 실제 player
+action은 원래 관측에서 한 번 계산해 그대로 실행하고, 추가로 고정된 898-D 합성 관측 세 개만 동결
+정책에 통과시킨다: 정중앙 corridor, 왼쪽 +5°, 오른쪽 -5°. 좌우 arm은 기존 structured-observation
+mirror 계약의 정확한 거울쌍이고, 중앙은 두 입력의 산술 중점이라 입력 반사 오차가 `1e-7`보다 크면
+정책 추론 전에 실패한다.
+
+결과에는 bounded deterministic action, latent mean/sigma(모델이 제공할 때), XY command m/s,
+near-zero 비율, 좌우 conjugacy 오차를 기록한다. 사전 고정 gate는 policy reflection action error
+`<=0.15`, 중앙 horizontal speed `<=0.25 m/s`, perturb arm 평균 `>=0.75 m/s`, 중앙 `|y|<=0.10`,
+perturb 평균 `|y|>=0.25`, 좌우 lateral sign 반대다. reflection gate가 먼저 실패하면 기존 chirality가
+probe를 교란한 것이므로 `INCONCLUSIVE_POLICY_CHIRALITY`로 닫고 mode averaging을 긍정/기각하지
+않는다. 전부 통과해도 진단 fixture에 한정된 지지이며 capture/crash 인과나 정책 교체 권한은 없다.
+
+`tools/run_navrl_ref5in_mode_probe.py`는 D1 ref5in checkpoint SHA-256
+`197ea26999d6…`와 deterministic/governor-off/seed431 계약을 고정하고, generic evaluator receipt,
+checkpoint snapshot, probe JSON을 다시 검증한 뒤 hash-bound summary receipt를 만든다. GPU 평가는
+아직 실행하지 않았다. CPU fixture/gate/fail-closed/overwrite 테스트 **4/4 PASS**, Python compile과
+`git diff --check` PASS. 이후 실행 순서는 `preflight -> run -> finalize -> verify`다.
+
+## 2026-08-21 — Mode probe 중앙 fixture 교란 제거 (GPU 실행 전 정정)
+
+초기 `3fac1a3` 설계의 중앙 입력은 left/right 관측의 feature-wise 산술평균이었다. 정적 scan은
+대칭이지만 obstacle slot별 `y`가 각각 0으로 상쇄되어, 실제 ±12° 통로가 아니라 정면에 중복된
+장애물 두 개처럼 보이는 비물리 입력이 됐다. 이 상태의 stall은 mode averaging이 아니라 정면 차단
+반응일 수 있으므로 **초기 중앙 fixture와 그 판정 계약을 GPU 실행 전에 폐기**했다. 측정 결과는 없어
+무효화할 artifact도 없다.
+
+수정 probe는 산술평균을 전혀 쓰지 않는다. 정중앙 ±12°, 왼쪽 이동 +5°, 오른쪽 이동 -5°의 실제
+두-surface scan/token을 만들고, 각 geometry마다 두 obstacle token slot 순서(LR/RL)를 모두 넣어 총
+6 arm을 side-forward한다. 중앙 두 arm의 첫 두 token `y`는 각각 nonzero/opposite이며 합만 0이다.
+static scan은 3-beam 폭의 정확한 반사대칭이고, `symmetric LR↔RL`, `left LR↔right RL`,
+`left RL↔right LR` 입력 반사 오차는 CPU fixture에서 모두 0이다.
+
+새 품질 gate `slot_permutation_max_abs_action<=0.15`를 결과 전에 추가했다. 같은 물리 geometry의 token
+순서만 바꿨을 때 action 최대차가 이를 넘으면 `INCONCLUSIVE_SLOT_ORDER_SENSITIVITY`, 그다음 반사
+action 오차가 0.15를 넘으면 `INCONCLUSIVE_POLICY_CHIRALITY`로 닫는다. 두 품질 gate가 통과한 뒤에만
+두 중앙 order가 모두 stall이고 네 perturb/order가 모두 움직임을 회복하는지 본다. 양성이라도 명칭과
+해석은 `MODE_AVERAGING_SUPPORTED_IN_SYNTHETIC_POLICY_SCREEN`이며 실제 고밀도 인과로 승격하지 않는다.
+physical-centre 회귀와 slot fail-closed 테스트를 포함한 CPU 테스트 **5/5 PASS**. GPU 미실행 상태 유지.
+
+### GPU 결과: mode averaging 판정 불가, policy chirality가 선행 교란
+
+seed431 evaluator host cell(70 bars, 257 episodes)과 동결 D1 ref5in checkpoint를 사용해 6-arm
+side-forward probe를 실행하고 `finalize`/`verify`까지 통과했다. 같은 geometry의 LR/RL token 순서
+최대 action 차이는 **0.0078**로 0.15 품질 gate 안이었지만, 정확한 반사 입력쌍의 최대 action 오차는
+**1.8332**로 0.15 gate를 크게 넘었다. 중앙 symmetric 두 arm도 horizontal command
+**3.349~3.352 m/s**, lateral action **-0.916~-0.917**로 정지하지 않았고, 좌·우 ±5° perturbation도
+모두 같은 음의 lateral 방향(**-0.904~-0.922**)을 냈다.
+
+따라서 결과는 사전등록 순서대로 **INCONCLUSIVE_POLICY_CHIRALITY**다. 이 fixture에서는 token slot
+순서가 병목이라는 증거가 없지만, policy reflection defect가 더 커 mode averaging을 지지하거나
+기각할 수 없다. 이 결과는 한 합성 fixture의 반복 forward이며 205-bar 정지나 capture/crash 인과로
+확대하지 않는다. artifact는
+`results/navrl_ref5in_symmetric_corridor_mode_probe_seed431/summary.json`에 저장했다.
+## 2026-08-21 — 고밀도 speed-allocation joint telemetry 사전등록·CPU 검증
+
+205막대에서 남은 bar contact가 단순 고속 때문인지, 좁은 clearance·큰 방향 변화와 결합된 위험한
+속도 배분과 연관되는지 동결 정책으로 분리하기 위한 **평가 전용** 계측을 추가했다. 관측·보상·종료·
+정책·checkpoint에는 손대지 않았고 riskcap 파라미터 탐색도 하지 않는다.
+
+- `NAVRL_JOINT_SPEED_TELEMETRY=1`에서만 recorder를 만들고 JSON key를 export한다. 일반 bulk eval은
+  기존 runtime/result 계약 그대로이며 launcher·condition·schema-2 receipt·analyzer가 opt-in을
+  교차 검증한다.
+- action-selection 시점의 actual pursuer speed, requested/executed XY command 각각의 방향으로
+  actor-safe directional minimum LiDAR clearance를 별도 계산한다. actual/requested/executed stopping
+  distance·margin은 반드시 같은 방향 clearance와 결합하며 primary risk는
+  **actual-velocity-direction margin**이다. 요청방향 clearance와 actual speed를 섞은 hybrid는 쓰지 않는다.
+- requested/realized heading rate와 curvature는 0.25 m/s 이상인 연속 두 sample의 유한차분
+  **proxy**다. planned path curvature나 인과량으로 해석하지 않는다.
+- 각 step을 에피소드 종료 뒤 capture/crash/timeout과 actual stopping-margin 4구간
+  (`<0`, `0–0.5`, `0.5–1.5`, `>=1.5 m`)에 귀속하고, cause-attributed bar contact 직전 1.0초를
+  별도로 집계한다.
+- outcome 총계와 bar-contact 총계가 기존 bulk evaluator의 독립 counter와 다르면 JSON export를
+  중단한다. analyzer도 result SHA, schema-2 receipt, runtime source manifest와 계측 module snapshot을
+  다시 검증한다.
+
+결과를 보기 전에 gate를 `docs/navrl_joint_speed_preregistration_2026-08-21.md`에 고정했다. quality는
+bar-contact 100 episodes / pre-contact 500 steps / capture 1,000 steps 이상이다. quality 통과 뒤
+contact 직전 negative-margin 비율이 50% 이상이고 capture-outcome 대비 +10 pp 이상일 때만
+`supports_descriptive_speed_risk_association`이다. PASS여도 causal claim이나 riskcap 사후튜닝 권한은
+생기지 않는다.
+
+CPU 검증은 joint telemetry **7/7**, 기존 speed-governor **10/10**, outcome strata **5/5**,
+verification guards **4/4**, Python compile·launcher `bash -n`·4097-episode preflight 모두 PASS했다.
+GPU 평가는 실행하지 않았다. 전용 실행기는
+`aerial_gym/rl_training/rl_games/eval_navrl_v2_joint_speed_telemetry.sh`; frozen ep25000+riskcap,
+205 bars, deterministic, unused seed 379, 4,097 episodes 한 셀이다. 결과 예정 경로는
+`results/navrl_v2_joint_speed_allocation_seed379/assessment.json`이다.
+
+통합 전 재현성 검수에서 diagnostic worktree에는 ignored `runs/`가 없어 기본 checkpoint 상대경로가
+실패하는 것을 확인했다. launcher는 local checkpoint를 먼저 찾고, 없으면
+`git rev-parse --git-common-dir`로 primary worktree의 같은 고정 경로를 해석한다. SHA
+`f7022139…` 검사는 그대로다. default `RESULT_ROOT`는 checkpoint 위치를 따라가지 않고 현재
+diagnostic worktree의 `${REPO_ROOT}/results/`에 고정한다. 별도 `POLICY` 없이 worktree preflight를
+재실행해 PASS했다.
+
+### GPU 실행: 첫 run VOID 후 유효 재실행에서 speed-risk 연관 gate 통과
+
+첫 4,097-episode 실행은 simulator를 끝까지 돌렸지만 evaluator가 joint condition attestation 부재로
+fail-closed했다. 원인은 isolated worktree의 launcher가 checkpoint만 primary worktree에서 찾고,
+editable install의 `aerial_gym` import도 primary dirty source로 빠지는 것을 막지 않았기 때문이다.
+따라서 새 recorder가 생성되지 않은 첫 결과는 진단 증거로 **VOID**이며 삭제하지 않고
+`results/void_navrl_v2_joint_speed_allocation_seed379_primary_import_20260821/`에 보존했다.
+
+launcher가 `${REPO_ROOT}`를 `PYTHONPATH` 첫 항목으로 고정하고 `aerial_gym.__init__`의 resolved origin이
+현재 diagnostic worktree와 정확히 일치하는지 실행 전에 검사하도록 수정했다. `bash -n`, import
+origin guard, 4097-episode preflight가 PASS한 뒤 같은 checkpoint/seed/condition으로 재실행했다.
+
+유효 run은 205 bars, seed379, 4,097 episodes에서 capture **80.69%**, crash **16.77%**, timeout
+**2.54%**였고 crash 687건 중 bar contact는 **664건**이다. 사전등록 quality(접촉 100 episodes,
+pre-contact 500 steps, capture 1,000 steps)는 모두 통과했다. bar-contact 직전 1초 6,511 step의
+actual-direction negative stopping-margin 비율은 **67.58%**, capture outcome 전체 step은 **9.25%**로
+차이가 **+58.33pp**였다. 접촉 직전 평균은 requested command **2.895 m/s**, executed command
+**2.109 m/s**, actual speed **1.754 m/s**, actual-direction clearance **1.671 m**였다.
+
+판정은 **supports_descriptive_speed_risk_association**이다. 이는 위험한 실제 진행방향 speed-margin과
+bar contact의 강한 연관만 지지하며 speed를 원인으로 특정하거나 riskcap 사후 파라미터 탐색을
+허용하지 않는다. 유효 artifact와 source/receipt hash는
+`results/navrl_v2_joint_speed_allocation_seed379/assessment.json`에 고정했다.
+## 2026-08-21 — 정책 무접촉 GT topology difficulty 라벨러 구현
+
+기존 막대 수/전역 연결성만으로 설명하지 못하던 에피소드별 공간 난이도를 정책·환경 변경 없이
+측정하기 위해 `tools/analyze_navrl_topology_labels.py`를 추가했다. JSON layout snapshot의 실제
+막대 중심·XY footprint를 받아 다음을 같은 0.10 m grid와 axis-aligned inflation 관례로 계산한다.
+
+- start→final goal 정적 path existence와 shortest-path detour ratio
+- 선택된 최단 경로의 최소 raw/vehicle-usable side clearance
+- start의 12 m sensor disc 안 obstacle 수와 surface-gap cluster 수
+- sensor-disc reachable exit arc 기반 local cul-de-sac/dead-end proxy
+- grid resolution, vehicle half-width, side-clearance, inflation, sensor range, cluster gap,
+  endpoint snap radius 및 arena bounds를 각 row에 명시
+
+과거 `NAVRL_EPISODE_DUMP`에는 `bars_xy/spawn/target_end/outcome`은 있지만 실제 `bars_size_xy`가
+없음을 확인했다. 따라서 legacy NPZ는 `--default-bar-size-m`을 의무화하고 모든 결과를
+`bar_size_source=assumed_default`로 표시한다. 0.4–0.8 m 실제 pool을 단일 크기로 가정한 값은 탐색적
+연관 분석에만 쓰며 publication exact 수치로 쓰지 않는다. 향후 exact JSON export 계약과 적용법은
+`docs/topology_layout_snapshot_contract.md`에 고정했다. aggregate summary만 남은 과거 평가는
+레이아웃을 복원할 수 없어 소급 라벨링 불가다.
+
+배포 `cluster_sector`의 authoritative default가 `NAVRL_OBSTACLE_CLUSTER_GAP_M=0.45`임을
+`navrl_perception.py`와 v2 evaluation launcher에서 재확인했다. topology 도구 초안의 0.40 m에는 별도
+기하학적 근거가 없었으므로 CLI·문서·테스트·출력 metadata를 0.45 m로 통일했다.
+
+CPU synthetic 6개가 모두 PASS했다: open/direct, full-wall disconnected, two-exit corridor,
+one-exit U-shaped dead-end, sensor-range cluster grouping, metadata contract. arena boundary가 sensor disc를
+자른 open spawn을 dead-end로 오인하지 않도록 exit coverage를 arena-available angle로 정규화한다.
+이 라벨은 정적 2-D GT 진단이며 동역학·표적 이동·episode horizon 또는 planner의 경로 거부를 뜻하지
+않는다. 기존 `tests/test_navrl_reachability.py`도 3/3 PASS했다. GPU 실행 및 학습/평가 run은 수행하지
+않았다.
+
+### Seed167 legacy dump topology 전수 탐색 — timeout 누락으로 제한 판정
+
+기존 `results/navrl_v2_bar_ceiling/episodes_seed167.npz`의 1,989개 record를 0.60 m square bar 가정으로
+전수 라벨링했다. 원평가는 2,049 episodes였지만 legacy dump는 `captured | crashed_out`만 기록하므로
+**timeout 60개가 전부 누락**됐다. 기록 outcome은 capture 1,641 / bar contact 333 / below 10 / OOB
+5다. 따라서 timeout 또는 timeout-dead-end에 관한 결론은 금지한다.
+
+기록된 네 outcome 모두 path exists 100%, local cul-de-sac proxy 0%였다. capture 대 bar-contact의
+평균 detour ratio는 1.0692 대 1.0710, 선택된 grid-shortest path의 usable clearance는 0.2594 m 대
+0.2319 m, start의 12 m 내 obstacle 수는 48.79 대 45.92, cluster 수는 45.92 대 43.15였다. 이는
+randomised topology intervention이 아닌 outcome별 descriptive association이며 인과로 읽지 않는다.
+
+또한 legacy dump에 실제 `bars_size_xy`가 없어 0.4–0.8 m pool 전체를 0.60 m로 가정했다. 결과는
+exploratory-only이고 publication exact 수치가 아니다. 작은 재현 summary는
+`results/navrl_v2_bar_ceiling_topology_assumed0p60_summary/summary.{md,json}`에 저장했다. 2.9 MB raw
+per-layout JSON은 추적하지 않는다(raw SHA-256 `6ca8c405…`; input dump `c509c2fa…`). 다음 exact 분석은
+실제 bar footprint와 timeout을 모두 포함하는 새 evaluation-only snapshot이 필요하다.
+## 2026-08-01 — recovery run 독립 감사: entropy 완만한 상승은 붕괴 재발 아님
+
+ep10836 actor collapse 이후 recovery run(`ppo_260801_1235_navrl_v2-recover-curriculum-s1`,
+ep9601 branch)의 건강 상태를 사용자가 "entropy가 소폭 오르고 있어 긴장된다"고 문의해
+독립 감사했다. 옛 collapse 구간이 섞이는 걸 피하려 **이 run 고유 event 파일만** 사용
+(병합 뷰는 9601~10836 구간에서 옛 sched-s1과 겹쳐 오염됨 — 분석용으로는 부적합, TB
+표시 전용으로만 쓸 것).
+
+| 지표 | ep~9601 | ep~11700 | 판정 |
+|---|---|---|---|
+| entropy | -7.5 | -6.6 (기울기 +0.45/1000ep) | 완만, 붕괴 방향과 반대 |
+| KL | 0.001 | 0.001 | 게이트(0.04) 대비 40배 여유, rollback 0건 |
+| \|μ_x\| | ~1.9 | ~1.3 | 감소 — tanh 경계에서 멀어짐 |
+| capture (10-bin 평균) | 0.70~0.75 | 0.70~0.75 | 130→145막대 승급(ep10367) 관통 평탄 |
+
+**결론**: 붕괴 서명(entropy -8.77→-106 in 36 epoch, KL 0.04→2.7, μ.weight norm +12.8%/50ep)과
+질적으로 다르다. 지금의 완만한 entropy 상승은 `NAVRL_LATENT_MARGIN_COEF=0.01`(붕괴 당시
+0으로 방치돼 무효했던 페널티, 이번에 수정)이 의도대로 μ를 tanh 경계에서 밀어내는 부수효과로
+읽힌다. capture/crash 모두 밀도 승급을 관통해 평탄 — 개입 불필요.
+
+**남은 리스크**: 붕괴도 유사 지점(밀도 130대, 장시간 학습)에서 터졌으므로, 밀도가 더 오를
+때마다 이 감사를 반복할 것.
+
+## 2026-08-22 — codex 6개 브랜치 전체 머지 완료 (런타임 코드 포함)
+
+앞 항목에서 결과·문서만 가져오고 런타임은 미뤘으나, 미루면 격차만 커지고 나중 머지가 더 위험해진다는
+판단으로 전량 머지했다. 안전망으로 `pre-codex-merge` 태그를 남겼다.
+
+### 결과
+
+622 테스트 통과(머지 전 598). provenance `ebb71802…`/`5c160b0d…` 유지. 오늘 넣은 가드
+(`_obs_dump_*`, `NAVRL_DETECT_WIDTH`, `checked_by_launcher`) 전부 생존.
+
+**위험 파일이었던 `navrl_task.py`·`navrl_perception.py`는 전부 자동 병합됐다.** 실제 충돌은
+`README.md`·`WORKLOG.md`·`tests/test_navrl_ref5in_run_contract.py`(append 유형)뿐이었다.
+
+### 머지가 실제로 만든 문제 3건 — 전부 테스트가 잡았다
+
+**① 클래스 경계 훼손.** union 해소가 codex의 `test_rerun_reuses_frozen_seed367_contract`를 파일
+끝에 붙여 **내 `SensorFidelityContract` 안으로** 넣었다. 그 결과 `self.ORCHESTRATOR`가 codex의
+OOB orchestrator가 아니라 내 센서 런처를 가리켰다. 원래 자리(`OOBExitForensicsContract`)로 옮겼다.
+naive union은 append 충돌에만 안전하고 **클래스 안쪽 삽입에는 안전하지 않다.**
+
+**② 낡은 마스크 단언.** codex 테스트가 `d_oob = oob & ~crashed & ...`를 기대하는데 main은
+physical-target 병합 이후 `~d_contact`다(`d_contact = (crashed | target_contact | target_invalid)
+& crashed_out`). **코드가 옳고 테스트가 낡았다** — 병합이 최신 쪽을 올바르게 유지했다. 단언의
+의도(레코더가 원인귀속 마스크를 소비한다)는 그대로 두고 이름만 현행화했다.
+
+**③ 테스트 격리 붕괴 — 병합이 새로 들여왔다.** `tests/test_navrl_mode_probe.py`가 **import 시점에**
+`os.environ.update({"NAVRL_LIDAR_HBEAMS": "72", ...})`를 실행한다. `navrl_perception`의
+`VBEAMS`/`HBEAMS`는 첫 import에서 얼어붙는 모듈 상수이므로, 전체 discovery에서는 mode_probe가
+먼저 import하면서 **모든 모듈의 상수를 72로 결정한다.** `test_navrl_perception.py`는 4×36 기하를
+전제하고 특정 bin을 인덱싱하므로(`self.lidar = torch.full((2, 144), ...)`, `lidar[0, 18]`) 깨진다.
+머지 전 598은 OK였고 622에서 처음 나타났다.
+
+시도했다가 되돌린 것 둘을 기록한다. (a) lidar 크기를 모듈 상수에서 유도 → bin 인덱스 의존 테스트가
+여전히 실패. (b) `importlib.reload` → **이미 그 모듈을 import한 다른 테스트 모듈의 참조를 끊어**
+mode_probe·ttc_selector까지 깨졌다. reload는 선택지가 아니다.
+
+채택한 해법: 상수가 4×36이 아니면 `NavRLPerceptionTest`를 **사유와 함께 skip**한다. 조용한 통과도
+크래시도 아니고, **단독 실행하면 31개가 전부 돈다**(확인함). 근본 해결은 전역 모듈 상수를 없애거나
+그 테스트를 서브프로세스로 격리하는 것이며 별건으로 남긴다.
+
+### 남긴 위험
+
+전체 discovery에서 12개가 skip된다. `test_navrl_perception.py`를 단독으로도 돌리지 않으면 그
+커버리지가 사라진다. **CI가 파일별 실행을 하지 않는다면 이 skip은 오늘 고친 "실행되지 않는 테스트"
+문제의 재발이다.** 다음 세션에서 서브프로세스 격리로 제대로 고쳐야 한다.
+
+## 2026-08-22 — 규율 재검 권고 4가지 실행
+
+`docs/discipline_review_2026-08-22.md`의 권고를 스킬과 규칙 문서에 반영했다.
+
+**① (A)/(B) 분리** — `.claude/skills/navrl/SKILL.md`에 "TWO DISCIPLINES, ONE NAME" 추가.
+(A) 주장 보호는 싸다 — 질문·arm·1차 지표·임계·반증 조건·이 결과가 허가하지 않는 것, 짧은 블록이면
+충분하고 150줄 산문이 필요하지 않다. (B) 기계 무결성은 비싸고 **VOID 5건을 전부 잡은 쪽**이므로
+아끼지 않는다. 피해야 할 것은 (A) 크기 결정에 (B) 크기 의식을 치르는 것이다.
+
+**③ 싼 계산 먼저** — "CHEAP CALCULATION BEFORE EXPENSIVE MACHINERY" 추가. 사전등록에
+**"이 결과를 계산으로 예측할 수 있는가, 예측이 무엇인가"**를 적는다. 일치하면 모델 확인이고
+어긋나면 진짜 발견이다. 2026-08-22의 세 발견이 전부 GPU 0분이었다는 것을 근거로 박아뒀다.
+
+**② 금지에 사유·재검 트리거** — "PROHIBITIONS EXPIRE" 추가. 원인이 수정됐는데 아무도 다시 묻지
+않은 금지는 규율이 아니라 퇴적물이다. `CLAUDE.md`의 금지 2건에 실제로 부여했다:
+fixed-density PPO 연장(사유: 실패를 epoch로 덮는 것 방지 / 재검: 다른 축에서 병목 특정 + 사전등록),
+**riskcap 사후튜닝(사유: seed 44 자료가 semantic-mask leak으로 오염 — 그 오염은 이미 수정·재실행됐으므로
+원인이 소멸했다 / 재검: 깨끗한 재측정 위의 사전등록 A/B라면 허용)**.
+`VERIFICATION.md` fail-closed 절에도 같은 원칙을 명시했다.
+
+**④ 속도축 재분류** — `CLAUDE.md`에 "비싸고 미탐색인 축 (금지 아님)" 절 신설.
+`NAVRL_MAX_VELOCITY`(2.5)·`NAVRL_MAX_TILT_DEG`(45)·`NAVRL_YAW_RATE_MAX`(2.5) 실험 이력 0건이고
+`3.5355`는 최적값이 아니라 `2.5×√2`다. **이것들은 금지된 적이 없다** — riskcap 금지와 한 run 한 축이
+겹쳐 접근 불가처럼 취급됐을 뿐이다. 실제 비용은 `max_velocity`가 관측 정규화 분모라 재학습이
+필요하다는 것이며, 물리적으로도 정지거리·선회반경이 제곱으로 커지고 틸트 상향이 추력을 `1/cosθ`로
+키운다. **"금지"가 아니라 "값이 비싼 미탐색 축"으로 다룬다.**
+
+이 갱신은 어떤 기존 판정도 변경하지 않는다 — P2 STRICT FAIL / D1 FAIL / P3 BLOCKED 그대로다.
+
+## 2026-08-22 — 테스트 격리 빚 상환: skip 12 → 1
+
+앞 항목에서 남긴 빚을 갚았다. 원인이 내가 생각한 것보다 단순했다.
+
+`test_navrl_perception.py`는 `spec_from_file_location`으로 **별도 모듈 객체**
+(`navrl_perception_standalone`)를 만든다 — `sys.modules`의 공유 항목이 아니다. 따라서 다른 모듈과
+상수를 공유하지 않는다. 깨진 이유는 공유가 아니라 **`exec_module` 시점에 환경변수가 이미 72로
+설정돼 있어서** 그 별도 객체의 상수까지 72가 된 것이었다.
+
+해법: `exec_module` **직전에** `NAVRL_LIDAR_VBEAMS/HBEAMS`를 4/36으로 고정하고 `finally`로 정확히
+복원한다. 별도 모듈 객체이므로 다른 누구에게도 영향이 없고, 서브프로세스 격리도 필요 없다.
+
+앞서 넣었던 `@unittest.skipIf` 데코레이터는 **제거했다** — 그것은 증상 완화였다. 12개를 조용히
+건너뛰는 대신 실제로 실행하는 것이 옳다.
+
+결과: 단독 31/31, 전체 discovery **622개 OK (skip 1)**. 남은 skip 1개는 원래 있던 조건부 skip이다.
+
+`importlib.reload`가 왜 선택지가 아닌지는 앞 항목에 기록돼 있다 — 이미 그 모듈을 import한 다른
+테스트 모듈의 참조를 끊는다. 여기서는 애초에 공유 모듈을 건드리지 않으므로 문제가 성립하지 않는다.
+
+## 2026-08-22 — 검출 거리 2단계 사전등록 (실행 전)
+
+`docs/prereg_2026-08-22_detection_range_2stage.md`. 97줄 — 새 스킬 규칙(주장 보호는 짧게)을
+적용해 이전 사전등록들의 절반 길이로 썼다.
+
+**조작 축을 옮긴다.** seed 421이 임계가 아니라 **20 m 클립**이 구속 조건임을 확정했고, 이제 정직한
+고해상도 센서로 28 m를 물리적으로 정당하게 볼 수 있다(28 m에서 92 px² > 임계 50).
+
+**계산 예측을 측정 전에 기록했다**(스킬 규칙): 클립 28 m면 목표 밴드 22.5–28 m가 통째로 검출 범위
+안에 들어온다. seed 367이 같은 변경으로 timeout `55.80 → 18.16%`를 봤고 그것은 sub-pixel 사건이었다.
+정직한 센서에서는 유지되거나 더 클 것으로 예측한다. 예측이 명확히 양성인 것이 실험을 불필요하게
+만들지는 않는다 — seed 367은 동결 정책 평가였고 토큰 정규화 교란을 안고 있었으나, 여기서는 양 arm이
+각자 일관된 정규화로 학습하므로 그 교란이 없다.
+
+**2단계로 나눈 이유** (사용자 지적): 1,000 epoch 적응은 "이 클립에서 도달 가능한 최선"을 답하지
+못한다. 동결 정책은 20 m까지 아무것도 못 보는 세계에 맞춘 탐색 전략을 배웠고, 양 arm이 그 정책에서
+출발하므로 **arm B만 뭔가를 잊어야 한다 — 설계가 B에 불리하다.** 따라서 1단계는 스크리닝이며
+2시간으로 17시간을 쓸지 결정한다. 양성은 신뢰할 수 있고 **음성은 "이 예산에서 미결"이지 "효과
+없음"이 아니다.** 이 해석을 측정 전에 못박았다.
+
+정규화 설계 주석: 클립 변경은 표적 토큰 정규화도 바꾸지만 이는 교란이 아니다 — 실제 28 m 센서는
+28로 정규화하고, 양 arm이 각자 일관되게 학습·평가한다. seed 367에서 교란이었던 이유는 20으로
+학습된 정책에 28 정규화를 먹였기 때문이다.
+
+seed 457/461(1단계), 463/467(2단계) 전수검색 0건. 실측 epoch당 3.1 s 기준 1단계 1.7 h, 2단계 17 h.
+2단계는 70막대 고정 10k이므로 **P3가 아니다**(P3 = 70→205막대·30k·seed 211). 10k가 수렴이 아님을
+명시했다 — 주말 예산에 따른 선택이며 결과는 "10k epoch에서의 비교"다.
+
+`VERIFICATION.md`도 같은 커밋에서 갱신했다(PLAN SYNC 규칙).
+
+## 2026-08-22 — stage 1 첫 실행 VOID: 학습 스크립트가 min_pixels를 하드코딩하고 있었다
+
+`train_navrl_v2_search.sh:234`가 `export NAVRL_DETECTOR_MIN_PIXELS=2`를 **하드코딩**해, 사전등록이
+요구하는 50을 조용히 덮어썼다. 결과적으로:
+
+- VRAM 스모크는 **min_pixels=2로 돌았다**(내가 50이라고 보고한 것은 틀렸다). VRAM 수치
+  6,854/8,192 MiB는 min_pixels와 무관하므로 여전히 유효하다.
+- arm A가 완주했다면 **양 arm 모두 부정직한 센서로 학습**하고, 체크포인트에
+  `cfg_detector_min_pixels=2`가 박힌 채, 겉보기엔 완전히 정상이었을 것이다. 실험이 정의하는
+  "정직한 센서"가 그냥 일어나지 않는다.
+
+**이걸 막은 것은 training source receipt 가드다.** 학습 중 런타임 소스가 바뀌자 체크포인트 저장
+시점에 `NavRL training runtime source changed: train_navrl_v2_search.sh`로 거부했다. 부분 run은
+폐기했다(epoch_metrics.csv도 만들어지기 전). provenance 기계가 설계대로 작동한 사례를 하나 더 얻었다.
+
+수정: `export NAVRL_DETECTOR_MIN_PIXELS="${NAVRL_DETECTOR_MIN_PIXELS:-2}"` — 미설정 시 v2 기본값 2로
+동일하므로 기존 계보에 영향이 없다.
+
+**같은 유형을 전수 확인했다.** 사전등록이 지정하는 10개 변수 중 `train_navrl_v2_search.sh`/
+`train_navrl.sh`가 덮어쓰는 것은 `NAVRL_DETECTOR_MIN_PIXELS` 하나뿐이었다.
+`NAVRL_DETECTOR_MAX_RANGE`(조작 축)·`NAVRL_DETECT_WIDTH/HEIGHT`·`NAVRL_CAMERA_*`·`NAVRL_NUM_BARS`·
+`NAVRL_REFLECTION_COEF`·`NAVRL_LATERAL_BIAS_COEF`·`NAVRL_SPEED_GOVERNOR`는 안전하다.
+
+교훈: **학습 런처는 자기가 실행하는 스크립트가 자기 변수를 덮어쓰는지 확인해야 한다.** 평가
+경로에는 checkpoint contract 대조가 있어 이런 드리프트가 드러나지만, 학습에는 그 대조가 없다 —
+체크포인트가 "무엇으로 학습됐는지"를 스스로 기록할 뿐 "무엇으로 학습하려 했는지"와 비교하지 않는다.
+
+## 2026-08-22 — stage 1 런처 완성: 학습 계약을 "전달한 값"이 아니라 "스크립트가 만들어낸 환경"에서 검증한다
+
+`tools/run_navrl_ref5in_detection_range_stage1.py` (`preflight|train|evaluate|finalize|verify`).
+평가 전용이던 기존 런처들과 달리 **학습을 포함**하므로 계약이 다르다.
+
+### 핵심 기법 — 실효 환경 덤프
+
+런처가 `export`한 값은 증거가 아니다. `train_navrl_v2_search.sh`가 그 뒤에 실행되며 자기 값으로
+덮어쓰거나 `unset`할 수 있다. 그래서 arm별로 정규 학습 스크립트를
+`NAVRL_V2_CONTRACT_PREFLIGHT_ONLY=1`로 **source**한 뒤 `trap 'env -0' EXIT`로 **실제로 만들어진
+환경을 덤프**하고, 그 위에서 대칭차를 계산한다. 측정된 arm 간 차이:
+
+| | clip20 | clip28 |
+|---|---|---|
+| `NAVRL_DETECTOR_MAX_RANGE` | 20.0 | 28.0 |
+
+그 외 허용 차이는 run 태그·세션로그·라이브로그 3개(결과 경로)뿐이며, 하나라도 더 벌어지면 중단한다.
+평가 쪽 대칭차도 `NAVRL_DETECTOR_MAX_RANGE` + 결과 디렉터리뿐이다.
+
+이 기법이 `NAVRL_DETECTOR_MIN_PIXELS` 하드코딩을 잡았다(별도 항목 참조). **반증 실험도 했다**:
+스크립트를 하드코딩 상태로 되돌리면 실효 환경이 `('2', '50')` 불일치로 preflight에서 즉시 실패한다.
+
+### 정적 감사 — 사전등록이 고정하는 26개 변수 전수
+
+실효 덤프는 "이번엔 살아남았다"를 말하고, 정적 감사는 "체인이 지울 수 있는가"를 말한다. 둘 다 한다.
+`train_navrl_v2_search.sh` + `train_navrl.sh`에서 각 변수의 `export VAR=`(단, `${VAR:-` 형태 제외)와
+`unset ... VAR`를 기계적으로 찾아, 다음 세 가지 중 **선언된** 경우만 통과시킨다.
+
+| 변수 | 체인의 처리 | 판정 |
+|---|---|---|
+| `NAVRL_PERCEPTION_PERTURB` | `export ...=0` 하드코딩 | 우리가 고정하는 값과 **동일**하므로 허용(리터럴 대조) |
+| `NAVRL_NUM_BARS` | `NAVRL_DENSITY_CURRICULUM=1`일 때만 `unset` | 우리가 커리큘럼을 0으로 고정하므로 허용 |
+| `NAVRL_REFLECTION_COEF`·`NAVRL_LATERAL_BIAS_COEF` | 무조건 `unset` | 태스크가 미설정을 0으로 읽으므로 허용(사전등록 §4의 "=0"과 동치) |
+
+나머지 22개는 pass-through. 손으로 한 감사와 결과가 일치했고, 이제 기계가 한다.
+
+### 게이트 0은 예외가 아니라 **판정**이다
+
+`max_epochs` 정상 종료 / KL 롤백 0 / 종단 SHA. 증거는 전부 산출물에서 재도출한다 — 체크포인트의
+`epoch`·`frame`(2900 / 11,878,400), `aerial_run/run_summary.json`의 `exit_reason`,
+`.aerial_training_finished`, 그리고 체크포인트에 내장된 `aerial_ppo_rollback_total`/`_streak`와
+학습 로그의 `PPO EPOCH ROLLBACK` 줄(**독립 증인 2개**). 실패한 arm은 raise가 아니라
+`STAGE1_VOID` 판정 + `void_arms`로 보고되고, 평가에 GPU를 쓰지 않으며, 실행되지 않은 평가 게이트를
+"실패"로 적지 않는다.
+
+### 평가 절반 — override 불필요를 증명했다
+
+각 arm을 **자기가 학습한 클립에서** 평가하므로 override가 필요 없다. 정적 증명: 평가기의 v2
+provenance `want` 집합에 검출 거리 필드가 **없고**(`navrl_task`도 `cfg_detector_max_range`를 기록하지
+않는다), `cfg_detector_min_pixels`는 `os.environ["NAVRL_DETECTOR_MIN_PIXELS"]`에 묶여 있는데 학습·평가
+모두 50이라 일치한다. 실행 증명: force 없는 preflight가 rc 0이어야 하며, 거부되면 담요식 force가
+아니라 **중단**한다. 센서 충실도 실험이 좁은 단일 필드 override를 필요로 했던 것과 대조된다.
+
+**약점 기록**: 클립은 체크포인트 provenance에 남지 않는다. 증명 가능한 arm 구분자는 평가 계약의
+`target_camera_max_range_m` 하나뿐이다.
+
+### VRAM·시간 스모크 (128 env, detect 1920×1200 + cam 160×90, warm-start 6 epoch)
+
+| | 값 |
+|---|---|
+| device peak | **6,667 MiB / 8,192** (headroom 1,525) |
+| epoch 시간 | **7.26 s** (D1의 160×90 3.1 s 대비 2.3배) |
+| arm당 예상 | **2.02 h** (1,000 epoch), 양 arm 약 4 h |
+
+`exit_reason=max_epochs`로 정상 종료. 1 s 폴링·5구간 측정이므로 epoch 시간은 ±0.5 s 수준이고
+warm-start 직후 컴파일 워밍업이 포함돼 **상한**으로 읽어야 한다.
+
+### 테스트
+
+`tests/test_navrl_ref5in_run_contract.py`에 `DetectionRangeStage1Contract` 28개 추가.
+전체 **622 → 650**. 학습이 GPU를 점유한 상태에서는 학습 런처를 subprocess로 부르는 12개
+(`Ref5inSmokeLauncherContract` 8 + v2 launcher/recovery/v5a 4)가 중복학습 가드로 실패한다.
+그 12개를 제외한 **638개는 0 failure / 1 skip**으로 확인했고, 650 전량 green 확인은 학습 종료 후
+재실행이 필요하다.
+
+### 외부 학습 run 입양(adoption)
+
+`train`이 arm을 만드는 유일한 합법 경로는 아니다. 학습 스크립트를 직접 돌린 run도
+`DETRANGE_STAGE1_RUN_ROOT_<ARM>` / `DETRANGE_STAGE1_TRAIN_LOG_<ARM>`로 지목하면 `evaluate`가
+입양해 training record를 만든다. 게이트 0 사실은 전부 그 run의 산출물에서 재도출한다. 로그는
+**필수**다 — 롤백 증인 2개 중 하나가 로그이기 때문이다. 다만 **클립은 입양으로 복원할 수 없다**
+(`env_state`에 `cfg_detector_max_range`가 없다). arm 배정은 운영자 주장이며
+`detector_max_range_evidence: operator_assertion_at_adoption`으로 요약에 명시된다.
+
+### 다음
+
+`train`은 실행하지 않았다(사용자/코디네이터가 직접 실행 중). arm 2개가 끝나면
+`evaluate <arm>` → `finalize` → `verify`.
+
+## 2026-08-22 — stage 1 학습 착수 (arm A 실행 중) + 학습 경로의 구조적 허점
+
+arm A(클립 20 m) 실행 중: `runs/ppo_260822_2322_navrl_detrange-stage1-clip20-s457`,
+seed 457, ep1900 → 2900, envs 128, `curriculum=False bars=70->70` 로그 확인.
+실측 epoch당 약 9 s → arm당 2.0–2.6 h, 양 arm 4–5 h.
+
+### 오늘 밤 잡힌 결함 3건 — 전부 실험을 조용히 무효화했을 것
+
+| | 결함 | 결과 |
+|---|---|---|
+| ① | `train_navrl_v2_search.sh`가 `NAVRL_DETECTOR_MIN_PIXELS=2` 하드코딩 | 양 arm이 **부정직한 센서로 학습**, 체크포인트에 `cfg_detector_min_pixels=2`가 박힌 채 겉보기 정상 |
+| ② | `NAVRL_DENSITY_CURRICULUM` 기본 1 → `:196`이 `NAVRL_NUM_BARS` unset | 커리큘럼이 막대 수를 70→300으로 올리고, arm B가 획득이 쉬워 먼저 승급 → **밀도까지 갈라져 축이 둘** |
+| ③ | `MAX_EPOCHS`가 절대 epoch 목표 | ep1900에서 `MAX_EPOCHS=1000`은 이미 지난 목표 → **1 epoch만 돌고 정상 종료**. 2900이어야 한다(riskcap 선례 ep24001→25000과 동일) |
+
+①은 런처 에이전트가, ②③은 내가 잡았다. ①을 실제로 막은 것은 **training source receipt 가드**다 —
+수정이 학습 중에 착지하자 체크포인트 저장에서 `training runtime source changed`로 거부했다.
+③은 1-epoch run이 **정상 종료로 보였다**는 점이 특히 위험하다. 부분 run 3개를 전부 폐기했다.
+
+### 구조적 발견 — 평가에 있는 안전장치가 학습에는 없다
+
+평가 경로는 런타임을 **체크포인트가 기록한 계약과 대조**하고 어긋나면 거부한다(seed 421에서
+`cfg_detector_min_pixels: checkpoint=2 expected=50`으로 실제 발화했다). 학습 경로에는 그 대조가
+없다 — 체크포인트는 "무엇으로 학습됐는지"를 기록할 뿐 **"무엇으로 학습하려 했는지"와 비교하지
+않는다.** ①·②가 조용히 통과했을 이유가 이것이다.
+
+대응: 런처 preflight에 `verify_pinned_variables_survive_the_script_chain()`을 넣었다.
+사전등록이 고정하는 **26개 변수 전부**에 대해 `train_navrl_v2_search.sh`/`train_navrl.sh`의
+`export VAR=`(`${VAR:-` 제외)와 `unset ... VAR`를 정적 스캔하고, 세 가지 합법 예외
+(`NAVRL_PERCEPTION_PERTURB` 하드코딩 값이 우리와 동일 / `NAVRL_NUM_BARS`는 우리가 가드를 0으로
+고정 / `REFLECTION_COEF`·`LATERAL_BIAS_COEF`는 unset이 곧 0)만 **선언된 경우에** 통과시킨다.
+그 위에 행동 검사가 붙는다 — `NAVRL_V2_CONTRACT_PREFLIGHT_ONLY=1`로 트레이너를 소스하고
+`trap 'env -0' EXIT`로 **실제 생성된 환경**을 두 arm 사이에서 diff한다. 측정 결과 차이는
+`NAVRL_DETECTOR_MAX_RANGE {20.0, 28.0}` + run tag/로그 경로뿐이다.
+
+### 남긴 provenance 구멍 2개 (해결 아님, 기록)
+
+1. **학습된 클립이 체크포인트에 없다.** `navrl_task`가 `env_state`에 `cfg_detector_max_range`를
+   쓰지 않으므로, 입양된 체크포인트가 어느 클립으로 학습됐는지 증명할 방법이 없다. arm 배정은
+   **운영자의 주장**이며 `detector_max_range_evidence: operator_assertion_at_adoption`으로 기록된다.
+   평가된 클립은 `v2_evaluation_contract.target_camera_max_range_m`로 증명된다.
+   **지금 고칠 수 없다** — `aerial_gym/` 수정은 실행 중인 학습의 source receipt를 깨뜨린다. stage 2 전에 한다.
+2. 검출 해상도가 평가기 영수증에 기록되지 않는다(seed 421에서 물려받은 것).
+
+### 평가는 override가 필요 없다 (증명됨)
+
+평가기의 v2 `want` 집합에 검출 거리 키가 없고 `navrl_task`도 `cfg_detector_max_range`를 쓰지
+않으므로 **조작 축이 게이트에 보이지 않는다.** `cfg_detector_min_pixels`는 학습·평가 양쪽 50으로
+일치한다. 런처는 `NAVRL_V2_FORCE`를 아예 도달 불가로 만들었고 테스트가 그 문자열이 대입으로
+나타나지 않음을 검사한다.
+
+테스트 622 → 650. 학습이 락을 쥐고 있는 동안 트레이너를 호출하는 12개가 duplicate 가드로 실패하며,
+그것을 제외하면 638 실행 0 실패 1 skip이다. GPU가 비면 650 전수 재확인이 필요하다.
+
+## 2026-08-23 — stage 1 두 arm 완주했으나 계약 위반으로 판정 불가
+
+`clip20` = `runs/ppo_260822_2322_navrl_detrange-stage1-clip20-s457`,
+`clip28` = `runs/ppo_260823_0426_navrl_detrange-stage1-clip28-s457`. 양쪽 ep1900→2900 완주,
+`cfg_detector_min_pixels=50` 확인, rollback 0.
+
+**그러나 목표거리가 6–28 m로 학습됐다. 사전등록 §4는 22.5–28 m를 못박았다.**
+런처의 계약 검사가 `evaluate`에서 잡았다: `cfg_general_goal_dist_min (recorded 6.0, expected 22.5)`.
+
+원인: `train_navrl_v2_search.sh:141-142`가 `NAVRL_GENERAL_GOAL_DIST_MIN="${...:-6}"`로 기본 6을
+두는데 내가 그 변수를 걸지 않았다. 어젯밤 잡은 세 결함과 **같은 유형의 네 번째**다.
+
+`k_min`은 무관하다. `NAVRL_GENERAL_TRAIN=1`이면 general spawn 경로(`navrl_task.py:1309-1320`)가
+목표거리를 정하고, 복원 로그의 `k_min=20.0 k_max=28.0`은 체크포인트에 남아있던 커리큘럼 상태다.
+스크립트 139행 주석이 정확히 이 오해를 경고하는데 로그를 보고 안심한 것이 실수였다.
+
+**A/B 내부 타당성은 살아있다** — 양 arm이 동일한 6–28 분포로 학습했으므로 유일한 차이는 클립이다.
+**그러나 처치가 희석된다**: 목표 6 m 에피소드는 표적이 진작 20 m 안에 있어 클립이 무관하다.
+arm B의 이점이 먼 에피소드에서만 나타나므로 학습 신호가 묽어지고 **null 쪽으로 편향**된다.
+게다가 학습(6–28)과 평가(22.5–28)가 다른 과제다.
+
+판정을 내리지 않는다. 재실행 시 `NAVRL_GENERAL_GOAL_DIST_MIN=22.5`, `_MAX=28`을 명시적으로 건다.
+
+### 운영 실패 2건 (기록)
+
+- arm A 완료(01:23) 후 arm B를 자동으로 잇겠다고 말해놓고 **코드를 짜지 않아 GPU가 3시간 놀았다.**
+- 체인이 06:40에 계약 검사로 실패한 뒤 **5시간 방치**됐다. 실패 시 알림이 없었다.
+
+교훈: 장시간 무인 실행은 (a) 다음 단계를 코드로 연결하고 (b) **실패를 눈에 띄게** 남겨야 한다.
+`chain_eval.sh`는 (a)는 했으나 (b)가 없었다.
+
+### 남은 provenance 빚 (stage 2 전 필수)
+
+`navrl_task`가 `env_state`에 `cfg_detector_max_range`를 쓰지 않아 **체크포인트가 어느 클립으로
+학습됐는지 증명하지 못한다.** arm 배정이 운영자 주장으로만 남는다. 학습이 멈춘 지금이 고칠 때다.
+## 2026-08-23 — detection-range stage 1 재실행 전 계약·운영 전면 감사
+
+사용자 요청대로 Claude의 중단된 `/tmp` 체인을 재사용하지 않고 사전등록
+`docs/prereg_2026-08-22_detection_range_2stage.md`부터 다시 감사했다.
+
+### 확정한 계약
+
+- `NAVRL_GENERAL_TRAIN=1`에서는 `k_min/k_max`가 아니라
+  `NAVRL_GENERAL_GOAL_DIST_MIN/MAX`가 spawn band를 소유한다. 재실행은 22.5–28.0 m를
+  effective trainer environment에서 확인한다.
+- 70 bars 고정, density curriculum off, detect 1920×1200, RGB 160×90,
+  `min_pixels=50`, perturbation·latency·range error 0, governor off다.
+- 양 arm의 실제 trainer/evaluator environment 대칭차를 측정했다. bookkeeping 키를 빼면
+  `NAVRL_DETECTOR_MAX_RANGE` 20.0↔28.0 **한 키만** 달랐다.
+- frozen D1 ep1900 SHA `197ea269…a278e`, 학습 seed 457, 평가 seed 461, arm당 1,000 epoch
+  (4.096M samples), 평가 2,049 episodes를 유지한다.
+- primary verdict는 `never_acquired(clip28)-never_acquired(clip20) <= -15.00 pp`만 본다.
+  capture/crash/timeout은 원값 보고용이고 판정 함수에 들어가지 않는다.
+
+### 고친 provenance 결함
+
+shape-compatible checkpoint가 어느 detector geometry에서 학습됐는지 스스로 증명하지 못했다.
+`navrl_task.get_env_state()`에 다음을 추가했다.
+
+- `cfg_detector_max_range`
+- `cfg_detect_width`
+- `cfg_detect_height`
+
+restore는 legacy checkpoint에서 키가 없으면 허용하지만, 존재하는 키의 mismatch는 기존
+same-shape config drift와 같이 경고하고 density evidence를 reset한다. generic v2 evaluator도
+세 키 중 하나라도 있는 새 checkpoint라면 완전한 triplet을 요구하고 실행 환경과 비교한다.
+stage-1 Gate 0는 새 종단 checkpoint의 20/28 m와 1920×1200을 필수로 검사한다. 외부 run adoption도
+운영자 arm 주장만으로는 불가능하고 checkpoint-attested geometry가 맞아야 한다.
+
+### 고친 장시간 운영 결함
+
+`tools/run_navrl_ref5in_detection_range_stage1_campaign.py`를 추가했다. 하나의 PID와 non-blocking
+file lock이 `preflight → clip20 train/Gate0 → clip28 train/Gate0 → 2-cell eval → finalize → verify`를
+순서대로 소유한다. 매 phase 시작/성공과 최초 실패를 원자적 status JSON에 기록하며 실패하면
+즉시 non-zero로 끝나 다음 단계가 실행되지 않는다. global `pgrep`, latest-run glob, `/tmp` scratch
+chain을 쓰지 않는다.
+
+실행·GPU·판정 계획은 `docs/execution_plan_2026-08-23_detection_range_stage1.md`에 고정했다.
+기존 smoke 실측은 peak 6,667/8,192 MiB, 7.257 s/epoch라 arm당 2.02시간, 2-cell 평가를 포함한
+총 예상은 약 4시간 25분(여유 포함 4시간 45분)이다.
+
+### CPU 검증
+
+- stage-1 run contract: 101/101 PASS
+- detector/perception: 30 PASS, 1 SKIP
+- campaign contract: 3/3 PASS
+- trainer가 만든 effective env 및 chain-clobber 감사: PASS
+- train/eval arm diff: `NAVRL_DETECTOR_MAX_RANGE`만 차이, PASS
+- `py_compile`, `bash -n`, `git diff --check`: PASS
+
+frozen `aerial_gym/config/robot_config/**`와 `resources/robots/**`는 변경하지 않았다.
+
+기존 잘못된 결과는 삭제하지 않고 다음으로 격리했다.
+
+- `results/VOID_20260823_goal_band_6_28_navrl_ref5in_detection_range_stage1_s457/`
+- `results/VOID_20260823_pre_provenance_navrl_ref5in_detection_range_stage1_s457_preflight/`
+
+원래의 canonical output 경로는 새 사전등록 준수 campaign만 사용한다.
+
+## 2026-08-23 — detection-range stage 1 완료 (`RANGE_INCONCLUSIVE_AT_THIS_BUDGET`)
+
+단일-owner campaign이 12:03 KST 시작해 16:00 KST 종료했다. preflight, 두 arm 학습과 각 Gate 0,
+두 held-out cell, finalize, verify가 모두 완료됐고 품질 게이트 17개 중 실패는 0개다.
+
+| arm | never-acquired | capture | crash | timeout | 종단 reward |
+|---|---:|---:|---:|---:|---:|
+| clip20 | 8.443% | 82.235% | 15.666% | 2.099% | 221.481 |
+| clip28 | 3.172% | 88.677% | 11.274% | 0.049% | 232.306 |
+| clip28−clip20 | **−5.271 pp** | +6.442 pp | −4.392 pp | −2.050 pp | +10.825 |
+
+양 arm은 ep1900→2900(각 1,000 epoch/4.096M samples)을 정상 완주했고 checkpoint epoch
+2900/frame 11,878,400, PPO rollback 0, KL skip 0이다. 하나의 clean training-source receipt
+`5123eae4…b9a97e6`를 공유한다. 평가 seed 461, 각 2,049 episodes다.
+
+사전등록 primary Gate S는 never-acquired delta `<= -15.00 pp`를 요구한다. 실측 −5.271 pp는
+방향은 예측대로지만 크기가 부족하므로 판정은 **`RANGE_INCONCLUSIVE_AT_THIS_BUDGET`**이고
+`stage2_authorised=false`다. 이것은 “거리 확장이 효과 없음”이 아니라 “warm-start 1,000 epoch
+예산에서 사전등록한 큰 효과를 입증하지 못함”이다. capture/crash/timeout 개선은 원시 보조 결과이며
+판정을 뒤집는 데 쓰지 않는다.
+
+GPU smoke는 peak 7,258/8,192 MiB(headroom 934 MiB), 7.31 s/epoch였다. 실제 clip20은
+1시간 43분, clip28은 1시간 57분, 두 평가는 합계 약 15분, 전체 wall time은 약 3시간 58분이었다.
+
+운영 기록: 최초 `nohup` 시작은 실행 환경의 process-group 정리로 preflight 직전에 종료됐다.
+GPU 학습은 시작되지 않았고 해당 status/log는 `VOID_20260823_launcher_startup_killed_*`로 보존했다.
+이후 unified execution session이 campaign을 직접 소유해 중단 없이 끝냈다.
+
+사후 QA에서 `summary.md`는 새 detector-geometry provenance를 정확히 설명했지만 `summary.json`의
+설명 문자열만 예전 “gate에 detector-range field가 없다” 문구를 유지한 것을 발견했다. 실제 gate는
+checkpoint의 `cfg_detector_max_range/cfg_detect_width/cfg_detect_height`를 요청 환경과 비교했고
+통과했다. **수치·gate·verdict 변경 없이 설명 문자열만 사후 정정**하고 finalize/verify를 다시 했다.
+
+## 2026-08-23 — sim-to-real 72시간 계약·대시보드·worktree 정리
+
+사용자 요청에 따라 장기 roadmap을 추가하지 않고, 앞으로 3일 동안 사용자가 실제로 해야 할 일과
+다음 학습 전에 기록해야 할 숫자를
+`docs/SIM2REAL_3DAY_EXECUTION_PLAN.md` 한 파일로 통합했다.
+
+### 실행 판단
+
+- detection-range Stage 1의 공식 값은 clip20/clip28 never-acquired
+  `8.443%→3.172%`(−5.271 pp), capture `82.235%→88.677%`(+6.442 pp)다.
+- provenance/quality gate는 17/17 PASS지만 primary `≤−15 pp`를 못 넘어
+  `RANGE_INCONCLUSIVE_AT_THIS_BUDGET`, `stage2_authorised=false`다.
+- 따라서 10k Stage 2나 P3를 돌리지 않는다. 다음 72시간은 exact BOM/AUW/CG,
+  intrinsics/extrinsics/time sync, real sensor trial, trial-level sensor profile, held-out tracker
+  replay를 닫는 기간이다.
+- 두 arm 모두 far target range가 analytic exact였으므로 capture 개선을 sim-to-real 준비 완료로
+  읽지 않는다. far zone은 camera bearing/confidence/uncertainty, near zone은 측정 gate를 통과한
+  LiDAR/stereo range fusion으로 분리하는 계약을 다음 후보로 명시했다.
+
+새 문서에는 Day 1의 7거리×3조명×2운동×5반복 = 210 independent trial, Day 2의 bearing/range/
+latency/dropout 통계와 trial-level bootstrap, Day 3의 real-log replay/go-no-go를 고정했다. 실행 전에는
+source/checkpoint/URDF/config/calibration/dataset SHA, dynamics/sensor/observation/reward/PPO/curriculum
+전 값을, 실행 중에는 outcome count-rate, first acquisition, tracker error, requested/actual/executed
+speed, directional stopping margin, PPO KL/rollback, compute thermal을, 실행 후에는 terminal checkpoint와
+held-out CI/receipt/source binding을 기록하도록 했다.
+
+`README.md`, `RESEARCH_PLAN.md`, `VERIFICATION.md`, `OPERATIONS.md`는 이 문서를 72시간의 단일 authority로
+가리키도록 정리했다. 과거 정량 감사인 `docs/archive/sim_vs_hardware_gap_2026-08.md`는 삭제하지 않고
+보존 문서로 표시했다.
+
+### MOTAR 사이트 갱신
+
+- `update_status_snapshot.py`가 canonical Stage 1 `summary.json`을 직접 검증한다. schema, 2 arm,
+  각 2,049 episode, 1920×1200/50 px, 1,000 adaptation epoch, outcome 합계, 17개 gate, 동결 −15 pp
+  threshold와 verdict가 어긋나면 사이트 생성을 중단한다.
+- 첫 화면 Research update를 최신 Stage 1 `A/B CLOSED`로 바꿨다. primary −5.271 pp, capture +6.442 pp,
+  Stage 2 blocked, exact-range 한계를 함께 표시한다.
+- 별도 `Sim-to-real · next 72 hours` 패널에 measure→profile→replay→preregister 순서와 학습 blocker를
+  데이터로 렌더링한다.
+- 실기 페이지의 폐기된 `인지 스택 472 g`, `LiDAR 56%`를 제거했다. 공식 부품 질량만의 불완전 부분합
+  404.2–411.8 g, Mid-360 265 g이 최대 명시 단품, exact BOM 전 비율 계산 금지로 고쳤다.
+- 실기 비행 0회, ref5in 1.20 kg은 실측 AUW가 아닌 설계점, 28 m exact range는 실기 증거가 아님을
+  명시하고 72시간 gate를 기체 페이지에도 추가했다.
+- 실험 인덱스를 67개로 갱신하고 `2026-08-23-ref5in-detection-range-stage1` canonical INCONCLUSIVE
+  항목과 parameter join을 추가했다. status snapshot은 86 runs, active none, latest clip28 ep2900이다.
+
+### Source Control/worktree 정리
+
+시작 시 main `9352fde`는 clean이었고, Source Control의 대량 변경은 main에 이미 병합된 6개 Codex
+worktree에 남은 평가 산출물이었다. 각 branch가 main ancestor인지 확인하고, untracked 결과는 먼저
+기본 저장소의 같은 `results/` 경로로 복사한 뒤 file/symlink/directory를 원본과 byte 비교했다.
+그 후 geofence, joint telemetry, mode probe, OOB/boundary search, reflection audit, topology worktree와
+병합 완료 local Codex branch를 제거했다. 현재 worktree는 main 하나뿐이다.
+
+이관 뒤 cell의 source symlink가 삭제된 worktree 절대경로를 유지한 것을 후속 검사에서 잡았다.
+geofence/mode/OOB/VOID symlink 17개를 보존 bundle의 상대경로로 고쳤다. OOB canonical bundle의 ignored
+source snapshot은 manifest가 기록한 clean commit `d54c737c…`에서 314 runtime file만 재구성하고,
+동일 SHA의 보존된 `python_environment.txt`를 연결했다. 네 bundle의 총 1,259 runtime snapshot을
+manifest SHA와 대조했고 전부 일치했다. 이 검증 전에는 worktree 정리를 완료로 간주하지 않았다.
+
+main에 올리는 것은 결과 재검증에 필요한 compact result/receipt/source-manifest와 명시적 VOID 증거다.
+topology의 reconstructable 2.9 MB 전수 row와 sample64 raw는 WORKLOG 기존 결정대로 추적하지 않고
+로컬 `.git/info/exclude`로 감췄으며, canonical aggregate summary는 기존 tracked 경로에 유지된다.
+
+### 검증
+
+- `tests/test_status_snapshot.py`: 12/12 PASS.
+- `tests/test_status_recovery_completion.py`: 3/3 PASS.
+- `tests/test_status_arena_motion.js`: PASS. 과거 단일 `app.js`/index layout에 고정된 stale assertion을
+  현재 split page/module 구조와 env-backed detector default 계약으로 갱신했다.
+- `tools/lint_experiments.py`: 67 experiments, 0 errors.
+- `tools/generate_parameter_catalog.py`: authoritative 216, echo-only 94, 294 files, 71 launchers,
+  ablated 45, mirrors 6.
+- `py_compile`, JSON parse, Markdown 기본 검사, `git diff --check`: PASS.
+
+### Day 1 착수 — exact BOM 입력 전 사이트 payload 계약 정정
+
+`docs/navrl_hardware_identification_manifest.yaml`을 첫 항목부터 감사했다. 현재 확정된 것은
+`navrl_ref5in_quad`의 **합성 설계점**(1.20 kg, analytic inertia, 9.60 N/motor, τ=0.04 s)뿐이며,
+실제 as-built BOM/AUW/CG/thrust curve는 전부 pending이다. 따라서 첫 사용자 입력은 실제 기체의
+조립 상태와 battery·센서·compute를 포함한 AUW 또는 미조립 상태의 exact selected-parts BOM이다.
+
+이 과정에서 `drone.html` 본문은 고쳤지만 data-driven `platform.json` 생성기가 여전히 폐기된
+`100+265+72+35=472 g`을 완성 payload처럼 렌더링하는 잔여 오류를 발견했다. 생성기·브라우저 계약을
+다음으로 바꿨다.
+
+- Orin NX는 SOM-only **28.0 g**, Mid-360 **265.0 g**, D435i **72.0 g**.
+- Pixhawk 6C Mini는 revision 미동결이므로 공식 범위 **39.2–46.8 g**.
+- 합계 필드를 없애고 `complete=false`, 불완전 명시 단품 부분합 **404.2–411.8 g**만 export.
+- carrier/cooling/storage/DC-DC, wiring/mount, frame/motor/ESC/prop/battery가 빠졌음을 data contract와
+  화면 양쪽에 명시. legacy 250 g 대비 비율도 부분합의 1.62–1.65배로만 표시한다.
+
+`generate_platform_spec.py` 재생성 결과 두 기체 파생값과 flight-envelope PASS는 유지됐고,
+payload 출력은 `incomplete named-part subtotal 404.2–411.8 g`으로 바뀌었다.
+
+### Day 1 사용자 확인 — 실제 기체 미조립
+
+사용자가 실제 기체는 **미조립**이라고 확인했다. hardware identification manifest에
+`as_built.assembly_state=unassembled`, `exact_bom_frozen=false`, `measured_auw_kg=null`을 기록했다.
+따라서 simulator의 1.20 kg, analytic inertia, motor/prop/thrust 좌표를 실측값으로 승격하지 않는다.
+다음 BOM 결정은 frame 보유·선정 여부부터 한 항목씩 닫는다.
+
+### Day 1 기준 프레임 후보 선정 — 현재 ref5in 형상 우선
+
+사용자는 보유/선정된 frame이 없으며 현재 simulation 사양에 맞는 추천을 사용하겠다고 확인했다.
+현행 제조사 공식 사양을 비교해 `navrl_ref5in_quad`의 220 mm/5-inch 설계점을 가장 적게 벗어나는
+**iFlight AOS 5 V5.1 Frame Kit**를 provisional packaging reference로 선정했다. 공식값은 wheelbase
+228 mm, frame 165±5 g, arm 6 mm, stack mount 20×20/30.5×30.5 mm다. 비교 후보인 AOS HS5와
+Nazgul Evoque/DC5/XL5는 233–245 mm, 226–256 g으로 geometry/mass 변화가 더 컸다.
+
+이를 구매 또는 실기 플랫폼 확정으로 기록하지 않았다. 공식 질량이 있는 센서/compute 부분합과
+frame만 564.2–581.8 g이므로 1.20 kg 설계점에 남는 618.2–635.8 g 안에 battery, motors,
+electronics, Orin carrier/cooling, mounts/wiring이 전부 들어가야 한다. 또한 228 mm+5-inch의 단순 prop
+envelope는 288.2 mm로 현 collision proxy보다 8.2 mm 크다. 따라서 scaled payload CAD, prop/sensor
+clearance, complete mass/CG, motor-prop thrust/thermal gate 전에는 구매 승인·URDF 수정·재학습을 하지
+않는다. 선정 근거와 승격 gate는 `docs/navrl_frame_selection_2026-08-23.md`에 고정했다.
+사이트 기체 페이지에도 같은 후보 상태와 문서 링크를 넣어, provisional 선정을 실제 기체 확정으로
+오독하지 않게 했다.
+
+### Day 1 추진계·배터리 1차 screen
+
+공식 제품 사양만으로 XING2 2207 1855KV ×4, BLITZ Mini E55 4-in-1, AOS 5 V5.1, 6S 1550/1850 mAh를
+screen했다. 5.1-inch prop 3.9 g/개를 포함하면 알려진 부품 합계는 1550 mAh에서 965.5–993.1 g,
+1850 mAh에서 1,014.5–1,042.1 g이다. 따라서 1.20 kg 설계점에 남는 공간은 각각 206.9–234.5 g,
+157.9–185.5 g뿐이며 Orin carrier/cooling/storage/DC-DC·배선·마운트가 아직 빠져 있다.
+
+XING2의 공식 peak 35.08 A/개와 Mini E55의 55 A continuous/개는 전류 정격상 맞지만, 모터의
+propeller별 thrust/current 표를 확보하지 못했으므로 9.60 N/모터 달성이나 실제 체공을 주장하지 않았다.
+추력표·payload CAD·CG·전압 sag/열 측정 전에는 구매·exact BOM 승격·URDF 수정·재학습을 하지 않는다.
+세부 계산은 `docs/navrl_ref5in_component_screen_2026-08-23.md`에 기록했다.
+
+### Day 1 공식 추력자료 audit
+
+XING2 2207 1855KV 공식 제품 페이지를 다시 확인했다. 공개된 수치는 KV(1855/2755), 질량 31.6 g,
+6S 입력, peak current 35.08 A, 16×16 mm mounting이며, 선택 propeller별 thrust/RPM/current 곡선이나
+9.60 N 보증점은 페이지에 없다. 따라서 판매자·검색 결과의 단일 추정값을 simulation contract에 넣지
+않고, 실제 선택 prop·6S 배터리·ESC 조건의 thrust-stand 측정으로 남겼다. 다음 측정은 최소한 hover
+2.943 N/모터, 9.60 N/모터, 전류, 전압 sag, 30 s 열 상태를 같은 조건에서 기록해야 한다.
+
+측정 장비가 아직 없으므로 `docs/navrl_ref5in_thrust_stand_protocol_2026-08-23.md`에 원자료 CSV
+필드, 고정 조건, 반복수, 안전 중단 사유, 사전 `THRUST_CONTRACT_PASS/INCONCLUSIVE` 규칙을
+추가했다. 이 계약 전에는 인터넷 추정치나 단일 최대추력 숫자를 simulation actuator에 반영하지 않는다.
+
+### Day 1 payload packaging 계약
+
+프레임이 미조립이고 Orin carrier/cooling/storage/DC-DC·배터리 revision이 없으므로 실제 fit을
+주장하지 않고, `docs/navrl_ref5in_payload_packaging_contract_2026-08-23.md`에 CAD 입력 형식과
+prop swept volume, Mid-360 360°×59° FOV, D435i FOV, connector bend/maintenance, CG, power/thermal
+gate를 고정했다. 현재 공식 envelope는 Mid-360 65×65×60 mm/265 g, frame 228 mm/165±5 g이며,
+D435i bbox와 Orin complete assembly는 pending이다. exact parts와 도면/실측 SHA가 채워질 때까지
+구매 승인·URDF 변경·재학습을 하지 않는다.
+
+### Day 1 통합 BOM 방향 권장
+
+사용자는 필요한 센서와 연산을 모두 포함하는 방향에 동의했다. 최종 시스템은 Mid-360 + D435i +
+Orin NX + Pixhawk를 모두 탑재하고, 원인분리를 위해 bench/replay만 단계적으로 진행한다. Orin은
+개발키트가 아니라 compact carrier + low-profile cooling을 기준으로 후보를 찾고, 6S 1550 mAh를
+질량 우선 1차 배터리로 삼는다. 1850 mAh는 1550의 loaded sag/체공시간이 부족하면서도 complete
+AUW가 1.20 kg 안에 남을 때만 재검토한다.
+
+이는 권장 방향이지 구매·exact BOM 확정이 아니다. carrier 모델, D435i unit/cable, 배터리 외곽과
+전원/열/CG를 닫기 전에는 URDF 수정이나 재학습을 하지 않는다. 세부 기준은
+`docs/navrl_ref5in_bom_direction_2026-08-23.md`에 기록했다.
+
+### Day 1 Orin carrier 후보 screen
+
+공식 Auvidea JNX42 technical reference를 확인해 JNX42-LC를 우선 carrier 후보로 선정했다. Orin NX
+기준 native USB 3.0×3, CSI-2×2, 5 V fan connector, 80×104.6 mm이며 필요한 D435i/Mid-360/Pixhawk
+인터페이스를 구성할 가능성이 있다. 단 base board는 12 V only라 6S에 직결할 수 없고, regulated
+12 V DC-DC가 필수다. 제조사 문서에서 board mass는 확인하지 못했으므로 exact AUW·구매 승격은 보류했다.
+JNX42-LC의 모델/전원/인터페이스/승격 gate는 `docs/navrl_ref5in_carrier_screen_2026-08-23.md`에 고정했다.
+
+### Day 1 Orin 메모리 SKU provisional 결정
+
+사용자가 추천안대로 진행하기로 해 최종 통합 컴퓨트의 기본 SKU를 Jetson Orin NX 16GB로 기록했다.
+NVIDIA 공식 1KU+ volume MSRP는 16GB $999, 8GB $649로 $350 차이지만 단품 국내 실구매가는
+확인 전이다. Mid-360·D435i·Pixhawk와 detector/tracker/policy를 동시에 실행할 메모리 여유를
+우선하고, 실제 견적·전력·열·메모리 사용량이 닫힌 뒤 8GB downgrade를 검토한다. 구매나 URDF
+변경으로 승격하지 않았으며 세부 결정은 `docs/navrl_ref5in_bom_direction_2026-08-23.md`에 기록했다.
+
+### Day 1 프로펠러 provisional 결정
+
+공식 iFlight 사양이 확인되는 Nazgul F5 Tri-blade를 추진계 provisional prop으로 고정했다. 5.1 inch,
+pitch 3.5, 3 blades, 3.9 g/개, 5 mm hub이며 기존 4개×3.9 g 질량 계산과 일치한다. XING2 1855KV와
+6S에서의 thrust/current 곡선은 공개 자료로 확인되지 않았으므로, 실제 선택 prop·배터리·ESC 조합의
+추력계 측정 전에는 9.60 N/모터나 URDF actuator를 확정하지 않는다. 세부 출처와 gate는
+`docs/navrl_ref5in_component_screen_2026-08-23.md`와 `docs/navrl_ref5in_thrust_stand_protocol_2026-08-23.md`에 기록했다.
+
+### Day 1 hardware-independent sim-to-real telemetry 계약 구현
+
+하드웨어와 rosbag이 없어도 진행 가능한 소프트웨어 단계로 `tools/navrl_sim2real_telemetry.py`를
+추가했다. JSONL manifest/event 계약에서 topic·sequence·source/host timestamp·frame edge·sensor
+sync group을 읽고, timestamp 역행·sequence gap·unknown topic·frame mismatch·음수 latency를
+fail-closed로 판정한다. camera/LiDAR/ego-state skew와 sensor→host, policy→command latency의
+p50/p95/p99/max를 계산하며, 합성 fixture 결과는 `SYNTHETIC_ONLY`로만 표시한다. 관측·보상·정책·
+체크포인트에는 접촉하지 않는다.
+
+`tests/test_navrl_sim2real_telemetry.py` CPU 테스트 5/5, Python 3.8 compile과 fixture→validate
+연결을 통과했다. 사용법과 실제 로그로 승격되는 조건은 `docs/SIM2REAL_3DAY_EXECUTION_PLAN.md`
+7절에 기록했다.
+
+### Day 1 구매·제조사 확인 요청서
+
+Orin NX 16GB, JNX42-LC, Hadron NGX012, low-profile cooling, NVMe, 6S1550, Nazgul F5 후보를
+실제 BOM으로 승격하기 전에 받아야 할 질량·CAD·전원·열·connector 자료를
+`docs/navrl_ref5in_vendor_request_2026-08-23.md`에 정리했다. 이 목록이 채워지고 packaging/CG/
+power/thermal gate를 통과하기 전에는 구매 확정이나 URDF·재학습을 진행하지 않는다.
+
+### Day 1 Orin carrier 2순위 대조
+
+Connect Tech 공식 Hadron(NGX012) 사양도 대조했다. 82.6×58.8 mm, 49 g, USB 3.1×2,
+4-lane CSI-2×1, 1 GbE, 9–60 V 입력이라 6S 전원 범위와 질량 면에서 강점이 있다. 반면
+locking IO harness/breakout 질량과 USB/CSI 수가 JNX42-LC보다 작다. 따라서 JNX42-LC 1차,
+Hadron 2차 후보로 기록하고, 두 모델 모두 Orin module/heatsink/fan/NVMe/cable 및 전원
+transient/thermal/CG를 닫기 전 구매·URDF·재학습을 금지했다. 출처와 비교표는
+`docs/navrl_ref5in_carrier_screen_2026-08-23.md`에 기록했다.
+
+### 2026-08-24 — 장기 진행 루프 정리·evaluator provenance 보완·사이트 동기화
+
+- 사용자가 매 단계마다 다음 작업을 다시 묻지 않아도 되도록, 현재 우선순위를
+  `docs/SIM2REAL_3DAY_EXECUTION_PLAN.md`의 단일 실행 목록으로 유지했다. 하드웨어가 없으므로
+  실측값을 추정하거나 PPO를 재시작하지 않고, 실제 로그가 들어올 때까지 software-only 계약 검증을
+  닫는 순서로 진행한다.
+- `tools/navrl_sim2real_telemetry.py`의 JSONL 계약(토픽·sequence·source/host timestamp·frame edge·
+  sync group)과 fail-closed 검증기를 사이트 상태에 연결했다. 합성 fixture는 구조 검증용으로만
+  `PASS / SYNTHETIC_ONLY`이며, 실기 성능·sim-to-real 증거로 승격하지 않는다. CPU 테스트 5/5.
+- `eval_navrl_v2_density_sweep.sh`에서 detector geometry provenance가 없는 레거시 체크포인트를
+  평가할 때 `NAVRL_DETECTOR_MAX_RANGE`, `NAVRL_DETECT_WIDTH`, `NAVRL_DETECT_HEIGHT`가 비어
+  복구 게이트가 `KeyError`로 중단되는 결함을 수정했다. 레거시는 역사적 20 m·160×90으로 명시하고,
+  신규 체크포인트는 저장된 geometry 값을 evaluator 환경에 그대로 pin한다. 복구 게이트 19/19 통과.
+- `tools/update_status_snapshot.py`와 MOTAR status panel에 `READY_FOR_REAL_LOG`, 테스트 결과,
+  `SYNTHETIC_ONLY`, 실제 로그로 승격하는 다음 단계가 표시되도록 반영했다. 3-day 패널의 기존
+  날짜 구조와 86개 run 집계는 변경하지 않았다.
+- 전체 unittest discover 결과: **659/659 PASS, 1 SKIP**. 의도된 예외 격리 테스트가 출력하는
+  `obs_dump FLUSH FAILED` 로그는 실패가 아니라 해당 guard가 작동했음을 확인하는 테스트 출력이다.
+  `git diff --check`도 통과했다.
+
+#### 현재 판단과 자동 진행 순서
+
+1. 현재는 실기 하드웨어·calibration·rosbag이 없으므로 새 PPO/URDF/reward/dynamics 변경을 하지 않는다.
+2. 실측 로그가 생기면 telemetry JSONL 변환 → validator PASS → trial 단위 sensor profile →
+   two-zone observation 계약 → held-out replay 순서로 진행한다.
+3. 위 산출물과 source/checkpoint hash가 모두 닫힌 뒤에만 한 축의 fresh PPO를 사전등록한다.
+   그 전까지 사이트 상태는 `MEASURE BEFORE RETRAINING`으로 유지한다.
+
+### 2026-08-24 — 3–5단계 software-only 파이프라인 완성
+
+- 실제 rosbag/MCAP/DB3가 아직 없어 1–2단계(기체 조립·원본 취득)는 완료로 표시하지 않았다. 저장소의
+  simulation CSV/NPZ를 실기 증거로 재분류하지 않았다.
+- `tools/navrl_sim2real_ingest.py`를 추가했다. 원본 CSV에서 topic/sequence/source·host timestamp/
+  frame edge를 그대로 JSONL로 옮기고, 입력 SHA-256·run ID·source kind를 manifest에 기록한다.
+  필수 열 누락·숫자 파싱 실패·빈 입력은 fail-closed한다. 테스트 4/4.
+- `tools/navrl_sensor_profile.py`를 추가했다. GT와 detector가 join된 measurement CSV를 trial 단위로
+  집계해 거리·조명·운동 cell별 detection recall, range-valid fraction, bearing/range error,
+  latency 분포를 남긴다. frame을 독립 반복으로 취급하지 않고 threshold나 simulator noise를
+  자동 선택하지 않는다. 테스트 3/3.
+- `tools/navrl_two_zone_replay.py`를 추가했다. 사람이 근거와 함께 정한 `near_boundary_m` JSON
+  contract만 받아 replay의 timestamp/uncertainty/range-valid 의미를 검사한다. far zone의 range
+  제공, invalid range의 0 m 대체, 음수 age/covariance, 비실기 contract는 fail-closed한다.
+  테스트 4/4.
+- telemetry 5/5와 신규 ingest/profile/replay 11/11을 합쳐 **software-only 계약 테스트 16/16**.
+  사이트 status는 `READY_FOR_REAL_LOG_PIPELINE` / `SYNTHETIC_ONLY`로 갱신했고, 실제 로그가 들어오면
+  변환→검증→profile→two-zone replay 순으로 이어지도록 실행계획 8절에 명령을 기록했다.
+- 이 변경으로도 PPO, reward, observation width, URDF, dynamics는 변경하지 않았다. 실제 하드웨어와
+  calibration/rosbag이 닫히기 전에는 fresh training을 시작하지 않는다.
+
+### 2026-08-24 — ref5in 동역학 3중 교차검증
+
+실측 하드웨어가 없는 상태에서 같은 실험을 반복하지 않고, 서로 독립적인 세 관점으로 검증했다.
+
+1. **구조/계약(CPU)**: URDF·allocation matrix·robot config·physical target equivalent contract를
+   `test_navrl_ref5in_platform.py`로 재검증했다. **27/27 PASS**. 질량 1.200 kg, motor arm
+   0.0777817 m, collision proxy 0.28×0.28×0.12 m, assembled inertia 계산이 모두 일치했다.
+2. **독립 수치 계산**: URDF XML만 다시 읽어 질량·평행축 관성·T/W를 별도로 계산했다.
+   ref5in `ixx=0.00414219891`, `izz=0.00576919783 kg·m²`, `T/W=3.261978`,
+   `(T/W−1)g=22.19 m/s²`, 45° lateral acceleration limit `g·tan45°=9.81 m/s²`로
+   선언값과 일치했다. 이는 hardware identification이 아니라 simulator arithmetic 확인이다.
+3. **실행 동역학(GPU)**: 기존 결과를 덮어쓰지 않고 `/tmp/navrl_ref_platform_audit_20260824.json`에
+   16 env·seed 911·bars 0·governor off 조건으로 `verify_navrl_ref_platform.py`를 재실행했다.
+   hover/forward/reversal/yaw/100 Hz pitch-roll, finite state와 actuator saturation gate가
+   모두 PASS했다. ref5in forward 2.490 m/s, reversal t90 1.0 s, yaw 2.999 rad/s,
+   worst pre-clamp saturation 1.3%였다.
+
+#### 동역학 관련 결론
+
+- 현재 ref5in simulator 내부에 즉시 수정해야 할 **수치적 동역학 불일치**는 발견되지 않았다.
+- 다만 이것은 실제 기체가 맞다는 뜻이 아니다. thrust curve, motor time constant, yaw torque,
+  CG/inertia, power/thermal은 여전히 미측정이다. URDF의 1.20 kg과 9.60 N/motor는 synthetic
+  design point다.
+- task default `max_velocity=2.0`, `yaw_rate_max=2.5`와 canonical v2 launcher/evaluator의
+  `2.5 m/s`, `3.0 rad/s`가 다르다는 점을 코드 주석과 discipline 문서에 명시했다. canonical
+  launchers/evaluators는 provenance에 값을 pin하므로 기존 checkpoint는 변경하지 않았다.
+- 따라서 지금 단계에서 물리 파라미터를 임의로 고치거나 재학습하지 않는다. 실제 측정값이 들어오면
+  한 축씩 새 lineage로 등록한다.
+
+### 2026-08-24 — physical target 속도 포락선·reflection/distance 상태 확정
+
+- `docs/prereg_2026-08-24_physical_target_speed_envelope.md`를 먼저 동결하고, 기존 physical
+  target gate를 그대로 사용한 4 densities × 4 fixed-speed diagnostic을 실행했다. seed 509,
+  mixed pattern, 32 env, 280 measured steps/cell이다. speed arm마다 Isaac Gym interpreter를
+  분리해 재현성/자원 해제를 보장했다.
+- 결과: 최고 passing speed는 70 bars `0.6 m/s`, 150 bars `0.9 m/s`, 300 bars `0.9 m/s`이며
+  205 bars는 0.6/0.9에서 invalid OBB state 1 sample 때문에 strict gate를 통과하지 못했다.
+  1.2/1.5 m/s는 각 밀도에서 planner/contact/ratio 중 하나 이상이 gate를 넘었다. 이는 target
+  속도 상향이나 PPO 재학습의 근거가 아니라, 205-bar route/boundary event를 고쳐야 한다는
+  diagnostic이다. 원자료: `results/navrl_physical_target_speed_envelope_seed509/summary.json`.
+- 기존 N1 real-frame reflection audit는 `VERIFY PASS | CHIRALITY_CONFIRMED_REAL_FRAME`으로
+  receipt 재검증했다. 다만 paired-reflection consistency A/B는 prereg §5-b의 loss-profile과
+  dedicated arm launcher가 없으므로 실행하지 않았다. 계수 `0.01`을 임의로 재사용하지 않는다.
+- 거리 충실도는 `docs/prereg_2026-08-24_distance_fidelity.md`로 설계만 동결했다. 실기 range
+  ground truth/profile이 없으므로 합성 noise나 range 성능 수치를 만들지 않고
+  `BLOCKED_NO_REAL_RANGE_PROFILE`로 남겼다.
+- 이번 변경은 physical target runtime, PPO, reward, observation schema, URDF를 바꾸지 않았다.
+
+### 2026-08-24 — physical target OBB 경계 forensic 및 braking fallback
+
+- 사용자가 요청한 큰 실행 순서에 따라 205 bars/seed 509/mixed/32 env/0.6·0.9·1.2·1.5 m/s를
+  동일 contract로 조사했다. pre-fix invalid non-contact 이벤트는 유한 상태에서 OBB x/y
+  margin이 음수가 되는 경계 초과였고, NaN이나 planner 재계획은 아니었다. 원자료는
+  `results/navrl_physical_target_invalid_forensics_seed509/`에 보존했다.
+- center만 arena 안에 두던 wall reserve의 결함을 고쳐 현재 target OBB world-axis support를
+  planner center bounds에 반영했다. 또 첫 safe step이 없는 physical rollout에는 least-bad
+  outward command 대신 zero planar command를 보내 controller가 감속하도록 했다. teleport,
+  position clamp, invalid gate 완화, speed 추가는 하지 않았다.
+- 동일 gate/grid post-fix 결과: 70 bars 최고 0.9 m/s, 150/205/300 bars 최고 0.6 m/s.
+  1.2/1.5 m/s는 각 density에서 planner/tracking/state/contact 중 하나 이상 실패했다.
+  post-fix forensic은 0.6/0.9/1.2 m/s 0건, 1.5 m/s 1건(x-margin 약 −0.00006 m)으로
+  줄었지만 strict state gate는 아직 닫히지 않았다. 따라서 physical PPO는 계속 BLOCKED다.
+- 다음은 gate를 임의 완화하는 대신 잔여 1.5 m/s boundary-inertia 사건의 step 전후 동역학을
+  분리 계측하고, 그 결과로만 B 단계의 PASS/FAIL을 결정한다. B가 닫히기 전에는 C(실기 센서
+  로그), D(two-zone replay), E(reflection A/B), F(fresh PPO)의 순서를 유지한다.
+
+### 2026-08-24 — synthetic corridor mode probe 재검증
+
+- frozen ref5in checkpoint에 대해 symmetric ±12° 및 좌우 ±5° physical-geometry fixture를
+  token slot 순서 LR/RL 모두 평가했다. probe action은 실행하지 않는 side forward이며, 결과는
+  `INCONCLUSIVE_POLICY_CHIRALITY`였다. reflection error가 0.15 gate를 넘었으므로 mode averaging
+  또는 좌우 대칭을 개선책으로 채택하지 않는다.
+- 이 결과는 synthetic policy screen일 뿐 실제 고밀도 환경의 causal evidence가 아니다. paired
+  reflection A/B 학습은 별도 preregistration으로 남기고, physical/sensor contract 이후에만
+  실행한다. 원자료: `results/navrl_ref5in_symmetric_corridor_mode_probe_seed431/summary.json`.
+
+### 2026-08-24 — 1~7 단계 software-only 일괄 preflight
+
+- telemetry → CSV ingest → trial sensor profile → two-zone replay를 한 명령으로 연결하는
+  `tools/run_navrl_sim2real_software_preflight.py`를 추가하고 실행했다.
+- telemetry/ingest/profile/replay는 모두 구조상 PASS였지만, 입력은 synthetic fixture라 claim은
+  `SYNTHETIC_ONLY`다. 실제 센서 성능·range noise·latency 수치로 승격하지 않는다.
+- 기존 mode probe는 `INCONCLUSIVE_POLICY_CHIRALITY`, physical target gate는
+  `all_cells_pass=false`이므로 fresh PPO는 계속 BLOCKED다. 다음 실제 입력은 hardware manifest,
+  calibration SHA, 210개 독립 trial, timestamp contract다.
+- 결과 영수증: `results/navrl_sim2real_software_preflight_2026-08-24/summary.json`.
+
+### 2026-08-24 — 시뮬레이션 검증 종료 상태·사이트·논문 작성 브리프
+
+- 현재 가능한 시뮬레이션/소프트웨어 검증을 종료 상태로 정리했다. 사이트의 상태를
+  `SIMULATION VERIFIED · HARDWARE PENDING`으로 갱신하고, software preflight는
+  `SYNTHETIC_ONLY`, physical target gate와 fresh PPO는 `BLOCKED`로 명시했다. mode probe도
+  `INCONCLUSIVE_POLICY_CHIRALITY`를 유지한다. 즉 시뮬레이션 파이프라인의 계약·계측 검증이
+  끝났다는 뜻이지, 실제 센서·기체로 sim-to-real 성능이 입증됐다는 뜻은 아니다.
+- `tools/update_status_snapshot.py`가 preflight/physical-envelope/mode-probe 영수증을 읽어
+  `docs/status/status.json`의 simulation verification 요약을 자동 생성하도록 했다. 대시보드
+  `docs/status/index.html`·`docs/status/drone.html`은 이 한계와 다음 조건을 직접 표시한다.
+- 논문 초안 작성에 사용할 수 있도록 `docs/PAPER_WRITING_BRIEF_2026-08-24.md`를 만들었다.
+  corrected-v2 계약, 보상 계수, 밀도·속도 결과, latency 정정, physical gate, OOD/합성-only
+  주의사항과 출처 경로를 모았으며, 미검증 hardware/citation 주장은 GPT가 발명하지 않도록
+  명시적인 작성 규칙을 넣었다.
+- 이 시점에서 실기 측정값 없이 PPO를 새로 학습하거나 sim-to-real 성공을 주장하지 않는다.
+
+### 2026-08-24 — 하드웨어·학습 계약·자료구조 사이트/문서 통합
+
+- 발표와 논문에서 같은 숫자를 보도록 `docs/MOTAR_SYSTEM_SPEC_2026-08-24.md`를 추가했다.
+  legacy/ref5in 플랫폼의 질량·관성·추력·충돌 proxy, 실제 탑재 후보의 불완전 부분합, corrected-v2
+  arena/sensor/episode/action/PPO/reward 계약을 한 문서에 모았다. ref5in 값은 hardware-informed
+  simulation candidate이며 AUW/CG/thrust curve/calibration은 여전히 미측정임을 명시했다.
+- 898-D actor observation을 `288 static + 480 obstacle history + 50 robot history + 80 target
+  history`로 분해하고, `[CLS]+static+obstacle×5+robot×5+target×5`의 17-token 구조와
+  Transformer/PI altitude/Lee controller/100 Hz physics 흐름을 Mermaid와 SVG로 기록했다.
+  8 obstacle slots가 8개의 독립 Transformer token이 아니라 한 history token 안의 proposal이라는
+  점도 명시했다.
+- README의 기준일·현재 판정을 2026-08-24로 갱신하고 canonical system-spec/dashboard 링크를
+  추가했다. `RESEARCH_PLAN.md`의 오래된 Transformer dropout 0.1 표기를 실제 network dropout 0.0
+  (sensor dropout 0.3과 구분)으로 정정했다.
+- 대시보드에 `system.html`을 추가하고 모든 페이지의 shell/cache-bust를 갱신했다. 기체·파라미터
+  데이터도 generator로 재생성해 source commit과 파일 목록을 최신화했다.
+
+### 2026-08-24 — README 연구 구조도와 public site 전면 단순화
+
+- 이전 변경은 시스템 그림을 별도 `system.html`과 Markdown 문서에만 두어 GitHub README 첫 화면에서
+  연구 구조를 바로 파악할 수 없었다. 이를 철회하고 `docs/assets/motar-system-overview.svg`와
+  `docs/assets/motar-control-stack.svg`를 추가해 README와 public site에 동일 원본을 직접 렌더링했다.
+  첫 그림은 RGB-D/LiDAR/ego-state → 898-D history → 17-token Transformer → controller/physics를,
+  두 번째 그림은 bounded action → altitude PI → Lee velocity controller → motor dynamics를 나타낸다.
+- `docs/status/`의 7개 HTML, sidebar/dark-mode shell, 3-D browser arena, 동적 panel renderer,
+  Three.js vendor와 JavaScript data mirror를 제거했다. 새 사이트는 `index.html + style.css` 단일
+  정적 페이지이며 overview/method/evidence/contract/next만 남겼다. 머신용 `status.json`, platform/
+  parameter/experiment JSON과 과거 문서는 삭제하지 않아 실험 원자료와 감사 가능성은 보존했다.
+- README도 연구 질문, 두 구조도, 현재 근거 5개, canonical 계약, 최소 재현 명령, 저장소 지도와
+  physical gate 중심으로 다시 썼다. `SIMULATION VERIFIED · HARDWARE PENDING`, `SYNTHETIC_ONLY`,
+  실제 기체 미조립·실측 로그 0이라는 claim boundary를 첫 화면과 evidence section에 반복 명시했다.
+- 더 이상 브라우저 JavaScript wrapper를 만들지 않도록 status/platform/parameter/experiment 생성기를
+  JSON-only로 정리했다. 삭제한 arena simulator 전용 테스트 대신 `tests/test_status_site.js`를 추가해
+  단일 페이지 구조, SVG 접근성, local link, ref5in generated values와 overclaim guard를 검사한다.
+- 검증: static site contract PASS, status snapshot unit tests 15/15 PASS, parameter catalog source audit
+  PASS, 67-experiment lint PASS, `git diff --check` PASS. Chrome headless 1440 px desktop 전체 렌더를
+  확인했으며 외부 font/JavaScript 의존성은 없다.
+
+### 2026-08-24 — 단일 페이지 3-D arena 복원·제어 구조 상세화
+
+- 단일 페이지 정보 구조는 유지하면서 사용성이 좋았던 3-D arena만 독립 섹션으로 복원했다.
+  Three.js/OrbitControls를 다시 로컬 vendor로 포함하고, 기존 `arena_motion.js`와 `arena.js`의
+  corrected-v2 geometry configurator를 사용한다. 40×40×3 m, bar 10–300, 3 m 높이,
+  `navrl_band` touch 0.4 m/gap 1.6 m, goal 6–28 m와 target 0.3–1.5 m/s를 viewer boot에서 고정했다.
+- viewer 기본은 205 bars이며 bar density, target max speed, pause/play, overview/chase/sensor 시점,
+  camera FOV/LiDAR/trail을 직접 조절한다. 표적은 mixed CV/waypoint motion을 사용하지만 pursuer는
+  설명용 steering이므로 화면 바로 위에 **PPO rollout이나 성능 측정이 아님**을 명시했다.
+- `motar-control-stack.svg`를 5개 추상 block에서 실제 실행 순서 8단계로 교체했다. Transformer의
+  bounded action, body-frame ±2.5 m/s와 yaw ±3 rad/s mapping, actor z overwrite, altitude PI
+  `Kp=4/Ki=1`, Lee velocity `Kv=2.5`, 45° force clamp/tilt thrust compensation, attitude/rate gain,
+  ref5in allocation, 0.04 s motor lag와 100 Hz physics를 식과 함께 표시했다. 사이트에는 각 단계의
+  역할을 네 개 설명 카드로 추가하고 README도 실제 제어 경로를 명시했다.
+- 검증: viewer asset/order/local-link contract PASS, v2 motion bounds·goal/speed·speed-zero age reset
+  PASS, Chrome headless에서 WebGL canvas 생성과 205-bar desktop render 확인, 상세 SVG 렌더 확인,
+  status unit tests와 experiment/catalog lint 재통과, `git diff --check` PASS.
+
+### 2026-08-25 — legacy/bounded/physical 표적 학습환경 독립 감사
+
+- 별도 worktree/branch에서 target update rate와 `dt`, reset/CV/waypoint sampling, bar center-band와
+  AABB gap, wall reflection/push-out, speed·acceleration·turn authority, static route topology,
+  pose/velocity/sensor synchronization, actor/critic oracle 경계, launcher/checkpoint 계약을 감사했다.
+- legacy는 순간 wall mirror/bar push-out을 쓰는 재현 계보, bounded는 10 Hz 2-D kinematic 중간
+  계보, physical만 100 Hz rigid-body/motor 계보임을 분리했다. 최신 physical speed-envelope receipt는
+  1.5 m/s 전 density strict FAIL이라 physical PPO 차단을 유지한다.
+- v2 geometry CPU probe(seed 825, **12 layouts/density, 0.15 m grid**, side-clearance 0/0.1 m)는
+  70/150/205/300 bars에서 해당 작은-margin sampled connectivity를 유지했다. 이것은 이후 physical
+  routed all-orientation support+tracking 계약의 전역 연결성 근거가 아니다. `navrl_band` center gap
+  1.6 m도 footprint/tilt/dynamic corridor 보증이 아니다. bar 평균 footprint는 0.3653 m²,
+  205 bars/1600 m² nominal occupancy는 4.681%다.
+- checkpoint에 저장만 하고 restore 시 비교하지 않던 target accel/turn/lookahead/clearance와 physical
+  authority를 fail-loud drift guard에 추가했다. tracking/boundary margin도 저장·검사한다. 옛
+  checkpoint의 missing field는 계속 허용하므로 policy/legacy transition semantics는 그대로다.
+- base v2 launcher가 shell의 stale `NAVRL_TARGET_DYNAMICS`를 상속하던 경로를 닫았다. canonical base는
+  legacy만 허용하고, physical은 fresh wrapper의 명시적 child marker로만 통과하며 bounded는 전용
+  launcher가 없으므로 거부한다.
+- `bounded_drone_target_step`의 마지막 반환값이 full-horizon route certificate가 아니라 selected
+  first-step feasibility라는 사실을 docstring에 고정했다. 상세 증거와 후속 순서는
+  `docs/target_motion_training_environment_audit_2026-08-25.md`에 기록했다.
+- CPU 검증: target motion 13/13, ref5in platform 27/27, physical envelope helper 3/3,
+  perception 30 pass+1 skip, reachability 3/3, 신규 contract 5/5 PASS. ref5in run-contract 101개 중
+  1개는 독립 worktree에 ignored historical checkpoint가 없어 fixture-missing, 나머지 100개 PASS.
+
+### 2026-08-25 — 사이트 표적 동작 계보 분리·10 Hz 고정 시계
+
+- 3-D arena의 표적·추적자 적분을 브라우저 refresh rate에서 분리했다. simulation은 10 Hz
+  fixed step으로만 갱신하고 30/60/144 Hz 화면은 직전·현재 상태를 보간한다. 5 s 합성 fixture에서
+  세 refresh rate 모두 정확히 50 step, simulation time 5.0 s, 동일한 최종 표적 위치·속도를 냈다.
+  긴 background-tab 공백은 무제한 catch-up하지 않고 버리며, pause/visibility/mode 변경 때 clock을
+  reset한다.
+- Target display UI를 `legacy` / `bounded` / `physical-style`로 분리했다. 기본은 `bounded`이며
+  legacy는 checkpointed virtual-point lineage, bounded와 physical-style은 새 trajectory lineage임을
+  HUD와 설명에 표시한다. 모드 간 화면 결과는 정책 성능 비교가 아니다.
+- JavaScript bounded step은 Python `target_motion.py` 계약의 가속도 4.0 m/s², 선회율 150°/s,
+  lookahead 1.0 s, 후보 각도·속도 scale·fail-closed score, 비물리 lineage의 0.77 m 중심거리
+  obstacle proxy를 미러링한다. `(10,0)`에서 1.5 m 앞에 막대가 있는 golden fixture는 Python과
+  첫 위치가 1e-7 m, 첫 속도가 1e-7 m/s 이내로 일치했다.
+- `physical-style`은 bounded command에 1차 속도 lag와 45° attitude display limit만 추가한
+  **설명용 시각화**다. 실제 PhysX, 6-DoF rollout, 정책 평가가 아님을 selector·HUD·본문에 명시했다.
+  arena 배치, 막대 3-D geometry와 기존 viewer controls는 유지했다.
+- 검증: `node --check` 3개 JS PASS, `tests/test_status_site.js` PASS,
+  `tests/test_status_arena_motion.js` PASS(고정 시계·보간·Python golden·가속/속도/선회/attitude
+  limit), 기존 target-motion 13/13·status snapshot 12/12·recovery completion 3/3 PASS,
+  `git diff --check` PASS. 학습·GPU 평가·환경 Python 코드는 실행하거나 변경하지 않았다.
+
+### 2026-08-25 — 3-D arena global routed-preview 추가
+
+- 개발 중인 Python `target_route_planner.py`를 다시 읽고 사이트용 DOM-independent mirror
+  `docs/status/arena_route.js`를 추가했다. 기준 계약은 0.25 m grid, exact closed bar AABB,
+  ref5in target 3-D box half-diagonal XY support 0.2069 m, tracking reserve 0.45 m,
+  boundary 1.25 m + support, deterministic A*/Dijkstra, diagonal corner cutting 금지,
+  continuous exact-LOS smoothing, connected goal 최소 6 m다. endpoint의 nearest grid centre가
+  막힌 경우에도 연속 connector가 안전한 7×7 anchor를 결정론적으로 찾는다.
+  최종 source receipt는 topology branch `fcec3d2`, planner SHA-256 `99ff8fe88525…`다.
+- viewer 기본 target display를 `routed-preview`로 바꾸고 smoothed route polyline을 표시한다.
+  line은 매 10 Hz step마다 현재 target에서 cursor 이후 waypoint만 잇는다. HUD와 selector에는
+  **global route + bounded/lagged browser preview · NOT PhysX/PPO**를 표시해 global planner,
+  target display dynamics, pursuer policy를 혼동하지 않도록 했다.
+- route follower는 task가 실제 전달하는 `waypoint_reach_m=0.5`를 사용한다. planner의 0.05 m
+  goal tolerance를 follower reach로 오용하지 않는다. 목표 완료 시 같은 control interval에서
+  새 selector로 최소 6 m connected goal을 다시 계획하고 reference를 재계산한다. 새 경로가
+  없으면 random/local fallback 없이 target command와 velocity를 0으로 만드는 fail-closed HUD
+  경고를 낸다.
+- Python golden fixture와 JS가 empty-arena expanded nodes 21,904/path endpoint, exact-AABB corner
+  fixture expanded 280/raw 34/4개 좌표, occupied-nearest-cell anchor fixture expanded 91/raw 28/4개
+  좌표까지 일치했다. 최종 합성 dense fixture route runtime은 Node에서 205 bars 41.1 ms,
+  300 bars 27.9 ms였고 둘 다 `ok`였다. 이는 브라우저 설명용 runtime이지 simulator 성능값이 아니다.
+- 검증: 30/60/144 Hz routed target 5 s 결과 동일(각 50 step), 30 s continuous route에서 goal
+  replacement ≥1·유효 route long stall 0, exact AABB corner/no-path/zero-command PASS,
+  기존 arena motion/site contract PASS, Chrome headless SwiftShader WebGL canvas·route HUD PASS,
+  JS syntax와 `git diff --check` PASS. GPU 학습·평가와 Python 환경 코드는 변경/실행하지 않았다.
+
+### 2026-08-25 — 3-D arena 동작 통합 독립 감사
+
+- 통합 기준 commit `6ef603f`의 fixed-step/interpolation 상태 소유권, pause/reset/background-tab,
+  30/60/144 Hz 결정성, Python bounded parity, collision/waypoint/CV 의미, 3-D 자세·trail·capture를
+  별도 worktree에서 재감사했다. global route planner와 학습환경·정책 코드는 변경하지 않았다.
+- pause가 직전 snapshot(`alpha=0`)을 렌더하던 오류를 최신 committed snapshot(`alpha=1`)으로
+  고쳤고, pause 진입 시 보간 상태를 접었다. `visibilitychange`와 intersection 변화 때 clock을
+  reset해 background-tab 경과시간을 재개 시 catch-up하지 않도록 했다.
+- bounded waypoint 도달 검사를 Python과 동일하게 virtual first-step 이후 위치에서 수행하도록
+  수정했다. physical-style은 실제 actor pre-step 위치를 계속 사용한다. Python golden fixture와
+  5 s full target+pursuer fixture에서 30/60/144 Hz 모두 50 step·5.0 s·동일 상태를 확인했다.
+- endpoint 거리만 보던 capture를 Python과 같은 target-relative swept segment-sphere 검사로 바꿔,
+  양 endpoint가 0.5 m 밖이어도 한 step 중 포획 구를 관통하면 capture하도록 했다.
+- Three.js의 +X forward/y-up 좌표에 맞춰 drone bank와 target roll을 X축, target pitch를 Z축에
+  적용했다. physical-style의 world-frame 가속도를 target body frame으로 회전한 뒤 roll/pitch를
+  계산해 북향 전진 가속이 roll로 잘못 표시되던 오류도 제거했다.
+- `physical-style`은 계속 10 Hz bounded command에 lag/attitude 표시만 더한 설명용 proxy이며
+  PhysX·6-DoF 성능 주장이 아니다. trail의 local-coordinate ownership과 CV/bar push-out 의미에서는
+  추가 결함을 찾지 못했다.
+- 사이트 스크립트 5개의 cache-bust를 `20260825`로 통일하고 local-link test에 고정했다.
+  `test_status_arena_motion.js`, `test_status_site.js`, `git diff --check` 모두 PASS했고,
+  Chrome headless SwiftShader에서 실제 WebGL canvas(723×452) 생성과 모든 20260825 asset 응답을
+  확인했다. GPU job·학습·평가는 실행하지 않았다.
+
+### 2026-08-25 — fresh-only physical target global route 후보 구현
+
+- 기존 target transition은 route `off`로 보존하고, 새 model id
+  `physx_ref5in_6dof_global_astar_aabb_v1`을 별도 opt-in으로 구현했다. routed mode는
+  physical + waypoint만 허용하고 전용 fresh launcher 외의 stale shell/resume/checkpoint를 거부한다.
+- planner는 actual per-asset bar AABB, 0.28×0.28×0.12 m box의 3-D half-diagonal을 쓴
+  all-orientation XY support, tracking/boundary reserve로 2-D occupancy를 만든다. deterministic
+  8-neighbour A*, diagonal corner-cut 금지, 동일 continuous inflated AABB LOS smoothing을 사용한다.
+  invalid/no-path/local rollout failure는 zero velocity로 fail-closed하며 이유를 export한다.
+- reset/replan 때만 선택 env를 CPU로 보내며, 같은 component를 Dijkstra 한 번만 확장해 6 m 이상
+  goal과 parent path를 함께 얻는다. 후보마다 occupancy/A*를 최대 64회 만들던 초안은 폐기했다.
+  일반 step은 padded GPU waypoint cache로 vectorize했고 runtime counter의 interval별 GPU sync도 없앴다.
+  0.5 m task reach와 waypoint 통과 판정으로 overshoot 정지를 막았다.
+- 후속 검수에서 local rollout failure 뒤 동일 waypoint로 deterministic replan하면 같은 명령을
+  반복할 수 있는 livelock을 발견했다. cooldown 중 zero command는 유지하고, 이후 selector를 다시
+  뽑아 같은 connected component의 새 goal로 계획하도록 수정했다. telemetry에
+  `local_step_invalidations`와 `connected_goal_replans`를 분리했고 selector GPU→CPU 전송은 env별
+  `.item()` 대신 batch 1회로 바꿨다.
+- healthy 재목표화와 failure replan을 구분하도록 cumulative `goal_completions`, reason별 invalidation,
+  connected-goal replan을 export한다. 실제 PhysX reset 비용을 다음 smoke에서 숨김없이 측정하도록
+  GPU→CPU copy 전부터 plan 종료까지 planning batch/환경수/total/max wall time도 기록한다. 시간값은
+  계측 전용이며 제어 분기에 사용하지 않는다.
+- synthetic route test 10/10와 launcher/checkpoint contract 8/8 PASS, py_compile/bash syntax PASS.
+  seed 825 actual-AABB CPU benchmark(16 layouts/density)는 70/150/205/300 bars 평균
+  46.18/48.71/58.34/64.01 ms/env, p95 최대 115.52 ms, 128-env 직렬 보수 투영 최대 8.19 s,
+  connected goal 64/64 성공으로 preregistered CPU gate를 통과했다.
+- 이 64/64는 same-component goal availability일 뿐 arena-wide connectivity가 아니다.
+  route-equivalent **obstacle inflation**(boundary/grid/corner 계약은 다름)의 독립 20-layout raster
+  topology probe에서 300-bar largest component 0.3998, pair connectivity 0.2247, crossing 0.3이므로
+  300 bars arena-wide roaming 주장을 금지한다. 상태는
+  `PASS_CPU_ENGINEERING_GATE / SIMULATOR_UNMEASURED`;
+  다음은 short fresh PhysX smoke이며 PPO 본학습 권한은 없다.
+
+### 2026-08-25 — routed fresh launcher 재현성·source provenance 차단
+
+- `d047073`에서 분리한 `codex/routed-launcher-provenance` worktree에서 launcher/provenance만
+  수정했다. target planner, task transition, observation/reward/termination과 정책은 변경하지 않았고
+  GPU 학습·평가도 실행하지 않았다.
+- canonical `train_navrl_physical_routed_fresh.sh`가 호출 cwd와 무관하게 `SCRIPT_DIR` 기준으로
+  physical→v2→base launcher를 실행하도록 했다. hostile shell이 child marker를 미리 넣어도 두 lower
+  launcher가 token과 exact tuple을 각각 재검증한다.
+- frozen tuple은 physical+waypoint+`global_astar_v1`, arena 40×40×3, `bars_h3`, full-width
+  `navrl_band`, route grid 0.25 m/expansion 50000/waypoint 128/cooldown 10/goal tolerance 0.05 m/
+  minimum goal 6 m/**goal exclusion 1.0 m**, target tracking 0.45 m/boundary 0.75 m,
+  ref5in authority(1.20 kg, 0.0777817 m arm, 9.60 N, 0.04 s, 45°)로 고정했다. fixed
+  0.28×0.28×0.12 m box에서 source-bound된 conservative XY support는 0.206881609 m다.
+- 같은 canonical 이름 아래 학습 의미가 변하지 않도록 128 env, density 70→300(step 15),
+  gate `70:0.82,85:0.77,100:0.72,115:0.70`, dwell 1000/evidence 16384,
+  target speed 0.3→1.5 m/s(ramp 1 epoch), `cluster_sector`, LR 3e-5, governor off도
+  unconditional pin+이중 validation 대상으로 만들었다. seed, `MAX_EPOCHS`, run tag/log path만 실행
+  시점 선택으로 남겼다.
+- dirty worktree에서도 `NAVRL_TARGET_CONTRACT_PREFLIGHT_ONLY=1`은 receipt를 만들거나 Isaac Gym을
+  시작하지 않고 exact handoff를 검사한다. 실제 training은 `create_navrl_source_bundle.py
+  create --require-clean`으로 clean committed runtime source receipt와 manifest SHA-256을 만든 뒤에만
+  진행하고, lower launcher도 receipt/clean flag와 manifest 형식을 fail-closed로 확인한다.
+- hostile env를 넣고 repository root에서 preflight한 결과 exact 128 env/70→300/speed ramp 1/
+  selector/LR/governor 계약으로 PASS했다. 반대로 실제 launcher 진입은 현재 dirty source 3개를
+  열거하고 exit 1로 GPU 초기화 전에 차단됐다. launcher contract unit test 13/13,
+  세 launcher `bash -n`, `git diff --check`가 PASS했다.
+
+### 2026-08-25 — routed fresh planner 안전 blocker 2건 수정
+
+- 0.5 m waypoint reach/overshoot가 코너에서 다음 waypoint로 너무 일찍 넘어가면, 현재 위치에서
+  다음 waypoint로 향하는 새 connector가 원래 exact inflated-AABB 경로를 자를 수 있었다. planning
+  CPU 단계에서 각 outgoing segment의 장애물·arena boundary 최소 Euclidean clearance를 정확히 계산해
+  waypoint별 **handoff clearance certificate**로 GPU cache에 저장했다. runtime follower는 기존
+  reach/overshoot 조건과 함께 현재 위치가 이 certified ball 안에 있을 때만 다음 waypoint로 전환한다.
+  일반 control path는 bar geometry를 보거나 `.cpu()`/`.item()`/`.numpy()`로 sync하지 않는다.
+- closed-AABB corner regression에서 기존 reach 0.5 m 안이지만 장애물을 자르는 connector를 구성했다.
+  해당 코너 certificate는 약 0.033 m였고 unsafe shortcut은 거부했으며, certificate 안의 safe 위치에서는
+  정상 전환했다. empty/open route는 큰 certificate를 유지해 기존 overshoot 전환도 보존했다.
+- local-step infeasible 이후 같은 deterministic goal/route로 돌아가는 livelock을 막기 위해 이전 goal을
+  중심으로 1.0 m exclusion radius를 connected-goal planner에 전달한다. reachable component 안에서
+  radius 밖 후보를 같은 deterministic selector 계약으로 고르고, 후보가 없으면
+  `no_alternative_goal` zero/fail-closed 상태로 남는다. planner 회귀가 같은 goal을 반환해도 manager가
+  재검증해 `same_goal_reselected`로 차단하고 cumulative `same_goal_reselection_count`를 export한다.
+- 변경은 opt-in `physx_ref5in_6dof_global_astar_aabb_v1` fresh routed lineage에만 연결했다.
+  route-off/legacy target semantics는 건드리지 않았으며 GPU 학습·평가는 실행하지 않았다.
+- 검증: route planner 13/13, target environment contract 8/8, target motion 13/13,
+  physical speed envelope 3/3 PASS. `py_compile`, routed launcher `bash -n`, `git diff --check` PASS.
+
+### 2026-08-25 — routed physical-target 32-cell simulator gate 평가기 구현
+
+- 동결 문서 `docs/preregistration_physical_target_routed_simulator_gate_2026-08-25.md`의
+  route off/global_astar_v1 × speed 0.6/0.9/1.2/1.5 × 70/150/205/300 bars를 seed 827,
+  32 env, 300 step, warmup 20으로 실행하는 전용 도구
+  `tools/verify_navrl_physical_target_routed_simulator_gate.py`를 추가했다. route arm×speed마다 fresh
+  Isaac Gym child를 만들고 density 4개만 공유하므로 총 8 child/32 record다. GPU 실행은 하지 않았다.
+- 각 cell은 initial reset을 포함한 route counter delta로 plan success/fallback/goal completion,
+  reason별 invalidation, same-goal reselection, planning wall time을 기록한다. route-on의 역사적
+  `_tm_last_step_feasible`은 route cooldown까지 섞으므로 immediate local failure로 쓰지 않고,
+  warmup 이후 `local_step_infeasible` counter delta만 사용한다. route-off는 기존 field를 유지한다.
+- controller의 task-lifetime diagnostics를 cell 끝에서 그대로 읽지 않는다. 각 physics interval의
+  `saturation_substeps/substeps` 비음수 증가량을 failed-env reset 전에 합산하고, tilt도 reset 전 전구간
+  max를 보존한다. initial/mid-cell reset GPU-synchronized wall time과 rollout RL steps/s·env-intervals/s도
+  별도로 기록한다.
+- 모든 child는 stale `NAVRL_*` shell 변수를 제거하고 physical authority, AABB route, goal exclusion
+  1.0 m를 재고정한다. density별 initial bar center/AABB SHA가 8개 arm에서 동일해야만 matched delta를
+  허용한다. evaluator/task/planner/task config/ref5in robot config+URDF와 전체 `aerial_gym` runtime을
+  source manifest로 묶고 local repo import origin을 강제한다.
+- 환경변수 선언만 믿지 않고 실제 생성된 task에서 physics dt 0.01 s, RL당 physics 10 step,
+  RL step 0.1 s, ref5in robot config/URDF SHA, physical box 0.28×0.28×0.12 m, routed conservative
+  support 0.206881609 m, bar offset 1과 density별 active AABB 수를 child/summary에 증명한다.
+- 결과 `summary.json`, 8개 child summary, source/execution manifest, receipt를 상호 SHA로 묶는다.
+  `--verify --require-contract full_1p5|density_conditioned`은 원 child 32개에서 gate/verdict를 다시
+  계산하며 `PASS_ROUTE_MECHANISM`과 요청 contract가 없으면 nonzero다. density-conditioned pass만으로
+  canonical full-1.5 launcher를 해제하지 않고 `BLOCKED_PHYSICAL_TRAINING`을 유지한다.
+- CPU helper 7/7, upstream route planner 13/13, target environment 13/13, physical envelope 3/3,
+  Python 3.8 `py_compile`, launcher `bash -n`, `git diff --check` PASS. 다음은 clean committed tree에서
+  GPU grid 1회 실행 후 receipt verify이며, 그 전 상태는 계속 `SIMULATOR_UNMEASURED`다. 예정 결과:
+  `results/navrl_physical_target_routed_gate_seed827/`.
+
+### 2026-08-25 — routed-preview를 final Python safety contract에 동기화
+
+- 사이트 mirror의 기준을 final main Python safety commit `a373202`, planner SHA-256
+  `7fec3015e5de…`로 다시 고정했다. target 0.28×0.28×0.12 m box의 3-D half-diagonal은
+  `0.2068816… m`이므로 기존 `0.2064 m` 표기를 **0.2069 m**로 정정했다.
+- JavaScript planner도 Python과 같은 exact segment↔closed-AABB 거리와 boundary 거리를 계산해
+  waypoint별 handoff clearance certificate를 plan 결과에 저장한다. route follower는 0.5 m reach 또는
+  cross-track 제한을 만족한 overshoot에 더해, current position이 certificate 안에 있을 때만 다음
+  waypoint로 전환한다. certificate가 없거나 유한하지 않으면 전환하지 않는 fail-closed 계약이다.
+- browser local re-goal은 직전 goal 중심 1.0 m를 reachable 후보에서 제외한다. 대안이 없으면
+  `no_alternative_goal`과 zero command를 유지하고, 방어 재검사에서 같은 goal이면
+  `same_goal_reselected`로 거부한다. HUD에 successful re-goal 수와 same-goal block 수를 분리했다.
+- a373202의 exact-corner fixture를 Node에서 독립 재현해 기존 0.5 m reach 안의 unsafe shortcut은
+  거부하고 약 0.0180 m certificate 안의 handoff는 허용했다. open-space overshoot도 유지했다.
+  30/60/144 Hz는 동일 50-step/5 s 상태를 냈고, 30 s 연속 fixture는 re-goal ≥1·long stall 0이었다.
+- 검증은 Node route parity/source SHA, exact AABB/no-path/no-alternative/zero-command, site/motion contract,
+  headless SwiftShader WebGL을 대상으로 수행했다. Python·PhysX·PPO·GPU 실행 코드는 변경하지 않았다.
+
+### 2026-08-25 — topology claim 범위 정정 및 원자료 추적
+
+- primary에 untracked로 남아 있던 seed-825 topology CSV를 저장소에 추가하고 생성 명령·수치·한계를
+  `results/navrl_physical_target_route_topology_seed825_summary.md`에 고정했다. 20 layouts/density,
+  0.15 m raster, 70/150/205/300 bars, side-clearance 0.517 m 조건이다.
+- analyzer의 `side_clearance=0.517`은 level box half-width 0.14 m와 합쳐 total obstacle inflation
+  0.6570 m다. routed target의 all-orientation support 0.2068816 m + tracking 0.45 m = 0.6568816 m보다
+  반올림상 0.118 mm 보수적이다. 그러나 analyzer는 full boundary, diagonal corner connection,
+  floor/ceil raster stamp를 써 route의 boundary 1.25 m+support/no-corner-cut/exact LOS와 동일하지 않다.
+- route-equivalent obstacle-inflation raster 결과는 205 bars LCC/pair/crossing
+  0.9577/0.9211/1.0, 300 bars 0.3998/0.2247/0.3이다. 따라서 300-bar arena-wide roaming 주장은
+  금지하되 exact planner reachability 증명으로도 과대해석하지 않는다.
+- README/site의 `333/333 scenes reachable`를 seed167의 **selected 205-bar bar-contact endpoint pair**
+  결과로 정확히 축소했다. 이 historical centre-disk oracle은 global/random-pair/300-bar connectivity나
+  actual per-bar AABB를 검증하지 않으므로 “기하는 무죄” 문구를 철회했다.
+- site 상태일을 2026-08-25로 갱신하고 corrected-v2 simulation evidence와 routed physical simulator
+  gate pending, hardware pending을 분리했다. evaluator/preregistered simulator gate 코드는 변경하지 않았다.
+
+### 2026-08-25 — routed simulator gate GPU 전 적대적 감사 보강
+
+- GPU 실행 전에 평가기 v1을 다시 감사해 두 가지 판정 오염을 발견했다. low-level loop가 canonical
+  `NavRLTask.step`의 `num_task_steps += 1`을 생략해 10-step replan cooldown이 영원히 풀리지 않았고,
+  warmup `continue`가 속도/RMSE뿐 아니라 contact·invalid·position·failed reset까지 첫 20 step에서
+  제외했다. GPU 결과는 아직 없으므로 폐기할 결과는 없으며 evaluator/receipt schema를 v2로 올렸다.
+- 각 300-step interval은 `_advance_target`이 현재 clock을 본 뒤 physics와 failed-env reset을 끝내고
+  정확히 한 번 clock을 증가시킨다. 실제 route manager를 쓰는 CPU 회귀에서 step 0~9는 cooldown,
+  step 10은 replan eligible임을 확인한다. warmup 20은 speed/RMSE에만 적용하고 safety·position·reset
+  denominator는 `32×300`으로 별도 기록·검증한다.
+- route-off의 bounded-step feasible boolean과 route-on의 `local_step_infeasible` invalidation event는
+  정의가 달라 각각 명시적 arm-specific gate로 유지하되 matched subtraction에서는 제거했다.
+  preregistration을 GPU 실행 전에 같은 내용으로 정정했으며 ambiguous legacy alias도 제거했다.
+- `AERIAL_GYM_SIM_NAME=base_sim`을 강제하고 실제 sim class/source SHA를 증명한다. child receipt에 Python
+  executable/version, torch/CUDA, Isaac Gym origin/hash, GPU name/driver와 실제 import된 `navrl_task` 및
+  planner origin/source SHA를 추가했다. ref5in config/URDF와 함께 어느 하나라도 다르면 VOID다.
+- density별 bar AABB·robot pose·target pose digest는 8 arm 모두 같아야 한다. waypoint/route goal은
+  속도 arm 안에서는 같아야 하지만 route-on은 connected goal을 선택하는 조작이므로 off/on goal
+  동일성은 의도적으로 요구하지 않는다. row ID를 route/speed/density에서 재계산하고 이 초기 digest를
+  포함한 record-contract SHA도 검증한다.
+- 중복으로 지적된 hidden `--source-manifest`와 `active_support` 대입은 integrated main에 각각 1개만
+  존재함을 확인했다. CPU helper 9/9, route planner 13/13, target environment 13/13, physical envelope
+  3/3, target motion 13/13과 `py_compile`/launcher `bash -n`/`diff --check`가 PASS했다. GPU는 계속
+  미실행이며 다음 권한은 이 v2 exact 32-cell grid뿐이다.
+
+### 2026-08-25 — routed simulator gate 최종 NO-GO 3건 해소
+
+- child summary의 4개 row가 header의 route/speed를 실제로 따르는지 종전에는 aggregation 단계에서만
+  간접 검사했다. 이제 각 row를 header route/speed, frozen density 순서, 재계산한 record ID와 즉시
+  결합한다. route-on cell을 off child에 끼운 경우와 density row 순서를 바꾼 경우 모두 fail-closed
+  회귀를 추가했다.
+- pursuer를 정지시키려던 `[N,4]` zero policy action을 `sim_env.step`에 raw command로 넘기던 오류를
+  수정했다. canonical `NavRLTask.step`과 같이 target begin→target advance→
+  `transform_action_to_command(zero_policy_action)` 순으로 호출하고 finite `[N,4]` command만 physics에
+  전달한다. 따라서 zero action이어도 altitude PI/yaw 및 실제 action mapping 계약은 유지된다.
+- receipt verify가 child cell/verdict는 재계산했지만 summary의 matched route-on-minus-off 표 자체는
+  재계산하지 않았다. 16개 matched row를 child 원자료에서 다시 계산해 byte-equivalent 비교하며,
+  summary SHA를 다시 맞춘 뒤 delta만 변조한 fixture도 거부한다. GPU는 여전히 미실행이다.
+
+### 2026-08-25 — routed simulator gate attempt 1 VOID와 conda build-tool 고정
+
+- 첫 GPU 시도는 task 생성 전 torch cpp extension 초기화에서 종료되어 **0/32 record,
+  VOID_EXECUTION**이다. absolute `/home/fair/miniconda3/envs/aerialgym/bin/python`을 썼지만 inherited
+  `PATH`가 해당 `bin`을 포함하지 않아 같은 환경의 `ninja`를 찾지 못했다. 수치 gate나 planner가
+  실행된 실패가 아니며 원 artifact `results/navrl_physical_target_routed_gate_seed827/`는 덮어쓰지 않는다.
+- child 환경 생성을 `build_child_environment`로 분리했다. 선택된 `sys.executable`의 parent `bin`을
+  `PATH` 첫 항목으로 강제하고, 그 옆 `ninja`가 executable이 아니거나 없으면 child launch 전에
+  fail-closed한다. hostile `PATH=/hostile/only` fixture에서 conda bin prefix와 stale NavRL/sim env 제거를
+  확인했다.
+- software provenance에 `ninja` absolute path, SHA-256, `--version`을 추가하고 aggregation/receipt
+  verify 때 파일 bytes와 version을 다시 검사한다. numerical gate·grid·seed·physics는 바꾸지 않았다.
+  attempt 2는 명시적 별도 출력 `results/navrl_physical_target_routed_gate_seed827_attempt2/summary.json`
+  만 사용한다. 이 수정 과정에서는 GPU를 실행하지 않았다.
+
+### 2026-08-25 — routed simulator gate attempt 2 integrity PASS, route mechanism FAIL
+
+- attempt 1은 task 생성 전 `ninja` PATH 오류로 0/32 `VOID_EXECUTION`이었다. 별도
+  `results/navrl_physical_target_routed_gate_seed827_attempt2/`에 재실행 결과를 보존했으며,
+  attempt 1 raw artifact는 덮어쓰지 않았다.
+- attempt 2는 route-off/on × 0.6/0.9/1.2/1.5 m/s × 70/150/205/300 bars의 **32/32 JSON
+  integrity PASS**를 기록했다. 그러나 receipt는 `FAIL_ROUTE_MECHANISM` 및
+  `BLOCKED_PHYSICAL_TRAINING`으로 판정했다. PPO policy는 로드하지 않았고 hardware validation과
+  300-bar arena-wide connectivity claim은 없다.
+- compact cell map(off/on)은 70 bars `P/F, P/F, F/F, F/F`, 150 bars `P/F, P/F, P/F, F/F`,
+  205 bars `P/F, P/F, F/F, F/F`, 300 bars `P/F, F/F, F/F, F/F` (속도 0.6→1.5 순)이다.
+- route-on 70-bar 4-speed pool은 plan success `0.1454668471` (gate ≥.99), fallback
+  `0.359296875` (gate ≤.01)이고, 별도 70×0.6 cell은 goal completions/env `.25` (gate ≥.5)다.
+  same-goal은 전체 routed cell에서 `0`이다.
+  전체 route-on에서 local invalidation `.125–.635%`가 fallback `32.6–85.0%`로 증폭됐고,
+  status 합계 `unsafe_start=420`, `ok=80`, `no_path=6`, `local_step_infeasible=6`이었다.
+  따라서 현재 engineering diagnosis는 unsafe_start soft-envelope recovery deadlock이며,
+  global route 부재의 증명이나 motor/tilt/contact 주원인 판정은 아니다. tracking은 별도 gate
+  metric으로 유지한다.
+- evaluator와 preregistered threshold는 수정하지 않았다. 다음 authority는 동일 32-cell gate를
+  safe-prefix/full-horizon 및 unsafe-start recovery 계측 후 새 lineage에서 재실행하는 것이다.
+  상세: [`attempt 2 summary`](results/navrl_physical_target_routed_gate_seed827_attempt2/summary.md),
+  [`attempt 1 VOID`](results/navrl_physical_target_routed_gate_seed827/VOID.md).
+
+### 2026-08-25 — routed 결과 공개 반영과 status-site compact pass
+
+- README, status JSON/experiment registry와 live site를 attempt 2의 정확한 판정으로 맞췄다:
+  `32/32 integrity PASS`, `FAIL_ROUTE_MECHANISM`, `BLOCKED_PHYSICAL_TRAINING`. 설명용 3-D
+  routed preview는 계속 `NOT PhysX/PPO`로 표시한다.
+- 교차검수에서 plan success `14.5467%`와 fallback `35.9297%`가 70×0.6 단일 cell이 아니라
+  **70-bar 네 속도 cell pool**임을 확인해 모든 공개 문서에서 정정했다. `0.25 goals/env`만
+  70 bars × 0.6 m/s cell 값이다. experiment registry의 실제 evaluator 경로도
+  `tools/verify_navrl_physical_target_routed_simulator_gate.py`로 고쳤다.
+- 사이트 hero/section/metric typography와 간격을 줄이고, 3-D stage를 desktop
+  `clamp(360px,55vh,620px)`, mobile `clamp(320px,72vw,380px)`로 제한했다. HUD는 11–13 px,
+  control row는 compact layout으로 바꾸되 body 16 px와 route geometry 동작은 보존했다.
+- 1366×768 및 390×844 headless Chrome screenshot을 직접 확인했다. hero와 현재 판정이 첫 화면에
+  함께 들어오며 가로 overflow는 없었다. JSON/lint, static site, 30/60/144 Hz motion, routed parity,
+  headless WebGL, Python gate/planner/motion/environment/envelope/status suites, py_compile, bash-n,
+  artifact SHA/32-cell semantic 재검산과 code/docs `git diff --check`가 모두 PASS했다. 보조 `.log`
+  파일은 ANSI와 원출력 공백을 byte 그대로 보존하므로 whitespace 검사에서만 제외했다.
+- 최종 공개자료 적대검수에서 status snapshot의 옛 seed-509 route-off speed envelope가 attempt 2
+  결과처럼 보일 수 있음을 발견했다. generator와 JSON을 고쳐 옛 값은
+  `historical_post_wall_brake_speed_envelope`로 lineage를 명시하고, routed attempt 2의 밀도별 통과
+  속도는 네 밀도 모두 `null`로 따로 기록했다. 사이트 카드에는 `70-bar · 4-speed pooled`를
+  명시했고 registry가 summary/receipt/execution/source manifest와 children까지 연결하도록 보강했다.
+- GitHub Pages는 정적 HTML/CSS/JS만 사용하므로 `docs/.nojekyll`을 추가했다. 첫 push 뒤 raw branch는
+  최신이었지만 Pages branch-source workflow가 생성되지 않아, Jekyll 변환을 명시적으로 끄는 실제
+  publishing-source 변경으로 재배포 이벤트를 다시 발생시켰다.
+- 두 ref를 한 receive에서 갱신한 push가 Pages 이벤트를 만들지 않아, Pages/default source인
+  `research/navrl-env`를 단독 ref push로 한 번 갱신한 뒤 `main`을 같은 commit으로 fast-forward한다.
+
+### 2026-08-25 — routed recovery evaluation-only forensics preregistration
+
+- 기존 attempt2의 route-on local invalidation `.125–.635%`, fallback `32.6–85.0%`,
+  `unsafe_start=420` 진단을 원인 분해하기 위한 별도 observer를 추가했다. observer는 child
+  process에서만 manager 호출을 monkey-patch하며 simulator source의 target command, planner
+  decision, reward, observation, termination, PPO에는 연결되지 않는다. attempt2 evaluator와
+  artifact 경로는 read-only로 고정했다.
+- frozen slice는 seed 827, route-on, 32 env × 300 steps, 70/150/205/300 bars × 0.6/1.5 m/s의
+  8 cells다. 0.25 m planner grid와 동일한 ±3-cell anchor search를 사용하고 obstacle soft
+  reserve는 정확히 `.45 m`로 유지한다. runtime boundary hard=`wall_margin .50 + support`,
+  route boundary soft=`1.25 + support`를 별도 attestation하며 boundary 차이는 `.75 m`다.
+- 각 invalidation/replan/fallback에 exact hard/soft bar·boundary clearance, obstacle/boundary
+  unsafe-start reason, active cross-track/whole-polyline error, requested/realized target speed,
+  originating invalidation, fallback age·per-origin intervals, nearest soft-free anchor와 exact
+  hard-free connector를 기록한다. exact closed-AABB segment/corner clearance도 별도 저장하며
+  malformed geometry는 null로 fail-closed한다. 분석 결과로 `.45`를 낮추거나 margin/tuning을
+  변경하지 않는다.
+- CPU test `tests/test_navrl_route_recovery_forensics.py` 7/7 PASS, diagnostic `py_compile`,
+  preflight, `git diff --check` PASS. Existing route-planner suite could not import because the
+  system Python lacks torch; no GPU command/runtime was executed. New preregistration:
+  `docs/preregistration_physical_target_route_recovery_forensics_2026-08-25.md`.
+
+### 2026-08-25 — routed recovery forensic adversarial contract hardening
+
+- Added explicit bounded-rollout rounded-corner soft-bar geometry (`support-inflated AABB`
+  Euclidean distance ≥ `.4501 m`) beside route square-AABB soft-free geometry and a disagreement
+  flag. The `.45 m` reserve and planner geometry were not changed. Added exact corner fixture and
+  synthetic anchor CPU timing test; forensic suite is now 9/9.
+- Forensic observer now batches one geometry transfer per manager hook, skips 7×7 anchors for
+  fallback/invalidation, and searches anchors only for unsafe-start plans. Receipt records event
+  count, observer wall time, rollout wall time, and share. All 300 transitions are recorded;
+  warmup=20 is a parity marker only.
+- Summary decisions use only the first unsafe replan per unique `local_step_infeasible` origin;
+  repeats, unattributed initial failures, and other-origin rows are separate. Fallback amplification
+  numerator is local-origin only, and pooled plus per-cell status/reason/origin tables are emitted.
+- Added full aerial_gym/resources runtime source manifest, clean committed HEAD/tool/import hashes,
+  authorized fresh child token, canonical output-only atomic partial→final rename, completion marker,
+  and receipt semantic summary recomputation. Existing attempt2 output is hard-rejected; reruns or
+  mixed/partial cells fail closed. GPU remains prohibited and unexecuted.
+
+### 2026-08-25 — forensic receipt post-commit and instantiated-runtime provenance
+
+- Receipt verification now validates the recorded execution commit object with `git cat-file` and
+  rechecks the tool/source/runtime bytes, without requiring current HEAD equality. This permits a
+  result commit or descendant/cherry-pick to verify when bytes match and rejects byte drift or a
+  forged/missing commit. Execution itself still requires a clean committed worktree.
+- Every child records Python/torch/CUDA/Isaac Gym/GPU-driver/ninja identities, exact imported
+  module origins, target-motion/controller bytes, and post-reset instantiated contract values for
+  density/speed, BaseSimConfig/physics timing, ref5in config+URDF, arena/bar placement, physical
+  target parameters, route resolution/cooldown/goal distance/exclusion, and margins. Parent
+  receipt requires all eight children to carry identical software provenance and stores each
+  runtime contract.
+- Summary origin tables now expose per-cell origin id/reason/first unsafe status/repeats/fallback
+  age and intervals; other-origin rows are excluded from local amplification and repeats. Public
+  `--summarize` cannot mutate a finalized artifact. CPU regression suite: 12/12 PASS; no GPU was
+  run.
+
+### 2026-08-25 — final runtime and fallback-cache hardening
+
+- Fallback geometry now reuses route-vs-bar segment clearance cached at the observed plan; route
+  polyline/cross-track telemetry remains live, but fallback no longer repeats the 300-bars ×
+  128-segments calculation. A CPU call-count fixture proves the cache path.
+- Every per-origin summary row now carries fallback intervals and maximum age for every reason,
+  with local intervals additionally split for amplification. The instantiated contract now
+  fail-closes on target gains/box/motor values, bar capacity/placement, route limits/support,
+  physics timing, exact speed min/final, and robot source hashes cross-bound to the manifest.
+- GPU provenance requires CUDA/current device identity and a non-empty `nvidia-smi` query with
+  executable hash and driver/GPU/UUID text. CPU regression suite: 15/15 PASS; no GPU was run.
+
+### 2026-08-25 — routed recovery forensics: `RECOVERY_DOMINANT`
+
+- 사전등록한 seed 827, route-on, 32 env × 300 steps, 70/150/205/300 bars × 0.6/1.5 m/s의
+  8/8 GPU PhysX cells가 완료됐고, 별도 `--verify`가 execution commit/source/runtime/software/
+  robot/simulator receipt와 모든 raw cell을 재검증했다. PPO와 reward/observation/termination,
+  target command 및 route decision은 변경하지 않았다.
+- 총 local invalidation 358건이 local-origin fallback 35,666 intervals로 증폭됐다
+  (`99.6257 intervals/invalidation`; cooldown 10보다 큼). fallback age는 median 101,
+  p90 219, max 287 steps였다. 최초 unique local-origin unsafe-start replan 200건 중
+  hard-free/soft-unsafe는 97.0% (Wilson 95% lower 93.61%), 가까운 soft-free anchor까지 exact
+  hard-safe connector가 존재한 비율은 96.5% (lower 92.95%)였다. 세 사전등록 gate가 모두
+  통과해 verdict는 `RECOVERY_DOMINANT`다.
+- plan status는 replan에서 `unsafe_start=3774`, `ok=101`, `no_path=82`, `unsafe_goal=79`이며,
+  initial plan은 `ok=349`, `unsafe_start=17`, `no_connected_goal=6`이다. 즉 주병목은 global
+  topology 부재가 아니라 local rollout 실패 뒤 zero-command/cooldown이 hard-safe이지만 route
+  soft-envelope 밖인 상태를 탈출시키지 못하는 복구 state machine이다. 300 bars의 no-path와
+  topology fragmentation은 별도 제한으로 남는다.
+- rounded local envelope와 square route envelope disagreement 1,832건도 관측됐지만, 이 결과는
+  `.45 m` margin을 낮추거나 geometry를 사후튜닝할 권한이 아니다. 다음 단계는 measured braking을
+  보존한 hard-safe connector recovery를 새 lineage에 사전등록하고, 짧은 simulator smoke 뒤
+  변경하지 않은 32-cell routed gate를 재실행하는 것이다.
+- 결과: [`summary`](results/navrl_physical_target_route_recovery_forensics_seed827/summary.md),
+  [`machine-readable summary`](results/navrl_physical_target_route_recovery_forensics_seed827/summary.json),
+  [`receipt`](results/navrl_physical_target_route_recovery_forensics_seed827/receipt.json).
+
+### 2026-08-25 — recovery core P0 audit (GPU/PPO not run)
+
+- Kept the legacy `global_astar_v1` route manager diagnostics and runtime branches unchanged;
+  `global_astar_recovery_v2` remains an explicit fresh-only mode.
+- Added central hard-envelope strictness (`1e-4 m`) and the derived `0.0123 m` prospective
+  CONNECT reachable-tube reserve (`ceil(9.81*0.1^2/8)`). Recovery point, brake, anchor,
+  CONNECT rollout, and watchdog certificates use the same reserve.
+- Split BRAKE/CONNECT age and timeout tensors. BRAKE uses measured stop-time p95 + 0.20 s;
+  CONNECT derives a budget from the fixed 7x7 radius-3 diagonal, acceleration ramp, worst half-turn,
+  and the same reserve. Malformed per-environment geometry and repeated local-soft-free failures
+  latch `NO_CONNECTOR`.
+- Recovery scalar p05/p95 values cannot arm the controller without the common probe-receipt
+  validator hook (`NAVRL_TARGET_RECOVERY_PROBE_VALIDATED=1`); no probe or GPU/PPO execution was run.
+- BRAKE and CONNECT timeout reasons now have distinct status codes/counters. Braking uses a
+  validated monotone speed-indexed p95 stop-distance lookup with ceiling-speed selection; the
+  scalar `v^2/(2*a)` fallback remains legacy-only and cannot arm recovery.
+- Core receipt integration now validates canonical `core_integration`, certified lookup, measured
+  lateral stopping tube, and hashed clean source manifest; watchdog brake certificates inflate
+  bars/shrink walls by the lateral tube. CONNECT requires full-horizon certificate plus fixed
+  nonnegative anchor progress; no GPU/PPO was run.
+- Follow-up raw-receipt hardening calls the pinned `tools/verify_navrl_physical_target_braking.py`
+  verifier at recovery task construction and consumes only its raw-recomputed summary and
+  returned core handoff. Receipt/manifest/`VALIDATED` producer fields cannot arm recovery; the
+  verifier and probe origins/SHA are pinned. CONNECT progress is measured against the selected
+  full-horizon final position, with explicit row-id certificate telemetry. The common verifier
+  must expose `core_integration` in its returned result; CPU pycompile/diff checks passed, with
+  no GPU/PhysX/PPO execution.
+
+### 2026-08-25 — fresh physical-target zero-command braking probe scaffold
+
+- Added the independent `navrl_target_recovery_braking_probe_v1` generator, raw-first standalone
+  verifier, and fresh-only v2 launcher. The probe is physical-target-only and does not edit the
+  routed task/controller/planner or reuse the pursuer braking probe.
+- Frozen arms are 0.6/0.9/1.2/1.5 m/s × 32 envs, seed 827, base_sim/ref5in, `0.01 s × 10`, and
+  stop threshold 0.10 m/s. Raw rows retain stop time/distance/effective deceleration and the
+  contact/invalid-OBB/saturation/tilt gates; the validator recomputes p05/p95 and the measured
+  speed-to-p95 lookup from raw rows.
+- Receipts are finite-only canonical JSON with exact source/runtime contract, valid recorded git
+  object, per-cell/tool/core hashes, completion marker, atomic non-overwrite finalization, and
+  post-rename standalone verification. GPU execution is intentionally not run in CPU preflight.
+
+### 2026-08-25 — braking probe adversarial safety hardening
+
+- Replaced random 70-bar warmup with an explicitly recorded obstacle-free (`NUM_BARS=0`) arena-center
+  setup and a 5 s speed-convergence gate (absolute and relative tolerance frozen before execution).
+  Warmup contact/OBB/saturation/tilt are separate from braking-phase diagnostics; braking counters
+  are reset only in evaluation telemetry accumulators.
+- Raw traces now carry positions, interval path length, speed, safety flags, saturation, tilt, and
+  lateral deviation. The validator derives stop first-crossing, integrated stop distance, effective
+  deceleration, p05/p95, and a cumulative-maximum certified speed lookup from trace data; forged rows,
+  collision traces, low initial speed, and path/provenance inconsistencies fail closed.
+- Added parent-only child authorization records, pinned executable/ninja environment, clean-source
+  and `c98997d` ancestry attestations, identical runtime provenance across all four cells, and the
+  canonical core integration handoff object. GPU execution remains intentionally unrun.
+
+### 2026-08-25 — PhysX-substep braking evidence
+
+- Replaced interval-only telemetry with a transparent callback proxy around the unchanged physical
+  target controller. The proxy delegates force computation, calls the controller post-step hook,
+  and records every `0.01 s` PhysX substep on device before one compact cell transfer. Stop
+  first-crossing, integrated path, lateral deviation, contact, invalid OBB, saturation, and tilt
+  are now substep-derived; the 10-callback-per-0.1 s contract is bound and validated.
+- The certified speed lookup remains raw p95 plus cumulative maximum; core handoff consumers must
+  use `certified_lookup_for_speed(summary, speed_mps)` and the certified lateral tube. GPU remains
+  prohibited for this audit.
+
+### 2026-08-26 — braking receipt core-handoff return contract
+
+- The standalone braking receipt verifier now returns the canonical `core_integration` object in
+  its verified result, matching the raw-first validator contract consumed by recovery v2.
+- The exact verifier source hash is pinned as
+  `26913b091b89bdb5d0bdfa651d67eca803bbf8076b4180b8b689bb1a873f6df5` after py_compile and
+  diff-check. No GPU, PhysX, or PPO execution was performed.
+
+### 2026-08-25 — recovery-v2 dedicated 32-cell evaluator (CPU implementation)
+
+- Added a new opt-in evaluator for `off` versus `global_astar_recovery_v2` on the frozen
+  2×4×4 grid (seed 827, 32 envs, 300 intervals). The original v1 evaluator remains byte-identical.
+- Added evaluation-only packed telemetry with exact hard/soft AABB margins and reason codes,
+  state/phase ages and timeouts, actual PhysX state, command, anchor/connector/candidate evidence,
+  watchdog/contact/OBB data, and recovery outcome/reset attribution. Raw denominators and reason/
+  transition identities are recomputed by the standalone verifier.
+- The evaluator snapshots and re-verifies the complete raw-first physical-target braking receipt,
+  records the measured p95 stop distance separately from the p05 formula, uses hidden-directory
+  atomic finalization, and verifies before and after rename. Source/import/software/child/raw/
+  summary/receipt hashes are bound; post-result-commit verification does not require HEAD equality.
+- CPU adversarial tests cover atomic non-overwrite, exact 32-cell identity, throughput regression,
+  v1 byte preservation, schema pairing, continuous AABB reserve, illegal/cross-interval state
+  changes, duplicate timeout prevention, no-connector zero command, position/reset mutation, and
+  raw SHA/geometry failures. No GPU/PhysX/PPO execution was performed.
+- Core integration now accepts only the finalized braking receipt/probe schema pair, consumes the
+  validated monotone measured stop-distance lookup, separates BRAKE/CONNECT timeout reasons, and
+  exposes an unambiguous recovery-only selected-candidate full-horizon certificate. GPU launch is
+  still blocked until the fresh target braking probe produces its first real finalized receipt.
+- The final integration binds the standalone verifier's canonical speed-to-p95 lookup and lateral
+  stopping tube. Probe verification reconstructs source bytes from the receipt's immutable git
+  object, so the later recovery-core commit cannot invalidate an otherwise valid probe receipt.
+- CONNECT certificates now carry explicit global environment rows and selected candidate indices;
+  coordinate matching was removed because multiple simulator environments can have identical local
+  coordinates. First-step, full-horizon, and actual post-physics fixed-anchor progress are all
+  fail-closed. The progress tolerance is frozen at `1e-6 m`.
+- The 32-cell evaluator names and verifies the local metrics separately: rounded bounded-step
+  infeasibility for `off`, rounded normal-route invalidation for recovery, each with an explicit
+  `32×300` denominator. Exact CONNECT failures remain in the recovery reason partition.
+
+### 2026-08-26 — recovery evaluator integration contract reconciliation
+
+- Integrated the evaluator and braking probe into one clean lineage. The standalone verifier keeps
+  the pinned current-source manifest contract and exact `core_integration` return hash
+  `26913b091b89bdb5d0bdfa651d67eca803bbf8076b4180b8b689bb1a873f6df5`; the evaluator consumes the
+  same raw-first result without introducing a second verifier semantics.
+- Added explicit receipt/probe schema constants to the task source and reran 22 recovery-core,
+  8 braking, 12 packed-telemetry, and 5 evaluator CPU tests. No GPU, PhysX, or PPO execution was
+  performed.
+
+### 2026-08-26 — integrated lineage pin before GPU probe
+
+- The probe's original `c98997d` short hash was not an ancestor after cherry-picking into the clean
+  integration worktree. The contract now pins the exact integrated core commit
+  `dac38227cc3ad2130c84755ef9aab2e75becb9f0`; no runtime tuning or semantic change was made.
+- Recomputed and pinned the final validator sources: probe
+  `169c43d4d9d950d41fe9abd8c6e198f0be8c51348cc4ce243943ef97274c0434`, verifier
+  `33923918fead5f85f919336a5c82f9135202f7a68238411b6ea1ec42286fa365`. CPU braking/core tests and
+  source compilation pass. The first GPU launch attempt correctly failed closed because the old
+  base commit was not an ancestor; no simulator or PPO step ran.
+
+### 2026-08-26 — target-motion attestation object fix
+
+- The live probe reached PhysX but rejected `physical_mass=None` because its attestation read
+  physical target fields from `task.task_config`; those fields are instantiated on `task.tm`.
+  The probe now attests the instantiated target-motion object without changing any physical value.
+  The probe source hash is re-pinned to
+  `c585fd71f1f8f7de6cd173eec6f9b83c014c69530bcf15a0d38df676235dec02`; no measurement was accepted
+  from the failed cell.
+
+### 2026-08-26 — controller gain attestation object fix
+
+- The physical target's attitude/rate gains are materialized as CUDA tensors on
+  `_target_controller`, not as list attributes on `task.tm`. The probe now reads the controller
+  tensors, transfers only this attestation vector to CPU, and compares with the frozen gains. No
+  controller gain or physics parameter was changed; the previous cell was rejected before data
+  collection.
+
+### 2026-08-26 — controller gain tensor shape normalization
+
+- The instantiated gain tensors have shape `[1, 3]`; the attestation now flattens the single
+  controller vector before comparing the frozen three-axis gains. No gain value was changed and
+  the rejected cell produced no accepted measurement.
+
+### 2026-08-26 — route-off braking support attestation
+
+- The zero-bar braking probe intentionally instantiates `route_mode=off`, where the route support
+  cache is zero by construction. The attestation now accepts that declared zero cache while still
+  recording the geometry-derived certified support; route-on evaluator children retain the strict
+  nonzero support check. No obstacle, controller, or physical parameter changed.
+
+### 2026-08-26 — braking setup reset-order correction
+
+- The raw trace exposed a 28.27 m first-step path jump: the probe wrote its center pose before
+  `reset_idx`, so reset overwrote the recorder baseline while the receipt still declared the center.
+  Reset now runs first, followed by the center pose/zero-velocity write and tensor refresh. This is
+  a measurement setup correction; no data from the invalid cell is retained or accepted. Probe
+  source hash is re-pinned to
+  `c2dbde62c53ef8b6dae8d476ea47039081e2127de0b4be75da15c267333b37b2`.
+
+### 2026-08-26 — pinned ninja PATH handoff
+
+- The second probe attempt reached Isaac Gym but its child could not build `gymtorch`: exporting
+  `NAVRL_NINJA` alone does not affect PyTorch's PATH-based ninja discovery. The fresh braking
+  launcher now prepends the pinned ninja directory to each child PATH while retaining the absolute
+  executable attestation. This is an execution-environment fix only; no task/controller/physics
+  parameter changed. GPU measurement had not started beyond import/build initialization.
+
+### 2026-08-26 — PhysX trace serialization tolerance
+
+- The live cell reached trace validation, where float32 PhysX position serialization differed from
+  the recomputed substep distance by more than the verifier's 1e-6 m default. Warmup and braking
+  step-distance continuity now use the existing 1e-4 m path tolerance; cumulative path and stop
+  statistics remain raw-trace derived. The verifier hash is re-pinned to
+  `23ed75817120668e7404b902fdd35a6290d964af245ec25d4fdd2f91c523487d`.
+
+### 2026-08-26 — stale root-tensor baseline exclusion
+
+- A raw-cell inspection showed the first 28.27 m “step” was not target motion: Isaac Gym refreshed
+  the just-written center root on the first callback while the recorder baseline still held the
+  stale pre-write tensor. The recorder now receives the declared center XY as the warmup baseline;
+  brake phase still rebases to the live controller pose. The probe hash is re-pinned to
+  `55a2aef0dd60b7b1eab826eb35a03949f19b5df611f696a216e3307d23946f93`.
+
+### 2026-08-26 — braking probe upper-speed gate is NO-GO
+
+- The fresh RTX 3070 probe reached all four registered arms. The 0.6/0.9/1.2 m/s cells passed
+  setup and raw trace validation; the 1.5 m/s cell failed the preregistered 5 s warmup convergence
+  gate, so the launcher discarded the partial stage and produced no finalized receipt. The failure
+  is evidence that the current physical target/controller contract does not yet sustain the upper
+  arm; no threshold, speed arm, or controller parameter was changed. Recovery-v2 simulator gate
+  and PPO remain blocked until this measurement contract is resolved.
+
+### 2026-08-26 — upper-speed diagnostic detail
+
+- Warmup-gate failures now report final speed min/mean/max and absolute-error min/mean/max before
+  the child exits. This is diagnostic-only and does not alter the preregistered convergence gate;
+  the probe hash is re-pinned to
+  `a4c74e16ac0e39093549925187a1c4d180800afe6dde1e1c1b22764a3aa71bbf`.
+
+### 2026-08-26 — measured 1.5 m/s warmup failure magnitude
+
+- A diagnostic-only 1.5 m/s child (not part of a finalized receipt) measured final speed
+  `min=1.441824`, `mean=1.442577`, `max=1.443260 m/s`; absolute error was
+  `min=0.056740`, `mean=0.057423`, `max=0.058176 m/s`. This is a small steady-state tracking
+  deficit, not divergence or collision. The frozen `0.05 m/s` convergence gate therefore remains
+  NO-GO; no tolerance/controller/speed parameter was changed.
+## 2026-08-26 — speed ceiling/controller calibration preregistration
+
+- The failed canonical braking receipt remains immutable: gain 2.5 at requested 1.5 m/s reached
+  mean 1.442577 m/s after 5 s and missed the absolute tracking gate by about 0.0074 m/s.
+- Added an independent six-cell, fresh-process diagnostic instead of changing that gate after the
+  result: gain 2.5 at 1.35/1.40/1.45/1.50 m/s and gains 3.0/3.5 at 1.50 m/s, 32 env, seed 829.
+  It records 5/6/8/10 s tracking, the whole 4–5 s stability window, saturation/tilt/contact/OBB,
+  and zero-command braking. The frozen rule selects the highest passing baseline speed and the
+  lowest safe controller gain; longer convergence is descriptive and cannot rescue a 5 s fail.
+- Added `tools/run_navrl_physical_target_speed_controller_calibration.py`, its preregistration,
+  atomic fresh result/verification contract, and four CPU contract tests. Existing braking and
+  recovery-v2 tools were not edited. GPU has not yet been run at this entry.
+- Validation: calibration 4/4, braking contract 8/8, recovery-v2 evaluator 5/5, target motion
+  13/13, Python compilation and `git diff --check` PASS.
+
+## 2026-08-26 — stage-1 GPU calibration and frozen stage-2 bracket
+
+- Stage 1 completed six fresh RTX 3070 cells. Gain 2.5 missed the five-second absolute band at
+  every 1.35–1.50 m/s arm; the 1.50 m/s mean was 1.44265 m/s. Velocity gains 3.0/3.5 entered the
+  band permanently only at 7.96/7.05 s and increased peak overshoot, so neither lower-contract nor
+  controller follow-up was eligible under the first frozen grid. The finalized calibration result
+  is `results/navrl_physical_target_speed_controller_calibration_seed829/`.
+- Before any new GPU child, froze stage 2: unchanged-controller lower-speed bracket
+  1.20/1.25/1.30/1.35 m/s plus a shared 1.50 reference and three rate-damping candidates. The
+  lower contract retains the original braking gates; controller selection additionally requires
+  <=15% overshoot, >=50% overshoot reduction, and no stopping/lateral regression.
+- Added explicit diagnostic rate-gain scaling only inside the calibration child. Task defaults,
+  observations, reward, termination, recovery, PPO, and existing receipt tools remain unchanged.
+
+## 2026-08-26 — stage-2 result and lower-1.25 follow-up lineage
+
+- Stage 2 finalized at
+  `results/navrl_physical_target_speed_controller_calibration_stage2_seed829/`. The unchanged
+  controller passed the original five-second endpoint plus 4–5 s stability gate at 1.20 and
+  1.25 m/s, but 1.30 m/s missed by 0.00102 m/s. Thus the measured baseline ceiling is 1.25 m/s.
+- No damping candidate passed the complete frozen selection rule. Rate scaling could improve a
+  single 5 s sample, but none simultaneously sustained the 4–5 s band and reduced overshoot/
+  stopping behavior. Controller modification remains blocked rather than being tuned again.
+- Added an opt-in `baseline_1p25` braking/recovery contract. The default remains canonical 1.5.
+  The new exact speed grid is 0.6/0.9/1.2/1.25; decimal keys and record IDs were made lossless so
+  1.25 cannot alias 1.2. Task checkpoint state records the selected contract variant. Separate
+  preregistrations and launchers prevent the lower result from being read as a 1.5 result.
+- CPU verification: canonical braking 8/8, recovery-v2 evaluator 5/5, recovery core 22/22,
+  target environment 13/13, lower-contract isolation 3/3, compilation/diff check PASS. No
+  lower-contract braking receipt or recovery GPU result existed at this entry.
+
+## 2026-08-26 — lower-1.25 braking receipt finalized
+
+- Ran the separately preregistered `baseline_1p25` physical-target braking probe on the RTX 3070
+  at 0.6/0.9/1.2/1.25 m/s. The atomic result finalized at
+  `results/navrl_physical_target_braking_lower1p25_seed827/` and its standalone verifier passed;
+  final receipt SHA-256 is
+  `259e5333e4bd109547df00b4dd0295244f471de55490f128bbf74f3f89de9663`.
+- Measured deceleration p05 is 0.5052572863 m/s^2, stop-time p95 is 0.89 s, and certified lateral
+  braking tube p95 is 0.00041199 m. Stop-distance p95 is 0.32814/0.49835/0.67084/0.69944 m at
+  0.6/0.9/1.2/1.25 m/s respectively. All four cells recorded zero contact, invalid geometry, and
+  braking saturation events.
+- This receipt authorizes only the lower-contract recovery-v2 simulator gate. It does not repair
+  or supersede the failed canonical 1.5 m/s contract, load a PPO policy, authorize training, or
+  constitute hardware validation.
+- The first lower-contract gate attempt stopped before task creation: the hermetic child builder
+  correctly stripped inherited `NAVRL_*` state but failed to reinsert the frozen
+  `baseline_1p25` variant before the child imported its module-level speed grid. The child
+  therefore expected the canonical preregistration and rejected the lower manifest. The VOID
+  artifact is retained. The evaluator now explicitly re-pins the exact variant in the fresh-child
+  environment; a CPU subprocess contract test prevents regression. No scientific cell ran and no
+  gate or measured parameter changed.
+- A second task-creation attempt exposed an older evaluator import-order defect: the packed
+  telemetry module imported PyTorch before Isaac Gym, which Isaac Gym rejects before creating a
+  simulator. The evaluator now imports Isaac Gym first only in its private fresh-child process,
+  before loading the packed observer; parent preflight/verification remains CPU-safe. A fresh
+  subprocess regression test imports the evaluator and local `aerial_gym` in the exact child
+  order. This attempt also ran zero scientific cells and is retained as VOID.
+- The next attempt completed all 16 route-off cells, then the first recovery interval exposed an
+  XY/XYZ interface bug in both recovery geometry helpers: NavRL supplied its native XYZ arena
+  bounds while the helpers added a two-axis support vector. Both helpers now project arena bounds
+  to XY at their API boundary, with a regression test exercising the real XYZ-shaped input for
+  braking and anchor certification. The completed off-arm traces remain in the VOID bundle; they
+  are not combined with a later attempt because every accepted grid must be process-consistent.
+- Because the recovery fix changes a runtime source file bound by the lower braking receipt, the
+  evaluator correctly rejected reuse of the earlier receipt against the new planner bytes. A
+  fresh lower-contract braking receipt must therefore be generated from the corrected commit
+  before the 32-cell gate is eligible; measured values are not copied around this provenance
+  boundary.
+- With the corrected geometry, the first recovery-on cell reached a legitimate same-interval
+  `BRAKE -> CONNECT -> ROUTE` sequence. The boundary observer sampled only BRAKE before and ROUTE
+  after and incorrectly rejected the compressed pair. The raw cell showed exactly one such pair
+  and exactly one route-resume counter increment. Verification now permits the compressed pair
+  only when the total BRAKE/CONNECT-to-ROUTE pairs equal the immutable resume counter; missing or
+  forged counter evidence still fails. `BRAKE -> NORMAL` remains illegal. This is a telemetry
+  interpretation fix, not a state-machine, gate, or controller change.
+- Raw CONNECT telemetry then showed that 146/290 active interval predictions had a short initial
+  coast away from the fixed anchor (minimum -0.04292 m) while every certified 1 s horizon made
+  positive progress (minimum +0.00920 m), and the actual PhysX interval reduced anchor distance.
+  This follows the existing core contract comment: recovery progress is certified over the full
+  horizon, while the submitted physical interval is separately checked against actual anchor
+  distance. The verifier now treats first-sample progress as finite descriptive telemetry, keeps
+  horizon progress `>= -1e-6`, and retains the actual no-regression check. The in-flight rerun was
+  stopped before this known-failing verifier path to avoid wasting GPU time; its incomplete bundle
+  is retained and cannot be finalized or combined with another run.
+
+## 2026-08-26 — recovery-v2 lower-1.25 32-cell gate is FAIL_ROUTE_MECHANISM
+
+- After the rest-heading snap, a new lower-contract braking receipt was issued at
+  `results/navrl_physical_target_braking_lower1p25_headingrest_seed827/` (SHA-256
+  `4e87eb9ddf5dd9cea1fc0354d272a5d18ec6a05427e0f41e672749a57df9047a`; `decel_p05=0.5052572863`,
+  `stop_time_p95=0.89 s`). It still does not repair canonical 1.5. CONNECT actual-interval
+  regression was reclassified from an integrity VOID into a cell gate, and recovery waypoint
+  identity was matched to the v1 route-goal contract (cross-arm layout/robot/target only). Those
+  two commits are telemetry/evaluator only; they do not change CORE_PATHS bound by the braking
+  receipt.
+- The 32-cell lower-1.25 recovery-v2 gate then finalized at
+  `results/navrl_physical_target_recovery_v2_gate_lower1p25_seed827/` on commit `2b151d9`.
+  Standalone verify: `PASS_32_CELL_INTEGRITY` / `FAIL_ROUTE_MECHANISM` /
+  `long_training_authorized=false`. Pass 7/32, all route-off; recovery 0/16. 70-bar pool plan
+  success is 190/203=0.9360 vs gate ≥0.99; fallback 18381/38400=0.4787 vs ≤0.01; 0.6 goals/env
+  0.21875 vs ≥0.5. VOID/incomplete siblings remain uncombined.
+- The earlier note that “the actual PhysX interval reduced anchor distance” is false. On both
+  VOID.3656376 and the finalized 0.6/70 cell, the 1 s horizon stayed positive while many actual
+  0.1 s PhysX intervals receded (finalized 0.6/70: 59/176 regressions, max +5.3 cm). After the
+  0.10 m/s heading snap, rest-start CONNECT commands stay toward the frozen anchor (fraction 1.0);
+  realized rest speed is ~0.055 m/s against a ~0.41 m/s command and a 0.40 m/s accel-envelope Δv.
+  CONNECT is 1.22% of recovery-arm time. It explains the `connect_actual_progress` cell fail, not
+  the fallback occupancy.
+- Packed diagnosis of the frozen raw (`tools/diagnose_navrl_physical_target_recovery_v2_packed.py`):
+  recovery-arm occupancy is 63.06% `NO_CONNECTOR`, 31.51% `NORMAL`, 2.13% `BRAKE`, 2.09% `ROUTE`,
+  1.22% `CONNECT`. Of 534 `NO_CONNECTOR` entries, 0 are hard-breach; 219 are same-interval BRAKE
+  then generic no-anchor, 136 BRAKE timeout, 93 in-phase BRAKE no-anchor, 50 CONNECT failed-resume
+  (soft-free), 29 CONNECT failed-certificate (still soft-unsafe). This is not v1 `unsafe_start`
+  deadlock. Recovery-v2 reached legal compressed `BRAKE→ROUTE` and 93.6% plan success, then latched
+  fail-closed zero command.
+- Env count stays at the preregistered 32. Raising it would be a different experiment, not more
+  of this gate. Do not retune gain 2.5 / `0.45 m` / 1.5 after seeing FAIL. Next eligible GPU is
+  the separately preregistered 70-bar no-anchor geometry probe, not another 32-cell grid.
+
+## 2026-08-26 — recovery-v2 no-anchor forensics preregistration frozen
+
+- Replaced the same-day stub with the frozen evaluation-only contract
+  `docs/preregistration_physical_target_recovery_v2_no_connector_forensics_2026-08-26.md`.
+  The probe is 70-bar × `{0.6,0.9,1.2,1.25}` only, seed 827, 32 env, `baseline_1p25`, gain 2.5.
+  It binds the verified gate summary SHA `a85e9576…` and heading-rest braking receipt
+  `4e87eb9d…`. The 32-cell artifacts are read-only.
+- CPU contract tests lock recovery-v2 `nearest_soft_free_anchor` kwargs
+  (`hysteresis=0.25`, `hard_epsilon=1e-4+0.0123`) so the observer cannot silently reuse the v1
+  forensic search. Descriptive labels are `ANCHOR_PRESENT_LATCH` /
+  `ANCHOR_ABSENT_AT_LATCH` / `INCONCLUSIVE`; none of them pass the 32-cell mechanism or authorize
+  retune/PPO. GPU `--run` is not part of this freeze.
+
+## 2026-08-26 — recovery-v2 no-anchor observer implemented (CPU only)
+
+- Implemented the evaluation-only observer in
+  `tools/diagnose_navrl_physical_target_recovery_v2_no_connector.py`. It wraps
+  `mark_no_connector`, `mark_local_infeasible_soft_free`, `recovery_anchor_idx`,
+  `brake_connector_idx`, and `plan_idx` without changing return values. Packed
+  classes come from the already-frozen packed diagnostic. The CPU replica uses
+  recovery-v2 kwargs, not the 2026-08-25 v1 forensic search.
+- Parent `--run` is now wired (fresh `OUTPUT_ROOT` only, one child per 70-bar
+  speed, heading-rest braking receipt + gate training-source manifest, no packed
+  telemetry flag). It refuses the 32-cell gate directory. GPU children were not
+  launched.
+- CPU tests: 11 passed, including observer identity, primary-only pooling,
+  `VOID_OBSERVER_IDENTITY`, child-env variant/70-bar/no-1.5, and immutable
+  summarize. Next is the preregistered 4-cell GPU probe (step 3), not a 32-cell
+  rerun.
+
+## 2026-08-26 — no-anchor observer fail-closed before GPU
+
+- Rechecked the 2.5–4 h step-2 budget against v1 forensic / recovery-v2 child
+  contracts. CORE_PATHS still match gate `2b151d9` (361/361). Training-source
+  snapshot 325/325 and heading-rest braking tools still bind. GPU idle except
+  display/rustdesk.
+- Tightened GPU fail-closed holes before the 4-cell child: instantiated speed /
+  box / bar-capacity / arena-band / robot attestation, physical `0.75 m`
+  boundary check, and primary-event VOID if the replica `exists` flag is not a
+  real boolean (malformed must not count as absence). CPU tests still 11/11.
+
+## 2026-08-26 — recovery-v2 70-bar no-anchor GPU probe is INCONCLUSIVE
+
+- Ran the preregistered 4-cell diagnostic from commit `9a8f0d6` (after the
+  fail-closed attestation patch). Wall ~103 s on the RTX 3070. Standalone
+  `--verify` passed. Identity VOID did not fire. Artifacts:
+  `results/navrl_physical_target_recovery_v2_no_connector_forensics_seed827/`
+  (`receipt` SHA-256 `81f53f49…`, `summary` SHA-256 `bc5d05a3…`).
+- Pooled primary n = 1 (`brake_no_anchor_likely` only, speed 1.2). Replica and
+  runtime both `exists=False` / `runtime_anchor_ok=False`; hard-free and
+  soft-unsafe at latch. Wilson n < 20 → descriptive label `INCONCLUSIVE`.
+  Other latches (do not vote): CONNECT failed-certificate 49, BRAKE timeout 32,
+  CONNECT failed-resume 23, CONNECT timeout 1. No hard-breach.
+- This is not a 32-cell mechanism pass, not a 1.5 result, and does not authorize
+  retune, PPO, env-count change, or a denser-grid rerun. BRAKE generic no-anchor
+  is rare in these four 70-bar cells; most fail-closed zero commands come from
+  CONNECT certificate/resume failure and BRAKE timeout.
+
+## 2026-08-26 — 사이트 compact 병합 + heading 계약 provenance 고정
+
+Track B 종료 후 남은 마무리 3건 중 2건을 처리했다. **어떤 판정도 재판정하지 않는다** —
+`FAIL_ROUTE_MECHANISM`, `PASS_32_CELL_INTEGRITY`, recovery 0/16, 전체 7/32(전부 route-off),
+70막대 plan success 93.60%(기준 ≥99%), fallback 47.87%(기준 ≤1%)는 그대로다.
+
+### ① compact 사이트 패치 병합
+
+`codex/status-compact-layout` (`0dde2ef`)를 main에 병합. 충돌 0건, `docs/status/` 2파일만 변경.
+`h1` 최대 88 → **76px**, `#stage` 최대 620 → **500px**로 실제 축소 확인.
+
+### ② heading 계약을 checkpoint provenance에 고정 — 그리고 전제가 틀렸다는 발견
+
+`HEADING_VALID_SPEED_MPS = 0.10`(`target_motion.py:46`)은 recovery 전용이 아니라 모든
+bounded/physical target motion에 적용되는데 계약에 기록되지 않아, 향후 학습이 조용히 바꿔도
+아무도 모르는 상태였다.
+
+**핵심 발견**: `git log -p` 검증 결과 이 상수는 `0d1def2`(2026-08-26)에서 `0.10`으로 도입됐고
+다른 값이었던 적이 없다. **그러나 그것이 대체한 것은 인라인 `1e-5`였다.** 즉 2026-08-26 이전
+체크포인트는 전부 `1e-5`로 학습됐고 0.10이 아니다 — **10,000배 차이다.**
+
+따라서 **과거 체크포인트를 지금 재개하면 계보가 바뀐다.** 이번 평가 결과를 무효화하지는 않지만
+(평가는 동일 코드에서 수행됐다), fresh 학습이나 warm-start 전에 반드시 인지해야 할 사실이다.
+
+구현(순수 provenance, 수치 동작 변경 0 — diff에 삭제 라인 0):
+- `env_state`에 **두 필드를 항상 함께** 기록한다: `cfg_target_motion_heading_valid_speed_mps`
+  (실제로 힘을 발휘하는 값)와 `..._provenance`(`source_literal` / `checkpoint_attested` /
+  `assumed_pre_key_default`). **추정이 측정처럼 보이지 않게** 토큰이 분리되고 테스트가 양방향으로 고정한다.
+- 키 없음 → 0.10으로 간주하되 메시지가 `1e-5` 사실을 직접 명시한다(거부하면 모든 기존 체크포인트가
+  죽는다). 키 있고 다름 → 거부. 읽을 수 없음 → 거부(읽을 수 없는 provenance는 없는 것과 다르다).
+- 실제 체크포인트(`transfers/navrl_truncated_1650ti/...ep_19050`)로 검증: 키 없음 →
+  `0.1 / assumed_pre_key_default`로 정상 로드.
+
+**env var 대신 리터럴로 둔 이유**: `tests/test_navrl_target_motion.py:278`이 이 상수를 동결된
+braking probe의 `STOP_THRESHOLD_MPS`에 묶어놨다. env var를 만들면 런타임에 그 둘을 어긋나게 할 수
+있고 그 테스트가 못 본다. 리터럴은 git에 남아 변경이 추적되며, 이제 재개 시 하드 거부까지 붙는다.
+
+테스트 818 → **827**, OK(skip 2). 로드베어링 단언을 mutation 테스트로 확인했다 — 게이트를 `1e-5`로
+되돌리면 `test_recorded_value_is_the_threshold_actually_in_force`가 실패한다(상수 사본이 아니라
+실제 동작에 묶여 있다).
+
+미처리(의도): 평가 영수증(`navrl_task.py:7446`)에는 넣지 않았다 — 동결 영수증의 해시를 흔들 위험이
+있고 이번 범위는 `env_state`였다. preflight `_CONTRACT_ENV`도 env var가 없으므로 손대지 않았다.
+
+### 남은 것
+
+origin/main push와 GitHub Pages 배포 확인. 원시 결과 영수증은 integration worktree의 절대경로에
+묶여 있으므로 **`.codex_worktrees/two_envelope_recovery_integration`을 삭제하면 안 된다** —
+primary로 복사하면 source root drift로 거부되며 이는 의도된 fail-closed 동작이다.
+
+## 2026-08-26 — GitHub Pages 소스 불일치 진단 및 배포 복구
+
+- 로컬/원격 Git graph와 공개 GitHub deployment를 대조했다. `main`과 `origin/main`은
+  `3e8facc`로 일치했지만 Pages의 실제 source는 저장소 workflow나 `gh-pages`가 아니라
+  **`research/navrl-env`의 `/docs`**였다. 원격 기본 브랜치도 여전히
+  `research/navrl-env`였다.
+- 최신 공개 deployment가 `research/navrl-env@71ba73d`였으므로 `main`만 push해서는 사이트가
+  갱신되지 않았다. `.github/workflows` 부재는 원인이 아니며, GitHub가 생성하는 dynamic
+  `pages build and deployment`가 정상 배포 경로다.
+- `origin/research/navrl-env`가 `main`의 조상임을 확인한 뒤 강제 push 없이
+  `git push origin main:research/navrl-env`로 `71ba73d -> 3e8facc` fast-forward했다.
+  Pages run `32956107111`이 success로 종료됐다.
+- cache-busting URL로 공개 자산을 다시 받았다. 공개/로컬 `docs/status/style.css` MD5는
+  `2b28d40f4a38f222e0ea1729fba81cb7`, `status.json` MD5는
+  `37a1eb9d180aa4fae898eb87f33740bc`로 각각 동일했다. 공개 UI는 h1 최대 76px,
+  3-D stage 최대 500px이며 08-26 Track A/B 상태를 표시한다.
+- 장기 정리 권고: GitHub Settings -> Pages source와 default branch를 `main`/`docs`로 바꿔
+  이중 브랜치 배포 의존성을 제거한다. 웹 설정 전까지는 사이트 변경 때 두 ref를 같은 커밋으로
+  fast-forward해야 한다.
+
+## 2026-08-26 — 실행 authority 동결, 사이트 적대 QA, 교수님 PPT 마스터 브리프
+
+### Track A/B를 기계 판독 계약으로 동결
+
+- `docs/research_authority_2026-08-26.json`을 추가해 Track A
+  `RANGE_INCONCLUSIVE_AT_THIS_BUDGET / stage2=false`, Track B
+  `PASS_32_CELL_INTEGRITY / FAIL_ROUTE_MECHANISM / long_training=false`, no-anchor
+  `INCONCLUSIVE`, hardware flight/log 0을 한 receipt로 고정했다.
+- receipt는 세 canonical summary의 SHA-256(`228e7d…`, `a85e95…`, `bc5d05…`)을 포함한다.
+  `tools/check_research_authority.py`가 실제 파일 SHA와 verdict/claim-boundary 필드를 직접 대조하고
+  drift를 fail-closed한다. 이 도구는 GPU·학습·평가를 실행하지 않는다.
+- OPERATIONS/VERIFICATION에 `python tools/check_research_authority.py --json`을 현재 명령의
+  시작점으로 연결했다. 허용된 다음 작업은 exact hardware BOM/calibration, 210 independent sensor
+  trials, real-log profile/offline replay뿐이다.
+
+### 공개 사이트/그림/3D 렌더 감사
+
+- 공개와 로컬을 Chrome 1440×900, 390×844 및 full-page로 렌더했다. system overview와 low-level
+  control SVG는 정상이고 routed-preview WebGL canvas도 SwiftShader headless에서 생성됐다.
+- 모바일 긴 authority 문장의 slash-delimited token이 잘리지 않도록 `word-break: break-word`를
+  적용하고 CSS cache를 `20260826r9`로 올렸다. iframe computed-layout 감사에서 document/body
+  scrollWidth=clientWidth=375, hero/status/SVG/stage 모두 viewport 안에 있음을 확인했다.
+- stale parity test를 발견했다. viewer는 2026-08-25의 frozen `global_astar_v1` geometry를
+  설명하지만 test가 recovery-v2가 추가된 **현재 전체** Python 파일 SHA를 과거 SHA와 비교해
+  실패했다. 단순 SHA 갱신 대신 test가 `a373202` historical blob을 검증하도록 수정하고, 사이트에
+  recovery-v2 state machine을 재현하거나 성공으로 표시하지 않는다고 명시했다. JS cache는
+  `20260826r3`으로 일괄 갱신했다.
+- 사이트 resource에 frozen authority와 교수님 PPT master brief를 추가했다. 모든 local src/href가
+  존재하고 GitHub link가 HTTP 200임을 확인했다.
+
+### 교수님 발표 제작 계약
+
+- `docs/CLAUDE_PPT_MASTER_BRIEF_2026-08-26.md`를 추가했다. 본편 18장 + appendix 12장으로,
+  연구질문, expected hardware, task/sensor contract, 898-D/17-token 구조, Transformer high-level,
+  altitude PI/Lee/allocation/motor low-level, reward/PPO/curriculum, held-out density×speed,
+  perception/latency, physical target/recovery FAIL, claim boundary와 72-hour hardware plan을 모두
+  포함한다.
+- 각 슬라이드에 목적, 정확 수치, 권장 그림, 발표 멘트, 원자료와 예상 교수 질문 답변을 지정했다.
+  `PASS integrity != mechanism PASS`, simulation-only, hardware pending, pp/% 단위, RNN overclaim,
+  riskcap inference-only, raw RGB-D 오해 금지를 명시했다.
+
+### 검증
+
+- research authority current + SHA-drift negative tests 3개 PASS.
+- target motion 25/25, target environment 13/13, ref5in run contract 101/101 PASS.
+- status snapshot 19개(1 historical fixture skip), static site, fixed-clock motion, routed geometry,
+  WebGL routed-preview PASS.
+- experiment lint 71개 OK; JSON syntax, JS syntax, Python compile, `git diff --check` PASS.
+- GitHub Pages/default branch UI 자체는 API/CLI 인증이 없어 이 머신에서 변경할 수 없다. 현재
+  `main`과 Pages source `research/navrl-env`를 같은 commit으로 fast-forward해 배포 일관성을
+  유지하며, Settings에서 source/default를 `main`/`docs`로 바꾸는 1회 작업은 계정 UI authority가
+  필요하다.
+
+## 2026-08-26 — 캐시 정리, leftover worktree는 main에 머지하지 않음
+
+- `__pycache__` / `*.pyc` / `aerial_gym.egg-info`를 simulator와 Codex worktree에서 삭제했다
+  (정리 전 pyc 1015개, `__pycache__` 172개; 정리 후 0). 실험 영수증·worktree 자체는 건드리지
+  않았다. `two_envelope_recovery_integration` 절대경로 영수증은 유지.
+- `src/aerial_gym_simulator`의 `main`은 이미 `origin/main`과 동일(`4c62dbb`)했고 working tree는
+  깨끗했다. 커밋할 신규 코드 변경은 없었다.
+- leftover Codex 브랜치 16개는 `main`보다 68–396커밋 뒤다. 3-dot diff는 “추가”처럼 보이지만
+  2-dot은 파일 73–1518개가 달라서, 지금 머지하면 최신 Track A/B 동결을 예전 스냅샷으로
+  되돌린다. 머지하지 않았다.
+- `codex/routed-gate-site-status` worktree에 README/experiments/index/test 미커밋 4파일이
+  남아 있다. 내용은 08-25 attempt-1 FAIL 문구이고, `main`은 이미 attempt-2 + recovery-v2 +
+  08-26 authority 동결을 갖고 있어 덮어쓰면 후퇴다. 커밋·머지하지 않았다.
+- 로컬 `research/navrl-env`만 `504b985`에 160커밋 뒤쳐져 있어서 `main`/`origin/research/navrl-env`
+  와 같은 `4c62dbb`로 fast-forward했다. GitHub default branch 이름은 여전히
+  `research/navrl-env`다 (`gh` 미설치, Settings UI 필요).
+- 워크스페이스 루트 `/home/fair/workspaces/aerial_gym_ws/.git`은 2026-07-13에 생긴 커밋 0개
+  빈 저장소다. `reference/`·worktree·결과물까지 포함한 12GB+를 여기에 커밋하지 않았다.
+
+## 2026-08-27 — 막대 중첩 제거 및 physical fresh lineage 기하 정정
+
+- 기존 `navrl_band`가 `d<=0.4 m` 막대를 의도적으로 겹치고 포화 시 merge fallback을 수행하는
+  사실을 최종 환경 결함으로 판정했다. 과거 300-bar 표본은 평균 약 264개 독립 component였으므로
+  해당 결과를 300개 독립 장애물 성능으로 표현하지 않는다.
+- 새 `footprint_clearance` 배치기를 추가했다. 실제 URDF collision half-extents의 XY 외접원을
+  사용하므로 yaw와 무관하게 중첩이 불가능하며, canonical surface clearance는 0.45 m다. 후보가
+  고갈되면 merge/spacing relaxation 없이 RuntimeError로 fail-closed한다.
+- 합성 300 bars × 128 env 생성은 0.261 s, 최소 squared clearance margin 양수였다. 실제 Isaac Gym
+  4 env × 300 bars reset/1-step 스모크도 AABB overlap directed pair `0`, finite output PASS였다.
+- 기존 `navrl_ref5in_quad`와 `navrl_target_drone.urdf`는 과거 체크포인트 provenance를 위해 byte
+  단위로 보존했다. 대신 fresh-only `navrl_ref5in_v2_quad`와 `navrl_target_drone_v2.urdf`를 추가해
+  collision proxy를 `0.280 -> 0.283 m`로 함께 수정했다. 계산된 5-inch prop-tip span
+  0.2825634 m를 2.56 mm under-bound하던 문제를 바깥쪽 반올림으로 제거했다.
+- 동일 controller GPU 비교(seed 20260827, 16 env)는 새 v2 자산으로 최종 PASS: hover error 0.000 m, forward
+  2.490/2.50 m/s와 t90 0.8 s, reversal t90 1.0 s, yaw 2.999/3.00 rad/s, roll/pitch 20 deg
+  response 0.13 s, peak 25.0 deg, worst motor request saturation 1.3%, 전 env 생존/finite.
+  결과: `results/navrl_ref_platform_verification_20260827_v2/summary.json`.
+- 이 변경은 observation shape는 유지하지만 장애물 component 수, corridor, contact distribution과
+  collision hull을 바꾸므로 기존 PPO와 호환되지 않는다. physical launchers는 checkpoint를 계속
+  거부하고 새 mode/surface clearance를 양쪽 하위 launcher에서 재검증한다. 새 성능은 route/physical
+  engineering gate와 500-epoch smoke 뒤 fresh PPO로만 생성하며 warm-start/곡선 연결을 금지한다.
+- README, paper/PPT brief, status site에 historical `navrl_band` 범위와 새 `NOT RUN` lineage를
+  분리했다. 3-D viewer도 non-overlap sampler를 사용하며 merge fallback을 제거했다.
+- 최종 회귀는 Python `834 tests OK (2 skipped)`, target/launcher 계약 13/13, v1 provenance
+  freeze 3/3, 비중첩 배치 4/4, 사이트 static/motion/route contract 전부 PASS였다.
+
+## 2026-08-27 — PPT 근거 패키지 및 밀도 계보 정리
+
+- 교수님 발표 재제작용 `docs/PPT_PACKAGE_README_2026-08-27.md`를 추가했다. Claude가 이전 PPT를
+  권위 자료로 복사하지 않도록 historical v1/v2와 corrected fresh v2를 별도 표로 고정하고,
+  각 수치의 사용 범위와 `NOT RUN` 경계를 명시했다.
+- corrected fresh physical launcher의 학습 목표를 `70→205 bars`(+15)로 통일했다. `300 bars`는
+  자산·평가 상한/OOD 조건으로만 남겼고, 과거 v2의 70→300 기록은 historical로 보존했다.
+- YOPOv2 count-density 비교는 공식 4 m/5 m spacing(6.25/4 trees per 100 m²)만 사용하고, 원문에
+  tree diameter가 없어 면적 점유율 비교를 만들지 않도록 했다. MOTAR density/footprint 표는 패키지
+  README와 PPT brief에 동일하게 반영했다.
+- `research_authority_2026-08-26.json`에 fresh training start/final/step, evaluation ceiling 및
+  YOPO reference fields를 추가했다. 새 corrected-v2 PPO 성능은 여전히 `NOT RUN`이다.
+- 전달 패키지: `/home/fair/Downloads/MOTAR_PPT_MASTER_BUNDLE_2026-08-27.zip` (24 files,
+  `unzip -t` PASS, 내부 `MANIFEST.sha256` 포함). 포함된 원자료는 platform gate와 historical
+  density/recovery/detection summaries이며 파일명에 historical 범위를 표시했다.
+
+## 2026-08-27 — 기하 감사 205 PASS, 밀도 계약 동결 (Claude 세션 한도 이후 재개)
+
+클로드 세션이 감사 JSON을 쓴 직후(13:52, 세션 한도 13:54) 끊겼다. 0번 계보 문서와 1번 CPU
+감사는 이미 끝나 있었고, 2번 밀도 사전등록이 미완이었다.
+
+Canonical 6–28 m, body+tracking 팽창 0.650 m, 60×128:
+
+| bars | connectivity | no-route | 판정 |
+|---:|---:|---:|---|
+| 205 | 99.167% | 0.833% | PASS |
+| 250 | 97.813% | 2.187% | 최고 통과 |
+| 300 | 94.661% | 5.339% | FAIL |
+
+게이트는 결과 파일보다 먼저 VERIFICATION에 고정돼 있었다(≥95% / ≤5% / 생성실패 0).
+본학습 상한은 약속대로 205 유지. 220/250은 연결 OOD, 300은 단절 스트레스.
+SHA-256 `6b1f1b36…a268d5`. 도구는 실 placer + `bars_h3` URDF를 썼고, 팽창 반경은
+prop-tip AABB 0.2825634 m의 circumradius다. v2 collision box 0.283 m와의 차이는
++0.31 mm라 205/300 판정을 뒤집지 않는다.
+
+PPO·smoke·Track A/B GPU는 여전히 권한 없음. 다음 GPU 단계는 별도 권한 해제 뒤에만.
+Hard 22.5–28 m 밴드와 placer latency 스크립트는 이번 동결에 넣지 않았다.
+
+문서: `docs/preregistration_navrl_v2_corrected_density_geometry_2026-08-27.md`,
+`results/navrl_v2_density_geometry_audit_2026-08-27/summary.md`.
+
+## 2026-08-27 — GitHub Pages를 기하 감사 결과와 재동기화
+
+공개 Pages가 `research/navrl-env@7459e91`에 멈춰 있고 `079def1` push는 `docs/status/`를
+건드리지 않아 재배포가 안 떴다. status 히어로/메트릭/캐시(`20260827r5`)에 205 PASS · 300
+FAIL을 넣고 `main`과 `research/navrl-env`를 같은 커밋으로 다시 맞춘다. PPO 권한은 여전히 없다.
+
+`1982349`는 내용이 맞았지만 `git push origin main main:research/navrl-env` 한 receive라
+Pages run이 안 생겼다. 캐시를 `20260827r6`으로 올리고 `.nojekyll` rebuild marker를 넣은 뒤
+Pages source인 `research/navrl-env`만 단독 push하고, 그다음 `main`을 같은 커밋으로
+fast-forward한다.
+
+
+## 2026-08-27 — spawn clearance를 bar별 footprint 기준으로 수정 (27.45% 미스매치 해소)
+
+기하 감사가 남긴 열린 caveat(205 bars에서 `start_in_inflated_obstacle_frac` 27.45%)의
+원인을 코드에서 특정했다. `_randomize_general_drone_spawn`은 bar **중심**까지의 거리만
+0.65 m로 검사했고 bar 크기에는 눈이 멀어 있었다. `bars_h3` 풀의 XY circumradius는
+0.3133–0.5465 m이므로 같은 0.65 m가 작은 bar에서는 표면 여유 0.34 m, 가장 큰 bar에서는
+0.10 m였다. 감사의 연결성 그래프는 bar마다 자기 footprint로 0.649802 m
+(robot inflation 0.199802 + `physical_tracking_margin` 0.45)를 요구하므로 이 둘이 어긋났다.
+
+수정: 후보마다 **모든 bar에 대해** `중심거리 − 그 bar의 circumradius ≥ 0.649802 m`.
+평탄 상수를 키우는 대신 bar별로 판정한다(작은 bar 주변의 유효 spawn 면적을 버리지 않음).
+half-extents는 런타임 planner와 동일한 축·슬라이스(`asset_collision_half_extents`)에서 읽고,
+robot inflation은 live allocation matrix의 모터 암 + 5인치 프로펠러 반경으로 유도한
+prop-tip span과 live URDF collision box 중 큰 쪽에서, tracking reserve는
+`self.tm.physical_tracking_margin`에서 그때그때 읽는다(감사 도구 상수 복사 아님).
+64회 rejection sampling 구조·`env_bounds` 마진·fallback은 그대로 두고 수락 술어만 바꿨다.
+
+205 bars 재측정(60 layouts × 128 pairs, canonical 6–28 m, body+tracking 0.649802):
+
+| spawn 규칙 | start_in_inflated | connectivity | no-route | start_rejection_exhausted | gen fail |
+|---|---:|---:|---:|---:|---:|
+| center 0.65 m (기존) | 28.294% | 99.154% | 0.846% | 0.000% | 0 |
+| footprint (수정) | **0.104%** | 99.987% | 0.013% | **0.000%** | 0 |
+
+동결 receipt의 27.45%와 28.29% 차이는 단일 밀도 실행이라 placer RNG 상태가 다르기 때문이며
+규칙 차이가 아니다. 남은 0.104%는 실제 위반이 아니라 감사의 0.05 m 격자 스냅이다:
+1,024 spawn의 **정확 좌표** 표면 여유는 위반 0건, 최소 0.652342 m였고 같은 표본에서
+셀 중심 기준으로만 3건(0.293%)이 걸렸다(`check_residual_205.py`).
+64회 예산은 7,680 spawn 전부에서 소진되지 않았다 — 새 실패 모드 없음.
+
+동결된 `results/navrl_v2_density_geometry_audit_2026-08-27/`는 손대지 않았다(재측정은
+scratchpad에만 기록). 그 receipt와 두 문서는 수정 **이전** 측정의 역사 기록으로 그대로 둔다.
+감사 도구는 이제 기본이 footprint mirror이고 `--spawn-clearance center`로 옛 규칙을 재현한다.
+
+CPU 스위트 836 → 848 OK(skipped 2). 신규 `tests/test_navrl_spawn_footprint_clearance.py` 12건은
+서로 다른 bar 크기 여러 개로 검증하므로 평탄 상수로의 회귀를 잡는다. GPU/PPO 실행 없음.
+
+파일: `aerial_gym/task/navrl_task/navrl_task.py`(`_spawn_footprint_clearance_accepted`,
+`_robot_spawn_inflation_radius_m`, `_spawn_required_surface_margin_m`,
+`_randomize_general_drone_spawn`), `tools/audit_navrl_v2_density_geometry.py`.
+
+## 2026-08-30 — worktree 정리(20→3) + goal 배치의 동종 결함 마무리
+
+세션 도중 사용자가 "다 검토해서 알려달라"고 위임한 정리 작업 3건.
+
+### worktree 20개 → 3개, 브랜치는 하나도 안 지웠다
+
+`.codex_worktrees/`에 오래 쌓인 worktree 20개를 원칙 하나로 정리했다 — **로컬 체크아웃만 지우고
+브랜치·커밋은 반드시 origin에 push해서 보존한다.** 병합 여부만으로 안전 판정하지 않는다(어제
+`two_envelope_recovery_integration`이 병합됐어도 결과 영수증이 절대경로로 묶여 있어 지우면 안
+된다는 걸 확인했다).
+
+- **즉시 삭제 3개**(병합 완료·클린·참조 0건): `routed_gate_site_status`, `status_compact_layout`,
+  `routed_attempt2_docs`(미커밋 파일 2개는 primary의 더 완성된 최신본과 비교해 고유 정보 없음을
+  확인 후 삭제).
+- **push 후 로컬 체크아웃만 삭제 15개**: 전부 origin에 미push 상태였다(로컬에만 존재 —
+  디스크 손실 시 영구 소실 위험). `codex/*` 15개 브랜치를 origin에 push해 sha 일치를 확인한 뒤
+  worktree 디렉터리만 제거했다. 브랜치는 로컬·원격에 그대로 있어 언제든
+  `git checkout -b <name> origin/codex/<name>`로 복구된다.
+- **손대지 않은 2개**: `two_envelope_recovery_integration`, `route_recovery_forensics` — 결과
+  영수증이 절대경로 provenance로 묶여 있어 fail-closed 검증 게이트가 지우면 영구 재검증 불가로
+  만든다.
+
+### `_sample_general_target`의 static 폴백 — 어제 스폰 버그와 동종
+
+어제 드론 스폰에서 고친 것과 정확히 같은 결함이 goal(목표) 배치에도 있었다. `goal_min_bar_clearance`
+사용처 4곳을 전수 확인했다:
+
+| 함수 | 상태 |
+|---|---|
+| `_sample_general_target` (static 폴백) | **결함** — flat 중심거리, 어제 감사에서 0.013% 측정됨 |
+| `_target_spawn_center_clearance` (bounded/physical) | **이미 안전** — 막대 풀 최댓값 반경을 이미 반영 |
+| `reset_idx`의 legacy "cross the bar field" | **미측정, 손대지 않음** — v1식 레거시 경로 |
+| `_advance_target` 2곳 | **미측정, 손대지 않음** |
+
+**측정된 곳 하나만 고쳤다.** 나머지 둘은 지금 근거 없이 바꾸면 이 프로젝트가 반복해서 당한
+"조용한 기계 결함"을 내가 새로 만드는 것이므로 범위 밖에 뒀다.
+
+수정: `_sample_general_target`에 `bar_half`를 추가 인자로 threading(호출부는 이미
+`asset_collision_half_extents`를 같은 슬라이스로 읽고 있어 배선만 추가), static 폴백 분기에서
+`_spawn_footprint_clearance_accepted`(어제 만든 헬퍼)를 재사용한다. bounded/physical 분기는
+`use_center_clearance` 플래그로 완전히 분리해 구조를 건드리지 않았다.
+
+`goal_min_bar_clearance`가 실제로 지키려는 것도 확인했다 — "0.5 m capture sphere가 실제로 비행
+가능하게" (`navrl_task_config.py:670-671`). 이는 로봇 발자국 도달가능성 문제이므로 어제와 같은
+required margin(robot inflation + tracking reserve = 0.649802 m)을 그대로 재사용하는 것이 의미상
+정확하다.
+
+신규 테스트 3건(`SampleGeneralTargetTest`): 실제 표면 여유 검증, 실제 기본값(1.0 m, getattr
+0.65가 아니라)로도 결함이 재현됨을 보이는 회귀 가드, bounded/physical 분기가 안 바뀌었다는 구조
+검사. 작성 중 직접 잡은 실수 하나 — 추출한 함수를 클래스 속성으로 저장해 `self`가 자동 바인딩되며
+인자 수가 어긋났다(수정), 그리고 `cat >>`가 기존 `if __name__` 블록 뒤에 새 클래스를 붙여
+**어제 고친 것과 같은 함정**(직접 실행 시 뒤 클래스가 등록 전에 `unittest.main()`이 먼저 실행)이
+재발할 뻔했다(수정, 단일 `__main__` 블록만 남김, 직접 실행으로 재확인).
+
+부수: `env_object_config.py:47`의 주석이 "두 스폰 샘플러 모두 flat 0.65 m"라고 말하던 게 어제
+수정으로 더 이상 사실이 아니어서 현행화했다.
+
+851 테스트 전부 통과(848→851), provenance-frozen 무사, 실행 범위는 CPU뿐 GPU 없음.
+
+## 2026-08-30 — `MOTAR_deck (4)` 26장 독립 검수 + Claude v5 재제작 계약
+
+사용자 제공 PPT와 `MOTAR_검증요청.md`를 원본 그대로 보존하고, 26장 본문/발표자 note를 PDF·PNG로
+전수 렌더한 뒤 코드·result receipt·research authority·주요 원문 논문과 대조했다. slide 23 C1–C4와
+C6은 PASS, C5의 crash 수치와 carve-out 코드 경로는 확인했으나 삭제된 실제 bar 수를 세는 직접
+계측은 없어 causal wording은 FAIL로 낮췄다.
+
+추가로 PPT 밖의 authority 문서에서도 두 개의 drift를 발견했다. 첫째, fresh physical target을
+historical generic v2의 `mixed + 300-epoch ramp`와 섞고 있었다. live launcher는 base fresh(route
+off)가 mixed, routed fresh가 waypoint-only이며 둘 다 speed ramp 1 epoch다. 둘째, vision-mode live
+reward의 `visibility_bonus=+0.02/visible step`가 시스템 명세에서 누락되고 PPT에서는 후보 항으로
+잘못 적혀 있었다. `README.md`, `docs/MOTAR_SYSTEM_SPEC_2026-08-24.md`,
+`docs/CLAUDE_PPT_MASTER_BRIEF_2026-08-26.md`를 실행 코드에 맞췄다.
+
+PPT 자체에서 새로 확정한 주요 오류: YOPOv2 inference input에 ESDF/GT target pose를 잘못 배치,
+898-D를 target 4-D로 잘못 분해, literature tier count `6/9/4/1`(실제 `6/10/3/1`), NavRL/MAVRL을
+`sensor-based target state`로 표기, detector/tracker까지 PPO reward로 공동학습하는 듯한 문장,
+YOPOv2 actual/reference mismatch를 timestamp 선행실험처럼 연결, 160×90 clip 진단을 일반 camera
+한계로 확장, 서로 다른 lineage를 slide 24에서 badge 없이 혼합, 현재 authority보다 E1/E2가 먼저인
+것처럼 쓴 slide 25다.
+
+Claude용 완전 교체 문구·18장 본편 구조·appendix·신규 figure 6종(system boundary, 898→17 token,
+timestamp alignment, lineage rail, reward equation, 10/100 Hz control)을
+`docs/MOTAR_PPT_V5_CORRECTION_HANDOFF_2026-08-30.md`에 고정했다.
+
+재검증: research authority verified(`Track A RANGE_INCONCLUSIVE_AT_THIS_BUDGET`, Track B
+`FAIL_ROUTE_MECHANISM`, long training false), Python 851 OK(skipped 2), site/WebGL/snapshot PASS.
+PPT export는 26/26 성공, clipping/font corruption은 없지만 8–11.5 pt 본문은 projector용으로 부적합해
+v5 계약에서 본문 17–20 pt 하한을 뒀다. GPU/PPO/새 실험 실행 없음.
+
+## 2026-08-30 — historical speed-ramp receipt 확정
+
+PPT v5 handoff의 임시 문구 `historical receipt 확인`을 실제 체크포인트로 해소했다.
+Slide 19 계보의 ep25000 checkpoint `env_state`는 mixed target,
+`speed_min=0.3`, `speed_final=1.5`, `ramp_start=0`, `ramp_epochs=300`을 기록한다. 따라서 학습
+계약은 `U[0.3, v_max]`의 상한을 첫 300 epoch 동안 0.3→1.5 m/s로 올린 것이다. 반면 held-out
+speed-density 결과는 각 셀에서 0.3/0.7/1.1/1.5 m/s를 정확히 고정했으므로 평가 중 ramp는
+적용되지 않았다. 내부 확인 메모가 슬라이드에 노출되지 않도록 Claude handoff를 확정 문구로 교체했다.
+
+## 2026-08-31 — corrected non-overlap fresh 재학습 실행 계획 및 route gate 동결
+
+막대 겹침 제거는 환경 전이·관측·통로 분포를 바꾸므로 historical `navrl_band` checkpoint와 성능곡선을
+새 계보에 연결할 수 없고 fresh PPO가 필요하다는 판단을 재확정했다. 다만 장기학습보다 먼저 표적이 새
+기하에서 실제로 경로를 수행하는지 fail-closed로 확인한다.
+
+사전등록 `docs/preregistration_corrected_nonoverlap_route_gate_2026-08-31.md`와 독립 evaluator
+`tools/verify_navrl_corrected_nonoverlap_route_gate.py`를 추가했다. 계약은 seed 829, 32 env,
+route off/global_astar_v1 × 0.6/0.9/1.2/1.5 m/s × 70/115/160/205 bars의 32셀이다.
+`navrl_ref5in_v2_quad`, target proxy 0.283 m, `footprint_clearance`, surface 0.45 m,
+`NAVRL_MAX_BARS=300`을 source/runtime receipt에 고정한다. 기하 감사에서 단절된 300 bars는 PPO 허가
+게이트에서 제외하고 후속 OOD 평가로 남겼다.
+
+과거 evaluator를 상수화해 재사용하려는 첫 구현은 전체 테스트의
+`test_v1_evaluator_bytes_remain_unchanged`가 의도대로 거부했다. 해당 파일은 HEAD와 byte-identical로
+원상복구하고 새 evaluator를 완전히 분리했다. historical gate 기본 계약도 별도 subprocess test로
+고정했다. 최종 CPU 회귀는 854 tests PASS, 2 skipped. GPU/PPO는 이 기록 시점에 아직 실행 전이다.
+
+### Revision 1 실행 — VOID, sampler exhaustion 발견
+
+commit `fc3de8c`에서 corrected gate를 실행했다. route-off 0.6/0.9/1.2 arm의 12셀은 child receipt를
+썼지만, route-off 1.5의 205-bar reset에서 physical target spawn 한 환경이 1,024개의 iid uniform
+후보를 모두 거부해 child exit 1이 발생했다. 전체 결과는 의도대로 `12/32`,
+`VOID_EXECUTION`, 모든 mechanism/performance verdict `NOT_INTERPRETED`, PPO blocked다.
+원본은 `results/navrl_corrected_nonoverlap_route_gate_seed829/`에 보존한다.
+
+원인은 기준 완화가 아니라 검색 구현이었다. target sampler는 env당 round마다 후보 한 개만 보며
+1,024회 뒤 fail-closed했고, pursuer sampler는 더 위험하게 64회 뒤 미해결 env에 최초 unchecked
+후보를 사용할 수 있었다. 동일한 wall/range/footprint/support/tracking predicate와 iid uniform
+proposal을 유지하면서 첫 accepted proposal을 택하는 batch rejection으로 바꿨다: target
+64×256=16,384, pursuer 64×128=8,192. pursuer도 exhaustion 시 fail-closed한다.
+
+결과를 본 뒤 threshold를 움직이지 않도록 revision 2를 별도 사전등록·evaluator·result namespace로
+분리했다. seed/cell/속도/밀도/clearance/gate는 revision 1과 동일하다. revision 1의 부분 셀은 r2와
+pool하지 않는다. 다음은 전체 CPU 회귀와 clean commit 뒤 r2 32셀 처음부터 재실행이다.
+
+### Revision 2 실행 — 32/32 완주, route mechanism FAIL, PPO 미실행
+
+sampler 수정과 전체 CPU 회귀(857 PASS, 2 skipped)를 clean commit `46b441a`로 고정한 뒤 revision 2
+32셀을 처음부터 실행했다. source/import/runtime/record receipt가 모두 일치해
+`PASS_32_CELL_INTEGRITY`였지만, 사전등록한 route gate는 세 핵심 항목에서 실패했다:
+
+- 70-bar pooled plan success `17.7831%` (gate ≥99%);
+- 70-bar fallback interval `30.0156%` (gate ≤1%);
+- 70 bars × 0.6 m/s goal completion `0.21875/env` (gate ≥0.5).
+
+same-goal reselection은 0으로 통과했지만 routed 1.5 m/s는 4개 밀도 모두 실패했고, 어떤 밀도에서도
+승인 가능한 routed speed가 없었다. routed speed ratio는 속도·밀도가 올라갈수록 `0.7882→0.2292`
+범위로 크게 낮아졌다. contact·motor saturation·tilt·finite-state가 주된 실패축은 아니며 route gauge는
+`unsafe_start`가 지배했다(70×0.6 종료 13/32, 205×1.5 종료 31/32). 물리 표적이 관성으로 soft-safe
+영역을 벗어난 뒤 fail-closed zero command와 `unsafe_start` 재계획을 반복하는 환경/controller 병목이다.
+
+최종 판정은 `FAIL_ROUTE_MECHANISM / FAIL_FULL_1P5_CONTRACT / BLOCKED_PHYSICAL_TRAINING`이며
+long-training authority는 false다. 사전등록대로 fresh 500-epoch PPO smoke와
+70→205 장기학습은 시작하지 않았다(새 PPO 0 epoch). 막대 중첩 수정 때문에 fresh 재학습은 여전히
+필요하지만, 현 route/controller로 학습하면 잘못된 표적 정지 패턴을 정책이 학습하므로 선수 조건이
+충족되지 않았다. 상세 결과는
+`docs/corrected_nonoverlap_route_gate_r2_result_2026-08-31.md`, 원자료는
+`results/navrl_corrected_nonoverlap_route_gate_r2_seed829/summary.json`이다.
+
