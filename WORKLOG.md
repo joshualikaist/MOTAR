@@ -30473,3 +30473,18 @@ unchanged); tests 51/51.
 - Disk: 12 GiB free at writing; df recorded before each phase, no phase starts below 5 GiB free. GPU runs need no
   per-run approval (D-2026-12-03-1) but follow this plan.
 - Next: independent runner review of `runner_r5_v5`, then phase-1 data per A5. Nothing launched here.
+
+## 2026-12-04 — runner_r5_v5 independent review PASS_WITH_LIMITS recorded; hybrid-NMF v5 DEV phase 1 may launch
+- Review: Claude Code (Opus 5.5, claude-opus-5-5), fresh-context read-only subagent;
+  `/home/fair/motar_tmp/vnext_nmf_gpu_20261203/review_runner_r5_v5/REVIEW.md` sha `27f1227c…`, log sums `f97ae0fe…`;
+  verbatim copy `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_2026-12-04.md`. **PASS_WITH_LIMITS**, no P0/P1. Suite rerun
+  104 PASS / 2 FAIL / 1 SKIP reproduced; the two FAILs are KNOWN_STALE_TEST_ORACLE (stay FAIL; their unreached
+  assertions checked separately, R1/R2/D). Production child env/guard checks R1-R5, P22 gate, dry runs, kernel 0 → 0.
+- P2-1: the frozen suite cannot pass on any non-placeholder generation (fix in the next runner revision). P3-1: for
+  runner_r5_v5 the rebind record (`RUNNER_R5_V5_REBIND_2026-12-04.md`) and this review are authoritative over the stale
+  manifest fields (`revision` r5_r3, `independent_review` PENDING_FRESH_R3_REVIEW, `test_command`/`test_evidence`,
+  `derived_from`, `tests`, `reviewer`, `reviews`); the manifest is not edited. P3-2: A5's disk floor, df records,
+  review precondition and A5 citation are procedural (receipts name A1/A2/A4 only); the launcher records them.
+  P3-3: never run runner entries except through the phase scripts. CUDA qualification NOT_TESTED until phase 1.
+- Next: launch phase 1 data → train → phase 2 prepare → execute under RUN_PLAN_r1 + A1-A5 (A5 `6eb83c37…`), label DEV;
+  the tree is frozen while the runner is active.

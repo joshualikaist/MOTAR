@@ -1530,3 +1530,9 @@ training or evaluation.
 the external pinned A5 on top of RUN_PLAN_r1 + A1-A4). Changes only the generator binding (v5), H1 source root, fresh
 v5 data and disclosed v5 limits; arms, metrics, claim test, A3 gate, budget caps, lanes and CPU evaluation unchanged.
 Written before any runner_r5_v5 output and before its runner review; no phase launched.
+
+2026-12-04 runner_r5_v5 independent review: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`
+adds `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_2026-12-04.md` (verbatim copy, path+sha header). Opus 5.5 fresh-context
+review PASS_WITH_LIMITS, no P0/P1; the two suite FAILs accepted as KNOWN_STALE_TEST_ORACLE (not PASS); P2-1 test
+oracle, P3-1 stale manifest fields (rebind record + review authoritative), P3-2 procedural A5 items. Phase 1 may launch
+as DEV under RUN_PLAN_r1 + A1-A5.
