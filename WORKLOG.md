@@ -30315,3 +30315,14 @@ unchanged); tests 51/51.
   TM3_REJECT, H11 unresolved. No v5, generator adoption, scientific training/episode evaluation, GPU, push or merge.
 - Final records check: experiment index9PASS and declared public-doc surfaces PASS; logs/hash record outside Git
   at takeover/FINAL_CHECKS.json. Full PUBLIC_CPU FAIL remains unchanged (.38), no global-suite PASS claim.
+
+## 2026-12-04 — Decision D-2026-12-04-1 and the v5 (TM-v4) acceptance plan, fixed before the scan (motar-5la.31)
+- User chose option (b) ("(b)로 진행하고 너가 진행해"): v5 = WM-0 v4 unchanged + reviewed H1 data.py repair; H11
+  becomes a disclosed limit, corr=C scoped to goals a never-stopping target can reach. Recorded as D-2026-12-04-1.
+- Plan `docs/evidence/vnext_2026-11-30/hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md` pinned at
+  2026-12-04T01:51:30+09:00, sha `df5c435d…` (`~/motar_tmp/vnext_tmv4_20261204/PLAN_SHA256.txt`), before any v5 scan
+  code or record. Same hard criteria/thresholds as TM-v3; H1 = 2052/2052; H8 from measured object counters, the
+  rule-B `None` aggregates never counted as 0; H10a/H10b extended to rule B; labels ACCEPT / ACCEPT_WITH_LIMITS /
+  REJECT / HOLD in the rebind-compatible TM3_ACCEPTANCE_SCAN layout, tag v5, H11 not declared in `hard`.
+- Next: scan tooling copy, smoke on non-NMF seeds, freeze, full 2052-seed CPU scan, result record, then an
+  independent review (not by the producer). No GPU, training, evaluation, rebind, push or merge.

@@ -1491,3 +1491,8 @@ no adoption/v5/training qualification; new aggregate counts explicitly unknown, 
 2026-12-04 dense post-acquisition failure decomposition (motar-5la.39): family `vnext`, existing evidence member
 `docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/PLAN_POST_ACQUISITION_2026-12-04.md` (taxonomy fixed
 before classifying the existing 205-bar search-cohort archives). DEV, read-only, no new run.
+
+2026-12-04 target-motion lineage TM-v4 (WM-0 v5, scope-limited acceptance, D-2026-12-04-1): family `vnext`, existing
+evidence member `docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md`
+(fixed before any v5 scan). v5 = WM-0 v4 unchanged + reviewed H1 data.py repair; TM-v3 hard criteria, H1 2052/2052,
+unknown counters never 0, H11 a disclosed limit, descriptive excluded-goal characterisation. v4 stays TM3_REJECT.

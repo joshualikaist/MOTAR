@@ -1080,3 +1080,30 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   a run plan before launch and are labelled DEV; caps, `timeout -k`, kernel fault counts, verified launch, tree freeze;
   every GPU run is reported. Push, main merge, changing Frozen Policy F or checkpoints, entering the next gate of a
   staged plan and real flight stay reserved for the user.
+
+## D-2026-12-04-1 — Target generator v5 = WM-0 v4 + H1 data repair, scope-limited acceptance; H11 becomes a disclosed limit
+
+- **Source (user, 2026-12-04).** "(b)로 진행하고 너가 진행해" ("Proceed with (b), and you carry it out"), answering
+  option (b) of `docs/evidence/vnext_2026-11-30/open_issues/ISSUE_target_generator_feasibility_2026-12-03.md`.
+- **Decision.**
+  - Generator v5 (lineage TM-v4) = the WM-0 v4 generator, unchanged (`~/motar_tmp/vnext_20261202_claude/wm0_v4/`),
+    plus the reviewed H1 data-only repair of `motar_vnext/wm/nmf/data.py` (`_apply_start_B` redraws within
+    `start_admissible_mask`; source root `~/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1`, patch
+    `hybrid_nmf_runtime/H1_DATA_REPAIR_r1.patch`, real-seed check `hybrid_nmf_runtime/H1_REAL_SEEDS_2026-12-04.json`).
+  - v4 keeps its TM3_REJECT verdict. No committed v4 record, preregistration or raw result is rewritten.
+  - H11 (corr=C goal-mass retention ≥ 0.90) is not met and becomes a **disclosed limit, not a gate**. corr=C is
+    redefined in scope as "obstacle-structure-following goals reachable by a target that never stops" (speed ≥
+    0.525 m/s in dense zones, 45 °/s, ≤ 1.0 m/s², clearance ≥ 0.20 m).
+  - No change to the motion rules and no "visit within d m" redefinition (option (a) not taken).
+  - Acceptance follows `hybrid_nmf_runtime/TMV4_WM0V5_ACCEPTANCE_PLAN_2026-12-04.md`: the TM-v3 hard criteria and
+    thresholds, H1 = 2052/2052 seeds, unknown counters never counted as 0, and a descriptive characterisation of the
+    excluded corr=C goal mass. Adoption for the NMF runner still needs an independent review.
+- **Alternatives.** (a) count a goal as visited within d m; (c) relax a motion rule (lower floor, higher turn rate,
+  smaller clearance).
+- **Reason.** Under the user's motion rules about 30 % of corr=C goal mass lies in pockets that a never-stopping
+  target cannot enter and leave (measured upper bound 0.69 on 40 scenes for this lattice design). Every other hard
+  criterion of v4 passed.
+- **Impact.** corr=C results from v5 data describe the in-scope goals only; the excluded mass and its kind of place
+  are reported with every v5 result. Supersedes nothing; the motion rules D-2026-12-01-5, D-2026-12-02-5 and
+  D-2026-12-02-9 stand.
+- **Reversal.** A user decision (for example option (a) or (c)).
