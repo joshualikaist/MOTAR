@@ -30192,3 +30192,23 @@ unchanged); tests 51/51.
   preserved as .NOT_RUN. All patching occurred only in owned code-copy fixtures, no raw deletion.
 - Next memory step needs real independently reviewed run receipts and a separately planned actual conversion;
   no second training launched. Search improvement remains running/incomplete and is not pooled across densities.
+
+## 2026-12-03 — Stage only v4 rule-B admissible redraw repair; v5 and adoption remain blocked (motar-5la.36)
+- User explicitly permits only this H1 data-layer change before a separate v5 decision. New22-file copy at
+  `~/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1/`; only motar_vnext/wm/nmf/data.py differs from the
+  frozen GPU port. WM-0 v4 generator code unchanged; no H11 rule/speed/margin/goal changes, v5 NOT_STARTED.
+- Rule B keeps free, unseen starts>=8m and border weights, restricts effective support with v4
+  start_admissible_mask, retains admissible first draws and target RNG, conditionally redraws only inadmissible
+  first draws on a separate deterministic stream, and fails closed on empty support. No4m fallback. Publish
+  start weights/trajectory/metadata only after rollout succeeds; M2 metadata retained.
+- Original M1+M2 summed fallback/guard counters cannot be decomposed after replacing M1: preserve old totals,
+  record new M1 counters and set unknown new totals None with scope, never false0. Full scan consumers must
+  handle that scope before acceptance. New start/pieces/speed/dense/goal/stats/SHA fields describe actual M1.
+- Synthetic8/8PASS0.021s; fresh independent rerun8PASS plus1positive/2negativecontrols, kernel0→0. Independent
+  DATA_ONLY_H1 compatibility PASS_WITH_LIMITS:22 path set equal, other21source files identical; v4 frozen17files
+  unchanged. Signed identity/authentication not asserted: machine receipt is a bound independent review record.
+- Committed H1_DATA_REPAIR JSON/patch and H1_SOURCE_COMPATIBILITY_REVIEW; full review already recorded with the
+  adapter r1 review. Three original failing seeds400028/400041/400289 regeneration and2052scan NOT_RUN while
+  old scientific jobs continue; synthetic exception does not authorize those new scene runs. No H1 full-scan
+  acceptance claim. v4 remains TM3_REJECT, H11 unresolved. Future r5 rebind must require accepted scan/adoption,
+  plus this explicitly reviewed data-only source change; this staging alone cannot enable training.

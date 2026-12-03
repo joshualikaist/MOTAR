@@ -1,0 +1,80 @@
+--- a/motar_vnext/wm/nmf/data.py
++++ b/motar_vnext/wm/nmf/data.py
+@@ -67,26 +67,66 @@
+ 
+ 
+ def _apply_start_B(sc):
++    """V4 H1-only correction: preserve border hiding and redraw within admissible support.
++
++    This data-layer repair does not change WM-0 v4 motion or its rejected H11 verdict.
++    Non-B split paths are untouched. No fallback may weaken the >=8m hidden/free rule.
++    """
+     cfg, occ, n = sc.cfg, sc.occ, sc.cfg.n
+     cg = S.ij_to_xy(cfg, np.stack(np.meshgrid(np.arange(n), np.arange(n), indexing="ij"), -1))
+     d = np.linalg.norm(cg - sc.agent_start[None, None], axis=-1)
+     dborder = cfg.half_m - np.abs(cg).max(-1)
+-    w0 = sc.extra["m1_start_w"] > 0                       # hidden-start support of the scene (free, unseen, >= 4 m)
+     vis = S.gt_visible_from(cfg, occ, sc.agent_start, 10.0)
+-    base = sc.free_main & ~vis & (d >= 8.0)
+-    base = base | (w0 & (d >= 8.0)) if not base.any() else base
+-    if not base.any():
+-        base = w0
+-    w = np.where(base, np.exp(-dborder / 2.0), 0.0)
+-    w = w / w.sum()
+-    sc.extra["m1_start_w"] = w
++    support = sc.free_main & ~occ & ~vis & (d >= 8.0)
++    w = np.where(support, np.exp(-dborder / 2.0), 0.0)
++    if not np.isfinite(w).all() or w.sum() <= 0:
++        raise S.StartInadmissible("rule B: no hidden free start at least8m from agent")
++    w /= w.sum()
++    admissible = S.start_admissible_mask(S.lattice_for(cfg, occ), support)
++    wa = np.where(support & admissible, w, 0.0)
++    if not np.isfinite(wa).all() or wa.sum() <= 0:
++        raise S.StartInadmissible("rule B: no admissible cell in border-hiding support")
++    wa /= wa.sum()
+     rng = np.random.default_rng([sc.meta["seed"], 2, 1])
+-    t_ij = np.unravel_index(rng.choice(n * n, p=w.ravel()), (n, n))
++    first = np.unravel_index(rng.choice(n * n, p=w.ravel()), (n, n))
++    redrawn = not bool(admissible[first])
++    chosen = first
++    if redrawn:
++        rr = np.random.default_rng([sc.meta["seed"], 2, 1, 9])
++        chosen = np.unravel_index(rr.choice(n * n, p=wa.ravel()), (n, n))
+     dens = S.box_mean(occ, 3)
+     goal_w = (dens + 0.02) ** 2 if sc.meta["corr"] == "C" else np.ones((n, n))
+     tgt = S.make_target(sc.meta["family"], cfg, occ, sc.free_main, goal_w, rng)
+-    sc.target_xy, sc.target_v = tgt.rollout(S.ij_to_xy(cfg, t_ij))
+-    sc.meta["m1_stats"] = S.traj_stats(sc.target_xy, sc.target_v, cfg.dt)
++    xy, velocity = tgt.rollout(S.ij_to_xy(cfg, chosen))
++    # Publish only after the rule-preserving rollout succeeds.
++    sc.target_xy, sc.target_v = xy, velocity
++    sc.extra["m1_start_w_rule"] = w
++    sc.extra["m1_start_w"] = wa
++    old_counters = {k: sc.meta.get(k) for k in ("target_fallbacks", "target_guard_events")}
++    sc.meta.update(m1_stats=S.traj_stats(xy, velocity, cfg.dt),
++                   m1_start_cell=[int(chosen[0]), int(chosen[1])],
++                   m1_target_start_hidden_pocket=bool(not vis[chosen]),
++                   m1_pieces=getattr(tgt, "pieces", [("goal", None)]),
++                   m1_target_v=float(tgt.v_cruise),
++                   m1_traj_sha256=S.traj_sha256(xy, velocity),
++                   rule_B_start_first_draw=[int(first[0]), int(first[1])],
++                   rule_B_start_redrawn=bool(redrawn),
++                   rule_B_sampler="v4_H1_admissible_conditional_r1",
++                   rule_B_m1_fallbacks=int(getattr(tgt, "fallbacks", 0)),
++                   rule_B_m1_guard_events=int(tgt.guard_events),
++                   rule_B_original_scene_counters=old_counters)
++    # The base scene only records summed M1+M2 counters, so replacing M1 cannot
++    # recover the M2 contribution. Unknown totals must not be passed as measured0.
++    sc.meta["target_fallbacks"] = None
++    sc.meta["target_guard_events"] = None
++    sc.meta["target_counter_scope"] = "TOTALS_NOT_RECORDED_AFTER_RULE_B_OVERRIDE; see rule_B_m1_*"
++    for key, value in (("target_start_relocated_m", 0.0), ("target_start_redrawn", bool(redrawn)),
++                       ("target_start_first_draw", [int(first[0]), int(first[1])]),
++                       ("target_min_clearance_m", float(tgt.min_clearance_m)),
++                       ("target_dense_endpoints", [list(x) for x in tgt.dense_endpoints]),
++                       ("target_goal_legs", [int(tgt.goal_legs), int(tgt.dense_goal_legs)])):
++        old = list(sc.meta.get(key, []))
++        sc.meta[key] = [value] + old[1:]
+ 
+ 
+ # ------------------------------------------------------------------------------------------------ packing

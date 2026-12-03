@@ -1,0 +1,45 @@
+{
+  "schema": "NMF_SOURCE_COMPATIBILITY_REVIEW_v1",
+  "independent": true,
+  "verdict": "PASS_WITH_LIMITS",
+  "scope": "DATA_ONLY_H1",
+  "producer": "Codex /root",
+  "reviewer": "Codex /root/adapter_h1_review",
+  "actual_model": "UNKNOWN",
+  "usage": "USAGE_UNKNOWN",
+  "status": "STAGED_SYNTHETIC_ONLY",
+  "source_root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1",
+  "baseline_manifest_sha256": "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944",
+  "source_manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+  "source_tree_sha256": "78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b",
+  "changed_files": [
+    "motar_vnext/wm/nmf/data.py"
+  ],
+  "data_sha256": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+  "baseline_file_count": 22,
+  "staged_file_count": 22,
+  "python_file_count": 19,
+  "report_path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/REVIEW.md",
+  "report_sha256": "04f5100f71b78abf1a2c407ee6fa667b060cc2d3cac8087435965818d9c50e63",
+  "report": {
+    "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/REVIEW.md",
+    "sha256": "04f5100f71b78abf1a2c407ee6fa667b060cc2d3cac8087435965818d9c50e63"
+  },
+  "limitations": [
+    "SOURCE_COMPATIBILITY_ONLY_NOT_GENERATOR_ACCEPTANCE",
+    "REAL_THREE_FAILING_SEED_REGENERATION_NOT_RUN",
+    "FULL_2052_SCAN_NOT_RUN",
+    "WM0_V4_REMAINS_TM3_REJECT_H11_UNRESOLVED",
+    "AGGREGATE_COUNTERS_UNKNOWN_NOT_ZERO; full-scan consumer must handle scope explicitly"
+  ],
+  "validation": {
+    "synthetic_h1_tests_passed": 8,
+    "independent_positive_controls": 1,
+    "independent_negative_controls": 2,
+    "kernel_fault_count_before": 0,
+    "kernel_fault_count_after": 0,
+    "unchanged_other_files": 21,
+    "v4_frozen_files_verified": 17
+  },
+  "created_at_utc": "2026-12-03T08:56:52.687994+00:00"
+}

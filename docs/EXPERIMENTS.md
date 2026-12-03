@@ -1448,3 +1448,11 @@ integration/qualification NOT_RUN. Broader imitation timeout retained; no full-s
 `hybrid_nmf_runtime/REVIEW_EXPERIENCE_MEMORY_r2_2026-12-03.md`. Fresh r1 FAIL retained; corrected r2 source
 preparation PASS with24 synthetic tests and separate controls. Actual data/shard acceptance and training
 BLOCKED/NOT_RUN; true-pose/static-GT synthetic re-sensing disclosed, no measured-online fidelity claim.
+
+2026-12-03 v4 H1 data-only staging: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/H1_DATA_REPAIR_2026-12-03.json`,
+`hybrid_nmf_runtime/H1_DATA_REPAIR_r1.patch` and
+`hybrid_nmf_runtime/H1_SOURCE_COMPATIBILITY_REVIEW_2026-12-03.json`.
+Only NMF data.py rule-B sampler/metadata changes; source compatibility PASS_WITH_LIMITS with8 synthetic
+tests and own controls. Real three-seed regeneration/full2052scan NOT_RUN; v4 remains TM3_REJECT on H11,
+unknown aggregate counters are not zero, v5 NOT_STARTED and no generator adoption.

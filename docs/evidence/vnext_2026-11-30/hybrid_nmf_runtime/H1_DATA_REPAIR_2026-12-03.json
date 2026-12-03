@@ -1,0 +1,112 @@
+{
+  "scope": "V4_H1_NMF_DATA_LAYER_ONLY_SYNTHETIC_CONTROLS",
+  "status": "STAGED_SOURCE_COMPATIBILITY_PASS_WITH_LIMITS",
+  "source_root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1",
+  "original_root": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/source",
+  "wm0_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v4",
+  "changed_files": [
+    "motar_vnext/wm/nmf/data.py"
+  ],
+  "synthetic_tests": 8,
+  "synthetic_elapsed_s": 0.021,
+  "failing_real_seeds": [
+    400028,
+    400041,
+    400289
+  ],
+  "real_seed_regeneration": "NOT_RUN_CONCURRENT_SCIENTIFIC_CPU_JOBS",
+  "full_2052_scan": "NOT_RUN",
+  "v4_verdict": "TM3_REJECT_UNCHANGED_H11_OPEN",
+  "generator_adoption": false,
+  "v5_started": false,
+  "limits": [
+    "M1+M2 summed fallback/guard counters cannot be reconstructed after B override; stored as None with explicit scope, original totals preserved and new M1 counters recorded.",
+    "Only actual start-weight sampler and M1 metadata changed; motion, H11 and all non-B function ASTs unchanged.",
+    "Pending real-seed reproduction/full rescan after idle-host window and any user v5decision; no adoption based on these synthetic tests."
+  ],
+  "external_sha256": {
+    "H1_SOURCE_SHA256.txt": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+    "H1_SOURCE_FROZEN.json": "d55d3cac3d2c92e94340b8db8a14732fc71d9e9d2afcb0536ed9e58da38a17c1",
+    "H1_DATA_REPAIR.patch": "310a4e4b13378c8c639ca3c2b05dd5ffba8ea6c87046cceba58d086d50bdaa78",
+    "test_h1_synthetic.py": "4ff5b0da627ecec737c58cbd81505bc290f7de9fd4d15b0e102ff1ee74281d94",
+    "h1_tests_r0.log": "7b4b2c2b2ac9e851f6fdcc95275d419ba938576c690456a9e5a4d52abd3f414b",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/REVIEW.md": "04f5100f71b78abf1a2c407ee6fa667b060cc2d3cac8087435965818d9c50e63",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/H1_SOURCE_COMPATIBILITY_REVIEW.json": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/VALIDATION.json": "b3395b344761eebac993cc0828310d130d136986b33692d5da3544420873feae",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/h1_independent_controls.py": "1499e90daf49e80ad77afc748038313af22514c11264ac9055be50f3e10850c2",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/h1_independent_controls.log": "b42604ced851026534b0ae80f21661f7dd75081619e1ab4949a7a7674ef9826a",
+    "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/V4_SOURCE_UNCHANGED.json": "ae8fda4f482936641c792ebeefb017f07137167c2e3e7d082562fad385019ae1"
+  },
+  "independent_review": {
+    "schema": "NMF_SOURCE_COMPATIBILITY_REVIEW_v1",
+    "independent": true,
+    "verdict": "PASS_WITH_LIMITS",
+    "scope": "DATA_ONLY_H1",
+    "producer": "Codex /root",
+    "reviewer": "Codex /root/adapter_h1_review",
+    "actual_model": "UNKNOWN",
+    "usage": "USAGE_UNKNOWN",
+    "status": "STAGED_SYNTHETIC_ONLY",
+    "source_root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1",
+    "baseline_manifest_sha256": "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944",
+    "source_manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+    "source_tree_sha256": "78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b",
+    "changed_files": [
+      "motar_vnext/wm/nmf/data.py"
+    ],
+    "data_sha256": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+    "baseline_file_count": 22,
+    "staged_file_count": 22,
+    "python_file_count": 19,
+    "report_path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/REVIEW.md",
+    "report_sha256": "04f5100f71b78abf1a2c407ee6fa667b060cc2d3cac8087435965818d9c50e63",
+    "report": {
+      "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/REVIEW.md",
+      "sha256": "04f5100f71b78abf1a2c407ee6fa667b060cc2d3cac8087435965818d9c50e63"
+    },
+    "limitations": [
+      "SOURCE_COMPATIBILITY_ONLY_NOT_GENERATOR_ACCEPTANCE",
+      "REAL_THREE_FAILING_SEED_REGENERATION_NOT_RUN",
+      "FULL_2052_SCAN_NOT_RUN",
+      "WM0_V4_REMAINS_TM3_REJECT_H11_UNRESOLVED",
+      "AGGREGATE_COUNTERS_UNKNOWN_NOT_ZERO; full-scan consumer must handle scope explicitly"
+    ],
+    "validation": {
+      "synthetic_h1_tests_passed": 8,
+      "independent_positive_controls": 1,
+      "independent_negative_controls": 2,
+      "kernel_fault_count_before": 0,
+      "kernel_fault_count_after": 0,
+      "unchanged_other_files": 21,
+      "v4_frozen_files_verified": 17
+    },
+    "created_at_utc": "2026-12-03T08:56:52.687994+00:00"
+  },
+  "source_sha256": {
+    "motar_vnext/wm/nmf/__init__.py": "97bfee656370fb723c5db0d5dea191596729c581dabe785f051f0870c2de7647",
+    "motar_vnext/wm/nmf/_paths.py": "eab749342151f3a4f481ce5cefa8697e9772c44939ca1085e92a88d9d2eece85",
+    "motar_vnext/wm/nmf/data.py": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+    "motar_vnext/wm/nmf/evaluate.py": "804246637c1effb7947befd94be99eac1b414f9662977daecbee1961aaeab8c9",
+    "motar_vnext/wm/nmf/model.py": "76db160778c85ed4b0c39de545b7a347b7948156818f1a47dc2ab01b0a762d41",
+    "motar_vnext/wm/nmf/softvi.py": "36f4ce84a34866f27018fc692a59bce79bd2869440cffe99a4715d77de56c182",
+    "motar_vnext/wm/nmf/train.py": "995fced1ba3e05dd379a9bc31dfec076a78b9d435c09feef00b2f2d6fe21efb6",
+    "tests/test_nmf_gpu_port.py": "39f3e6a3fc7f789c9cec63d0cf67b531e94b73b61efa6f32a9cc666e3be21915",
+    "tests/test_nmf_pipeline_runtime.py": "3c847e836b20003dffb4421d1f7e3709fa383f603e23f42d82e36267ac04c4a0",
+    "tests/test_nmf_training_runtime.py": "c57dc4f8206bf3be986d71b75b00c855123914105097ffc6a41a8ef22f06b037",
+    "tests/test_vnext_nmf_core.py": "7880d5db13d69cd2521e757d3bc01812ed603b787f679e84d665779ea99b951a",
+    "tools/_boot.py": "feca212b6177c7603e5efc00901dc588439fee2c5f780ee51028387a06e39bc2",
+    "tools/full_run.sh": "ada4cac1265f8a10cf195af1b2de90d82ab0f5dc256f22974b70ba0b8f1d9786",
+    "tools/nmf_checkpoint_preflight.py": "52cde00b96b37c6d6588b4da053e0bedb065a7a5ed5e20ed32281aa8eb8082e5",
+    "tools/nmf_env.sh": "10f6de7071480c075b623bef15d795c6661980e96e3a5ae4566973d7b43824eb",
+    "tools/nmf_pipeline.py": "4fdba373fb78e2c4e41284ff6202717ec37ed4163a4caf28dd444f4adce25914",
+    "tools/smoke.sh": "8f8dfcc21347ce4de096ecf509ea4c45554739ba0397a962415b6598d939fb58",
+    "tools/vnext_nmf_analyse.py": "3107dc0802ade9ad26a175a8da71c2cb9a1aa0d3fe282d0e678429ca832838b8",
+    "tools/vnext_nmf_eval.py": "4875002454ed701aebed696f5b17b367f91cfba9e1cdee9e05ac30beffa941c5",
+    "tools/vnext_nmf_gen.py": "2ddaeb6caaf2c4023bbb71183849e02fa6d53b1888cb921f3fefd55e6b2462a7",
+    "tools/vnext_nmf_plots.py": "5a4216dfe994abfc3a1daf50fe9b2a46e1a61517a9f2dda8016ae49517b139c1",
+    "tools/vnext_nmf_train.py": "73de5296a51dca02633783f5bc01f4aa42995ba1d55df325c73d66c0da5e4e98"
+  },
+  "committed_review": "docs/evidence/vnext_2026-11-30/imitation_engineering/REVIEW_NMF_SEARCH_ADAPTER_r1_2026-12-03.md",
+  "full_generator_verdict": "NOT_ACCEPTED_V4_H11_STILL_REJECT",
+  "real_reproduction_claim": false
+}
