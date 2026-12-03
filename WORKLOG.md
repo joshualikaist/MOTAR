@@ -30630,3 +30630,12 @@ unchanged); tests 51/51.
   approval and the D1 path-contract exception (also in AGENTS "Path contracts" and `preserved_contract_paths.md`).
 - Checks: run_checks 15/15 RC 0: canonical_docs 26 tests OK; branch_policy 4 tests OK; experiment_index 9 tests OK; repository_claims 12 tests OK; public_docs_consistency 7 tests OK; boia_progress_docs 6 tests OK; research_overview 16 tests OK; target_motion_replication_result 11 tests OK; camonly_public_status 7 tests OK; site_comparison_evidence 9 tests OK; field_data 11 tests OK; external_data_release 13 tests OK; agent_session 16 tests OK; check_public_docs OK; status_site.js OK; cams3w 15 tests OK (skipped=2)
 - Next: phase 2 (indexes) as a separate commit; phase 3 (WORKLOG split) only when no other session writes WORKLOG.
+
+## 2026-12-04 — Repository cleanup phase 2: lineage, tools and decision indexes; vNext addenda moved (D5)
+- New: `docs/LINEAGES.md` (top-level `docs/` files and evidence folders by lineage, why each stays),
+  `tools/README.md` (tools by research line, historical runners not to re-run), decision index at the top
+  of `docs/DECISIONS.md` (explicit supersessions only). No file moved except D5.
+- D5: the dated vNext addenda at the end of `docs/EXPERIMENTS.md` moved byte for byte to
+  `docs/evidence/vnext_2026-11-30/LINEAGE_NOTES.md` (offsets and sha256 in its header); a pointer remains.
+  Append new vNext addenda there.
+- Checks: run_checks 15/15 RC 0: canonical_docs 26 tests OK; branch_policy 4 tests OK; experiment_index 9 tests OK; repository_claims 12 tests OK; public_docs_consistency 7 tests OK; boia_progress_docs 6 tests OK; research_overview 16 tests OK; target_motion_replication_result 11 tests OK; camonly_public_status 7 tests OK; site_comparison_evidence 9 tests OK; field_data 11 tests OK; external_data_release 13 tests OK; agent_session 16 tests OK; check_public_docs OK; status_site.js OK

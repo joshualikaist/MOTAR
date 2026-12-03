@@ -13,6 +13,76 @@ and the Beads issues.
 This file was seeded on 2026-10-19 from existing records. Each entry cites where the decision was
 first recorded, and that source stays authoritative.
 
+## Index
+
+All 61 decisions in date order (the entries below are not in one order: the first block is newest first,
+the block after *Earlier decisions* oldest first). *Superseded or amended* lists only what a later entry states
+explicitly; the entry text is authoritative. Add a row when you add a decision.
+
+| Decision | Title | Superseded or amended |
+| --- | --- | --- |
+| D-2026-10-14-0 | KROC2027 plan v2: Policy F only, no new PPO | superseded by D-2026-11-04-1 |
+| D-2026-10-16-0 | The E1/E2 collision cause is TF32 in `torch.cdist`; `direct_l2_v1` is adopted |  |
+| D-2026-10-17-0 | The 30 GPU-h budget is lifted |  |
+| D-2026-10-17-1 | Git traceability protocol |  |
+| D-2026-10-18-0 | The sensor contract is RGB-D camera + LiDAR fusion | stands; camera-only exceptions D-2026-11-04-3, D-2026-11-06-1 |
+| D-2026-10-18-1 | The environment is LIMITED_VALIDITY; correction lineage order is fixed |  |
+| D-2026-10-18-2 | S-L1 accepted; C-v2 scoped GO |  |
+| D-2026-10-18-3 | H-R3 P01 is exploratory only |  |
+| D-2026-10-18-4 | H-R3 P02 integrity failure: confirmation NO-GO and HOLD |  |
+| D-2026-10-19-0 | H-R3 P03-Q01: GO for qualification only |  |
+| D-2026-10-19-1 | External backup declined (BACKUP_DECLINED_BY_USER) | partly superseded: WIP/stash clause by D-2026-10-31-0 |
+| D-2026-10-19-2 | Beads for TODOs, Claude-Mem for reference memory |  |
+| D-2026-10-19-3 | Occlusion-algorithm v1: G1-R and G4 (CPU-only U1–U7) approved | partly superseded: WIP/stash clause by D-2026-10-31-0 |
+| D-2026-10-21-0 | G4-R4 controlled Git state and independent nominal safety | partly superseded: WIP/stash clause by D-2026-10-31-0 |
+| D-2026-10-31-0 | Cleanup bans removed from AGENTS.md and the traceability protocol |  |
+| D-2026-10-31-1 | Experiment records are connected by an index, not reduced by deletion |  |
+| D-2026-11-04-1 | New PPO training allowed again; GPU runs approved for control gain randomization | partly superseded: per-run GPU approval by D-2026-12-03-1 |
+| D-2026-11-04-3 | Camera-only comparison study: LiDAR may be removed in an opt-in research condition |  |
+| D-2026-11-05-1 | Concurrent CPU work alongside GPU runs: a definition replaces the blanket ban |  |
+| D-2026-11-05-2 | Dev08 skip/late tolerance fixed at 0.15 s |  |
+| D-2026-11-05-3 | Complete dev08 through main measurement in a new five-hour session |  |
+| D-2026-11-05-SESSION | All-agent five-hour closeout and account-neutral handoff | superseded by the usage-based closeout rule of 2026-11-11 (AGENTS.md, Session usage and handoff) |
+| D-2026-11-06-0 | Diagnose existing failures and repair formal-validation preparation |  |
+| D-2026-11-06-1 | Real vehicle without LiDAR: camera-only lineage on the OAK-D Pro, FOV-keeping reward | partly superseded: "about 0.5 kg" by D-2026-11-08-1 |
+| D-2026-11-08-1 | The real vehicle: 1.1 kg, 5-inch props, T-Motor Velox 2550KV (replaces "about 0.5 kg") | partly superseded: wheelbase by D-2026-11-18-1 |
+| D-2026-11-13-1 | Camera-only real system for outdoor flight; sky fix required, no GO while obstacles may be missed | partly superseded for vNext by D-2026-11-30-1 |
+| D-2026-11-15-1 | Stop synthetic patching of the outdoor profile; next are real OAK-D Pro recordings |  |
+| D-2026-11-18-1 | Real-system facts from the TA: VIO instead of GNSS, Orin NX, PX4 1.14, forest site | partly superseded: open items by D-2026-11-18-2, camera-sensor guess by D-2026-11-23-2 |
+| D-2026-11-18-2 | Follow-up facts from the user: the VIO shares the OAK-D, no earlier logs, target is another drone |  |
+| D-2026-11-23-1 | Camera-only policy from scratch (CAM-S1); the flight of 2026-11-24 is manual with recording | partly superseded: simulated object by D-2026-11-23-3 |
+| D-2026-11-23-2 | Stop CAM-S1 run 1; retrain only after the full vehicle information |  |
+| D-2026-11-23-3 | CAM-S2a tonight; simulated target is the same quadrotor; capture rule; runtime on ROS 1 |  |
+| D-2026-11-29-1 | Daily automatic publish to GitHub main; field-data package public | partly superseded: cron publish switched off by D-2026-12-02-10 |
+| D-2026-11-30-1 | MOTAR vNext lineage: hidden-drone search and non-contact observation, local branch, Gazebo stack | partly superseded: 0.5 m terminal radius by D-2026-11-30-2; scripted-or-hovering target by D-2026-12-01-5 (moving target) |
+| D-2026-11-30-2 | vNext final approach: stop within 0.7 m centre distance, keep more than 0.3 m | amended: minimum distance 0.40 m by D-2026-11-30-3; 2.0 s hold to 1 s by D-2026-12-02-2; hold speed 0.15 to 0.30 m/s by D-2026-12-04-2 |
+| D-2026-11-30-3 | vNext final approach: minimum centre distance 0.4 m (amends D-2026-11-30-2) | amended: 2.0 s hold to 1 s by D-2026-12-02-2; contact no longer a failure by D-2026-12-04-2, collision failure at 0.30 m by D-2026-12-04-3 |
+| D-2026-11-30-4 | vNext stop target 0.60 m; a miss is a miss of the target drone only |  |
+| D-2026-11-30-5 | Correction: the vehicle runs PX4 v1.17.0, not v1.18.0 |  |
+| D-2026-11-30-6 | vNext yaw-rate cap 90 deg/s (correction of 60) |  |
+| D-2026-11-30-7 | vNext STOP-HOLD latch; the target must be visible (no "0.6 m through a wall") |  |
+| D-2026-12-01-1 | WITHDRAWN (not a user decision): vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan | withdrawn; replaced by D-2026-12-01-2 |
+| D-2026-12-01-2 | vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan (approved) |  |
+| D-2026-12-01-3 | vNext GPU runs approved: B0 smoke and the Isaac reward-ordering check; map size M-c |  |
+| D-2026-12-01-4 | Two classes of experiment: preregistration only for judgement runs; development runs need approval only | partly superseded: per-run GPU approval by D-2026-12-03-1 |
+| D-2026-12-01-5 | vNext target is a MOVING drone (1.0–1.5 m/s, GT-planned collision-free flight); our max speed 2.0 m/s; the static-target design is withdrawn | amended: "Contact (≤ 0.40 m) … failures" by D-2026-12-04-2 and D-2026-12-04-3 |
+| D-2026-12-02-1 | The world model includes imitation: real-drone motion imitation (ETH ds5) and expert-flight imitation (teacher-student) |  |
+| D-2026-12-02-2 | Central claim W, C1′ (expert imitation → PPO), 1 s success hold, items to add before C1′ (from the gap audit) |  |
+| D-2026-12-02-3 | Target appearance motion: virtual (kinematic) target with computed tilt and about 5° wobble |  |
+| D-2026-12-02-4 | Claim framing: self-built map in an unknown environment; how unknown space enters the target belief; no prior on obstacle density or its uniformity |  |
+| D-2026-12-02-5 | Target motion limits: turn rate ≤ 45 °/s, total acceleration ≤ 1.0 m/s² including corners, visible tilt ≈ acceleration tilt + 5° wobble |  |
+| D-2026-12-02-6 | World-model focus moves from occupancy prediction to hidden-target motion prediction (after WM-0) |  |
+| D-2026-12-02-7 | Main method: a hybrid structured–learned network for hidden-target motion (goal-conditioned neural motion filter) |  |
+| D-2026-12-02-8 | Publish vNext to main manually; keep the existing cron configuration | partly superseded: "cron unchanged" by D-2026-12-02-10 |
+| D-2026-12-02-9 | Retain the target velocity-heading rate cap at45 degrees/s |  |
+| D-2026-12-02-10 | Publication only on the user's request; the cron daily publish is switched off |  |
+| D-2026-12-03-1 | GPU runs no longer need a per-run user approval |  |
+| D-2026-12-04-1 | Target generator v5 = WM-0 v4 + H1 data repair, scope-limited acceptance; H11 becomes a disclosed limit |  |
+| D-2026-12-04-2 | vNext success hold uses relative speed ≤ 0.3 m/s; contact is reported, not a failure; target flies smooth pre-planned routes; v5 adopted for the NMF | amended by D-2026-12-04-3 |
+| D-2026-12-04-3 | Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size) |  |
+| D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m |  |
+| D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
+
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
 - **Decision:** Beads (`bd`) is the only tracker for actionable work: status, priority, dependencies

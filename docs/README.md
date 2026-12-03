@@ -37,6 +37,9 @@ No vNext result is established yet, so [`EVIDENCE.md`](EVIDENCE.md) does not lis
 - [Reproducibility](REPRODUCIBILITY.md): what runs without a GPU, and which data cannot be shipped.
 - [Operations](OPERATIONS.md): everyday commands, authority and run rules.
 - [Project page](status/index.html) and its [full evidence page](status/evidence.html).
+- [Lineage map](LINEAGES.md): every top-level file of `docs/` and every evidence folder by research line,
+  with the reason it stays in place; the code is indexed in [`tools/README.md`](../tools/README.md) and the
+  decisions in the index at the top of [`DECISIONS.md`](DECISIONS.md).
 
 ## Research evidence
 
