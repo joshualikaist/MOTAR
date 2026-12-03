@@ -1146,3 +1146,20 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Impact.** `motar_vnext/outcome_reward.py` and the teacher bench use 0.30 m/s and a CONTACT flag instead of a
   contact failure for new runs; earlier DEV numbers are not re-labelled in place.
 - **Reversal.** A user decision.
+
+## D-2026-12-04-3 — Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size)
+
+- **Source (user, 2026-12-04).** Answering how close is still acceptable now that contact is reported rather than
+  failed (D-2026-12-04-2): the user first proposed 0.2 m ("완전 충돌은 안되지. 접근하는거니까. … 0.2m 이내로 들어오면
+  실패로 하는거는 어때?"), the agent showed that two identical vehicles with a prop-included width of about 0.30 m
+  already touch at about 0.30 m centre distance (0.36 m diagonally, D-2026-11-30-2 caveat), and the user chose
+  "0.30 m(실측으로 교체)로 할지, 이거로 진행해."
+- **Decision.**
+  - Centre distance **≤ 0.30 m** (simulation: overlap of the two collision shapes) is a **failure**
+    (TARGET_COLLISION), judged right after obstacle CRASH and before success.
+  - 0.30 m < distance ≤ 0.40 m is a reported close approach (CONTACT flag of D-2026-12-04-2), not a failure.
+  - The 0.30 m value is provisional: it is replaced by the vehicle team's measured prop-tip reach (request R5-3)
+    when that arrives.
+  - Unchanged: safety filter / rule-stop keep-out 0.40 m; nothing rewards or induces contact.
+- **Amends** D-2026-12-04-2 (contact was "no longer a failure" at any distance).
+- **Reversal.** A user decision or the R5 measurement.
