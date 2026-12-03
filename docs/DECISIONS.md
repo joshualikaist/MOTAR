@@ -1163,3 +1163,18 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - Unchanged: safety filter / rule-stop keep-out 0.40 m; nothing rewards or induces contact.
 - **Amends** D-2026-12-04-2 (contact was "no longer a failure" at any distance).
 - **Reversal.** A user decision or the R5 measurement.
+
+## D-2026-12-04-4 — Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m
+
+- **Source (user, 2026-12-04).** On the four open details after D-2026-12-04-2/-3 ("1초 유지 중 접촉 시 다시 세기,
+  '충돌 ≤ 2 %', 보상 −15, 0.30–0.40 m 작은 벌점"): "오케이 이대로 진행해."
+- **Decision.**
+  1. A contact step (centre distance ≤ 0.40 m, point or swept) during a running SUCCESS / SAFE_MISS hold restarts the
+     hold; contact never ends the episode and does not block a later SUCCESS (as implemented in 120414f8/ca97ec90).
+  2. Spec §23.3 "target contact ≤ 2 %" (teacher DEV gate and student acceptance) now means **TARGET_COLLISION
+     (≤ 0.30 m) ≤ 2 %**; the 0.30–0.40 m contact flag is reported as a rate only.
+  3. TARGET_COLLISION terminal reward stays −15.
+  4. A **small shaping penalty** applies while the centre distance is in (0.30, 0.40] m, so the policy itself learns
+     not to close in (the safety filter stays an auxiliary backstop, user rule of 2026-11-25). It must stay well below
+     the success reward and the −15 collision reward; its value is set in the reward design and recorded.
+- **Reversal.** A user decision.
