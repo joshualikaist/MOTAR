@@ -1536,3 +1536,8 @@ adds `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_2026-12-04.md` (verbatim copy, path
 review PASS_WITH_LIMITS, no P0/P1; the two suite FAILs accepted as KNOWN_STALE_TEST_ORACLE (not PASS); P2-1 test
 oracle, P3-1 stale manifest fields (rebind record + review authoritative), P3-2 procedural A5 items. Phase 1 may launch
 as DEV under RUN_PLAN_r1 + A1-A5.
+
+2026-12-04 runner_r5_v5_r1 source_exec fix: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`
+adds `hybrid_nmf_runtime/RUNNER_R5_V5_R1_SOURCE_EXEC_FIX_2026-12-04.md`. New generation (manifest `4de7bbcd…`) after
+the phase-1 data PicklingError: entry run as a real `__main__` module, spawn/forkserver refused; real gen/eval Pool,
+guard and start-method controls 17/17; suite 104/2/1 (same two stale oracles). Review pending; no relaunch.

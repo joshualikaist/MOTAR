@@ -30536,3 +30536,19 @@ unchanged); tests 51/51.
 - Hypothesis "runner_r5_v5 is launch-ready for phase 1" rejected: measured gen_train exit 1 (PicklingError).
 - Not done (per instruction: no runner code or threshold change): phase-1 train, phase-2 prepare/execute. The failed
   root stays as evidence; a rerun needs a corrected runner generation, its review, and a new output root.
+
+## 2026-12-04 — Runner generation runner_r5_v5_r1: source_exec runs the entry as a real `__main__` (fix for the phase-1 PicklingError); review pending
+- New generation `/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5_v5_r1`, manifest `4de7bbcd0c7d75c078e283bce963b1d0dc19c7d73a33a7f373113da9c0e52a51`,
+  built by `~/motar_tmp/vnext_nmf_v5_runner_r1_20261204/make_generation.py` (copy + new manifest, renameat2 no-replace).
+  Only `source_exec.py` changed (`ba45e113…` → `e136c1ad…`); bindings unchanged and re-validated (generator gate
+  ACCEPT_WITH_LIMITS 2052 seeds; real `bind_env --compare` PASS, drift []). runner_r5_v5 and r5_r3 byte-identical.
+- Fix: the verified entry bytes run in `types.ModuleType('__main__')` registered as `sys.modules['__main__']`;
+  spawn/forkserver are refused with a clear message (they would re-run the entry outside the guard). gen/eval set
+  no start method (Linux default fork, confirmed). Stale-oracle tests left unchanged.
+- Controls (real, CPU 6/7, nice 10, kernel 0 → 0): 17/17. Real gen via Pool workers 2 on train 105000-105003 (outside
+  NMF ranges): rc 0, 8 episodes, 0 errors, shard_check PASS; real eval Pool (A,opt, test_ho 401000-401001): rc 0,
+  2 records. The parent's source_exec reproduces the PicklingError for both (paired negatives). Other phase entries'
+  `__main__` bodies run; tampered entry and outside entry refused; spawn/forkserver refused; fork works.
+- Synthetic suite (documented command): 107 tests, 104 PASS, 2 FAIL (same KNOWN_STALE_TEST_ORACLE lines 1858/1352),
+  1 SKIP. Record `hybrid_nmf_runtime/RUNNER_R5_V5_R1_SOURCE_EXEC_FIX_2026-12-04.md`; work dir sums `f6b61b87…`.
+- Next: fresh independent review of runner_r5_v5_r1, then phase-1 relaunch with a new output root. No GPU here.
