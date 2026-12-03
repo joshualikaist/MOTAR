@@ -1487,3 +1487,7 @@ no independent205 geometry reimplementation, no causal q-ranking claim; dense po
 real constructions PASS via hash-verified compiled source, deterministic/M1 metadata/M2/support checks and
 kernel0→0. Earlier negative/limited attempts preserved; full2052scan NOT_RUN, v4 TM3_REJECT/H11 unchanged,
 no adoption/v5/training qualification; new aggregate counts explicitly unknown, not zero.
+
+2026-12-04 dense post-acquisition failure decomposition (motar-5la.39): family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/PLAN_POST_ACQUISITION_2026-12-04.md` (taxonomy fixed
+before classifying the existing 205-bar search-cohort archives). DEV, read-only, no new run.
