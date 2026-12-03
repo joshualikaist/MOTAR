@@ -30572,3 +30572,13 @@ unchanged); tests 51/51.
   bench_time 1, isaac_wrapper 29, c1_prereqs 27, order_tools 44, repairs 18, design_page 12, b0_tools 11, modules 13,
   imitation 26, imitation_requester 9, imitation_handoff 3, imitation_privacy 5, imitation_warmstart 7,
   teacher_trailing 3, canonical_docs 26, experiment_index 9, public_docs_consistency 7, x2f 27. Full suite not run.
+
+## 2026-12-04 — runner_r5_v5_r1 independent review PASS_WITH_LIMITS recorded; phase-1 relaunch allowed
+- Review: Claude Code (Opus 5.5), fresh-context read-only; `~/motar_tmp/vnext_nmf_gpu_20261203/review_runner_r5_v5_r1/REVIEW.md`
+  sha `0fc1403c…`, log sums `c2759e87…`; verbatim copy `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_R1_2026-12-04.md`.
+  No P0/P1. It corrects its own runner_r5_v5 review (help/dry-run checks never pickled a `__main__` function). Re-ran
+  the gen Pool, tamper and start-method controls; real CPU end-to-end smoke of data, six-arm training, preflight,
+  10-arm evaluation, analyzer and gate (fixture result never cited). Suite 104/2/1 (same stale oracles).
+- P2-1: test_ho evaluation may exceed its 18000 s cap; measure on core 12 with the phase-1 checkpoints on ~6
+  out-of-range seeds before phase-2 execute; above 0.7 × 18000 s needs an A6 + new generation + review. P3-3: dated
+  launcher copy pointing at runner_r5_v5_r1 and this review; new phase-1 root. CUDA paths NOT_TESTED until phase 1.

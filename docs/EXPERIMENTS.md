@@ -1541,3 +1541,8 @@ as DEV under RUN_PLAN_r1 + A1-A5.
 adds `hybrid_nmf_runtime/RUNNER_R5_V5_R1_SOURCE_EXEC_FIX_2026-12-04.md`. New generation (manifest `4de7bbcd…`) after
 the phase-1 data PicklingError: entry run as a real `__main__` module, spawn/forkserver refused; real gen/eval Pool,
 guard and start-method controls 17/17; suite 104/2/1 (same two stale oracles). Review pending; no relaunch.
+
+2026-12-04 runner_r5_v5_r1 independent review: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`
+adds `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_R1_2026-12-04.md` (verbatim copy, path+sha header). PASS_WITH_LIMITS, no
+P0/P1; corrects the earlier review (help/dry-run checks missed the Pool defect); real CPU end-to-end smoke; P2-1 eval
+cap risk to measure on core 12 before phase-2 execute. Phase-1 relaunch allowed with a new root.
