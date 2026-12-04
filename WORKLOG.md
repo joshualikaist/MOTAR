@@ -2434,3 +2434,28 @@ unchanged); tests 51/51.
   `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
 - Next: locate unknown cells (on the target trail = dynamic-mask carve gap, or not); otherwise the teacher's FINAL path
   choice around real bars.
+
+## 2026-12-04 — Unknown-cell classification in FINAL (DEV): unknown blockers are never-observed space; trail + phantom 27 % < 50 %
+
+- Coordinator request after BLK_DIAG. Rule `PLAN_LABELS_UNK.md` and run plan `RUN_PLAN_UNK.md` before classification and
+  launch. Source 43f1d2d1 on `vnext/final-diag`: nearest unknown cell + kind (never / uncertain / stale-free) in the
+  opt-in r6 emit, test with a positive case and a 360-degree control (28 related tests OK). Runner `diag_runner_v4.py`.
+- Checks: CPU OFF = native P1 75/75; ON + compact trace = OFF. CUDA N=64, 205 bars, seeds 102/103, normal + gt_search:
+  4 runs rc 0, kernel 0 → 0, traces identical to the BLK runs; launch gate ≤ 3 processes / ≤ 5.2 GB. Raw 26.9 MB.
+
+| Class (blocked FINAL steps) | All (7,927) | NOT_CLOSE (3,028) |
+| --- | --- | --- |
+| Real bar | 33.1 % | 42.7 % |
+| Unknown never observed | 24.6 % | 21.7 % |
+| Target trail (occupied) | 19.2 % | 9.4 % |
+| Other phantom + near bar | 13.3 % | 17.2 % |
+| Unknown other (stale-free / uncertain) | 9.0 % | 8.3 % |
+| Unknown target-trail shadow | 0.7 % | 0.7 % |
+| Unknown bar shadow | 0.0 % | 0.0 % |
+
+- Hypothesis "unknown blockers are the target's shadow (dynamic-mask carve failure)" rejected: 0.7 %. Decision metric
+  (NOT_CLOSE, trail-unknown + trail/phantom occupied) 27.2 % (strict 24.9 %) < 50 % → next is the teacher's FINAL path
+  choice. Proposed (not run): opt-in breadcrumb trailing in PrivilegedTeacherA (follow the GT target's path of the last
+  ≤ 3 s when d > 1.0 m), DEV A/B on the same 4 cells with the UNK runs as controls; design in the record.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/UNK_DIAG_2026-12-04.{md,json}`; raw and SHA256SUMS_UNK in
+  `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.

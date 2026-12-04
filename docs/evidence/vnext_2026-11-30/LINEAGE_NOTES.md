@@ -423,3 +423,11 @@ nearest-occupied-cell emit; OFF = native, ON trace = OFF, CUDA traces identical 
 blocked FINAL steps (seeds 102/103, normal + gt_search): real bar 33 %, unknown space 34 %, target trail 19 %, other
 phantom 13 %; in NOT_CLOSE episodes real bar 43 %, unknown 31 %, trail 9 %, phantom 17 %. A dynamic-mask / occ_hold fix
 is therefore not the next smallest test; next = locate the unknown cells (trail-related or not).
+
+2026-12-04 unknown-cell classification inside FINAL at 205 bars: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/UNK_DIAG_2026-12-04.md` (read first) and
+`imitation_engineering/UNK_DIAG_2026-12-04.json`. DEV, not reviewed; branch `vnext/final-diag` source 43f1d2d1 (opt-in
+nearest-unknown-cell emit; OFF = native, CUDA traces identical to the BLK runs). Unknown-binding steps are almost all
+never-observed space (24.6 % of all blocked FINAL steps), not target-trail shadow (0.7 %) or bar shadow (0.0 %). In
+NOT_CLOSE episodes trail + phantom = 27 % (< 50 %), so the next test is the teacher's FINAL path choice
+(breadcrumb trailing, design in the record), not the dynamic-mask fix.
