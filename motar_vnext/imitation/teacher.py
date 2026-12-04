@@ -40,6 +40,7 @@ class TeacherConfig:
     yaw_rate_max: float = AC.YAW_RATE_MAX
     label_clip: float | None = AC.LABEL_CLIP
     trailing_approach: bool = True            # confirmed moving-target approach; False replays radial-only teacher
+    trail_follow: bool = False                # opt-in breadcrumb trailing in FINAL from the deployable track (DEV 2026-12-04)
 
 
 @dataclass
@@ -151,7 +152,8 @@ class PrivilegedTeacher:
         self.device = pipe.device
         pc = pipe.cfg.planner_cfg
         self.core = PA.PrivilegedTeacherA(self.N, pc, device=self.device,
-                                        trailing_approach=cfg.trailing_approach)
+                                        trailing_approach=cfg.trailing_approach, trail_follow=cfg.trail_follow,
+                                        trail_dt_s=pipe.cfg.dt if hasattr(pipe.cfg, "dt") else 0.1)
         self.motion = self.core.motion
         self.motion.reach_inflate_m = pipe.motion.reach_inflate_m
         self.motion.reach_free_sphere_m = pipe.motion.reach_free_sphere_m

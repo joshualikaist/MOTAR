@@ -900,17 +900,51 @@ class PrivilegedTeacherA:
     deployable detection in a tracking mode (D-2026-12-02-1). The expert latch is
     kept separate from the student's latch, map, belief and observation state.
     """
-    def __init__(self,num_envs,cfg=PlannerConfig(),device=None,*,trailing_approach=False):
+    # Breadcrumb trailing (opt-in, DEV 2026-12-04, user-approved step 1; FINAL_DIAG / UNK_DIAG records): in FINAL, while
+    # the DEPLOYABLE track is farther than trail_min_d_m and moving, steer toward the track's own position delta s ago
+    # instead of the straight line to the target. Every quantity of this branch is deployable (track history, track
+    # velocity, estimated pose); no GT. trail_dt_s is the act() call period.
+    TRAIL_MIN_D_M = 1.0
+    TRAIL_MAX_S = 3.0
+    TRAIL_GAIN = 0.8
+
+    def __init__(self,num_envs,cfg=PlannerConfig(),device=None,*,trailing_approach=False,trail_follow=False,
+                 trail_dt_s=0.1):
         self.motion=LocalMotionA(num_envs,cfg,device=device)
         self.cfg=cfg
         self.trailing_approach = bool(trailing_approach)
         self.latched=torch.zeros(num_envs,dtype=torch.bool,device=device)
+        self.trail_follow = bool(trail_follow)
+        self.trail_dt_s = float(trail_dt_s)
+        if self.trail_follow:
+            H = int(round(self.TRAIL_MAX_S / self.trail_dt_s)) + 1
+            self.crumbs = torch.zeros(num_envs, H, 2, device=device)       # [N, H, 2] track xy, index 0 = newest
+            self.n_crumbs = torch.zeros(num_envs, dtype=torch.long, device=device)
 
     def reset(self, env_ids):
         self.motion.reset(env_ids)
         self.latched[env_ids] = False
+        if self.trail_follow:
+            self.crumbs[env_ids] = 0.0
+            self.n_crumbs[env_ids] = 0
+
+    def breadcrumb(self, p, track_p, track_v):
+        """(p_ref [N, 2], delta_steps [N]): the stored track position delta ago, delta = clamp((d - final_hold_target)
+        / |track_v|, 0, TRAIL_MAX_S) with d the estimated distance to the track (deployable inputs only); the oldest
+        stored position when the history is shorter."""
+        d = (track_p[:, :2] - p[:, :2]).norm(dim=-1)
+        sp = track_v[:, :2].norm(dim=-1).clamp(min=1e-6)
+        hold = self.cfg.final_r_end_m if self.cfg.final_hold_target_m is None else self.cfg.final_hold_target_m
+        delay = ((d - hold) / sp).clamp(0.0, self.TRAIL_MAX_S)
+        k = torch.round(delay / self.trail_dt_s).long()
+        k = torch.minimum(k, (self.n_crumbs - 1).clamp(min=0))
+        ar = torch.arange(p.shape[0], device=p.device)
+        return self.crumbs[ar, k], k
 
     def act(self,*,mode,confirmed,p,v,yaw,track_p,track_v,subgoal,target_p,target_v,target_acc,det_now,clipped):
+        if self.trail_follow:                   # deployable track history (every call, every mode)
+            self.crumbs = torch.cat([track_p[:, None, :2], self.crumbs[:, :-1]], 1)
+            self.n_crumbs = (self.n_crumbs + 1).clamp(max=self.crumbs.shape[1])
         known=mode_in(mode,(OBSERVE,FINAL))&confirmed
         tp=torch.where(known[:,None],target_p,track_p)
         tv=torch.where(known[:,None],target_v,track_v)
@@ -943,6 +977,17 @@ class PrivilegedTeacherA:
             use = known & (speed > .2)
             vel = vel.clone()
             vel[:, :2] = torch.where(use[:, None], trial, vel[:, :2])
+            if self.trail_follow:
+                p_ref, k_ref = self.breadcrumb(p, track_p, track_v)
+                tvd = track_v[:, :2]
+                d_trk = (track_p[:, :2] - p[:, :2]).norm(dim=-1)
+                corr = self.TRAIL_GAIN * (p_ref - p[:, :2])
+                corr = corr * (self.cfg.final_vmax / corr.norm(dim=-1, keepdim=True).clamp(min=1e-9)).clamp(max=1.0)
+                crumb = (known & (mode == FINAL) & ~self.latched & (tvd.norm(dim=-1) > .2)
+                         & (d_trk > self.TRAIL_MIN_D_M) & (self.n_crumbs > 1))
+                vel[:, :2] = torch.where(crumb[:, None], tvd + corr, vel[:, :2])
+                if DG.SINK is not None:
+                    DG.emit("teacher_crumb", crumb=crumb, p_ref=p_ref, k_ref=k_ref, d_trk=d_trk)
             if DG.SINK is not None:            # opt-in diagnosis (diag.py); read-only, default OFF
                 DG.emit("teacher_trailing", d=d, close=close, alignment=alignment, angle=angle, arrange=arrange,
                         radial=radial, orbit=orbit, use=use, latched=self.latched)
