@@ -2282,3 +2282,14 @@ unchanged); tests 51/51.
 - Next: the new-rule 64-episode teacher cohort (evaluation, CPU allowed) runs in a detached worktree under
   `~/motar_tmp/vnext_newrule_cohort_20261204/`; a GPU-batched bench/teacher port is planned with a CPU-equivalence
   check before adoption.
+
+## 2026-12-04 — D-2026-12-04-6 amended: evaluation also defaults to the GPU
+
+- Cohort probe (unmodified bench, 205 bars, seed 102, 300 steps, TF32 off, kernel 0 → 0): CPU N=8 7.9 env-steps/s,
+  CUDA N=8 31.0, CUDA N=64 154.7 (`~/motar_tmp/vnext_newrule_cohort_20261204/probe/PROBE_SUMMARY.json`). Projected
+  64 episodes per arm at 205 bars: 248 s on CUDA N=64 vs 1,210 s with 4 CPU workers.
+- The user: "어어 그러면 지금 다 당장 바꿔". Evaluation now also defaults to the GPU; CPU only as equivalence/reproduction
+  reference (note appended to D-2026-12-04-6).
+- Refuted assumption: "the bench gains little on the GPU without a port" — measured 20x per env-step over one CPU core
+  with N=64 unmodified. Today's NMF v5 evaluation (about 1.5 h failed + 4.3 h rerun on two CPU workers) and the earlier
+  CPU cohorts were run without such a probe.

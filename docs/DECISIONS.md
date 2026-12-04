@@ -82,7 +82,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-3 | Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size) |  |
 | D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m |  |
 | D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
-| D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path |  |
+| D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path | amended the same day: evaluation also defaults to the GPU (note below) |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1304,4 +1304,15 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Unchanged.** One GPU job at a time unless a plan says otherwise; memory caps, `timeout -k`, kernel fault counts;
   run plan (DEV) or reviewed preregistration (judgement) before launch (D-2026-12-03-1).
 - **Reversal.** A user decision.
+
+### Note to D-2026-12-04-6 (appended 2026-12-04, same evening): evaluation also defaults to the GPU
+
+- **Source (user, 2026-12-04).** After the cohort probe showed the unmodified bench at 205 bars running 7.9 env-steps/s
+  on one CPU core, 31.0 on CUDA with N=8 and 154.7 on CUDA with N=64 (TF32 off, kernel faults 0;
+  `~/motar_tmp/vnext_newrule_cohort_20261204/probe/PROBE_SUMMARY.json`): "어어 그러면 지금 다 당장 바꿔"
+  (then switch everything now).
+- **Amendment.** Evaluation runs (cohorts, NMF evaluation, gates) also default to the GPU with batched environments.
+  The CPU stays the reference only for equivalence checks and byte-exact reproduction of earlier records; a CPU
+  evaluation needs a stated reason in its plan. GPU and CPU cohorts are not paired episode by episode unless the scenes
+  are made identical. The other conditions of D-2026-12-04-6 are unchanged.
 
