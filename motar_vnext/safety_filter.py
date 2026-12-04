@@ -84,23 +84,25 @@ arithmetic, tests/test_vnext_safety_fixes.py):
        v tau, while the 'const' model stops in v^2 / (2 brake_mps2) after a tau_v_s = 0.25 s response, which is shorter
        below 1.4 m/s at tau = 0.35 (O1 / O2 overshoot 0.10 m vs the 0.04 m HARD margin). With 'first_order' every
        plant response in a rollout (in-flight commands, the candidate, the brake as a zero command) is first order with
-       tau_v_max_s (0.35 s, the slowest of the prior), integrated exactly per check step, acceleration limit
+       tau_v_max_s (0.35 s, the slowest of the prior), exact per check step unless saturated, acceleration limit
        plant_a_max_mps2 (6 m/s^2, the plant's). For a first-order plant the rest position is p + sum(u dt) + tau v0,
        which along the current velocity is largest at the largest tau; the slowest plant at the plant's limit is the
        model itself. So the model bounds how far the plant travels along its current velocity (the braking overshoot
        of O1 / O2) and along a non-reversing candidate over the whole prior with a 2-step delay, checked against
        bench.dynamics_step in the test. Limits (review r1 P2-1 / P2-2, shared by the 'const' model, not changed by
-       (a)): the bound is per direction, not for the whole 2-D path (on a turning candidate a plant path can lie a few
-       cm off the model's); along a candidate that reverses the motion a faster plant gets up to ~7 cm further; with a
-       1-step plant delay the model replays an in-flight command the plant has already applied, so when that command
-       opposed the motion the model can fall short by several cm (more at high reversal speed). Above about 1.85 m/s
+       (a)): the bound is per direction, not for the whole 2-D path (on a turning candidate a plant path can lie up to
+       ~9 cm off the model's; 'const' ~15 cm); along a candidate that reverses the motion a faster plant gets up to
+       ~7 cm further; with a 1-step plant delay the model replays an in-flight command the plant has already applied,
+       so when that command opposed the motion the model can fall short by 3-9 cm (about 0.2 m for a 2 m/s reversal). Above about 1.85 m/s
        the 'const' model brakes longer than this one. The command delay is unchanged: the latency budget
        (latency_s = 0.2 s = the prior's largest delay, 2 commands in flight) already rolls out the commands in flight.
   (b) target_escape_priority (R6 with r6_target_keepout): when the target keep-out is active and the target is
        closing (target_escape_admission), candidates up to target_escape_vmax_mps (1.0 m/s, the S0 blind cap) whose
        rollouts stay clear of SOFT around OCCUPIED space and increase the minimum predicted separation from the target
        beyond braking's are admitted although they enter SOFT unknown space. They are used only when F would otherwise
-       select the brake (a feasible normal / escape candidate is never displaced), choosing the largest separation.
+       select the brake (a feasible normal / escape candidate is never displaced), choosing the largest separation;
+       when the request-cost rule chose the brake although a normal candidate existed (a request near zero), the
+       escape replaces the brake even if it enters unknown space (review r2 P3-A, kept: it is the larger separation).
        Applies in FINAL as well (the keep-out's own escape exception above does not). Limit: nothing is checked inside
        the unknown space it enters (up to about 0.55 m of travel at 1.0 m/s with tau 0.35); with the 'const' brake
        model that travel is under-predicted as for (a).
@@ -203,7 +205,7 @@ class FilterConfig:
     brake_model: str = "const"         # "const": response tau_v_s, then brake at brake_mps2 (previous model);
                                        # "first_order": every plant response in a rollout (in-flight commands, the
                                        # candidate, the brake = zero command) is first order with tau_v_max_s,
-                                       # integrated exactly per check step, acceleration limit plant_a_max_mps2
+                                       # exact per check step unless saturated, acceleration limit plant_a_max_mps2
     tau_v_max_s: float = 0.35          # first_order: the slowest response of the bench prior (BenchConfig.tau_v_range)
     plant_a_max_mps2: float = 6.0      # first_order: the plant's acceleration limit (BenchConfig.a_max_mps2)
     target_escape_priority: bool = False   # R6 + r6_target_keepout: a target escape outranks SOFT unknown (docstring)

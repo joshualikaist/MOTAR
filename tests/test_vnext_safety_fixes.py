@@ -344,8 +344,18 @@ class TargetEscapeTest(unittest.TestCase):
         self.assertEqual(i_ko["r6"]["candidates"].shape, i_no["r6"]["candidates"].shape)
         self.assertFalse(bool(i_no["r6"]["target_escape_ok"].any()))
         self.assertTrue(bool(i_ko["r6"]["target_escape_ok"].any()))
-        _, i_off = SF.apply(SF.FilterConfig(**KO), x)
-        self.assertEqual(i_ko["feasible_share"].shape, i_off["feasible_share"].shape)
+        # flag on without the keep-out equals flag off in value on every R6 case (review r2 P3-B)
+        n = 0
+        for fc, xc in cases():
+            if fc.level != "R6":
+                continue
+            v_a, i_a = SF.apply(replace(fc, r6_target_keepout=False), xc)
+            v_b, i_b = SF.apply(replace(fc, r6_target_keepout=False, **ON_B), xc)
+            self.assertTrue(torch.equal(v_a, v_b))
+            self.assertTrue(torch.equal(i_a["reason"], i_b["reason"]))
+            self.assertTrue(torch.equal(i_a["feasible_share"], i_b["feasible_share"]))
+            n += 1
+        self.assertGreater(n, 40)
 
     def test_observed_bar_still_vetoes(self):
         # bar beside the vehicle at +y, observed (yaw +90 deg frame), voxel box face at y = 0.40; target closing in +x
