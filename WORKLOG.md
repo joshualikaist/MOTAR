@@ -2350,3 +2350,38 @@ unchanged); tests 51/51.
   (FINAL diagnosis on branch `vnext/final-diag`). The user took the recommendation: a SAFE_MISS hold step needs
   range rate ≥ −0.05 m/s (provisional); a closing step restarts it and the episode continues. Recorded in
   `docs/DECISIONS.md`; implementation follows on its own branch with a legacy-replay flag.
+
+## 2026-12-04 — Teacher yaw scan while translating in SEARCH (DEV): more acquisitions, no more successes
+
+- Source: local branch `vnext/search-yaw` (worktree `~/motar_tmp/vnext_search_yaw_20261204/wt`, base vnext/dev
+  e642bfda), source commit ee2b5a6f.
+  - New opt-in `TeacherConfig.search_yaw_scan`, default OFF, acting on the teacher's own LocalMotionA only.
+  - Once a committed search move has started (camera aligned with the known-free corridor), translation continues while
+    the camera points at the heading within 90° of travel that reveals the most futility-discounted native-belief mass
+    from the current position.
+  - The held reach check, filter R6 and the 90 deg/s cap (D-2026-11-30-6; the requested 60 deg/s was the CAM-S2b
+    contract) are unchanged.
+  - `bench.run_batch(teacher_cfg=...)`. No GT input.
+- Checks:
+  - 8 new tests PASS, each with positive controls;
+  - OFF reproduction: CPU, N = 8, 205 bars, seed 102, 300 steps vs native P1 — 53 + 22 arrays byte-identical;
+  - all four CUDA OFF cells reproduce the earlier normal cells in every trace array.
+- Run plan `PLAN.md`, written before launch. CUDA, N = 64, today's layout, TF32 off, capwatch, compact raw (no
+  belief16, about 5 MB per cell). Launch rule: ≤ 3 GPU processes and ≤ 5.2 GB, re-checked right before start.
+  8 cells, all rc 0, kernel 0 → 0. Current outcome rule; D-2026-12-04-7 is not in this source.
+
+| Bars | Seed | Success OFF → ON | Acquired OFF → ON | Never acquired | Mean T_acq (s) | Yaw minus travel |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20 | 102 | 39 → 36 | 49 → 53 | 15 → 11 | 12.0 → 15.9 | 3.8° → 40.7° |
+| 20 | 103 | 40 → 40 | 46 → 48 | 17 → 16 | 11.6 → 13.2 | 3.7° → 42.4° |
+| 205 | 102 | 28 → 25 | 46 → 49 | 18 → 15 | 11.2 → 13.7 | 4.1° → 41.3° |
+| 205 | 103 | 25 → 25 | 44 → 50 | 20 → 13 | 12.6 → 13.5 | 4.1° → 42.6° |
+
+- Hypothesis "yaw scan while translating helps search" rejected under the plan's rule. Acquisition rose in every cell,
+  but success rose in none. The extra acquisitions come late (after 30 s: 8 → 14 at 20 bars s102) and are lost in
+  FINAL (NOT_CLOSE 12 → 19 at 205 bars s103).
+- SAFE_MISS on: 1–5 per cell; crash 0–1 in both arms; TARGET_COLLISION on: 0–2.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/SEARCH_YAW_SCAN_2026-12-04.{md,json}`. Raw, plan,
+  scripts and SHA256SUMS are in `~/motar_tmp/vnext_search_yaw_20261204/`. DEV, not reviewed; usage USAGE_UNKNOWN.
+- Next: the post-acquisition FINAL approach limits the value of better search. Re-read under D-2026-12-04-7 once it is
+  implemented. Do not merge the flag as a search improvement.

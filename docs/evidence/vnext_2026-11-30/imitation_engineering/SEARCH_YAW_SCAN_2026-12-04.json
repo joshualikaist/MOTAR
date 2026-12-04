@@ -1,0 +1,4304 @@
+{
+ "scope": "DEV, descriptive; not qualification, not a gate, not independently reviewed",
+ "usage": "USAGE_UNKNOWN",
+ "branch": "vnext/search-yaw (local, not pushed)",
+ "base": "vnext/dev e642bfda",
+ "source_commit": "ee2b5a6f",
+ "change": "TeacherConfig.search_yaw_scan (default False): teacher-only yaw scan while translating in SEARCH/RE_SEARCH; heading within 90 deg of travel maximising futility-discounted native-belief mass revealed from the current position per unit turn time; bench.run_batch teacher_cfg",
+ "yaw_rate_cap": "90 deg/s (current config, D-2026-11-30-6; PX4 MC_YAWRATE_MAX 200 deg/s); 60 deg/s was the CAM-S2b contract",
+ "judgement_rule": "current code defaults at e642bfda (hold <= 0.30 m/s, contact reported, TARGET_COLLISION <= 0.30 m); D-2026-12-04-7 (SAFE_MISS does not end an episode while closing) NOT implemented in this source",
+ "source": {
+  "motar_vnext/planner_a.py": "6a85601661fa4cc4c442c00bf69594840aab27604372430e60162ab995674917",
+  "motar_vnext/imitation/teacher.py": "4166502b53f82cec740b9f1bd125898963147dada4b39ba869bf71983d8ecb48",
+  "motar_vnext/bench.py": "a3e3b39e9bfdfb938b207bf95e9f1a39ff0e063311b62e90a9321835385cd9c1",
+  "tests/test_vnext_search_yaw_scan.py": "bf414d3b9ca63c39d36ff71e23ca487c6dbd22f331f398e25f01822bd1ad2610"
+ },
+ "unit_tests": "tests/test_vnext_search_yaw_scan.py 8/8 PASS; test_vnext_imitation_privacy + test_vnext_teacher_trailing 8 PASS",
+ "off_reproduction": {
+  "verdict": "PASS",
+  "files": {
+   "trace.npz": {
+    "common": 53,
+    "only_native": [],
+    "only_new": [],
+    "differing": [],
+    "elements_compared": 208800
+   },
+   "extra.npz": {
+    "common": 22,
+    "only_native": [],
+    "only_new": [],
+    "differing": [],
+    "elements_compared": 3909262
+   }
+  },
+  "result_equal": true,
+  "summary_equal_except_wall": true,
+  "native": "/home/fair/motar_tmp/vnext_newrule_cohort_20261204/probe/P1_cpu_n8",
+  "config": "CPU N=8, 205 bars, seed 102, 300 steps, arm normal"
+ },
+ "off_cuda_vs_references": {
+  "20/s102": {
+   "trace.npz": {
+    "common": 53,
+    "differing": []
+   },
+   "extra.npz": {
+    "common": 21,
+    "differing": [
+     "belief_centroid",
+     "near10",
+     "near3",
+     "p_target_cell",
+     "pi_star",
+     "q"
+    ]
+   },
+   "outcomes_equal": true,
+   "outcome_changed_envs": []
+  },
+  "20/s103": {
+   "trace.npz": {
+    "common": 53,
+    "differing": []
+   },
+   "extra.npz": {
+    "common": 21,
+    "differing": [
+     "belief_centroid",
+     "near10",
+     "near3",
+     "p_target_cell",
+     "pi_star",
+     "q"
+    ]
+   },
+   "outcomes_equal": true,
+   "outcome_changed_envs": []
+  },
+  "205/s102": {
+   "trace.npz": {
+    "common": 53,
+    "differing": []
+   },
+   "extra.npz": {
+    "common": 21,
+    "differing": [
+     "belief_centroid",
+     "near10",
+     "near3",
+     "p_target_cell",
+     "pi_star",
+     "q"
+    ]
+   },
+   "outcomes_equal": true,
+   "outcome_changed_envs": []
+  },
+  "205/s103": {
+   "trace.npz": {
+    "common": 53,
+    "differing": []
+   },
+   "extra.npz": {
+    "common": 21,
+    "differing": [
+     "belief_centroid",
+     "near10",
+     "near3",
+     "p_target_cell",
+     "pi_star",
+     "q"
+    ]
+   },
+   "outcomes_equal": true,
+   "outcome_changed_envs": []
+  }
+ },
+ "cells": {
+  "20/normal/s102/cohort": {
+   "n": 64,
+   "counts": {
+    "success": 39,
+    "target_collision": 0,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 2,
+    "timeout": 23,
+    "contact_flag": 0,
+    "detected": 50,
+    "acquired": 49
+   },
+   "search_motion": {
+    "search_steps": 13205,
+    "translating_steps": 9560,
+    "yaw_minus_travel_mean_deg": 3.8,
+    "yaw_minus_travel_gt45_share": 0.0003,
+    "search_speed_mean_mps": 0.7538,
+    "search_frac_below_0p1_mps": 0.2019
+   },
+   "wilson95": {
+    "success": [
+     0.4869,
+     0.7194
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0086,
+     0.107
+    ],
+    "timeout": [
+     0.2529,
+     0.4818
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.6657,
+     0.865
+    ],
+    "acquired": [
+     0.6487,
+     0.8525
+    ]
+   },
+   "t_acquire_median_s": 5.0,
+   "t_acquire_quartiles_s": [
+    2.200000047683716,
+    13.899999618530273
+   ],
+   "acquired_by_10s": 33,
+   "acquired_by_30s": 41,
+   "t_first_det_median_s": 3.700000047683716,
+   "wall_s": 311.0,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "20/gt_search/s102/cohort": {
+   "n": 64,
+   "counts": {
+    "success": 59,
+    "target_collision": 0,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 1,
+    "timeout": 4,
+    "contact_flag": 0,
+    "detected": 64,
+    "acquired": 64
+   },
+   "search_motion": {
+    "search_steps": 3709,
+    "translating_steps": 2951,
+    "yaw_minus_travel_mean_deg": 2.41,
+    "yaw_minus_travel_gt45_share": 0.0,
+    "search_speed_mean_mps": 0.8726,
+    "search_frac_below_0p1_mps": 0.1726
+   },
+   "wilson95": {
+    "success": [
+     0.8298,
+     0.9662
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0028,
+     0.0833
+    ],
+    "timeout": [
+     0.0246,
+     0.15
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.9434,
+     1.0
+    ],
+    "acquired": [
+     0.9434,
+     1.0
+    ]
+   },
+   "t_acquire_median_s": 6.3500001430511475,
+   "t_acquire_quartiles_s": [
+    2.825000047683716,
+    11.15000033378601
+   ],
+   "acquired_by_10s": 45,
+   "acquired_by_30s": 61,
+   "t_first_det_median_s": 5.900000095367432,
+   "wall_s": 386.4,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "20/normal/s103/optunit": {
+   "n": 64,
+   "counts": {
+    "success": 40,
+    "target_collision": 1,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 3,
+    "timeout": 20,
+    "contact_flag": 1,
+    "detected": 47,
+    "acquired": 46
+   },
+   "search_motion": {
+    "search_steps": 13493,
+    "translating_steps": 9658,
+    "yaw_minus_travel_mean_deg": 3.74,
+    "yaw_minus_travel_gt45_share": 0.0,
+    "search_speed_mean_mps": 0.7487,
+    "search_frac_below_0p1_mps": 0.2147
+   },
+   "wilson95": {
+    "success": [
+     0.5025,
+     0.7333
+    ],
+    "target_collision": [
+     0.0028,
+     0.0833
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0161,
+     0.129
+    ],
+    "timeout": [
+     0.2123,
+     0.4339
+    ],
+    "contact_flag": [
+     0.0028,
+     0.0833
+    ],
+    "detected": [
+     0.6152,
+     0.827
+    ],
+    "acquired": [
+     0.5987,
+     0.8141
+    ]
+   },
+   "t_acquire_median_s": 4.950000047683716,
+   "t_acquire_quartiles_s": [
+    2.625,
+    16.050000190734863
+   ],
+   "acquired_by_10s": 33,
+   "acquired_by_30s": 39,
+   "t_first_det_median_s": 4.599999904632568,
+   "wall_s": 463.0,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "20/normal/s102/unit": {
+   "n": 64,
+   "counts": {
+    "success": 39,
+    "target_collision": 0,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 2,
+    "timeout": 23,
+    "contact_flag": 0,
+    "detected": 50,
+    "acquired": 49
+   },
+   "search_motion": {
+    "search_steps": 13205,
+    "translating_steps": 9560,
+    "yaw_minus_travel_mean_deg": 3.8,
+    "yaw_minus_travel_gt45_share": 0.0003,
+    "search_speed_mean_mps": 0.7538,
+    "search_frac_below_0p1_mps": 0.2019
+   },
+   "wilson95": {
+    "success": [
+     0.4869,
+     0.7194
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0086,
+     0.107
+    ],
+    "timeout": [
+     0.2529,
+     0.4818
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.6657,
+     0.865
+    ],
+    "acquired": [
+     0.6487,
+     0.8525
+    ]
+   },
+   "t_acquire_median_s": 5.0,
+   "t_acquire_quartiles_s": [
+    2.200000047683716,
+    13.899999618530273
+   ],
+   "acquired_by_10s": 33,
+   "acquired_by_30s": 41,
+   "t_first_det_median_s": 3.700000047683716,
+   "wall_s": 316.4,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "20/normal/s103/unit": {
+   "n": 64,
+   "counts": {
+    "success": 40,
+    "target_collision": 1,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 3,
+    "timeout": 20,
+    "contact_flag": 1,
+    "detected": 47,
+    "acquired": 46
+   },
+   "search_motion": {
+    "search_steps": 13493,
+    "translating_steps": 9658,
+    "yaw_minus_travel_mean_deg": 3.74,
+    "yaw_minus_travel_gt45_share": 0.0,
+    "search_speed_mean_mps": 0.7487,
+    "search_frac_below_0p1_mps": 0.2147
+   },
+   "wilson95": {
+    "success": [
+     0.5025,
+     0.7333
+    ],
+    "target_collision": [
+     0.0028,
+     0.0833
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0161,
+     0.129
+    ],
+    "timeout": [
+     0.2123,
+     0.4339
+    ],
+    "contact_flag": [
+     0.0028,
+     0.0833
+    ],
+    "detected": [
+     0.6152,
+     0.827
+    ],
+    "acquired": [
+     0.5987,
+     0.8141
+    ]
+   },
+   "t_acquire_median_s": 4.950000047683716,
+   "t_acquire_quartiles_s": [
+    2.625,
+    16.050000190734863
+   ],
+   "acquired_by_10s": 33,
+   "acquired_by_30s": 39,
+   "t_first_det_median_s": 4.599999904632568,
+   "wall_s": 313.6,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "20/yaw_scan/s102/unit": {
+   "n": 64,
+   "counts": {
+    "success": 36,
+    "target_collision": 0,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 1,
+    "timeout": 27,
+    "contact_flag": 0,
+    "detected": 54,
+    "acquired": 53
+   },
+   "search_motion": {
+    "search_steps": 13265,
+    "translating_steps": 9231,
+    "yaw_minus_travel_mean_deg": 40.74,
+    "yaw_minus_travel_gt45_share": 0.4027,
+    "search_speed_mean_mps": 0.7225,
+    "search_frac_below_0p1_mps": 0.2327
+   },
+   "wilson95": {
+    "success": [
+     0.4409,
+     0.6771
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0028,
+     0.0833
+    ],
+    "timeout": [
+     0.3087,
+     0.5439
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.7357,
+     0.9129
+    ],
+    "acquired": [
+     0.7179,
+     0.9012
+    ]
+   },
+   "t_acquire_median_s": 5.300000190734863,
+   "t_acquire_quartiles_s": [
+    2.299999952316284,
+    30.399999618530273
+   ],
+   "acquired_by_10s": 33,
+   "acquired_by_30s": 39,
+   "t_first_det_median_s": 4.6499998569488525,
+   "wall_s": 300.4,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "20/yaw_scan/s103/unit": {
+   "n": 64,
+   "counts": {
+    "success": 40,
+    "target_collision": 0,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 2,
+    "timeout": 22,
+    "contact_flag": 0,
+    "detected": 48,
+    "acquired": 48
+   },
+   "search_motion": {
+    "search_steps": 13524,
+    "translating_steps": 9340,
+    "yaw_minus_travel_mean_deg": 42.36,
+    "yaw_minus_travel_gt45_share": 0.4202,
+    "search_speed_mean_mps": 0.7199,
+    "search_frac_below_0p1_mps": 0.2412
+   },
+   "wilson95": {
+    "success": [
+     0.5025,
+     0.7333
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0086,
+     0.107
+    ],
+    "timeout": [
+     0.2392,
+     0.466
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.6318,
+     0.8399
+    ],
+    "acquired": [
+     0.6318,
+     0.8399
+    ]
+   },
+   "t_acquire_median_s": 5.349999904632568,
+   "t_acquire_quartiles_s": [
+    2.875,
+    14.175000190734863
+   ],
+   "acquired_by_10s": 34,
+   "acquired_by_30s": 38,
+   "t_first_det_median_s": 4.75,
+   "wall_s": 319.3,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/normal/s102/cohort": {
+   "n": 64,
+   "counts": {
+    "success": 28,
+    "target_collision": 0,
+    "crash": 1,
+    "out_of_bounds": 0,
+    "safe_miss": 3,
+    "timeout": 32,
+    "contact_flag": 0,
+    "detected": 47,
+    "acquired": 46
+   },
+   "search_motion": {
+    "search_steps": 15163,
+    "translating_steps": 9986,
+    "yaw_minus_travel_mean_deg": 4.09,
+    "yaw_minus_travel_gt45_share": 0.0018,
+    "search_speed_mean_mps": 0.6817,
+    "search_frac_below_0p1_mps": 0.2443
+   },
+   "wilson95": {
+    "success": [
+     0.3229,
+     0.5591
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0028,
+     0.0833
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0161,
+     0.129
+    ],
+    "timeout": [
+     0.381,
+     0.619
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.6152,
+     0.827
+    ],
+    "acquired": [
+     0.5987,
+     0.8141
+    ]
+   },
+   "t_acquire_median_s": 6.099999904632568,
+   "t_acquire_quartiles_s": [
+    4.0,
+    13.974999904632568
+   ],
+   "acquired_by_10s": 29,
+   "acquired_by_30s": 41,
+   "t_first_det_median_s": 5.199999809265137,
+   "wall_s": 251.4,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/gt_search/s102/cohort": {
+   "n": 64,
+   "counts": {
+    "success": 42,
+    "target_collision": 0,
+    "crash": 1,
+    "out_of_bounds": 0,
+    "safe_miss": 1,
+    "timeout": 20,
+    "contact_flag": 0,
+    "detected": 64,
+    "acquired": 64
+   },
+   "search_motion": {
+    "search_steps": 6861,
+    "translating_steps": 3944,
+    "yaw_minus_travel_mean_deg": 4.05,
+    "yaw_minus_travel_gt45_share": 0.0041,
+    "search_speed_mean_mps": 0.6028,
+    "search_frac_below_0p1_mps": 0.3553
+   },
+   "wilson95": {
+    "success": [
+     0.534,
+     0.7608
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0028,
+     0.0833
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0028,
+     0.0833
+    ],
+    "timeout": [
+     0.2123,
+     0.4339
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.9434,
+     1.0
+    ],
+    "acquired": [
+     0.9434,
+     1.0
+    ]
+   },
+   "t_acquire_median_s": 6.900000095367432,
+   "t_acquire_quartiles_s": [
+    4.3750001192092896,
+    11.674999713897705
+   ],
+   "acquired_by_10s": 42,
+   "acquired_by_30s": 64,
+   "t_first_det_median_s": 6.300000190734863,
+   "wall_s": 249.2,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/normal/s103/optunit": {
+   "n": 64,
+   "counts": {
+    "success": 25,
+    "target_collision": 1,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 3,
+    "timeout": 35,
+    "contact_flag": 1,
+    "detected": 44,
+    "acquired": 44
+   },
+   "search_motion": {
+    "search_steps": 17031,
+    "translating_steps": 10871,
+    "yaw_minus_travel_mean_deg": 4.12,
+    "yaw_minus_travel_gt45_share": 0.0006,
+    "search_speed_mean_mps": 0.6611,
+    "search_frac_below_0p1_mps": 0.2868
+   },
+   "wilson95": {
+    "success": [
+     0.2806,
+     0.5131
+    ],
+    "target_collision": [
+     0.0028,
+     0.0833
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0161,
+     0.129
+    ],
+    "timeout": [
+     0.4257,
+     0.6627
+    ],
+    "contact_flag": [
+     0.0028,
+     0.0833
+    ],
+    "detected": [
+     0.5661,
+     0.7877
+    ],
+    "acquired": [
+     0.5661,
+     0.7877
+    ]
+   },
+   "t_acquire_median_s": 6.1000001430511475,
+   "t_acquire_quartiles_s": [
+    2.5,
+    18.324999809265137
+   ],
+   "acquired_by_10s": 30,
+   "acquired_by_30s": 37,
+   "t_first_det_median_s": 4.5,
+   "wall_s": 498.6,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/normal/s102/unit": {
+   "n": 64,
+   "counts": {
+    "success": 28,
+    "target_collision": 0,
+    "crash": 1,
+    "out_of_bounds": 0,
+    "safe_miss": 3,
+    "timeout": 32,
+    "contact_flag": 0,
+    "detected": 47,
+    "acquired": 46
+   },
+   "search_motion": {
+    "search_steps": 15163,
+    "translating_steps": 9986,
+    "yaw_minus_travel_mean_deg": 4.09,
+    "yaw_minus_travel_gt45_share": 0.0018,
+    "search_speed_mean_mps": 0.6817,
+    "search_frac_below_0p1_mps": 0.2443
+   },
+   "wilson95": {
+    "success": [
+     0.3229,
+     0.5591
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0028,
+     0.0833
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0161,
+     0.129
+    ],
+    "timeout": [
+     0.381,
+     0.619
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.6152,
+     0.827
+    ],
+    "acquired": [
+     0.5987,
+     0.8141
+    ]
+   },
+   "t_acquire_median_s": 6.099999904632568,
+   "t_acquire_quartiles_s": [
+    4.0,
+    13.974999904632568
+   ],
+   "acquired_by_10s": 29,
+   "acquired_by_30s": 41,
+   "t_first_det_median_s": 5.199999809265137,
+   "wall_s": 401.3,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/normal/s103/unit": {
+   "n": 64,
+   "counts": {
+    "success": 25,
+    "target_collision": 1,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 3,
+    "timeout": 35,
+    "contact_flag": 1,
+    "detected": 44,
+    "acquired": 44
+   },
+   "search_motion": {
+    "search_steps": 17031,
+    "translating_steps": 10871,
+    "yaw_minus_travel_mean_deg": 4.12,
+    "yaw_minus_travel_gt45_share": 0.0006,
+    "search_speed_mean_mps": 0.6611,
+    "search_frac_below_0p1_mps": 0.2868
+   },
+   "wilson95": {
+    "success": [
+     0.2806,
+     0.5131
+    ],
+    "target_collision": [
+     0.0028,
+     0.0833
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0161,
+     0.129
+    ],
+    "timeout": [
+     0.4257,
+     0.6627
+    ],
+    "contact_flag": [
+     0.0028,
+     0.0833
+    ],
+    "detected": [
+     0.5661,
+     0.7877
+    ],
+    "acquired": [
+     0.5661,
+     0.7877
+    ]
+   },
+   "t_acquire_median_s": 6.1000001430511475,
+   "t_acquire_quartiles_s": [
+    2.5,
+    18.324999809265137
+   ],
+   "acquired_by_10s": 30,
+   "acquired_by_30s": 37,
+   "t_first_det_median_s": 4.5,
+   "wall_s": 539.1,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/yaw_scan/s102/unit": {
+   "n": 64,
+   "counts": {
+    "success": 25,
+    "target_collision": 0,
+    "crash": 1,
+    "out_of_bounds": 0,
+    "safe_miss": 4,
+    "timeout": 34,
+    "contact_flag": 0,
+    "detected": 49,
+    "acquired": 49
+   },
+   "search_motion": {
+    "search_steps": 15213,
+    "translating_steps": 9529,
+    "yaw_minus_travel_mean_deg": 41.25,
+    "yaw_minus_travel_gt45_share": 0.3991,
+    "search_speed_mean_mps": 0.6361,
+    "search_frac_below_0p1_mps": 0.2833
+   },
+   "wilson95": {
+    "success": [
+     0.2806,
+     0.5131
+    ],
+    "target_collision": [
+     0.0,
+     0.0566
+    ],
+    "crash": [
+     0.0028,
+     0.0833
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0246,
+     0.15
+    ],
+    "timeout": [
+     0.4107,
+     0.6482
+    ],
+    "contact_flag": [
+     0.0,
+     0.0566
+    ],
+    "detected": [
+     0.6487,
+     0.8525
+    ],
+    "acquired": [
+     0.6487,
+     0.8525
+    ]
+   },
+   "t_acquire_median_s": 6.199999809265137,
+   "t_acquire_quartiles_s": [
+    4.0,
+    19.5
+   ],
+   "acquired_by_10s": 29,
+   "acquired_by_30s": 41,
+   "t_first_det_median_s": 5.300000190734863,
+   "wall_s": 409.7,
+   "kernel": [
+    0,
+    0
+   ]
+  },
+  "205/yaw_scan/s103/unit": {
+   "n": 64,
+   "counts": {
+    "success": 25,
+    "target_collision": 2,
+    "crash": 0,
+    "out_of_bounds": 0,
+    "safe_miss": 5,
+    "timeout": 32,
+    "contact_flag": 2,
+    "detected": 52,
+    "acquired": 50
+   },
+   "search_motion": {
+    "search_steps": 15463,
+    "translating_steps": 9081,
+    "yaw_minus_travel_mean_deg": 42.6,
+    "yaw_minus_travel_gt45_share": 0.4125,
+    "search_speed_mean_mps": 0.6,
+    "search_frac_below_0p1_mps": 0.339
+   },
+   "wilson95": {
+    "success": [
+     0.2806,
+     0.5131
+    ],
+    "target_collision": [
+     0.0086,
+     0.107
+    ],
+    "crash": [
+     0.0,
+     0.0566
+    ],
+    "out_of_bounds": [
+     0.0,
+     0.0566
+    ],
+    "safe_miss": [
+     0.0338,
+     0.1702
+    ],
+    "timeout": [
+     0.381,
+     0.619
+    ],
+    "contact_flag": [
+     0.0086,
+     0.107
+    ],
+    "detected": [
+     0.7003,
+     0.8894
+    ],
+    "acquired": [
+     0.6657,
+     0.865
+    ]
+   },
+   "t_acquire_median_s": 7.0,
+   "t_acquire_quartiles_s": [
+    2.924999952316284,
+    19.550000190734863
+   ],
+   "acquired_by_10s": 31,
+   "acquired_by_30s": 42,
+   "t_first_det_median_s": 6.6499998569488525,
+   "wall_s": 498.1,
+   "kernel": [
+    0,
+    0
+   ]
+  }
+ },
+ "decomposition": {
+  "DECOMP_205_s102.json": {
+   "funnel": {
+    "normal": {
+     "n": 64,
+     "acquired": 46,
+     "final_entered": 43,
+     "hold_started": 30,
+     "contact_flag": 0,
+     "success": 28,
+     "outcomes": {
+      "crash": 1,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 28,
+      "safe_miss": 3,
+      "timeout": 32,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    },
+    "yaw_scan": {
+     "n": 64,
+     "acquired": 49,
+     "final_entered": 43,
+     "hold_started": 29,
+     "contact_flag": 0,
+     "success": 25,
+     "outcomes": {
+      "crash": 1,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 25,
+      "safe_miss": 4,
+      "timeout": 34,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    },
+    "gt_search": {
+     "n": 64,
+     "acquired": 64,
+     "final_entered": 60,
+     "hold_started": 45,
+     "contact_flag": 0,
+     "success": 42,
+     "outcomes": {
+      "crash": 1,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 42,
+      "safe_miss": 1,
+      "timeout": 20,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    }
+   },
+   "counts": {
+    "normal_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 13,
+     "NEVER_FINAL/TRACK_LOST": 2,
+     "HOLD_BROKEN/LATCH": 1,
+     "CRASH": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "normal_timeouts": {
+     "NOT_ACQUIRED": 18,
+     "FINAL_NO_HOLD/NOT_CLOSE": 10,
+     "NEVER_FINAL/TRACK_LOST": 2,
+     "HOLD_BROKEN/LATCH": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "yaw_scan_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 13,
+     "NEVER_FINAL/TRACK_LOST": 3,
+     "HOLD_BROKEN/LATCH": 1,
+     "CRASH": 1,
+     "HOLD_BROKEN/SPEED": 1,
+     "HOLD_BROKEN/DET_FRACTION": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "yaw_scan_timeouts": {
+     "NOT_ACQUIRED": 15,
+     "FINAL_NO_HOLD/NOT_CLOSE": 10,
+     "NEVER_FINAL/TRACK_LOST": 3,
+     "HOLD_BROKEN/LATCH": 1,
+     "HOLD_BROKEN/SPEED": 1,
+     "HOLD_BROKEN/DET_FRACTION": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1,
+     "NEVER_FINAL/APPROACH_LAG": 1,
+     "NEVER_FINAL/APPROACH_BLOCKED": 1
+    },
+    "gt_search_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 15,
+     "HOLD_BROKEN/LATCH": 2,
+     "NEVER_FINAL/TRACK_LOST": 2,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1,
+     "CRASH": 1,
+     "NEVER_FINAL/APPROACH_BLOCKED": 1
+    },
+    "gt_search_timeouts": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 14,
+     "HOLD_BROKEN/LATCH": 2,
+     "NEVER_FINAL/TRACK_LOST": 2,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1,
+     "NEVER_FINAL/APPROACH_BLOCKED": 1
+    }
+   },
+   "T_acq": [
+    [
+     "normal",
+     0,
+     45.0
+    ],
+    [
+     "normal",
+     1,
+     8.6
+    ],
+    [
+     "normal",
+     2,
+     1.9
+    ],
+    [
+     "normal",
+     3,
+     27.6
+    ],
+    [
+     "normal",
+     4,
+     10.4
+    ],
+    [
+     "normal",
+     5,
+     4.0
+    ],
+    [
+     "normal",
+     7,
+     3.5
+    ],
+    [
+     "normal",
+     9,
+     1.6
+    ],
+    [
+     "normal",
+     10,
+     4.3
+    ],
+    [
+     "normal",
+     11,
+     4.1
+    ],
+    [
+     "normal",
+     12,
+     6.2
+    ],
+    [
+     "normal",
+     13,
+     4.9
+    ],
+    [
+     "normal",
+     14,
+     6.0
+    ],
+    [
+     "normal",
+     15,
+     22.7
+    ],
+    [
+     "normal",
+     17,
+     37.8
+    ],
+    [
+     "normal",
+     18,
+     13.3
+    ],
+    [
+     "normal",
+     20,
+     5.4
+    ],
+    [
+     "normal",
+     21,
+     6.8
+    ],
+    [
+     "normal",
+     22,
+     42.7
+    ],
+    [
+     "normal",
+     23,
+     2.7
+    ],
+    [
+     "normal",
+     25,
+     2.8
+    ],
+    [
+     "normal",
+     27,
+     4.4
+    ],
+    [
+     "normal",
+     28,
+     3.0
+    ],
+    [
+     "normal",
+     33,
+     19.2
+    ],
+    [
+     "normal",
+     34,
+     2.4
+    ],
+    [
+     "normal",
+     35,
+     5.0
+    ],
+    [
+     "normal",
+     36,
+     2.0
+    ],
+    [
+     "normal",
+     37,
+     6.2
+    ],
+    [
+     "normal",
+     38,
+     36.5
+    ],
+    [
+     "normal",
+     42,
+     30.4
+    ],
+    [
+     "normal",
+     44,
+     15.4
+    ],
+    [
+     "normal",
+     45,
+     2.4
+    ],
+    [
+     "normal",
+     46,
+     12.5
+    ],
+    [
+     "normal",
+     47,
+     14.2
+    ],
+    [
+     "normal",
+     50,
+     5.5
+    ],
+    [
+     "normal",
+     51,
+     6.0
+    ],
+    [
+     "normal",
+     52,
+     18.6
+    ],
+    [
+     "normal",
+     54,
+     2.5
+    ],
+    [
+     "normal",
+     55,
+     8.8
+    ],
+    [
+     "normal",
+     56,
+     10.3
+    ],
+    [
+     "normal",
+     57,
+     10.5
+    ],
+    [
+     "normal",
+     58,
+     4.0
+    ],
+    [
+     "normal",
+     59,
+     3.9
+    ],
+    [
+     "normal",
+     60,
+     4.2
+    ],
+    [
+     "normal",
+     62,
+     6.5
+    ],
+    [
+     "normal",
+     63,
+     16.4
+    ],
+    [
+     "yaw_scan",
+     0,
+     19.5
+    ],
+    [
+     "yaw_scan",
+     1,
+     9.0
+    ],
+    [
+     "yaw_scan",
+     2,
+     1.9
+    ],
+    [
+     "yaw_scan",
+     5,
+     4.0
+    ],
+    [
+     "yaw_scan",
+     6,
+     43.7
+    ],
+    [
+     "yaw_scan",
+     7,
+     3.5
+    ],
+    [
+     "yaw_scan",
+     9,
+     1.6
+    ],
+    [
+     "yaw_scan",
+     10,
+     4.3
+    ],
+    [
+     "yaw_scan",
+     11,
+     4.1
+    ],
+    [
+     "yaw_scan",
+     12,
+     6.2
+    ],
+    [
+     "yaw_scan",
+     13,
+     4.9
+    ],
+    [
+     "yaw_scan",
+     14,
+     5.8
+    ],
+    [
+     "yaw_scan",
+     18,
+     8.0
+    ],
+    [
+     "yaw_scan",
+     19,
+     13.9
+    ],
+    [
+     "yaw_scan",
+     20,
+     5.4
+    ],
+    [
+     "yaw_scan",
+     21,
+     6.8
+    ],
+    [
+     "yaw_scan",
+     22,
+     51.1
+    ],
+    [
+     "yaw_scan",
+     23,
+     2.7
+    ],
+    [
+     "yaw_scan",
+     24,
+     16.6
+    ],
+    [
+     "yaw_scan",
+     25,
+     2.8
+    ],
+    [
+     "yaw_scan",
+     26,
+     25.5
+    ],
+    [
+     "yaw_scan",
+     27,
+     4.4
+    ],
+    [
+     "yaw_scan",
+     28,
+     3.0
+    ],
+    [
+     "yaw_scan",
+     32,
+     10.8
+    ],
+    [
+     "yaw_scan",
+     34,
+     2.4
+    ],
+    [
+     "yaw_scan",
+     35,
+     5.0
+    ],
+    [
+     "yaw_scan",
+     36,
+     2.0
+    ],
+    [
+     "yaw_scan",
+     37,
+     6.2
+    ],
+    [
+     "yaw_scan",
+     38,
+     40.2
+    ],
+    [
+     "yaw_scan",
+     42,
+     37.3
+    ],
+    [
+     "yaw_scan",
+     43,
+     21.6
+    ],
+    [
+     "yaw_scan",
+     44,
+     19.8
+    ],
+    [
+     "yaw_scan",
+     45,
+     2.4
+    ],
+    [
+     "yaw_scan",
+     46,
+     13.8
+    ],
+    [
+     "yaw_scan",
+     47,
+     20.5
+    ],
+    [
+     "yaw_scan",
+     48,
+     59.2
+    ],
+    [
+     "yaw_scan",
+     50,
+     5.5
+    ],
+    [
+     "yaw_scan",
+     51,
+     6.0
+    ],
+    [
+     "yaw_scan",
+     52,
+     16.8
+    ],
+    [
+     "yaw_scan",
+     54,
+     2.5
+    ],
+    [
+     "yaw_scan",
+     55,
+     11.6
+    ],
+    [
+     "yaw_scan",
+     56,
+     49.3
+    ],
+    [
+     "yaw_scan",
+     57,
+     10.2
+    ],
+    [
+     "yaw_scan",
+     58,
+     4.0
+    ],
+    [
+     "yaw_scan",
+     59,
+     3.9
+    ],
+    [
+     "yaw_scan",
+     60,
+     4.2
+    ],
+    [
+     "yaw_scan",
+     61,
+     30.4
+    ],
+    [
+     "yaw_scan",
+     62,
+     6.5
+    ],
+    [
+     "yaw_scan",
+     63,
+     31.4
+    ],
+    [
+     "gt_search",
+     0,
+     7.0
+    ],
+    [
+     "gt_search",
+     1,
+     7.9
+    ],
+    [
+     "gt_search",
+     2,
+     1.9
+    ],
+    [
+     "gt_search",
+     3,
+     8.6
+    ],
+    [
+     "gt_search",
+     4,
+     6.3
+    ],
+    [
+     "gt_search",
+     5,
+     4.0
+    ],
+    [
+     "gt_search",
+     6,
+     11.4
+    ],
+    [
+     "gt_search",
+     7,
+     3.5
+    ],
+    [
+     "gt_search",
+     8,
+     13.2
+    ],
+    [
+     "gt_search",
+     9,
+     1.6
+    ],
+    [
+     "gt_search",
+     10,
+     4.3
+    ],
+    [
+     "gt_search",
+     11,
+     4.1
+    ],
+    [
+     "gt_search",
+     12,
+     6.3
+    ],
+    [
+     "gt_search",
+     13,
+     4.9
+    ],
+    [
+     "gt_search",
+     14,
+     6.0
+    ],
+    [
+     "gt_search",
+     15,
+     8.2
+    ],
+    [
+     "gt_search",
+     16,
+     20.3
+    ],
+    [
+     "gt_search",
+     17,
+     13.0
+    ],
+    [
+     "gt_search",
+     18,
+     6.1
+    ],
+    [
+     "gt_search",
+     19,
+     8.9
+    ],
+    [
+     "gt_search",
+     20,
+     5.4
+    ],
+    [
+     "gt_search",
+     21,
+     6.8
+    ],
+    [
+     "gt_search",
+     22,
+     15.0
+    ],
+    [
+     "gt_search",
+     23,
+     2.7
+    ],
+    [
+     "gt_search",
+     24,
+     11.4
+    ],
+    [
+     "gt_search",
+     25,
+     2.8
+    ],
+    [
+     "gt_search",
+     26,
+     26.8
+    ],
+    [
+     "gt_search",
+     27,
+     4.4
+    ],
+    [
+     "gt_search",
+     28,
+     3.0
+    ],
+    [
+     "gt_search",
+     29,
+     15.7
+    ],
+    [
+     "gt_search",
+     30,
+     10.8
+    ],
+    [
+     "gt_search",
+     31,
+     13.0
+    ],
+    [
+     "gt_search",
+     32,
+     6.2
+    ],
+    [
+     "gt_search",
+     33,
+     8.6
+    ],
+    [
+     "gt_search",
+     34,
+     2.4
+    ],
+    [
+     "gt_search",
+     35,
+     5.0
+    ],
+    [
+     "gt_search",
+     36,
+     2.0
+    ],
+    [
+     "gt_search",
+     37,
+     6.2
+    ],
+    [
+     "gt_search",
+     38,
+     19.0
+    ],
+    [
+     "gt_search",
+     39,
+     11.2
+    ],
+    [
+     "gt_search",
+     40,
+     26.1
+    ],
+    [
+     "gt_search",
+     41,
+     23.2
+    ],
+    [
+     "gt_search",
+     42,
+     10.9
+    ],
+    [
+     "gt_search",
+     43,
+     20.3
+    ],
+    [
+     "gt_search",
+     44,
+     9.3
+    ],
+    [
+     "gt_search",
+     45,
+     2.4
+    ],
+    [
+     "gt_search",
+     46,
+     9.2
+    ],
+    [
+     "gt_search",
+     47,
+     5.2
+    ],
+    [
+     "gt_search",
+     48,
+     8.9
+    ],
+    [
+     "gt_search",
+     49,
+     15.9
+    ],
+    [
+     "gt_search",
+     50,
+     5.5
+    ],
+    [
+     "gt_search",
+     51,
+     8.5
+    ],
+    [
+     "gt_search",
+     52,
+     12.5
+    ],
+    [
+     "gt_search",
+     53,
+     18.0
+    ],
+    [
+     "gt_search",
+     54,
+     2.5
+    ],
+    [
+     "gt_search",
+     55,
+     14.7
+    ],
+    [
+     "gt_search",
+     56,
+     6.5
+    ],
+    [
+     "gt_search",
+     57,
+     5.2
+    ],
+    [
+     "gt_search",
+     58,
+     4.0
+    ],
+    [
+     "gt_search",
+     59,
+     3.9
+    ],
+    [
+     "gt_search",
+     60,
+     4.2
+    ],
+    [
+     "gt_search",
+     61,
+     22.1
+    ],
+    [
+     "gt_search",
+     62,
+     6.5
+    ],
+    [
+     "gt_search",
+     63,
+     10.9
+    ]
+   ]
+  },
+  "DECOMP_205_s103.json": {
+   "funnel": {
+    "normal": {
+     "n": 64,
+     "acquired": 44,
+     "final_entered": 40,
+     "hold_started": 27,
+     "contact_flag": 1,
+     "success": 25,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 25,
+      "safe_miss": 3,
+      "timeout": 35,
+      "final_reached": 0,
+      "target_collision": 1
+     }
+    },
+    "yaw_scan": {
+     "n": 64,
+     "acquired": 50,
+     "final_entered": 48,
+     "hold_started": 26,
+     "contact_flag": 2,
+     "success": 25,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 25,
+      "safe_miss": 5,
+      "timeout": 32,
+      "final_reached": 0,
+      "target_collision": 2
+     }
+    }
+   },
+   "counts": {
+    "normal_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 12,
+     "NEVER_FINAL/TRACK_LOST": 3,
+     "TARGET_COLLISION": 1,
+     "HOLD_BROKEN/SPEED": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "normal_timeouts": {
+     "NOT_ACQUIRED": 20,
+     "FINAL_NO_HOLD/NOT_CLOSE": 10,
+     "NEVER_FINAL/TRACK_LOST": 3,
+     "NEVER_FINAL/APPROACH_BLOCKED": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "yaw_scan_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 19,
+     "TARGET_COLLISION": 1,
+     "NEVER_FINAL/TRACK_LOST": 1,
+     "HOLD_BROKEN/DET_FRACTION": 1,
+     "NEVER_FINAL/APPROACH_BLOCKED": 1
+    },
+    "yaw_scan_timeouts": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 16,
+     "NOT_ACQUIRED": 13,
+     "NEVER_FINAL/TRACK_LOST": 1,
+     "HOLD_BROKEN/DET_FRACTION": 1,
+     "NEVER_FINAL/APPROACH_BLOCKED": 1
+    }
+   },
+   "T_acq": [
+    [
+     "normal",
+     0,
+     1.7
+    ],
+    [
+     "normal",
+     1,
+     1.4
+    ],
+    [
+     "normal",
+     3,
+     1.8
+    ],
+    [
+     "normal",
+     4,
+     40.3
+    ],
+    [
+     "normal",
+     5,
+     2.1
+    ],
+    [
+     "normal",
+     6,
+     2.0
+    ],
+    [
+     "normal",
+     7,
+     6.8
+    ],
+    [
+     "normal",
+     8,
+     58.8
+    ],
+    [
+     "normal",
+     10,
+     2.5
+    ],
+    [
+     "normal",
+     11,
+     23.8
+    ],
+    [
+     "normal",
+     13,
+     33.6
+    ],
+    [
+     "normal",
+     14,
+     41.4
+    ],
+    [
+     "normal",
+     15,
+     3.8
+    ],
+    [
+     "normal",
+     17,
+     7.1
+    ],
+    [
+     "normal",
+     18,
+     1.2
+    ],
+    [
+     "normal",
+     19,
+     6.8
+    ],
+    [
+     "normal",
+     20,
+     17.9
+    ],
+    [
+     "normal",
+     21,
+     9.2
+    ],
+    [
+     "normal",
+     22,
+     1.7
+    ],
+    [
+     "normal",
+     24,
+     2.5
+    ],
+    [
+     "normal",
+     27,
+     26.1
+    ],
+    [
+     "normal",
+     28,
+     3.3
+    ],
+    [
+     "normal",
+     29,
+     4.9
+    ],
+    [
+     "normal",
+     30,
+     46.2
+    ],
+    [
+     "normal",
+     33,
+     9.1
+    ],
+    [
+     "normal",
+     35,
+     6.3
+    ],
+    [
+     "normal",
+     37,
+     22.1
+    ],
+    [
+     "normal",
+     38,
+     9.7
+    ],
+    [
+     "normal",
+     41,
+     4.1
+    ],
+    [
+     "normal",
+     42,
+     5.9
+    ],
+    [
+     "normal",
+     43,
+     37.6
+    ],
+    [
+     "normal",
+     44,
+     4.0
+    ],
+    [
+     "normal",
+     45,
+     2.5
+    ],
+    [
+     "normal",
+     46,
+     14.0
+    ],
+    [
+     "normal",
+     49,
+     5.5
+    ],
+    [
+     "normal",
+     50,
+     1.5
+    ],
+    [
+     "normal",
+     51,
+     2.2
+    ],
+    [
+     "normal",
+     52,
+     4.6
+    ],
+    [
+     "normal",
+     54,
+     10.2
+    ],
+    [
+     "normal",
+     56,
+     5.7
+    ],
+    [
+     "normal",
+     58,
+     19.6
+    ],
+    [
+     "normal",
+     59,
+     6.9
+    ],
+    [
+     "normal",
+     60,
+     31.3
+    ],
+    [
+     "normal",
+     62,
+     2.8
+    ],
+    [
+     "yaw_scan",
+     0,
+     1.7
+    ],
+    [
+     "yaw_scan",
+     1,
+     1.4
+    ],
+    [
+     "yaw_scan",
+     3,
+     1.8
+    ],
+    [
+     "yaw_scan",
+     4,
+     50.0
+    ],
+    [
+     "yaw_scan",
+     5,
+     2.1
+    ],
+    [
+     "yaw_scan",
+     6,
+     2.0
+    ],
+    [
+     "yaw_scan",
+     7,
+     6.1
+    ],
+    [
+     "yaw_scan",
+     8,
+     36.7
+    ],
+    [
+     "yaw_scan",
+     10,
+     2.5
+    ],
+    [
+     "yaw_scan",
+     11,
+     9.9
+    ],
+    [
+     "yaw_scan",
+     13,
+     26.6
+    ],
+    [
+     "yaw_scan",
+     14,
+     33.0
+    ],
+    [
+     "yaw_scan",
+     15,
+     3.8
+    ],
+    [
+     "yaw_scan",
+     16,
+     38.6
+    ],
+    [
+     "yaw_scan",
+     17,
+     6.9
+    ],
+    [
+     "yaw_scan",
+     18,
+     1.2
+    ],
+    [
+     "yaw_scan",
+     19,
+     7.3
+    ],
+    [
+     "yaw_scan",
+     20,
+     17.7
+    ],
+    [
+     "yaw_scan",
+     21,
+     16.2
+    ],
+    [
+     "yaw_scan",
+     22,
+     1.7
+    ],
+    [
+     "yaw_scan",
+     23,
+     16.7
+    ],
+    [
+     "yaw_scan",
+     24,
+     2.5
+    ],
+    [
+     "yaw_scan",
+     27,
+     30.0
+    ],
+    [
+     "yaw_scan",
+     28,
+     3.3
+    ],
+    [
+     "yaw_scan",
+     29,
+     4.9
+    ],
+    [
+     "yaw_scan",
+     31,
+     25.0
+    ],
+    [
+     "yaw_scan",
+     33,
+     11.2
+    ],
+    [
+     "yaw_scan",
+     35,
+     6.5
+    ],
+    [
+     "yaw_scan",
+     36,
+     10.3
+    ],
+    [
+     "yaw_scan",
+     37,
+     20.1
+    ],
+    [
+     "yaw_scan",
+     38,
+     8.4
+    ],
+    [
+     "yaw_scan",
+     40,
+     26.0
+    ],
+    [
+     "yaw_scan",
+     41,
+     4.1
+    ],
+    [
+     "yaw_scan",
+     42,
+     5.9
+    ],
+    [
+     "yaw_scan",
+     43,
+     54.4
+    ],
+    [
+     "yaw_scan",
+     44,
+     4.0
+    ],
+    [
+     "yaw_scan",
+     45,
+     2.5
+    ],
+    [
+     "yaw_scan",
+     46,
+     38.2
+    ],
+    [
+     "yaw_scan",
+     49,
+     5.5
+    ],
+    [
+     "yaw_scan",
+     50,
+     1.5
+    ],
+    [
+     "yaw_scan",
+     51,
+     2.2
+    ],
+    [
+     "yaw_scan",
+     52,
+     4.6
+    ],
+    [
+     "yaw_scan",
+     53,
+     7.1
+    ],
+    [
+     "yaw_scan",
+     56,
+     5.6
+    ],
+    [
+     "yaw_scan",
+     57,
+     39.0
+    ],
+    [
+     "yaw_scan",
+     58,
+     8.7
+    ],
+    [
+     "yaw_scan",
+     59,
+     8.3
+    ],
+    [
+     "yaw_scan",
+     60,
+     17.9
+    ],
+    [
+     "yaw_scan",
+     62,
+     2.8
+    ],
+    [
+     "yaw_scan",
+     63,
+     32.2
+    ]
+   ]
+  },
+  "DECOMP_20_s102.json": {
+   "funnel": {
+    "normal": {
+     "n": 64,
+     "acquired": 49,
+     "final_entered": 47,
+     "hold_started": 41,
+     "contact_flag": 0,
+     "success": 39,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 39,
+      "safe_miss": 2,
+      "timeout": 23,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    },
+    "yaw_scan": {
+     "n": 64,
+     "acquired": 53,
+     "final_entered": 50,
+     "hold_started": 40,
+     "contact_flag": 0,
+     "success": 36,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 36,
+      "safe_miss": 1,
+      "timeout": 27,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    },
+    "gt_search": {
+     "n": 64,
+     "acquired": 64,
+     "final_entered": 64,
+     "hold_started": 63,
+     "contact_flag": 0,
+     "success": 59,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 59,
+      "safe_miss": 1,
+      "timeout": 4,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    }
+   },
+   "counts": {
+    "normal_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 6,
+     "NEVER_FINAL/TRACK_LOST": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1,
+     "HOLD_BROKEN/LATCH": 1
+    },
+    "normal_timeouts": {
+     "NOT_ACQUIRED": 15,
+     "FINAL_NO_HOLD/NOT_CLOSE": 4,
+     "NEVER_FINAL/APPROACH_LAG": 1,
+     "NEVER_FINAL/TRACK_LOST": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1,
+     "HOLD_BROKEN/LATCH": 1
+    },
+    "yaw_scan_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 7,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 2,
+     "HOLD_BROKEN/LATCH": 2,
+     "NEVER_FINAL/TRACK_LOST": 1,
+     "FINAL_NO_HOLD/SPEED": 1
+    },
+    "yaw_scan_timeouts": {
+     "NOT_ACQUIRED": 11,
+     "FINAL_NO_HOLD/NOT_CLOSE": 8,
+     "NEVER_FINAL/APPROACH_LAG": 2,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 2,
+     "HOLD_BROKEN/LATCH": 2,
+     "NEVER_FINAL/TRACK_LOST": 1,
+     "FINAL_NO_HOLD/SPEED": 1
+    },
+    "gt_search_post_acq_failures": {
+     "HOLD_BROKEN/LATCH": 2,
+     "FINAL_NO_HOLD/NOT_CLOSE": 1,
+     "HOLD_BROKEN/SPEED": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "gt_search_timeouts": {
+     "HOLD_BROKEN/LATCH": 2,
+     "HOLD_BROKEN/SPEED": 1,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    }
+   },
+   "T_acq": [
+    [
+     "normal",
+     0,
+     56.6
+    ],
+    [
+     "normal",
+     1,
+     2.0
+    ],
+    [
+     "normal",
+     2,
+     1.4
+    ],
+    [
+     "normal",
+     3,
+     6.4
+    ],
+    [
+     "normal",
+     5,
+     24.9
+    ],
+    [
+     "normal",
+     6,
+     42.3
+    ],
+    [
+     "normal",
+     7,
+     1.9
+    ],
+    [
+     "normal",
+     8,
+     2.3
+    ],
+    [
+     "normal",
+     10,
+     1.6
+    ],
+    [
+     "normal",
+     11,
+     3.1
+    ],
+    [
+     "normal",
+     12,
+     3.6
+    ],
+    [
+     "normal",
+     13,
+     2.9
+    ],
+    [
+     "normal",
+     14,
+     5.2
+    ],
+    [
+     "normal",
+     15,
+     6.0
+    ],
+    [
+     "normal",
+     18,
+     1.6
+    ],
+    [
+     "normal",
+     20,
+     5.0
+    ],
+    [
+     "normal",
+     21,
+     10.4
+    ],
+    [
+     "normal",
+     22,
+     24.3
+    ],
+    [
+     "normal",
+     23,
+     44.1
+    ],
+    [
+     "normal",
+     24,
+     20.1
+    ],
+    [
+     "normal",
+     25,
+     14.3
+    ],
+    [
+     "normal",
+     26,
+     2.3
+    ],
+    [
+     "normal",
+     27,
+     2.1
+    ],
+    [
+     "normal",
+     29,
+     2.2
+    ],
+    [
+     "normal",
+     33,
+     2.6
+    ],
+    [
+     "normal",
+     34,
+     3.8
+    ],
+    [
+     "normal",
+     35,
+     1.5
+    ],
+    [
+     "normal",
+     37,
+     13.9
+    ],
+    [
+     "normal",
+     38,
+     5.3
+    ],
+    [
+     "normal",
+     39,
+     4.1
+    ],
+    [
+     "normal",
+     40,
+     44.1
+    ],
+    [
+     "normal",
+     42,
+     1.9
+    ],
+    [
+     "normal",
+     43,
+     38.8
+    ],
+    [
+     "normal",
+     44,
+     3.7
+    ],
+    [
+     "normal",
+     45,
+     3.1
+    ],
+    [
+     "normal",
+     47,
+     6.5
+    ],
+    [
+     "normal",
+     48,
+     0.7
+    ],
+    [
+     "normal",
+     49,
+     7.9
+    ],
+    [
+     "normal",
+     50,
+     1.6
+    ],
+    [
+     "normal",
+     51,
+     1.7
+    ],
+    [
+     "normal",
+     53,
+     41.9
+    ],
+    [
+     "normal",
+     54,
+     40.1
+    ],
+    [
+     "normal",
+     56,
+     7.3
+    ],
+    [
+     "normal",
+     57,
+     2.0
+    ],
+    [
+     "normal",
+     58,
+     6.0
+    ],
+    [
+     "normal",
+     59,
+     13.5
+    ],
+    [
+     "normal",
+     60,
+     10.8
+    ],
+    [
+     "normal",
+     61,
+     3.1
+    ],
+    [
+     "normal",
+     62,
+     37.2
+    ],
+    [
+     "yaw_scan",
+     0,
+     14.1
+    ],
+    [
+     "yaw_scan",
+     1,
+     2.0
+    ],
+    [
+     "yaw_scan",
+     2,
+     1.4
+    ],
+    [
+     "yaw_scan",
+     3,
+     6.4
+    ],
+    [
+     "yaw_scan",
+     5,
+     54.9
+    ],
+    [
+     "yaw_scan",
+     7,
+     1.9
+    ],
+    [
+     "yaw_scan",
+     8,
+     2.3
+    ],
+    [
+     "yaw_scan",
+     10,
+     1.6
+    ],
+    [
+     "yaw_scan",
+     11,
+     3.1
+    ],
+    [
+     "yaw_scan",
+     12,
+     3.6
+    ],
+    [
+     "yaw_scan",
+     13,
+     2.9
+    ],
+    [
+     "yaw_scan",
+     14,
+     5.2
+    ],
+    [
+     "yaw_scan",
+     15,
+     6.0
+    ],
+    [
+     "yaw_scan",
+     18,
+     1.6
+    ],
+    [
+     "yaw_scan",
+     20,
+     5.0
+    ],
+    [
+     "yaw_scan",
+     21,
+     50.6
+    ],
+    [
+     "yaw_scan",
+     22,
+     21.9
+    ],
+    [
+     "yaw_scan",
+     23,
+     46.6
+    ],
+    [
+     "yaw_scan",
+     24,
+     15.2
+    ],
+    [
+     "yaw_scan",
+     26,
+     2.3
+    ],
+    [
+     "yaw_scan",
+     27,
+     2.1
+    ],
+    [
+     "yaw_scan",
+     28,
+     42.7
+    ],
+    [
+     "yaw_scan",
+     29,
+     2.2
+    ],
+    [
+     "yaw_scan",
+     30,
+     40.0
+    ],
+    [
+     "yaw_scan",
+     31,
+     38.9
+    ],
+    [
+     "yaw_scan",
+     32,
+     42.6
+    ],
+    [
+     "yaw_scan",
+     33,
+     2.6
+    ],
+    [
+     "yaw_scan",
+     34,
+     3.8
+    ],
+    [
+     "yaw_scan",
+     35,
+     1.5
+    ],
+    [
+     "yaw_scan",
+     38,
+     5.3
+    ],
+    [
+     "yaw_scan",
+     39,
+     4.1
+    ],
+    [
+     "yaw_scan",
+     40,
+     44.2
+    ],
+    [
+     "yaw_scan",
+     41,
+     52.3
+    ],
+    [
+     "yaw_scan",
+     42,
+     1.9
+    ],
+    [
+     "yaw_scan",
+     43,
+     30.4
+    ],
+    [
+     "yaw_scan",
+     44,
+     3.7
+    ],
+    [
+     "yaw_scan",
+     45,
+     3.1
+    ],
+    [
+     "yaw_scan",
+     46,
+     55.9
+    ],
+    [
+     "yaw_scan",
+     47,
+     6.5
+    ],
+    [
+     "yaw_scan",
+     48,
+     0.7
+    ],
+    [
+     "yaw_scan",
+     49,
+     7.9
+    ],
+    [
+     "yaw_scan",
+     50,
+     1.6
+    ],
+    [
+     "yaw_scan",
+     51,
+     1.7
+    ],
+    [
+     "yaw_scan",
+     52,
+     29.9
+    ],
+    [
+     "yaw_scan",
+     53,
+     16.9
+    ],
+    [
+     "yaw_scan",
+     56,
+     7.2
+    ],
+    [
+     "yaw_scan",
+     57,
+     2.0
+    ],
+    [
+     "yaw_scan",
+     58,
+     7.3
+    ],
+    [
+     "yaw_scan",
+     59,
+     33.1
+    ],
+    [
+     "yaw_scan",
+     60,
+     13.8
+    ],
+    [
+     "yaw_scan",
+     61,
+     3.1
+    ],
+    [
+     "yaw_scan",
+     62,
+     47.4
+    ],
+    [
+     "yaw_scan",
+     63,
+     37.5
+    ],
+    [
+     "gt_search",
+     0,
+     7.6
+    ],
+    [
+     "gt_search",
+     1,
+     2.0
+    ],
+    [
+     "gt_search",
+     2,
+     1.4
+    ],
+    [
+     "gt_search",
+     3,
+     6.4
+    ],
+    [
+     "gt_search",
+     4,
+     17.8
+    ],
+    [
+     "gt_search",
+     5,
+     10.6
+    ],
+    [
+     "gt_search",
+     6,
+     38.8
+    ],
+    [
+     "gt_search",
+     7,
+     1.9
+    ],
+    [
+     "gt_search",
+     8,
+     2.3
+    ],
+    [
+     "gt_search",
+     9,
+     20.2
+    ],
+    [
+     "gt_search",
+     10,
+     1.6
+    ],
+    [
+     "gt_search",
+     11,
+     3.1
+    ],
+    [
+     "gt_search",
+     12,
+     3.6
+    ],
+    [
+     "gt_search",
+     13,
+     2.9
+    ],
+    [
+     "gt_search",
+     14,
+     5.2
+    ],
+    [
+     "gt_search",
+     15,
+     6.0
+    ],
+    [
+     "gt_search",
+     16,
+     7.9
+    ],
+    [
+     "gt_search",
+     17,
+     19.6
+    ],
+    [
+     "gt_search",
+     18,
+     1.6
+    ],
+    [
+     "gt_search",
+     19,
+     7.8
+    ],
+    [
+     "gt_search",
+     20,
+     5.0
+    ],
+    [
+     "gt_search",
+     21,
+     6.8
+    ],
+    [
+     "gt_search",
+     22,
+     21.8
+    ],
+    [
+     "gt_search",
+     23,
+     5.8
+    ],
+    [
+     "gt_search",
+     24,
+     7.9
+    ],
+    [
+     "gt_search",
+     25,
+     5.9
+    ],
+    [
+     "gt_search",
+     26,
+     2.3
+    ],
+    [
+     "gt_search",
+     27,
+     2.1
+    ],
+    [
+     "gt_search",
+     28,
+     12.8
+    ],
+    [
+     "gt_search",
+     29,
+     2.2
+    ],
+    [
+     "gt_search",
+     30,
+     7.8
+    ],
+    [
+     "gt_search",
+     31,
+     17.5
+    ],
+    [
+     "gt_search",
+     32,
+     32.5
+    ],
+    [
+     "gt_search",
+     33,
+     2.6
+    ],
+    [
+     "gt_search",
+     34,
+     3.8
+    ],
+    [
+     "gt_search",
+     35,
+     1.5
+    ],
+    [
+     "gt_search",
+     36,
+     22.4
+    ],
+    [
+     "gt_search",
+     37,
+     7.8
+    ],
+    [
+     "gt_search",
+     38,
+     5.0
+    ],
+    [
+     "gt_search",
+     39,
+     4.1
+    ],
+    [
+     "gt_search",
+     40,
+     10.3
+    ],
+    [
+     "gt_search",
+     41,
+     10.4
+    ],
+    [
+     "gt_search",
+     42,
+     1.9
+    ],
+    [
+     "gt_search",
+     43,
+     20.6
+    ],
+    [
+     "gt_search",
+     44,
+     3.7
+    ],
+    [
+     "gt_search",
+     45,
+     3.1
+    ],
+    [
+     "gt_search",
+     46,
+     13.0
+    ],
+    [
+     "gt_search",
+     47,
+     6.5
+    ],
+    [
+     "gt_search",
+     48,
+     0.7
+    ],
+    [
+     "gt_search",
+     49,
+     7.3
+    ],
+    [
+     "gt_search",
+     50,
+     1.6
+    ],
+    [
+     "gt_search",
+     51,
+     1.7
+    ],
+    [
+     "gt_search",
+     52,
+     19.0
+    ],
+    [
+     "gt_search",
+     53,
+     32.0
+    ],
+    [
+     "gt_search",
+     54,
+     19.0
+    ],
+    [
+     "gt_search",
+     55,
+     13.0
+    ],
+    [
+     "gt_search",
+     56,
+     6.3
+    ],
+    [
+     "gt_search",
+     57,
+     2.0
+    ],
+    [
+     "gt_search",
+     58,
+     6.0
+    ],
+    [
+     "gt_search",
+     59,
+     7.7
+    ],
+    [
+     "gt_search",
+     60,
+     6.5
+    ],
+    [
+     "gt_search",
+     61,
+     3.1
+    ],
+    [
+     "gt_search",
+     62,
+     17.4
+    ],
+    [
+     "gt_search",
+     63,
+     8.7
+    ]
+   ]
+  },
+  "DECOMP_20_s103.json": {
+   "funnel": {
+    "normal": {
+     "n": 64,
+     "acquired": 46,
+     "final_entered": 46,
+     "hold_started": 40,
+     "contact_flag": 1,
+     "success": 40,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 40,
+      "safe_miss": 3,
+      "timeout": 20,
+      "final_reached": 0,
+      "target_collision": 1
+     }
+    },
+    "yaw_scan": {
+     "n": 64,
+     "acquired": 48,
+     "final_entered": 46,
+     "hold_started": 41,
+     "contact_flag": 0,
+     "success": 40,
+     "outcomes": {
+      "crash": 0,
+      "contact": 0,
+      "out_of_bounds": 0,
+      "success": 40,
+      "safe_miss": 2,
+      "timeout": 22,
+      "final_reached": 0,
+      "target_collision": 0
+     }
+    }
+   },
+   "counts": {
+    "normal_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 6
+    },
+    "normal_timeouts": {
+     "NOT_ACQUIRED": 17,
+     "FINAL_NO_HOLD/NOT_CLOSE": 3
+    },
+    "yaw_scan_post_acq_failures": {
+     "FINAL_NO_HOLD/NOT_CLOSE": 4,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    },
+    "yaw_scan_timeouts": {
+     "NOT_ACQUIRED": 16,
+     "FINAL_NO_HOLD/NOT_CLOSE": 3,
+     "NEVER_FINAL/APPROACH_LAG": 2,
+     "HOLD_BROKEN/TIMEOUT_DURING_HOLD": 1
+    }
+   },
+   "T_acq": [
+    [
+     "normal",
+     0,
+     1.7
+    ],
+    [
+     "normal",
+     1,
+     26.4
+    ],
+    [
+     "normal",
+     4,
+     4.6
+    ],
+    [
+     "normal",
+     6,
+     4.0
+    ],
+    [
+     "normal",
+     8,
+     3.1
+    ],
+    [
+     "normal",
+     9,
+     3.0
+    ],
+    [
+     "normal",
+     10,
+     21.3
+    ],
+    [
+     "normal",
+     11,
+     9.7
+    ],
+    [
+     "normal",
+     12,
+     48.7
+    ],
+    [
+     "normal",
+     13,
+     1.5
+    ],
+    [
+     "normal",
+     14,
+     17.1
+    ],
+    [
+     "normal",
+     15,
+     27.6
+    ],
+    [
+     "normal",
+     16,
+     1.7
+    ],
+    [
+     "normal",
+     17,
+     3.2
+    ],
+    [
+     "normal",
+     19,
+     6.8
+    ],
+    [
+     "normal",
+     20,
+     0.8
+    ],
+    [
+     "normal",
+     21,
+     0.9
+    ],
+    [
+     "normal",
+     22,
+     6.2
+    ],
+    [
+     "normal",
+     24,
+     12.9
+    ],
+    [
+     "normal",
+     26,
+     5.1
+    ],
+    [
+     "normal",
+     27,
+     3.4
+    ],
+    [
+     "normal",
+     29,
+     2.4
+    ],
+    [
+     "normal",
+     30,
+     32.4
+    ],
+    [
+     "normal",
+     31,
+     5.7
+    ],
+    [
+     "normal",
+     32,
+     6.6
+    ],
+    [
+     "normal",
+     33,
+     9.0
+    ],
+    [
+     "normal",
+     34,
+     2.4
+    ],
+    [
+     "normal",
+     37,
+     32.1
+    ],
+    [
+     "normal",
+     38,
+     26.4
+    ],
+    [
+     "normal",
+     39,
+     3.8
+    ],
+    [
+     "normal",
+     40,
+     2.3
+    ],
+    [
+     "normal",
+     41,
+     39.1
+    ],
+    [
+     "normal",
+     42,
+     4.5
+    ],
+    [
+     "normal",
+     43,
+     2.5
+    ],
+    [
+     "normal",
+     44,
+     4.8
+    ],
+    [
+     "normal",
+     47,
+     30.9
+    ],
+    [
+     "normal",
+     51,
+     2.3
+    ],
+    [
+     "normal",
+     53,
+     40.2
+    ],
+    [
+     "normal",
+     54,
+     43.4
+    ],
+    [
+     "normal",
+     56,
+     5.6
+    ],
+    [
+     "normal",
+     57,
+     1.0
+    ],
+    [
+     "normal",
+     58,
+     3.4
+    ],
+    [
+     "normal",
+     59,
+     7.1
+    ],
+    [
+     "normal",
+     60,
+     1.1
+    ],
+    [
+     "normal",
+     61,
+     3.3
+    ],
+    [
+     "normal",
+     62,
+     9.8
+    ],
+    [
+     "yaw_scan",
+     0,
+     1.7
+    ],
+    [
+     "yaw_scan",
+     1,
+     54.1
+    ],
+    [
+     "yaw_scan",
+     3,
+     35.5
+    ],
+    [
+     "yaw_scan",
+     4,
+     4.6
+    ],
+    [
+     "yaw_scan",
+     6,
+     4.0
+    ],
+    [
+     "yaw_scan",
+     7,
+     58.1
+    ],
+    [
+     "yaw_scan",
+     8,
+     3.1
+    ],
+    [
+     "yaw_scan",
+     9,
+     3.0
+    ],
+    [
+     "yaw_scan",
+     10,
+     47.6
+    ],
+    [
+     "yaw_scan",
+     11,
+     13.8
+    ],
+    [
+     "yaw_scan",
+     12,
+     49.7
+    ],
+    [
+     "yaw_scan",
+     13,
+     1.5
+    ],
+    [
+     "yaw_scan",
+     15,
+     7.3
+    ],
+    [
+     "yaw_scan",
+     16,
+     1.7
+    ],
+    [
+     "yaw_scan",
+     17,
+     3.2
+    ],
+    [
+     "yaw_scan",
+     19,
+     6.8
+    ],
+    [
+     "yaw_scan",
+     20,
+     0.8
+    ],
+    [
+     "yaw_scan",
+     21,
+     0.9
+    ],
+    [
+     "yaw_scan",
+     22,
+     7.0
+    ],
+    [
+     "yaw_scan",
+     24,
+     15.3
+    ],
+    [
+     "yaw_scan",
+     25,
+     38.3
+    ],
+    [
+     "yaw_scan",
+     26,
+     5.1
+    ],
+    [
+     "yaw_scan",
+     27,
+     3.4
+    ],
+    [
+     "yaw_scan",
+     28,
+     38.3
+    ],
+    [
+     "yaw_scan",
+     29,
+     2.4
+    ],
+    [
+     "yaw_scan",
+     30,
+     31.1
+    ],
+    [
+     "yaw_scan",
+     31,
+     5.7
+    ],
+    [
+     "yaw_scan",
+     32,
+     6.3
+    ],
+    [
+     "yaw_scan",
+     33,
+     12.2
+    ],
+    [
+     "yaw_scan",
+     34,
+     2.4
+    ],
+    [
+     "yaw_scan",
+     35,
+     26.3
+    ],
+    [
+     "yaw_scan",
+     39,
+     3.8
+    ],
+    [
+     "yaw_scan",
+     40,
+     2.3
+    ],
+    [
+     "yaw_scan",
+     42,
+     4.5
+    ],
+    [
+     "yaw_scan",
+     43,
+     2.5
+    ],
+    [
+     "yaw_scan",
+     44,
+     4.8
+    ],
+    [
+     "yaw_scan",
+     49,
+     34.2
+    ],
+    [
+     "yaw_scan",
+     51,
+     2.3
+    ],
+    [
+     "yaw_scan",
+     52,
+     6.7
+    ],
+    [
+     "yaw_scan",
+     54,
+     46.4
+    ],
+    [
+     "yaw_scan",
+     55,
+     6.8
+    ],
+    [
+     "yaw_scan",
+     56,
+     5.6
+    ],
+    [
+     "yaw_scan",
+     57,
+     1.0
+    ],
+    [
+     "yaw_scan",
+     58,
+     3.4
+    ],
+    [
+     "yaw_scan",
+     59,
+     7.7
+    ],
+    [
+     "yaw_scan",
+     60,
+     1.1
+    ],
+    [
+     "yaw_scan",
+     61,
+     3.3
+    ],
+    [
+     "yaw_scan",
+     62,
+     7.1
+    ]
+   ]
+  }
+ },
+ "scheduler": {
+  "events": [
+   [
+    "start",
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "launch",
+    "20:yaw_scan:102",
+    null,
+    1,
+    572
+   ],
+   [
+    "launch",
+    "20:normal:102",
+    null,
+    2,
+    1845
+   ],
+   [
+    "launch",
+    "20:yaw_scan:103",
+    null,
+    3,
+    3118
+   ],
+   [
+    "end",
+    "20:yaw_scan:102",
+    0,
+    null,
+    null
+   ],
+   [
+    "launch",
+    "20:normal:103",
+    null,
+    3,
+    3108
+   ],
+   [
+    "end",
+    "20:normal:102",
+    0,
+    null,
+    null
+   ],
+   [
+    "end",
+    "20:yaw_scan:103",
+    0,
+    null,
+    null
+   ],
+   [
+    "launch",
+    "205:yaw_scan:102",
+    null,
+    3,
+    3115
+   ],
+   [
+    "launch",
+    "205:normal:102",
+    null,
+    3,
+    3281
+   ],
+   [
+    "end",
+    "20:normal:103",
+    0,
+    null,
+    null
+   ],
+   [
+    "launch",
+    "205:yaw_scan:103",
+    null,
+    3,
+    4681
+   ],
+   [
+    "end",
+    "205:yaw_scan:102",
+    0,
+    null,
+    null
+   ],
+   [
+    "end",
+    "205:normal:102",
+    0,
+    null,
+    null
+   ],
+   [
+    "end",
+    "205:yaw_scan:103",
+    0,
+    null,
+    null
+   ],
+   [
+    "launch",
+    "205:normal:103",
+    null,
+    2,
+    3415
+   ],
+   [
+    "end",
+    "205:normal:103",
+    0,
+    null,
+    null
+   ],
+   [
+    "done",
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "aborted_attempts": []
+ },
+ "bindings": {
+  "cells": {
+   "20/normal/s102/cohort": {
+    "dir": "/home/fair/motar_tmp/vnext_newrule_cohort_20261204/runs20/normal_s102",
+    "result_sha256": "d08b7ca0bf5e8d84b85110f04a9ee84a2be37cd4b95a508628a00055253ed56a",
+    "trace_sha256": "cdf5df0a83668915a0b5ee40f3b4699cb9e2d4f9c26a49a7e6432bf49277cec7",
+    "extra_sha256": "47b9c734707baee31dfdd176bf0f50ab5dbce4af5c88d39e759780b1657697c1",
+    "plan_sha256": "fd819ec611177ead7bc205820233f0f27c954c3de5f9ea66d9b665cde5a1cf83"
+   },
+   "20/gt_search/s102/cohort": {
+    "dir": "/home/fair/motar_tmp/vnext_newrule_cohort_20261204/runs20/gt_search_s102",
+    "result_sha256": "02b17138b0a5a89b524629744e40b75ce1868771b86b797171bbf8f9c57e371a",
+    "trace_sha256": "f5f1764b3055576a5e6a9bce1dd5fcddc75f3731bafe53cfcc5c4409354fd5ca",
+    "extra_sha256": "8a9adbcb7b728c45055d378fb577c90eee7782a1470f56283c1fcd697e4087e2",
+    "plan_sha256": "de630bc4c65ee1d622239b487f8744aeeb9546fd1e4f59c0c290d89a15cffd1a"
+   },
+   "20/normal/s103/optunit": {
+    "dir": "/home/fair/motar_tmp/vnext_opt_belief_20261204/runs20/normal_s103",
+    "result_sha256": "694b396252dde8f73dfcadb8d0066e0c264e7918f1ae89359c4ff33bd6c75b61",
+    "trace_sha256": "892689de8123d5250605ecf1c60ab2bcc8dc3ccd390e73c0e076b240e765bfc8",
+    "extra_sha256": "e6578f150e6f418d9f3eafb4d7e8d6850d0ac0fa6c4f06ecfdb3c3e66e8527bb",
+    "plan_sha256": "4f00ded289196e3504b4fb5f91f73abbe2512e12d9ee3cf4fb156fd9c6828fda"
+   },
+   "20/normal/s102/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs20/normal_s102",
+    "result_sha256": "57b66c8b4e7e5d64add59b3e6a3bd21d6652a8dc2bf34e295331fa2218cee028",
+    "trace_sha256": "cdf5df0a83668915a0b5ee40f3b4699cb9e2d4f9c26a49a7e6432bf49277cec7",
+    "extra_sha256": "ca1fb8364743c345591ea2bcc995efad4e0aa0da2da1ede0735411c53221f32c",
+    "plan_sha256": "674b68bec3b14651458606addd9316bc4b4a71963c19f00c7cc685ae1c24afc1"
+   },
+   "20/normal/s103/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs20/normal_s103",
+    "result_sha256": "14054194dd300cef19b3eb4cdd4b97de845478e3948ab328339a624b6ca29ce4",
+    "trace_sha256": "892689de8123d5250605ecf1c60ab2bcc8dc3ccd390e73c0e076b240e765bfc8",
+    "extra_sha256": "98282296fb0763318c3a85d64d7005c87fd401740ade2776aa96b3eca656003f",
+    "plan_sha256": "c141ecdee2a97d81f69713e7978e934cd2336810b2ddafb3b02f50680065dc8b"
+   },
+   "20/yaw_scan/s102/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs20/yaw_scan_s102",
+    "result_sha256": "2498a2808b17adfb6bd2a8eb6c196b036f78558b31458074779e6232d2a7c264",
+    "trace_sha256": "356ddff35981403392f4a1fb15784a7a815684af4edcaef0c432e70ab785c84a",
+    "extra_sha256": "b19fe95ff0c08531afd4e557ce4f295420a936e20614a559149b0003bc452d03",
+    "plan_sha256": "6e8954ad64fcdfa6ae67a1e56599b80f467349fc8f2359a125c1bcb669ff42d7"
+   },
+   "20/yaw_scan/s103/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs20/yaw_scan_s103",
+    "result_sha256": "ec9e308b11d5ae3e02759b4fb7b5e342f807c930e6868afa8d6a1c1578127049",
+    "trace_sha256": "ee372c7cb06a89604fe20dd539d2c70b3418f1a9936c8116c71880bbf1aae389",
+    "extra_sha256": "4369cf245c729305c5dd9cd9064d50f3dcb89dab9623adea73e749cbf6dcebdf",
+    "plan_sha256": "3df937de4906d948181d4709dcf4bba7fd3ae2a2a6027de26dcaeac4d7ea2b86"
+   },
+   "205/normal/s102/cohort": {
+    "dir": "/home/fair/motar_tmp/vnext_newrule_cohort_20261204/runs205/normal_s102",
+    "result_sha256": "18421fa5415a25b69218e93bb18c473f3f861b830e60fcec2968f22a6945c042",
+    "trace_sha256": "e20e96ca54b2b55c16089243954f96dad7711725e4978c18e78ad08aef148b2d",
+    "extra_sha256": "6e2e98c7dccac46698943bfd54de0f8382333007427bfbd3116723d1680ab5e7",
+    "plan_sha256": "c2e6eafe6b6acb6209be63b43d9cb51691bcd2939cc3cc84443cd16ae009ff89"
+   },
+   "205/gt_search/s102/cohort": {
+    "dir": "/home/fair/motar_tmp/vnext_newrule_cohort_20261204/runs205/gt_search_s102",
+    "result_sha256": "40c0a08ff00a454c8353b756500ebd816477627ae5ce3db240376720528959d0",
+    "trace_sha256": "c3711de103da2e941998d9cfbc1a0b94658820680f6a2003dba1673b35f0309d",
+    "extra_sha256": "346c0a7d3e33cfa2594ad6c2f6ad97cdac36789dc01204c0de6ace7f173e067b",
+    "plan_sha256": "da906b756d3a3351f2d6108aa4809e3c599802f34d2c3f9020f0b978be489e8a"
+   },
+   "205/normal/s103/optunit": {
+    "dir": "/home/fair/motar_tmp/vnext_opt_belief_20261204/rerun205/normal_s103",
+    "result_sha256": "34e345cb0781a11c2abd98df3ff5abd599472ac7a8601f008ebc81962c01af03",
+    "trace_sha256": "ba634fa42aac058ab04dfc1cd3a6e92fda6d5ff7c189f00a97d16b16d5f1d0b1",
+    "extra_sha256": "6e14de5045f0747bb8e2a6f9d9603363032e4cfbce3a133553e56275dbfd276e",
+    "plan_sha256": "9e83a7d2c2ca9946d174dbc6f6134a0d97c775253b3399c34397f10a890f194e"
+   },
+   "205/normal/s102/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs205/normal_s102",
+    "result_sha256": "af0fb692832d777aaf15294c763514e73b505b09d9853cad1cd81a9dc5fe5cac",
+    "trace_sha256": "e20e96ca54b2b55c16089243954f96dad7711725e4978c18e78ad08aef148b2d",
+    "extra_sha256": "17cd304798d6bdc8feedb18ea1bdf48c5dd7852b31c94aae35dcf45667e0f517",
+    "plan_sha256": "2ba60e0e23fa0e031df3d1760f51ed2b61808fee8646b8a1297f06c8e9637899"
+   },
+   "205/normal/s103/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs205/normal_s103",
+    "result_sha256": "d59c27cc52f75165631c1c38cfa8462c1623a8c67b0ddf6666799689034c1530",
+    "trace_sha256": "ba634fa42aac058ab04dfc1cd3a6e92fda6d5ff7c189f00a97d16b16d5f1d0b1",
+    "extra_sha256": "f71f31fe0d6751e6bfb67e5d94a366f37126c71dd1b5ee57d606496b4c0dd69e",
+    "plan_sha256": "c55469513ecffb4f12bcf2f835f45b10fb258bda4dec5a97ef92a6d8d779ce58"
+   },
+   "205/yaw_scan/s102/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs205/yaw_scan_s102",
+    "result_sha256": "2c6d0a1a1ffbc811476a89d434008e40f7f4bca188d461321602a43ce81cf0af",
+    "trace_sha256": "9eddce6d94e16120fb0d588c93bd72c556cb608bf46bd1f7f145f567ebf48a03",
+    "extra_sha256": "d58b13691fd2c879c4c0903c836f39c9c551b90ce5c1ca11b446e70147e97c9c",
+    "plan_sha256": "2885d70d7c6076c3c3420455a8bc663303c40d7a91bf349cb0433474792a2408"
+   },
+   "205/yaw_scan/s103/unit": {
+    "dir": "/home/fair/motar_tmp/vnext_search_yaw_20261204/runs205/yaw_scan_s103",
+    "result_sha256": "f08a91c154efa443497bddb003a743e1c418bda127f29bb47ce92aacc1d066ff",
+    "trace_sha256": "26e107a1c79f9daef40a2aae1c67c0a2705b60eacf16e389c030f5be83150051",
+    "extra_sha256": "a16bb03f8302cf5516a2ebff5f40012da530b151f2892612a04fbf1a82e93150",
+    "plan_sha256": "0c96d0673830a2aa02ba7f8b3d824f04e15ddfbed22138e2638940d3f53b0d7d"
+   }
+  },
+  "scripts": {
+   "PLAN.md": "cf349bbf8bc2180e40dc3208dd0a4d5161f36da4e754121f0c0adfa0a71de1b5",
+   "yaw_runner.py": "1dca5a9ec2161d578d1d68bcd0ac41278487065f260487d51bb18fd3074c91fe",
+   "make_plan_yaw.py": "b28d5cf25d20abfd203ef89ed067f8b67bee29c1cd8c1f8505af0d3d669206a5",
+   "run_job.sh": "ee14ffce2cd09ba5523cfa1fb7bec3d7cc21190d9cf0e5dae2f6b94405a79774",
+   "schedule_gpu.sh": "3c1c207802d64bf9aa0eb094bde3e686a3b3fd6aa7301bd0639a1e94b502ddd4",
+   "capwatch.py": "12e1f370fb59fca24eb0b88616f92df71ae55bdc845b3cacb4c863c6733d10f4",
+   "analyze_yaw.py": "c7b6aec3f4fed0c1da51ccc6abe48bb1496c62d26535a682d9ed24673fe23fb4",
+   "decompose_newrule.py": "4e1fcb22d5bc7d3ed28650794cdf79d54e3d6731d27ab2203dd196f1b4d10438",
+   "off_compare.py": "12ac0576e6f6b16dc67c6e0fdd87fd2379ac35176f130bcd27843f157b6fa7d5",
+   "off/OFF_REPRO.json": "f892cd5040b886b163cb6102ef0ce1d36ea97dd6be06728597f90f05a83d30bc",
+   "ANALYSIS.json": "864009dc5328c6398cc02daf641092bf779ca2a81789eaf8a317e9e6493cc91a",
+   "SHA256SUMS": "dd9efdedacc91e2d282060374facfe6603ce080290f409246896de189d24b890",
+   "schedule.jsonl": "2ec5c2f1ef8b5b82a58d90fcb603dea4c20b8640f7183cc7993c00e447fbff5f"
+  }
+ }
+}

@@ -395,3 +395,12 @@ episodes; hold breaks by relative speed 1/512. Not paired with the old CPU cohor
 verified) and not route-paired between arms (shared target RNG, note above). Remaining bottleneck: search at 20 bars;
 search and the FINAL approach (NOT_CLOSE) about equally at 205 bars. Run plan, probe and raw in
 `~/motar_tmp/vnext_newrule_cohort_20261204/`. Not independently reviewed.
+
+2026-12-04 teacher yaw scan while translating in SEARCH: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/SEARCH_YAW_SCAN_2026-12-04.md` (read first) and
+`imitation_engineering/SEARCH_YAW_SCAN_2026-12-04.json`. DEV, descriptive, not reviewed. Source on local branch
+`vnext/search-yaw` (ee2b5a6f, not merged): opt-in `TeacherConfig.search_yaw_scan` (default OFF; teacher's own
+LocalMotionA only) and `tests/test_vnext_search_yaw_scan.py` (8 PASS); OFF byte-identical on CPU (P1) and on CUDA (all
+four earlier normal cells). CUDA N=64, seeds 102/103: acquisition 20 bars 49→53 / 46→48, 205 bars 46→49 / 44→50;
+success 39→36 / 40→40, 28→25 / 25→25. Verdict under the plan's rule: does not help search (acquisition up, success not).
+Current outcome rule; D-2026-12-04-7 not in this source. Raw in `~/motar_tmp/vnext_search_yaw_20261204/`.
