@@ -2201,3 +2201,39 @@ unchanged); tests 51/51.
   Xorg, rustdesk; no compute client). Not this agent's processes; not touched. P2-1 limits: 6 scenes, phase-1
   (8-episode) checkpoints, cost depends on detection times. Next: a user/coordinator decision on the desktop GPU load,
   then the recorded relaunch command (new record name, same `phase2` root).
+
+## 2026-12-04 — Hybrid-NMF v5 phase-2 execute FAILED_PHASE (orc_gen StartInadmissible at test_ho 400139); A6 correction, runner_r5_v5_r2, review PASS_WITH_LIMITS
+- Execute3 (runner_r5_v5_r1, started 10:41 KST, PID 1790064): six arms trained rc 0 (s: hyb 998, hyb_mod 1251,
+  hyb_unif 987, hyb_nores 981, C 381, hyb_conv 338), CUDA probe PASS, checkpoint preflight rc 0; `eval_test_ho` exit 1
+  after 5538 s with 141/300 records → **FAILED_PHASE**, exit 3, 13:24 KST, kernel 0 → 0. Record 400139 (test_ho, wall,
+  corr=I, rule B, LOST): `errors.orc_gen` = StartInadmissible "v4: start cell 2184 cannot reach the fast-recurrent set".
+  Kept as is: RESULT_RECEIPT `040eebef…`, partial `eval_test_ho.jsonl` `c565f6ff…`, 57-file manifest
+  `~/motar_tmp/vnext_nmf_v5_dev_20261204/a6/FAILED_EXECUTE3_SHA256.txt` `e1af05df…`.
+- Cause: wm0_v4 `episodes.ArmState.seed_track` (orc_gen, M2) jitters particle starts N(0, 0.25 m) into free_main without
+  the lattice-admissibility condition. Sweep (`a6/SWEEP_ORC_GEN_STARTS.json` `974d2003…`, 390 test scenes, kernel 0 → 0):
+  M1 oracle prior 0 inadmissible cells; 367 LOST scenes (test_ho 287, test_id 80); only 400139 had inadmissible starts
+  (2/128); with the A6 rule ≤ 179 draws, 0 failures; 366/367 identical starts. No other arm builds rollouts in evaluation.
+- A6 (`~/motar_tmp/vnext_nmf_gpu_20261203/RUN_PLAN_r1_AMENDMENT_A6_2026-12-04.json` `a96c1f07…`, pinned 04:34Z; copy
+  `hybrid_nmf_runtime/NMF_RUN_PLAN_r1_AMENDMENT_A6_2026-12-04.json`): orc_gen M2 seeding also requires
+  `lattice_for(cfg, occ).start_admissible` (same stream, fail closed at 200 × 128 draws); evaluation-only resume of all
+  390 scenes on the six verified checkpoints into a new root. Claim test, A3 gate, caps, workers and DEV label unchanged;
+  orc_gen stays reported, not gated. **Dated wording correction (review P3-1):** A6's "the true target's start is
+  admissible by construction" does not hold for the M2 oracle, which restarts from the tracked mid-trajectory position;
+  the correct justification is that the generator never starts from an inadmissible cell (true track cell admissible in
+  32/32 checked scenes; 1 of 4256 true frames, seed 400149, lies in an inadmissible cell). A6 itself is not edited.
+- Runner `runner_r5_v5_r2` (manifest `48a385aa…`): r1 + `nmf_eval_a6.py` (port eval CLI + in-process orc_gen patch;
+  non-orc_gen calls delegate) + `phase2_eval_resume.py` (binds the failed receipt, r1 manifest, checkpoint shas; copies
+  checkpoints; same eval/analyzer/A3 as execute; reports equality with the 141 partial records) + `runner_common`
+  CODE_FILES. source_h1_r1, wm0_v4, bindings unchanged; r1 and r5_v5 byte-identical. Suite 104/2/1 (same stale oracles).
+- Smoke (`~/motar_tmp/vnext_nmf_v5_runner_r2_20261204/smoke_r1`, kernel 0 → 0): S1 original reproduces
+  StartInadmissible PASS; S2 recorded **False** by its predicate (it expected a whole-key `errors` diff, diff() reports
+  `errors.orc_gen`/`errors.orc_gen_tb`); read-only recheck with the stated intent: 400139 clean, differences only orc_gen
+  entries → true; S3 identity on 400000/400007 (all arms) PASS; S4 resume dry run and wrong-sha refusal PASS.
+- Independent review (Claude Code Opus 5.5, fresh context; `review_runner_r5_v5_r2/REVIEW.md` `35ef6d3f…`, copy
+  `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_R2_2026-12-04.md`): **PASS_WITH_LIMITS**, no P0/P1; resume may launch as
+  written. P2-1 memory preflight (≥ 20 GiB) borderline; P3-1 wording (above); P3-2..P3-6 recorded in the review (incl.
+  analyzer bootstrap depends on record order, CI bounds shift slightly between runs).
+- Reuse of the 141 partial records not taken: the resume entry checks the exact 300-seed cohort, so a merged cohort would
+  need another code revision and review; the full re-evaluation reports the 140-record equality instead.
+- Next: launch `phase2_eval_resume.py resume` (CPU 12/14) into `~/motar_tmp/vnext_nmf_v5_dev_20261204/phase2_eval_a6`;
+  tree frozen while it runs.

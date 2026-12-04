@@ -1214,3 +1214,10 @@ the D8c audit and the renderer freeze; the family they belong to names them. Fin
 The dated vNext addenda that followed here (from 2026-12-02) moved on 2026-12-04, byte for byte, to
 [`evidence/vnext_2026-11-30/LINEAGE_NOTES.md`](evidence/vnext_2026-11-30/LINEAGE_NOTES.md). Append new vNext
 addenda there; a new record is still named in the `vnext` family's *Members* above.
+
+2026-12-04 hybrid-NMF v5 phase-2 execute FAILED_PHASE and amendment A6: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/NMF_RUN_PLAN_r1_AMENDMENT_A6_2026-12-04.json` (byte copy of the
+pinned external A6) and `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_R2_2026-12-04.md` (verbatim review, PASS_WITH_LIMITS).
+Six arms trained; test_ho evaluation stopped at 141/300 on an orc_gen StartInadmissible (seed 400139). A6: orc_gen M2
+seeding conditioned on lattice admissibility (runner_r5_v5_r2, in-process patch, bound source unchanged); evaluation-only
+resume on the verified checkpoints. Claim test and A3 unchanged; DEV.

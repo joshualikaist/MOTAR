@@ -1,0 +1,57 @@
+{
+ "amendment_id": "NMF_RECOVERY_DEV_R1_2026-12-04/A6",
+ "date": "2026-12-04",
+ "kind": "DEV_recovery_amendment_not_judgment_preregistration",
+ "label": "DEV",
+ "bead": "motar-5la.31",
+ "status": "WRITTEN AFTER the failed phase-2 execute (runner_r5_v5_r1, 2026-12-04 10:41-13:24 KST) and BEFORE any evaluation under this amendment; no claim-test, analyzer or A3 output exists for this unit",
+ "amends": {
+  "path": "/home/fair/motar_tmp/vnext_nmf_repair_20261202/RUN_PLAN_r1.json",
+  "sha256": "6acd191142496d01aebdc818b4e4f642c84eea7b5f67e65415f448bf7e2fedbe",
+  "plan_file_unchanged": true
+ },
+ "applies_on_top_of": {
+  "A1": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+  "A2": "2292aedbb4989c81fcb5c0a29029eea87e0d0ad0dbcb4871a8bf938c4847afcd",
+  "A3": "578fb74bf29d4719e5bf0523d89ed1ff7ab0e8941615676b7a587259279d1122",
+  "A4": "a7afc7971083d27fefc66a4598ced24aea49f546311420f5352c7cb04cac3931",
+  "A5": "6eb83c37bdc05262d633ec5df5df407dc6305bcc683185c16868269101dc72f6",
+  "earlier_files_unchanged": true
+ },
+ "authorisation": "coordinator instruction inside the approved DEV unit (D-2026-12-03-1: GPU/DEV runs need no per-run user approval; the user approved this training); no further user approval requested",
+ "failed_attempt": {
+  "exec": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec",
+  "result_receipt_sha256": "040eebefd217e83db4ed683a5567488e4765b7d1dc8fd6a7dc8f31927f6418d2",
+  "status_sha256": "c55c2bb1b6ddf4f06d62e19c60775ccc6d4c2031ad835e36661ed96bef300bd2",
+  "partial_eval_test_ho_sha256": "c565f6ffafc973e214429806920e15f7a622e490df0a132ea6c71555f9186462",
+  "file_manifest": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/a6/FAILED_EXECUTE3_SHA256.txt e1af05df37e109aeb003e87e76fc04294ac7f91931c64c3b3e802208342a0ba5",
+  "outcome": "FAILED_PHASE, exit 3, kernel 0 -> 0. All six arms trained (rc 0) and the checkpoint preflight passed; eval_test_ho exited 1 after 5538 s with 141/300 records. Record of seed 400139 (test_ho, wall family, corr=I, start rule B, LOST) has errors.orc_gen = StartInadmissible 'v4: start cell 2184 cannot reach the fast-recurrent set (never relocated)'; vnext_nmf_eval.py refuses any record with errors.",
+  "kept_as_is": "every file of the failed run stays byte for byte (manifest above); nothing is rewritten or deleted"
+ },
+ "cause": "wm0_v4 motar_vnext/wm/episodes.py ArmState.seed_track (orc_gen, M2 path): the 128 particle starts are the perfect-track seed + N(0, 0.25 m) jitter accepted when the cell is in the arena and in free_main, without the WM-0 v4 lattice-admissibility condition; RouteTarget2D._begin then raises StartInadmissible for an inadmissible start. The M1 oracle prior draws from m1_start_w, which WM-0 v4 restricts to admissible cells, so it is not affected.",
+ "diagnostic_sweep": {
+  "script": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/a6/sweep_orc_gen_starts.py 16c7bbb51c1c5b4334ee2146270611f401eb734488b5eec2d1480a65024705c8",
+  "result": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/a6/SWEEP_ORC_GEN_STARTS.json 974d2003fecd0697eb75d99b8c00103bd946e4aa5634cb716e08398d8b6868c8",
+  "findings": "390 test scenes (test_ho 300, test_id 90), 0 scene errors, kernel 0 -> 0. M1 oracle prior: 0 inadmissible support cells. 367 LOST scenes (test_ho 287, test_id 80); only test_ho 400139 has inadmissible original orc_gen starts (2 of 128); with the A6 rule it needs at most 179 draws over all LOST scenes, 0 failures, and GenParticleBelief builds for 400139; 366/367 LOST scenes have byte-identical accepted starts, hence identical orc_gen outputs. Other arms never build target rollouts in evaluation."
+ },
+ "changes": {
+  "orc_gen_oracle": "M2 particle seeding additionally requires lattice admissibility (scenes.lattice_for(cfg, occ).start_admissible(cell), exactly the condition RouteTarget2D._begin raises on); same draw stream [seed, 20]; fail closed after 200 x 128 draws. The true target start is admissible by construction (WM-0 v4 redraw rule), so this conditions the oracle on what the generator enforces; it is a correction of the reported-only oracle arm, not a change of the claim. Implemented as an in-process patch in a new runner file nmf_eval_a6.py; source_h1_r1 and wm0_v4 bytes, the generator binding and the acceptance chain are unchanged.",
+  "evaluation_only_resume": "a new runner entry phase2_eval_resume.py (runner generation runner_r5_v5_r2) re-runs only the checkpoint preflight, the test_ho and test_id evaluations, the analyzer and the A3 gate on the failed run's six checkpoints (verified against the failed receipt's best_sha256, copied byte for byte into a NEW output root); no retraining. Reported, not gated: per-seed equality of the new test_ho records with the 141 partial records (wall_s excluded).",
+  "runner": "runner_r5_v5_r2 = runner_r5_v5_r1 + nmf_eval_a6.py + phase2_eval_resume.py + runner_common.CODE_FILES listing them; all other files byte-identical; fresh independent review (Opus) before the resume"
+ },
+ "unchanged": {
+  "checkpoints": "the six arms trained by runner_r5_v5_r1 (budget db0f6db7cd403bd51e01bdc41bbfda1a0a4511c4c8c18ae789f4719c2e019516), not retrained",
+  "evaluation": "all 10 arms, test_ho 300 (400000-400299, cap 18000 s) and test_id 90 (300000-300089, cap 7200 s), workers 2 on CPU12+14, closed + open loop, exact record checks",
+  "metrics_and_claim_test": "as A5: test_ho primary; OL_m2_nll (0-10 s, floor 1e-8) and M2_rmst (cap 30 s, LOST scenes); contrasts hyb-A and hyb-C; all four paired scene-bootstrap 95 % CI upper bounds < 0; 2000 resamples, seed 0; frozen analyzer 3107dc08",
+  "a3_collision_gate": "final verdict SUPPORTED iff analyzer claim SUPPORTED and hyb collisions == 0 on test_ho; orc_gen is reported, not gated; gate 3ab38d9a",
+  "every_other_arm": "opt, A, vi and the six learned arms are evaluated by unchanged code; the patch delegates every non-orc_gen call to the original method",
+  "label": "DEV_NOT_INTERPRETED_AS_JUDGMENT"
+ },
+ "limits": [
+  "orc_gen on test_ho 400139 now uses admissibility-conditioned particles (2 of 128 original starts were inadmissible); orc_gen is a reported oracle, never part of the claim test or the A3 gate",
+  "the 141 partial records of the failed run are not reused; all 390 scenes are evaluated again (the equality check shows whether they reproduce)",
+  "v5 limits of A5 (retention, under-represented most-occluded goals, P22 coverage, mixed devices) all carry over"
+ ],
+ "producer": "Claude Code (Opus 5.5) producer subagent, 2026-12-04",
+ "usage": "USAGE_UNKNOWN"
+}
