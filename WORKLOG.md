@@ -2343,3 +2343,40 @@ unchanged); tests 51/51.
   SHA256SUMS in `~/motar_tmp/vnext_newrule_cohort_20261204/`. Usage USAGE_UNKNOWN; DEV, not reviewed.
 - Next: the FINAL-approach closing at 205 bars (NOT_CLOSE) and the search at both densities; for paired arm contrasts,
   use per-environment target generators (GPU port) before any McNemar test.
+
+## 2026-12-04 — FINAL-approach diagnosis at 205 bars (DEV): NOT_CLOSE is mostly FINAL aborts by bar occlusion; F binds on obstacles, not the target keep-out
+
+- Question: why the teacher enters FINAL but never gets within 0.60 m with a detection (13/18 normal post-acquisition
+  failures, 14/20 gt_search timeouts of the new-rule cohort, CUDA N=64 seed 102, 205 bars).
+- Labelling rule `PLAN_LABELS.md` written before classifying; read-only pass on the cohort archives; the binding R6
+  component was NOT_RECORDED there, so opt-in logging was added on local branch `vnext/final-diag` (base fcc81434,
+  commit 7e6b85a8): `motar_vnext/diag.py` (SINK None by default), guarded emits in `safety_filter._apply_r6` and
+  `PrivilegedTeacherA.act`, `tests/test_vnext_diag.py` (4 tests). test_vnext_* 507 tests, 1 failure
+  (test_vnext_design_page record quotes), also failing on base vnext/dev.
+- Reference checks (RUN_PLAN.md before launch): CPU N=8 300 steps OFF = native probe P1 in 75/75 arrays; ON = OFF in
+  75/75. CUDA R1 (diag ON, normal + gt_search, 205 bars, N=64, seed 102): all 53 trace arrays byte-identical to the
+  cohort runs; only runner-side belief statistics differ at float-reduction level. Kernel 0 → 0, ~7.5 min per run, two
+  concurrent runs (4 GPU processes on the host incl. another agent), peak 5.4 GB whole-GPU, RSS 1.5 GiB, TF32 off.
+
+| Primary label (PLAN_LABELS rule) | normal (13) | gt_search (14) |
+| --- | --- | --- |
+| MODE_CHURN, detection-gap aborts | 6 | 10 |
+| MODE_CHURN, clipped-box aborts | 1 | 2 |
+| S4 filter cut (NO_FEASIBLE) | 0 | 1 |
+| CLOSING_NO_PROGRESS | 6 | 1 |
+
+- FINAL aborts by GT visibility: OCCLUDED 16 / 16, MIXED 4 / 5, CLIPPED 3 / 5, DETECTOR_MISS 1 / 1, out-of-FOV 0 / 0.
+  Gaps ≤ 1 s: 16/21 and 14/22 (post hoc).
+- F binding component on changed FINAL steps: occupied 419 / 514, unknown 226 / 238, target keep-out 12 / 7.
+- CLOSING_NO_PROGRESS (post hoc): SAFE_MISS while still closing (normal env 45, 50; env 9 too), late FINAL entry with
+  timeout while closing (normal 0, 42; gt_search 42), repeated occlusion aborts (normal 33, 57).
+- Hypothesis "a speed / closing-rate limit stops the approach" rejected: SPEED_CAP 0–3 % of not-close FINAL steps.
+  Hypothesis "the target keep-out blocks the approach" rejected: 1–2 % of changed FINAL steps. Teacher arrange branch
+  never the largest share.
+- Target-trail occupancy (occupied cell ≤ 0.10 m of the GT target's 0–10 s trail, no bar within 0.40 m) on ≥ 40 % of
+  occupied-binding steps in 8/27 episodes: consistent with a missed dynamic mask held by occ_hold_s, NOT_TESTED.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/FINAL_DIAG_2026-12-04.{md,json}`; raw, plans, scripts,
+  SHA256SUMS in `~/motar_tmp/vnext_final_diag_20261204/` (r0/, r1/). Usage USAGE_UNKNOWN; DEV, not reviewed.
+- Next: DEV A/B `lost_final_s` 0.3 → 1.0 s on the same two cells (diag ON, unpaired); alternative: no 3 s OBSERVE dwell
+  on FINAL re-entry after an occlusion abort. SAFE_MISS-while-closing is a judgement-rule question for the user.
+  Merge of `vnext/final-diag` (diag sink) into vnext/dev awaits the coordinator.

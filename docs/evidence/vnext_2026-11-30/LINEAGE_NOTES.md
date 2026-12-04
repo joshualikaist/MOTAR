@@ -395,3 +395,14 @@ episodes; hold breaks by relative speed 1/512. Not paired with the old CPU cohor
 verified) and not route-paired between arms (shared target RNG, note above). Remaining bottleneck: search at 20 bars;
 search and the FINAL approach (NOT_CLOSE) about equally at 205 bars. Run plan, probe and raw in
 `~/motar_tmp/vnext_newrule_cohort_20261204/`. Not independently reviewed.
+
+2026-12-04 FINAL-approach diagnosis at 205 bars (NOT_CLOSE): family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/FINAL_DIAG_2026-12-04.md` (read first) and
+`imitation_engineering/FINAL_DIAG_2026-12-04.json`. DEV, descriptive, not reviewed. Opt-in diagnostic sink
+(`motar_vnext/diag.py`, default OFF) on local branch `vnext/final-diag` (7e6b85a8): OFF reproduces the native CPU probe
+exactly, ON equals OFF, and the CUDA N=64 seed-102 reruns (diag ON) reproduce the cohort's trace arrays byte for byte.
+Of the 27 NOT_CLOSE episodes (normal 13, gt_search 14): FINAL aborts (MODE_CHURN) 7 / 12, mostly by bar occlusion
+longer than lost_final_s = 0.3 s (OCCLUDED 16 / 16 aborts, gaps ≤ 1 s in 30 of 43); CLOSING_NO_PROGRESS 6 / 1 (SAFE_MISS
+while still closing, late FINAL entry, repeated aborts); filter-cut 0 / 1. In FINAL, F binds on mapped obstacles
+(occupied ~2/3, unknown ~1/3), the target keep-out on 1–2 % of changed steps; speed limits do not bind. Next proposed:
+DEV A/B lost_final_s 0.3 → 1.0 s. Plans, raw and scripts in `~/motar_tmp/vnext_final_diag_20261204/`.
