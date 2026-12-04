@@ -108,6 +108,26 @@ class DiagTest(unittest.TestCase):
             self.assertEqual(bool(r["tgt"][0, 0] & r["hold_tgt"][0, 0]), hit)
             self.assertEqual(bool(r["normal_ok"][0, 0]), not hit)
 
+    def test_nearest_occupied_cell(self):
+        # request toward the bar from inside SOFT: the nearest blocking cell is a cell of the bar (positive);
+        # a clear request far from the bar finds no cell within the cap (control)
+        clear_m = FV.approach_map(self.scene, (0.0, 0.3))
+        bx, by, br = FV.BAR_DEADLOCK
+        for m, p, blocked in ((self.m, self.p, True), (clear_m, torch.tensor([[0.3, 0.0, 1.5]]), False)):
+            sink = Sink()
+            run_filter(m, p, self.v0, torch.tensor([[0.5, 0.0, 0.0]]), sink)
+            r = sink.records[0][1]
+            self.assertIn("blk_cell_xy", r)
+            d, c = float(r["blk_dist"][0]), r["blk_cell_xy"][0]
+            # equals the rule's own minimum occupied distance of candidate 0 (same arithmetic, capped at soft_r_m)
+            self.assertAlmostEqual(d, float(r["min_occ_n"][0, 0]), places=5)
+            if blocked:
+                self.assertLess(d, 0.30)
+                gap = float(torch.sqrt((c[0] - bx) ** 2 + (c[1] - by) ** 2)) - br
+                self.assertLessEqual(gap, 0.0708)                   # cell centre within half a voxel diagonal of the bar
+            else:
+                self.assertTrue(bool(torch.isnan(c).all()))
+
     def test_teacher_trailing_emit(self):
         for kw, arrange in ((TT.request(PA.FINAL), True), (TT.request(PA.FINAL, rear=True), False)):
             off = PA.PrivilegedTeacherA(1, trailing_approach=True).act(**kw)

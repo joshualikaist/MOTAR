@@ -740,11 +740,40 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     out_xy = cand[torch.arange(N, device=dev), idx]
     feas = det["normal_ok"] | det["escape_ok"]
     if DG.SINK is not None:                    # opt-in diagnosis (diag.py); read-only, default OFF
-        _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold)
+        _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold,
+                 occ_slab=None if cfg.level == "R6_ORACLE" else (occ, x.grid_map.origin, x.grid_map.cfg.voxel_m))
     return out_xy, reason, feas[:, :-1].float().mean(-1), det
 
 
-def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold):
+def nearest_occupied_cell(slab, origin, voxel_m, pts_xy, cap_m):
+    """Diagnosis helper (diag.SINK only): for points pts_xy [N, P, 2], the exact horizontal distance to the nearest True
+    cell box of the window-order slab [N, X, Y] within cap_m (same arithmetic as slab_distance) and that cell's centre
+    [N, P, 2] (NaN when no cell is within cap_m). Cells outside the window count as empty."""
+    N, X, Y = slab.shape
+    dev = pts_xy.device
+    R = int(math.ceil(cap_m / voxel_m - 1e-9))
+    r = torch.arange(-R, R + 1, device=dev)
+    ox, oy = torch.meshgrid(r, r, indexing="ij")
+    ox, oy = ox.reshape(-1), oy.reshape(-1)
+    px, py = pts_xy[..., 0], pts_xy[..., 1]
+    cx = torch.floor(px / voxel_m).long()[..., None] + ox
+    cy = torch.floor(py / voxel_m).long()[..., None] + oy
+    wx, wy = cx - origin[:, 0, None, None], cy - origin[:, 1, None, None]
+    inwin = (wx >= 0) & (wx < X) & (wy >= 0) & (wy < Y)
+    lin = (wx.clamp(0, X - 1) * Y + wy.clamp(0, Y - 1)).reshape(N, -1)
+    val = slab.reshape(N, -1).gather(1, lin).reshape(cx.shape) & inwin
+    gx = ((px[..., None] - (cx.to(px.dtype) + 0.5) * voxel_m).abs() - 0.5 * voxel_m).clamp(min=0.0)
+    gy = ((py[..., None] - (cy.to(py.dtype) + 0.5) * voxel_m).abs() - 0.5 * voxel_m).clamp(min=0.0)
+    d = torch.where(val, torch.sqrt(gx * gx + gy * gy), torch.full_like(gx, float("inf")))
+    dmin, k = d.min(-1)
+    cell = torch.stack([(cx.gather(-1, k[..., None])[..., 0].to(px.dtype) + 0.5) * voxel_m,
+                        (cy.gather(-1, k[..., None])[..., 0].to(py.dtype) + 0.5) * voxel_m], -1)
+    ok = dmin <= cap_m
+    cell = torch.where(ok[..., None], cell, torch.full_like(cell, float("nan")))
+    return dmin.clamp(max=cap_m), cell
+
+
+def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold, occ_slab=None):
     """Emit the R6 rule's components per candidate [N, C] (diag.SINK only; changes nothing). Standard rollout:
     hard (occupied < hard_r_m), soft_occ (occupied < soft_r_m), soft_unk (unknown < soft_r_m, after the free-sphere
     exemption), tgt (target keep-out). Hold continuation (use_hold): hold_occ, hold_unk, hold_tgt. A candidate is
@@ -769,7 +798,15 @@ def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_
         hold_unk = (uh < soft).any(-1)
         hold_tgt = target_keepout_blocked(cfg, x, cand, pts_h)
     tp = x.target_p if x.target_p is not None else torch.zeros_like(x.p)
-    DG.emit("r6", idx=idx, reason=reason, cand=cand, normal_ok=det["normal_ok"], escape_ok=det["escape_ok"],
+    blk = {}
+    if occ_slab is not None:                   # nearest occupied cell to the request candidate's rollouts (index 0)
+        slab, origin, voxel_m = occ_slab
+        q = torch.cat([pts_n[:, 0, :, :2], pts_h[:, 0, :, :2]], 1)                            # [N, 2M, 2]
+        dq, cq = nearest_occupied_cell(slab, origin, voxel_m, q, cap)
+        j = dq.argmin(-1)
+        ar = torch.arange(q.shape[0], device=q.device)
+        blk = dict(blk_dist=dq[ar, j], blk_cell_xy=cq[ar, j], blk_point_xy=q[ar, j], blk_on_hold=j >= pts_n.shape[2])
+    DG.emit("r6", **blk, idx=idx, reason=reason, cand=cand, normal_ok=det["normal_ok"], escape_ok=det["escape_ok"],
             inside_soft=det["inside_soft"], inside_hard=det["inside_hard"], d_occ0=d_o[:, 0], d_unk0=d_u[:, 0],
             hard=(d_occ_n < cfg.hard_r_m).any(-1), soft_occ=(d_occ_n < soft).any(-1), soft_unk=(un < soft).any(-1),
             tgt=tgt, hold_occ=hold_occ, hold_unk=hold_unk, hold_tgt=hold_tgt, use_hold=bool(use_hold),
