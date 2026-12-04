@@ -2459,3 +2459,30 @@ unchanged); tests 51/51.
   ≤ 3 s when d > 1.0 m), DEV A/B on the same 4 cells with the UNK runs as controls; design in the record.
 - Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/UNK_DIAG_2026-12-04.{md,json}`; raw and SHA256SUMS_UNK in
   `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+
+## 2026-12-04 — Breadcrumb trailing A/B (DEV, step 1): NOT_SUPPORTED, harmful (success 53 → 18 / 77 → 34 of 128)
+
+- User approved the UNK_DIAG proposal ("진행", via coordinator). Opt-in `PrivilegedTeacherA(trail_follow=False)` /
+  `TeacherConfig.trail_follow` (6a66ca50): in FINAL beyond 1.0 m of the deployable track, request track_v +
+  0.8 (p_ref − p_est) (correction ≤ 0.5 m/s), p_ref = deployable track position Δ = clamp((d − 0.57)/|v|, 0, 3 s) ago
+  (no GT). Test `test_vnext_teacher_breadcrumb.py` (straight/curved/inactive/GT-independence); 44 related tests OK.
+  CPU flag OFF = native P1 75/75; ON smoke breadcrumb on 244/260 FINAL steps. Runner `diag_runner_v5.py`; plan
+  `RUN_PLAN_TF.md`. Current judgement rule for both arms and the controls (D-2026-12-04-7 not applied).
+- CUDA N=64, 205 bars, seeds 102/103, normal + gt_search, diag ON, compact; controls = UNK runs. Kernel 0 → 0, rc 0;
+  launch gate ≤ 3 processes / ≤ 5.2 GB, ≤ 4 machine-wide. Raw 30 MB.
+
+| Seed / arm | Success off → on | NOT_CLOSE | Aborts / FINAL ep | Median closest | TARGET_COLLISION |
+| --- | --- | --- | --- | --- | --- |
+| 102 normal | 28 → 6 | 13 → 31 | 1.00 → 2.26 | 0.58 → 1.22 m | 0 → 2 |
+| 102 gt_search | 42 → 14 | 15 → 40 | 1.05 → 2.10 | 0.58 → 1.02 m | 0 → 3 |
+| 103 normal | 25 → 12 | 12 → 24 | 0.78 → 1.88 | 0.58 → 1.10 m | 1 → 2 |
+| 103 gt_search | 35 → 20 | 21 → 34 | 0.87 → 1.72 | 0.58 → 0.80 m | 1 → 3 |
+
+- Blocked FINAL steps per FINAL second 2.3–2.5 → 2.7–3.3; min clearance unchanged (0.177–0.222 m); SAFE_MISS fewer.
+- Hypothesis "following the track's own path lets the teacher close in FINAL" rejected for this design: the delay
+  (d − 0.57)/v puts the reference where the drone already is (median d 3.0 m on breadcrumb steps, active on 77–82 %
+  of FINAL steps); all TARGET_COLLISION events are target-caused (own closing ≈ 0) while waiting on its route.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/TRAIL_FOLLOW_AB_2026-12-04.{md,json}`; raw and
+  SHA256SUMS_TF in `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next (needs approval, not run): fixed look-ahead variant Δ = L/|v| (L ≈ 0.8 m) with a target-route check; the flag
+  stays default OFF.

@@ -431,3 +431,11 @@ nearest-unknown-cell emit; OFF = native, CUDA traces identical to the BLK runs).
 never-observed space (24.6 % of all blocked FINAL steps), not target-trail shadow (0.7 %) or bar shadow (0.0 %). In
 NOT_CLOSE episodes trail + phantom = 27 % (< 50 %), so the next test is the teacher's FINAL path choice
 (breadcrumb trailing, design in the record), not the dynamic-mask fix.
+
+2026-12-04 breadcrumb trailing A/B (step 1, user-approved): family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/TRAIL_FOLLOW_AB_2026-12-04.md` (read first) and
+`imitation_engineering/TRAIL_FOLLOW_AB_2026-12-04.json`. DEV, unpaired, not reviewed; branch `vnext/final-diag`
+6a66ca50 (opt-in `PrivilegedTeacherA(trail_follow)`, deployable track history only; flag OFF = native). Current rule
+for both arms (D-2026-12-04-7 not applied). Pooled success normal 53 → 18, gt_search 77 → 34 of 128; NOT_CLOSE 25 → 55,
+36 → 74; TARGET_COLLISION (all target-caused) 2 → 10: NOT_SUPPORTED, harmful. Design flaw: Δ = (d − 0.57)/v places
+the reference at the drone's own path position (median d 3.0 m on breadcrumb steps).
