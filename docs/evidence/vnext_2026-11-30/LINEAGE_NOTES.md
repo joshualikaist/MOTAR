@@ -415,3 +415,11 @@ aborts roughly halve (pooled 74 → 40, 116 → 65) but success (53 → 49, 77 �
 36 → 31) do not improve; NOT_SUPPORTED, default kept. Inside FINAL, F's measured-map obstacle clearance cuts the
 teacher's closing request (occupied 71 %, unknown 27 %, keep-out 1.2 % of changed steps). Raw in
 `~/motar_tmp/vnext_final_diag_20261204/ab/`.
+
+2026-12-04 blocking-cell classification inside FINAL at 205 bars: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/BLK_DIAG_2026-12-04.md` (read first) and
+`imitation_engineering/BLK_DIAG_2026-12-04.json`. DEV, not reviewed; branch `vnext/final-diag` source f01928f8 (opt-in
+nearest-occupied-cell emit; OFF = native, ON trace = OFF, CUDA traces identical to the earlier default runs). Of 7,927
+blocked FINAL steps (seeds 102/103, normal + gt_search): real bar 33 %, unknown space 34 %, target trail 19 %, other
+phantom 13 %; in NOT_CLOSE episodes real bar 43 %, unknown 31 %, trail 9 %, phantom 17 %. A dynamic-mask / occ_hold fix
+is therefore not the next smallest test; next = locate the unknown cells (trail-related or not).

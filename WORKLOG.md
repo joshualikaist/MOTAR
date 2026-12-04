@@ -2410,3 +2410,27 @@ unchanged); tests 51/51.
   SHA256SUMS_AB in `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
 - Next: log the nearest occupied cell of the request candidate in FINAL to split real bars from phantom / target-trail
   cells (occ_hold_s 10 s); the OBSERVE-dwell-skip fallback is not run (it only keeps FINAL, shown insufficient here).
+
+## 2026-12-04 — Blocking-cell classification in FINAL (DEV): real bars and unknown space dominate; trail/phantom 27 %
+
+- Coordinator request after AB_LOSTFINAL. Label rule `PLAN_LABELS_BLK.md` and run plan `RUN_PLAN_BLK.md` written before
+  classification and launch. Source f01928f8 on `vnext/final-diag`: `safety_filter.nearest_occupied_cell` + blk_* fields
+  in the opt-in r6 emit (test added; test_vnext_diag + filter_v2 + teacher_trailing 27 OK). Runner `diag_runner_v3.py`
+  (blk_* recording, opt-in `compact` that drops runner-side belief statistics).
+- Checks: CPU N=8 300 steps OFF = native P1 75/75; ON+compact trace = OFF 53/53. CUDA N=64, 205 bars, seeds 102/103,
+  normal + gt_search, diag ON, default lost_final_s: 4 runs rc 0, kernel 0 → 0, traces byte-identical to the earlier
+  default runs. Launch gate ≤ 3 processes / ≤ 5.2 GB re-checked 3 s before start. Raw 26.6 MB (blk/) + 4.4 MB (blk0/).
+
+| Group | All blocked FINAL steps (7,927) | NOT_CLOSE episodes (3,028 steps) | NOT_CLOSE episode majority (58) |
+| --- | --- | --- | --- |
+| Real bar | 33.1 % | 42.7 % | 28 |
+| Unknown space | 34.2 % | 30.7 % | 17 |
+| Target trail | 19.2 % | 9.4 % | 4 |
+| Other phantom | 13.4 % | 17.2 % | 9 |
+
+- Hypothesis "phantom / target-trail occupancy (dynamic-mask miss, occ_hold 10 s) is the main FINAL blocker" rejected:
+  27 % of blocked steps overall, 13/58 NOT_CLOSE majorities.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/BLK_DIAG_2026-12-04.{md,json}`; raw and SHA256SUMS_BLK in
+  `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next: locate unknown cells (on the target trail = dynamic-mask carve gap, or not); otherwise the teacher's FINAL path
+  choice around real bars.
