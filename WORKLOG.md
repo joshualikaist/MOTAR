@@ -2411,7 +2411,7 @@ unchanged); tests 51/51.
 - Next: log the nearest occupied cell of the request candidate in FINAL to split real bars from phantom / target-trail
   cells (occ_hold_s 10 s); the OBSERVE-dwell-skip fallback is not run (it only keeps FINAL, shown insufficient here).
 
-## 2026-12-04 — Blocking-cell classification in FINAL (DEV): real bars and unknown space dominate; trail/phantom 27 %
+## 2026-12-04 — Blocking-cell classification in FINAL (DEV): real bars and unknown space dominate; trail/phantom 27 % in NOT_CLOSE episodes
 
 - Coordinator request after AB_LOSTFINAL. Label rule `PLAN_LABELS_BLK.md` and run plan `RUN_PLAN_BLK.md` written before
   classification and launch. Source f01928f8 on `vnext/final-diag`: `safety_filter.nearest_occupied_cell` + blk_* fields
@@ -2429,7 +2429,7 @@ unchanged); tests 51/51.
 | Other phantom | 13.4 % | 17.2 % | 9 |
 
 - Hypothesis "phantom / target-trail occupancy (dynamic-mask miss, occ_hold 10 s) is the main FINAL blocker" rejected:
-  27 % of blocked steps overall, 13/58 NOT_CLOSE majorities.
+  27 % of blocked steps in NOT_CLOSE episodes (33 % over all episodes), 13/58 NOT_CLOSE majorities.
 - Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/BLK_DIAG_2026-12-04.{md,json}`; raw and SHA256SUMS_BLK in
   `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
 - Next: locate unknown cells (on the target trail = dynamic-mask carve gap, or not); otherwise the teacher's FINAL path
