@@ -40,6 +40,9 @@ from motar_vnext import safety_filter as SF
 from motar_vnext import scene as S
 
 
+ROUTE_FAIL = -2            # outcome code of an env excluded by route_fail='exclude' (NONE = -1 is still running)
+
+
 class _Legacy:
     """bench.run_batch's generators and draw order."""
 
@@ -179,7 +182,7 @@ def run_batch_batched(cfg: BB.BenchConfig, device="cpu", **kw):
 def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", env_offset: int = 0,
                        filter_level: str | None = None, max_steps: int | None = None, sync_every: int = 50,
                        record: bool = False, requester_hook=None, teacher_belief=None, scene_hook=None,
-                       bad_control: str | None = None, tape_workers: int = 0):
+                       bad_control: str | None = None, tape_workers: int = 0, route_fail: str = "raise"):
     if rng not in ("legacy", "counter"):
         raise ValueError("rng must be 'legacy' or 'counter'")
     dev = torch.device(device)
@@ -366,6 +369,11 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                   "scan_handoffs")
     d_snap = {k: getattr(pipe.modes, k).clone() for k in D_COUNTERS}
     route_fail_alive = zl(torch.bool)
+    if route_fail not in ("raise", "exclude"):
+        raise ValueError("route_fail must be 'raise' (bench.run_batch behaviour) or 'exclude'")
+    if route_fail == "exclude" and legacy:
+        raise ValueError("route_fail='exclude' needs the precomputed target (rng='counter')")
+    route_failed = zl(torch.bool)
     rec = {k: [] for k in ("mode", "reason", "cmd", "alive", "det_valid")} if record else None
     critic = None
     teacher_mask = None
@@ -381,6 +389,14 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
     step = -1
     for step in range(steps_total):
         t = step * cfg.dt
+        if tape is not None and route_fail == "exclude":
+            # opt-in (DEV / training data): an env whose target route fails at this step ends here with outcome
+            # ROUTE_FAIL and is excluded; bench.run_batch instead aborts the whole batch (route_fail='raise')
+            rf = alive & (tape[2] <= step)
+            route_failed |= rf
+            outcome = torch.where(rf, torch.full_like(outcome, ROUTE_FAIL), outcome)
+            t_end = torch.where(rf, torch.full_like(t_end, t), t_end)
+            alive = alive & ~rf
         if dynobs is not None:
             scene.bar_xy[:, -cfg.moving_obstacles:] = dynobs.xy(t)
             scene.bar_r[:, -cfg.moving_obstacles:] = .3
@@ -680,7 +696,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         "target_records": (None if mtgt is None else mtgt.records()) if legacy else target_records,
         "contact_terminal": bool(cfg.outcome_cfg.contact_terminal),
         **contact_rec.records(),
-        "rng": rng, "env_offset": int(env_offset), "device": str(dev),
+        "rng": rng, "env_offset": int(env_offset), "device": str(dev), "route_fail": route_fail,
+        "route_failed": route_failed.cpu(),
     }
     if record:
         res["decisions"] = {k: torch.stack(v_).cpu() for k, v_ in rec.items()}

@@ -88,7 +88,8 @@ class SyncFreeLocalMap(LM.LocalMap):
         s = (torch.arange(S_, device=dev, dtype=torch.float32) + 0.5) * step
         total = self.log_odds.numel()
         dummy = total                                  # masked samples land here and are dropped
-        free_cnt = torch.zeros(total + 1, dtype=torch.int32, device=dev)
+        # only "count > 0" is used: idempotent marks (index_fill_) instead of atomic counts, same result
+        free_cnt = torch.zeros(total + 1, dtype=torch.bool, device=dev)
         chunk = max(1, int(self.sample_budget // max(1, N * S_)))
         env = torch.arange(N, device=dev)[:, None, None]
         for c0 in range(0, P, chunk):
@@ -99,19 +100,17 @@ class SyncFreeLocalMap(LM.LocalMap):
             m = free_ok & self._in_window(ix, iy, iz, self.origin[:, None, None, :])
             fl = self._flat(env, ix, iy, iz)
             fl = torch.where(m, fl, torch.full_like(fl, dummy)).reshape(-1)
-            free_cnt.scatter_add_(0, fl, torch.ones_like(fl, dtype=torch.int32))
-        hit_cnt = torch.zeros(total + 1, dtype=torch.int32, device=dev)
+            free_cnt.index_fill_(0, fl, True)
+        hit_cnt = torch.zeros(total + 1, dtype=torch.bool, device=dev)
         hp = origin_O[:, None, :] + dirs_O * range_m.clamp(max=max_range_m)[..., None]
         hix, hiy, hiz = self.world_index(hp)
         henv = torch.arange(N, device=dev)[:, None]
         hm = hit & self._in_window(hix, hiy, hiz, self.origin[:, None, :])
         fl = self._flat(henv, hix, hiy, hiz)
         fl = torch.where(hm, fl, torch.full_like(fl, dummy)).reshape(-1)
-        hit_cnt.scatter_add_(0, fl, torch.ones_like(fl, dtype=torch.int32))
-        hit_cnt = hit_cnt[:total].view_as(self.log_odds)
-        free_cnt = free_cnt[:total].view_as(self.log_odds)
-        occ_upd = hit_cnt > 0
-        free_upd = (free_cnt > 0) & ~occ_upd
+        hit_cnt.index_fill_(0, fl, True)
+        occ_upd = hit_cnt[:total].view_as(self.log_odds)
+        free_upd = free_cnt[:total].view_as(self.log_odds) & ~occ_upd
         self.log_odds += occ_upd.float() * cfg.l_hit + free_upd.float() * cfg.l_miss
         self.log_odds.clamp_(cfg.l_min, cfg.l_max)
         seen = occ_upd | free_upd
@@ -721,8 +720,9 @@ def slab_distance_nosync(slabs, origin, voxel_m, pts_xy, cap_m, outside=None, ch
         ox, oy = ox.reshape(-1), oy.reshape(-1)
         gmin = torch.sqrt(((ox.abs() - 1).clamp(min=0) ** 2 + (oy.abs() - 1).clamp(min=0) ** 2).float()) * voxel_m
         keep = gmin < cap_m
-        off = _PROXY._cache[key] = (ox[keep].to(dev), oy[keep].to(dev))
-    ox, oy = off
+        off = _PROXY._cache[key] = (ox[keep].to(dev, torch.int32), oy[keep].to(dev, torch.int32))
+    ox, oy = off                                   # int32 intermediates: same integer values, half the traffic
+    org = origin.to(torch.int32)
     K = ox.shape[0]
     chunk = max(64, int(SLAB_ELEM_BUDGET // max(1, N * K)))
     P = pts_xy.shape[1]
@@ -731,14 +731,14 @@ def slab_distance_nosync(slabs, origin, voxel_m, pts_xy, cap_m, outside=None, ch
     for c0 in range(0, P, chunk):
         sl = slice(c0, min(P, c0 + chunk))
         px, py = pts_xy[:, sl, 0], pts_xy[:, sl, 1]
-        ix = torch.floor(px / voxel_m).long()
-        iy = torch.floor(py / voxel_m).long()
+        ix = torch.floor(px / voxel_m).to(torch.int32)
+        iy = torch.floor(py / voxel_m).to(torch.int32)
         cx = ix[..., None] + ox
         cy = iy[..., None] + oy
-        wx = cx - origin[:, 0, None, None]
-        wy = cy - origin[:, 1, None, None]
+        wx = cx - org[:, 0, None, None]
+        wy = cy - org[:, 1, None, None]
         inwin = (wx >= 0) & (wx < X) & (wy >= 0) & (wy < Y)
-        lin = (wx.clamp(0, X - 1) * Y + wy.clamp(0, Y - 1)).reshape(N, -1)
+        lin = (wx.clamp(0, X - 1) * Y + wy.clamp(0, Y - 1)).reshape(N, -1).long()
         gx = ((px[..., None] - (cx.to(px.dtype) + 0.5) * voxel_m).abs() - 0.5 * voxel_m).clamp(min=0.0)
         gy = ((py[..., None] - (cy.to(py.dtype) + 0.5) * voxel_m).abs() - 0.5 * voxel_m).clamp(min=0.0)
         d = torch.sqrt(gx * gx + gy * gy)

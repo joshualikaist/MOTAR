@@ -154,7 +154,7 @@ class BatchedImitationRequester:
 
 def collect_batched(cfg: BB.BenchConfig, buffer, *, device="cuda", env_offset: int = 0, student=None, beta=1.0,
                     iteration=0, teacher_cfg=TE.TeacherConfig(), max_steps=None, flush_every: int = 50,
-                    sync_every: int = 50):
+                    sync_every: int = 50, route_fail: str = "exclude", tape_workers: int = 0):
     """One batched bench batch with a BatchedImitationRequester (DAgger collection on the device)."""
     if cfg.filter_cfg.level in SF.GT_LEVELS or cfg.filter_cfg.level == "R6_ORACLE_L":
         raise ValueError("Imitation collection requires measured execution, not an oracle filter")
@@ -163,7 +163,8 @@ def collect_batched(cfg: BB.BenchConfig, buffer, *, device="cuda", env_offset: i
     req = BatchedImitationRequester(buffer, device=dev, env_gids=gids, student=student, beta=beta, iteration=iteration,
                                     seed=cfg.seed, teacher_cfg=teacher_cfg, flush_every=flush_every)
     res = BBB.run_batch_batched(replace(cfg, behaviour="planner"), device=dev, rng="counter", env_offset=env_offset,
-                                max_steps=max_steps, requester_hook=req, sync_every=sync_every)
+                                max_steps=max_steps, requester_hook=req, sync_every=sync_every, route_fail=route_fail,
+                                tape_workers=tape_workers)
     req.flush()
     if req.teacher is not None and bool(req.teacher.overflow.any()):
         raise RuntimeError("teacher GT occupancy overflow (kmax)")
@@ -172,7 +173,8 @@ def collect_batched(cfg: BB.BenchConfig, buffer, *, device="cuda", env_offset: i
     summ = req.summary()
     summ.update({"seed": cfg.seed, "num_envs": cfg.num_envs, "env_offset": env_offset, "device": str(dev),
                  "bench_steps": res["steps"], "wall_s": round(res["wall_s"], 1),
-                 "outcomes": dict(zip(BB.OUTCOME_NAMES, oc)), "running": int((~terminal).sum()),
+                 "outcomes": dict(zip(BB.OUTCOME_NAMES, oc)), "running": int((res["outcome"] == -1).sum()),
+                 "route_fail_excluded": int(res["route_failed"].sum()),
                  "contacts": BB.OR.summarise_contacts(res) if "contact_first_by" in res else None})
     return summ, req, res
 
