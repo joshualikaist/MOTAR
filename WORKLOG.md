@@ -2305,3 +2305,41 @@ unchanged); tests 51/51.
   `docs/evidence/vnext_2026-11-30/LINEAGE_NOTES.md`. Finding: `~/motar_tmp/vnext_gpu_port_20261204/FINDING_route_rng_coupling_2026-12-04.md`.
 - Next: per-environment generators in the GPU port (`vnext/gpu-port`); the new-rule GPU cohort reports per-arm rates
   unpaired unless its route check passes.
+
+## 2026-12-04 — New-rule teacher search cohort on CUDA (DEV): contacts gone, hold-speed breaks gone; search and FINAL approach remain
+
+- Source: detached worktree of vnext/dev 4df92164 (`~/motar_tmp/vnext_newrule_cohort_20261204/wt`, removed after the
+  unit), PYTHONPATH fail-closed. Rules verified in `outcome_reward.py` and asserted by the runner: hold ≤ 0.30 m/s,
+  contact reported, TARGET_COLLISION ≤ 0.30 m, k_close 0.05. Run plan `PLAN.md` and probe plan written before launch.
+- GPU probe (205 bars, seed 102, 300 steps, recording on): CPU N=8 0.99 steps/s; CUDA N=8 3.87; CUDA N=64 2.42 steps/s
+  = 154.7 env-steps/s, 2.1 GB. Verified: CUDA scenes differ from CPU (bar_xy |Δ| 39 m); N=64 layout differs from N=8;
+  CPU N=8 reproduces the old normal_s102 trace byte for byte over 300 steps (judgement fields aside).
+- Device CUDA (user: switch everything to GPU), N=64, seed 102 per cell. Cells 1-2 sequential, cells 3-8 concurrent,
+  up to 4 GPU processes (plan amendment A1, user via coordinator), 100 % GPU utilisation at 6.2 GB. 8 cells, 512
+  episodes, 20.9 min, all rc 0, kernel 0 → 0.
+
+| Bars | Arm | Success /64 (Wilson 95 %) | Acquired | SAFE_MISS | Crash | Old rules, CPU, other scenes: success |
+| --- | --- | --- | --- | --- | --- | --- |
+| 205 | normal | 28 [0.32, 0.56] | 46 | 3 | 1 | 21 |
+| 205 | gt_search | 42 [0.53, 0.76] | 64 | 1 | 1 | 31 |
+| 205 | speed2 | 25 [0.28, 0.51] | 51 | 2 | 1 | 25 |
+| 205 | cov | 31 [0.37, 0.60] | 46 | 4 | 1 | 19 |
+| 20 | normal | 39 [0.49, 0.72] | 49 | 2 | 0 | 43 |
+| 20 | gt_search | 59 [0.83, 0.97] | 64 | 1 | 0 | 62 |
+| 20 | speed2 | 37 [0.46, 0.69] | 51 | 1 | 0 | 44 |
+| 20 | cov | 38 [0.47, 0.71] | 48 | 3 | 0 | 42 |
+
+- Target contact: 0 episodes. TARGET_COLLISION: 0. Minimum centre distance per cell: 0.46–0.53 m. The four 205-bar
+  crashes are one scene (env 10, RE_SEARCH, 22.3 s) seen in every arm.
+- Post-acquisition decomposition (committed rule, speed 0.30 m/s): 205 normal 18 failures = NOT_CLOSE 13, hold broken
+  2 (latch, timeout), track lost 2, crash 1; gt_search 22 = NOT_CLOSE 15. Hold breaks by relative speed: 1 of 512
+  (old rule: 7 of 28 at 205 normal).
+- Pairing: no pairing with the old CPU cohorts. Arms share static scenes, but 47–62/64 routes per pair are identical to
+  their own termination (shared target RNG), so arms are compared unpaired and no McNemar test was run.
+- Bottleneck: 20 bars = search (15 of 25 normal failures never acquired; gt_search 59/64). 205 bars = search (18 never
+  acquired) and the FINAL approach (NOT_CLOSE) about equally. Hypothesis "hold-speed tolerance is a main post-acquisition
+  loss under the new rule" rejected: 1/512.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/NEWRULE_COHORT_2026-12-04.{md,json}`; raw, scripts and
+  SHA256SUMS in `~/motar_tmp/vnext_newrule_cohort_20261204/`. Usage USAGE_UNKNOWN; DEV, not reviewed.
+- Next: the FINAL-approach closing at 205 bars (NOT_CLOSE) and the search at both densities; for paired arm contrasts,
+  use per-environment target generators (GPU port) before any McNemar test.

@@ -385,3 +385,13 @@ steps are therefore paired by scene and start but not strictly by target route: 
 reads them. Static-target replays (X2-F) are not affected. External finding and evidence:
 `~/motar_tmp/vnext_gpu_port_20261204/FINDING_route_rng_coupling_2026-12-04.md` (sha256 a807f6f1…996f) and
 `route_coupling/`. The GPU port (local branch `vnext/gpu-port`) gives each environment its own generator.
+
+2026-12-04 new-rule teacher search cohort: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`
+adds `imitation_engineering/NEWRULE_COHORT_2026-12-04.md` (read first) and
+`imitation_engineering/NEWRULE_COHORT_2026-12-04.json`. DEV, descriptive. Canonical teacher at 4df92164 under the
+D-2026-12-04-2/3/4 code defaults; CUDA N=64, seed 102, one run per cell (205/20 bars × normal, gt_search, speed2, cov),
+TF32 off, kernel 0 → 0. Success 205: 28/42/25/31, 20: 39/59/37/38 of 64; no contact and no TARGET_COLLISION in 512
+episodes; hold breaks by relative speed 1/512. Not paired with the old CPU cohorts (different stream and layout,
+verified) and not route-paired between arms (shared target RNG, note above). Remaining bottleneck: search at 20 bars;
+search and the FINAL approach (NOT_CLOSE) about equally at 205 bars. Run plan, probe and raw in
+`~/motar_tmp/vnext_newrule_cohort_20261204/`. Not independently reviewed.
