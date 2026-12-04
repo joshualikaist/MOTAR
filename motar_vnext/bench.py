@@ -312,7 +312,7 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
 
 def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, max_steps: int | None = None,
               log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None, requester_hook=None,
-              simulation_hook=None, teacher_belief=None):
+              simulation_hook=None, teacher_belief=None, teacher_cfg=None):
     """Play cfg.num_envs episodes. requester_hook(step, out, pipe, sim) may return a
     (velocity, yaw-rate) tuple or BenchRequest before the D/F layer. Simulation-side sim is private
     teacher context; students receive only out.actor. Optional
@@ -323,7 +323,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     complete obstacle geometry (simulation-only CPU validation); trace (a dict) receives per-step lists 'actor' (packed actor observation, CPU), 'det' (emulator
     detected), 'target_in_depth' (a valid depth pixel's first hit is the target), 'p' (true position).
     teacher_belief (default None = unchanged teacher): factory (N, pipe) -> SEARCH belief provider for behaviour
-    'teacher' (imitation/nmf_belief.NMFSearchBelief; deployable inputs only)."""
+    'teacher' (imitation/nmf_belief.NMFSearchBelief; deployable inputs only). teacher_cfg (default None = TeacherConfig())
+    configures behaviour 'teacher' (e.g. the opt-in search_yaw_scan, DEV 2026-12-04)."""
     dev = torch.device(device)
     g = torch.Generator(device=dev)
     g.manual_seed(int(cfg.seed))
@@ -438,7 +439,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     pipe.reset(torch.arange(N, device=dev), start)
     if cfg.behaviour == "teacher":
         from motar_vnext.imitation.teacher import PrivilegedTeacher
-        teacher = PrivilegedTeacher(N, pipe, belief_provider=None if teacher_belief is None
+        from motar_vnext.imitation.teacher import TeacherConfig
+        teacher = PrivilegedTeacher(N, pipe, TeacherConfig() if teacher_cfg is None else teacher_cfg,
+                                    belief_provider=None if teacher_belief is None
                                     else teacher_belief(N, pipe))
     if trace is not None and trace.get("f_io") is not None:      # T-GT2: per-step per-env digests of F's I/O
         pipe.filter_hook = lambda fx, fc, vo, fi: trace["f_io"].append(f_io_digest(fx, vo, fi))

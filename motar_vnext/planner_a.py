@@ -546,6 +546,11 @@ class LocalMotionA:
         self.reach_free_sphere_m = 0.35
         self.reach_inflate_z_m = 0.10        # vertical: vehicle half height + margin
         self._k = 0                          # sub-goal call counter (search schedule; Python int, no host sync)
+        # Opt-in yaw scan while translating (teacher only, DEV 2026-12-04; default OFF = unchanged arithmetic). Set by
+        # imitation.teacher.PrivilegedTeacher from TeacherConfig.search_yaw_scan on the teacher's own instance.
+        self.yaw_scan = False
+        self.yaw_scan_max_off = math.radians(90.0)
+        self.move_started = torch.zeros(num_envs, dtype=torch.bool, device=device)
         dev = device
         heads = torch.arange(cfg.n_headings, device=dev).float() * (2 * math.pi / cfg.n_headings)
         self.heads = heads
@@ -558,6 +563,7 @@ class LocalMotionA:
 
     def reset(self, env_ids):
         self.prev_choice[env_ids] = 0
+        self.move_started[env_ids] = False
         self.v_close_prev[env_ids] = 0.0
         self.commit_until[env_ids] = -1.0
         self.pending[env_ids] = True
@@ -669,7 +675,32 @@ class LocalMotionA:
         self.commit_until = torch.where(new_move, torch.full_like(self.commit_until, float(t)) + budget,
                                         torch.where(keep, self.commit_until, torch.full_like(self.commit_until, -1.0)))
         self.prev_choice = choice
+        if self.yaw_scan:                   # a started move survives only while its commitment is kept
+            self.move_started = self.move_started & keep
         return self._search_command(p, yaw, choice)
+
+    def _scan_heading(self, p, yaw, prob, cxy, hfov, occluder, travel):
+        """Yaw target while translating (opt-in yaw scan): among the n_headings headings within yaw_scan_max_off of the
+        travel heading, the one whose camera view from the CURRENT position reveals the most futility-discounted belief
+        mass per unit turn time (same visibility model as _search: FOV, 0.5 m < range <= det_range, measured-occluder line
+        of sight). Deployable inputs only (belief, occluder map, estimated pose). Exact differences (no cdist)."""
+        cfg = self.cfg
+        heads = self.heads
+        rel = cxy[None] - p[:, None, :2]                                                            # [N, Cn, 2]
+        dist = rel.norm(dim=-1)
+        brg = torch.atan2(rel[..., 1], rel[..., 0])
+        inr = (dist <= cfg.det_range_m) & (dist > 0.5)
+        blocked = occluder.los_blocked(p[:, None, :2], cxy)[:, 0] if occluder is not None else torch.zeros_like(inr)
+        fut = self.futile if self.futile is not None and self.futile.shape == prob.shape else torch.zeros_like(prob)
+        w = prob * torch.pow(0.5, fut.float()) * (inr & ~blocked).float()
+        dd = torch.atan2(torch.sin(brg[:, None, :] - heads[None, :, None]),
+                         torch.cos(brg[:, None, :] - heads[None, :, None])).abs()                  # [N, H, Cn]
+        gain = ((dd <= hfov * 0.5).float() * w[:, None, :]).sum(-1)                                  # [N, H]
+        turn = torch.atan2(torch.sin(heads[None] - yaw[:, None]), torch.cos(heads[None] - yaw[:, None])).abs() \
+            / cfg.yaw_rate_max
+        off = torch.atan2(torch.sin(heads[None] - travel[:, None]), torch.cos(heads[None] - travel[:, None])).abs()
+        score = torch.where(off <= self.yaw_scan_max_off + 1e-6, gain / (1.0 + turn), torch.full_like(gain, -1.0))
+        return heads[score.argmax(-1)]
 
     def _search_command(self, p, yaw, choice, reach_ok=None):
         cfg = self.cfg
@@ -686,8 +717,12 @@ class LocalMotionA:
         # safety invariant: translate only along the camera heading, through a corridor known FREE in the map (no flight
         # into unseen space); v = 0 while turning toward a chosen move is therefore by design, not a stall
         go = (pi > 0) & (herr <= math.radians(cfg.fov_move_half_deg))
+        if self.yaw_scan:                   # once a committed move has started (aligned with the corridor), the camera may
+            go = (pi > 0) & ((herr <= math.radians(cfg.fov_move_half_deg)) | self.move_started)   # look elsewhere
         if reach_ok is not None:
             go = go & reach_ok
+        if self.yaw_scan:
+            self.move_started = self.move_started | go
         v = torch.zeros(N, 3, device=dev)
         v[:, :2] = torch.where(go[:, None], vxy, torch.zeros_like(vxy))
         return v, h_sel
@@ -730,6 +765,9 @@ class LocalMotionA:
             v_s, h_s = self._search_command(p, yaw, self.prev_choice, reach_ok=self._held_reach(t, p, lmap, blk))
         v_s = torch.where(self.pending[:, None], torch.zeros_like(v_s), v_s)
         h_s = torch.where(self.pending, yaw, h_s)
+        if self.yaw_scan:                   # translating: point the camera at the best not-yet-seen belief sector
+            moving = srch & ~self.pending & (v_s[:, :2].abs().sum(-1) > 0)
+            h_s = torch.where(moving, self._scan_heading(p, yaw, prob, cxy, hfov, occluder, h_s), h_s)
         Hn = self.heads.shape[0]
         pos_s = p[:, :2] + self.offs[self.prev_choice // Hn]
         pos_s = torch.where(self.pending[:, None], p[:, :2], pos_s)          # 'turn and stay' (pi = 0) gives p itself
