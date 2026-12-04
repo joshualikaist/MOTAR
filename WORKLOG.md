@@ -2293,3 +2293,15 @@ unchanged); tests 51/51.
 - Refuted assumption: "the bench gains little on the GPU without a port" — measured 20x per env-step over one CPU core
   with N=64 unmodified. Today's NMF v5 evaluation (about 1.5 h failed + 4.3 h rerun on two CPU workers) and the earlier
   CPU cohorts were run without such a probe.
+
+## 2026-12-04 — Target-route RNG coupling confirmed in the route-target bench (correction note, no record edited)
+
+- GTRouteTarget shares one numpy generator across environments and draws only for live ones; a different termination
+  step in one environment changes the others' later routes. Probe (seed 106, N=8, env 0 dies at step 50): 7/7 other
+  routes differ (first at steps 302–586, up to 19.9 m); positive control byte-identical. Archived 205-bar pairs:
+  normal vs gt_search 4/64 diverge while both alive (≤ 4.45 m), speed2 vs normal 6/64 (≤ 5.17 m), cov vs normal 0/64.
+- Hypothesis "same seed gives the same target route in every arm" rejected: measured as above.
+- Paired contrasts of route-target cohorts since 2026-12-02 are scene-paired but not strictly route-paired; note in
+  `docs/evidence/vnext_2026-11-30/LINEAGE_NOTES.md`. Finding: `~/motar_tmp/vnext_gpu_port_20261204/FINDING_route_rng_coupling_2026-12-04.md`.
+- Next: per-environment generators in the GPU port (`vnext/gpu-port`); the new-rule GPU cohort reports per-arm rates
+  unpaired unless its route check passes.

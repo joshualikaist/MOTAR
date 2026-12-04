@@ -371,3 +371,17 @@ adds `hybrid_nmf_runtime/NMF_V5_DEV_A6_RESULT_2026-12-04.md` (read first) with t
 `hybrid_nmf_runtime/NMF_V5_DEV_EXECUTE3_FAILED_RESULT_RECEIPT_2026-12-04.json`. Evaluation-only resume (runner_r5_v5_r2)
 on the six execute3 checkpoints: claim test NOT_SUPPORTED on test_ho (hyb-A M2_rmst fails) and test_id, A3 gate PASS
 (0 hyb collisions), final verdict NOT_SUPPORTED, DEV; 140/141 partial records reproduced.
+
+2026-12-04 correction note — target-route RNG coupling in the route-target bench (no committed record edited):
+`motar_vnext/moving_target.py` GTRouteTarget draws every environment's route from ONE numpy generator (:162, draws at
+:600–608 and :1001) and steps only live environments (:1099), so one environment's later route depends on when other
+environments end. Confirmed on 2026-12-04 (CPU, kernel 0 → 0): with seed 106, N=8, a death of env 0 at step 50 changed
+all seven other target trajectories (first difference at steps 302–586, up to 19.9 m; identical-mask rerun
+byte-identical). In the archived 205-bar paired runs, target positions diverge while both arms are alive in 4/64 pairs
+for normal vs gt_search (up to 4.45 m), 6/64 for speed2 vs normal (up to 5.17 m) and 0/64 for cov vs normal. Paired
+contrasts (McNemar, paired bootstrap) of route-target bench cohorts since 2026-12-02 whose arms end episodes at different
+steps are therefore paired by scene and start but not strictly by target route: `imitation_engineering/SEARCH_FAILURE_2026-12-03.md`,
+`SEARCH_SPEED_COVERAGE_2026-12-04.json`, `SEARCH_COMPLETION_2026-12-04.json` and the post-acquisition decomposition that
+reads them. Static-target replays (X2-F) are not affected. External finding and evidence:
+`~/motar_tmp/vnext_gpu_port_20261204/FINDING_route_rng_coupling_2026-12-04.md` (sha256 a807f6f1…996f) and
+`route_coupling/`. The GPU port (local branch `vnext/gpu-port`) gives each environment its own generator.
