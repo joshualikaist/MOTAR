@@ -2350,3 +2350,35 @@ unchanged); tests 51/51.
   (FINAL diagnosis on branch `vnext/final-diag`). The user took the recommendation: a SAFE_MISS hold step needs
   range rate ≥ −0.05 m/s (provisional); a closing step restarts it and the episode continues. Recorded in
   `docs/DECISIONS.md`; implementation follows on its own branch with a legacy-replay flag.
+
+## 2026-12-04 — Teacher safety diagnosis (DEV, read-only): obstacle crashes from R6's brake model, known-target collisions from an unknown-space freeze
+
+- Scope: existing traces only (new-rule cohort, final-diag ab/blk/unk/r0/r1, opt-belief runs, GPU-port Level B .pt);
+  CPU, nice 10, cores 0–1, ulimit -v, timeout -k; no simulation, no code change. 69 CRASH/TARGET_COLLISION rows reduce
+  to the scenes below (trajectories byte-identical across arms after acquisition). Not independently reviewed.
+
+| Case | Mechanism (label) | Key numbers |
+| --- | --- | --- |
+| O1 205 s102 env 10, 22.3 s, all arms | DYNAMICS_OVERSHOOT: R6 brake model (τ 0.25, then 2 m/s²) vs plant τ 0.349, k = 2 | at 21.3 s model min clearance 0.31 m, plant 0.17 m; final 0.177 m < 0.18 |
+| O2 205 s103 env 5, lf10 gt_search, 45.6 s | same, in FINAL at 1.3–1.4 m/s | τ 0.339, final 0.178 m |
+| T1 205 s103 env 10, 11.0 s, all arms | target known, keep-out on; drone frozen at NO_FEASIBLE 6.8 s; unknown 88/88 (never-observed annulus 0.21–0.38 m), from 7.0 s target 88/88 | target closing 1.15 m/s; own 0 |
+| T2 CPU N=8 s102 env 5, 15.9 s | same as T1 (NO_FEASIBLE last 3.5 s, unknown + target 88/88) | target closing 1.35 m/s |
+| T3 Level B s101 env 57, 44.2 s (CPU = CUDA) | FINAL, NO_FEASIBLE zero command last 2.3 s; components NOT_RECORDED | target closing 0.97 m/s |
+| T4 opt_search ×4, normal 20 s103 e25 | target never in the field of view (bearing 96–170°, ±33.4°); opt stall 10.3–47.5 s, yaw 0; e25 forward flight into a crossing target at 46–68° | keep-out had no information |
+
+- Hypotheses rejected for O1/O2:
+  - moving obstacle (clearance ≥ 0.58 m);
+  - unseen bar (in view within 3.2 m 5.2 s / 2.8 s before; the filter was redirecting);
+  - execution gap (applied = filtered delayed by k, Δ 0.0);
+  - TF32/numerics (float64 exact norms match the crash flags).
+- Time to act for T1–T3: a 0.3–0.6 m sidestep takes 0.52–0.78 s including the 0.2 s delay; ≥ 2.3 s were available.
+- Smallest fixes (proposed, not implemented; they change safety-filter settings or D-2026-12-01-2, so they need the user):
+  - O: a conservative R6 brake (first-order with τ_max 0.35 s, or a v·τ_max − v²/4 margin);
+  - T1–T3: the target escape takes priority over SOFT unknown when the target is known and closing, FINAL included
+    (HARD occupied still vetoes), or stop the never-observable minimum-range annulus from counting as unknown;
+  - T4: no hovering blind (yaw scan while stationary in SEARCH), and fix the opt stall. A GT keep-out in SEARCH would
+    be unlearnable for the student.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/SAFETY_DIAG_2026-12-04.{md,json}`. Label plan,
+  scripts, outputs and SHA-256 manifests are in `~/motar_tmp/vnext_safety_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next: a user decision on the R6 brake model and the target-escape priority. Then a DEV A/B with OFF = native shown
+  first. The search-yaw cohort was still running and is not covered.

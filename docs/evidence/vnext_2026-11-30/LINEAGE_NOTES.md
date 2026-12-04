@@ -395,3 +395,16 @@ episodes; hold breaks by relative speed 1/512. Not paired with the old CPU cohor
 verified) and not route-paired between arms (shared target RNG, note above). Remaining bottleneck: search at 20 bars;
 search and the FINAL approach (NOT_CLOSE) about equally at 205 bars. Run plan, probe and raw in
 `~/motar_tmp/vnext_newrule_cohort_20261204/`. Not independently reviewed.
+
+2026-12-04 teacher safety diagnosis: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/` adds
+`imitation_engineering/SAFETY_DIAG_2026-12-04.md` (read first) and `imitation_engineering/SAFETY_DIAG_2026-12-04.json`.
+DEV, read-only (existing traces of the new-rule cohort, final-diag, opt-belief and GPU-port Level B runs; no
+simulation, no code change); not independently reviewed. Obstacle crashes (s102 env 10 in every arm, one s103 lf10
+case): R6's brake model (τ 0.25 s, then a constant 2 m/s²) underestimates the stopping distance of slow plants
+(τ ≈ 0.35 s) below about 1.4 m/s, so a crash was unavoidable while F still treated braking as safe. Moving obstacle,
+unseen bar, execution gap and numerics were rejected. Target collisions with the target known (s103 env 10, CPU
+N=8 s102 env 5, Level B s101 env 57): the drone was frozen at NO_FEASIBLE because every escape (into unseen space
+behind the camera) was blocked by R6's unknown-space SOFT rule, and the keep-out can only block. The time to act was
+≥ 2.3 s against a 0.5–0.8 s sidestep. With the target never in view (opt_search stall, one crossing case), a
+deployable keep-out had no information. The fixes are proposed only; they change safety-filter settings or the
+D-2026-12-01-2 free sphere, so they need the user. Raw in `~/motar_tmp/vnext_safety_diag_20261204/`.
