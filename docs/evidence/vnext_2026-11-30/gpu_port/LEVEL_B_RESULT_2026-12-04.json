@@ -1,0 +1,1178 @@
+{
+ "commit": "e68ff592 (53f112e0 for the positive / repeat controls; decisions identical)",
+ "verdicts": {
+  "final_commit": "e68ff592",
+  "level_b_main_cpuA_vs_cudaR3_e68ff592": "LIMITED",
+  "known_bad_cpuA_vs_cudaBAD2_e68ff592": "FAIL",
+  "positive_control_cpuA_vs_cpuB_53f112e0": "PASS",
+  "cuda_repeat_r1_vs_r2_53f112e0": "PASS",
+  "reproduction_e68_vs_53f": "CPU a, CUDA r3 and CUDA known-bad at e68ff592 reproduce their 53f112e0 runs bit for bit (decisions and outcomes)",
+  "53f112e0_recorded_B0_FAIL": "compare_cpuA_vs_cudaR1 / _knownbad at 53f112e0 read B0 FAIL (digest-timing bug, PLAN 4e); kept as recorded",
+  "invalid": "attempt2_pin2fce4e97/compare_INVALID_* (stale CPU file of another commit, PLAN 4d)"
+ },
+ "level_b": {
+  "compare_e68_cpuA_vs_cudaBAD2_knownbad.json": {
+   "B0_meta_match": true,
+   "B0_scene_digest_match": true,
+   "first_divergence_quartiles": [
+    97.5,
+    150.0,
+    221.0
+   ],
+   "ref": {
+    "device": "cpu",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 1733.7008657455444,
+    "peak_mem_mb": null,
+    "torch": "2.4.1+cu121"
+   },
+   "new": {
+    "device": "cuda",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": "hard_r",
+    "wall_total_s": 389.7265181541443,
+    "peak_mem_mb": 1003.1767578125,
+    "torch": "2.4.1+cu121"
+   },
+   "compared_env_steps": 30252,
+   "B1_decision_agreement": 0.4712085151394949,
+   "B2_outcome_agreement": 0.8125,
+   "B3_rates": {
+    "crash": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "contact": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "out_of_bounds": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "success": {
+     "cpu": 0.421875,
+     "new": 0.328125,
+     "wilson_half": 0.11760092992785803,
+     "ok": true
+    },
+    "safe_miss": {
+     "cpu": 0.015625,
+     "new": 0.046875,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "timeout": {
+     "cpu": 0.53125,
+     "new": 0.59375,
+     "wilson_half": 0.11875962761676476,
+     "ok": true
+    },
+    "final_reached": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "target_collision": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "running": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "route_fail": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    }
+   },
+   "B3": true,
+   "B4_non_timeout_ref": 29,
+   "B4": true,
+   "envs_with_divergence": 54,
+   "first_divergence_steps": [
+    354,
+    77,
+    29,
+    99,
+    345,
+    270,
+    183,
+    null,
+    294,
+    132,
+    223,
+    null,
+    149,
+    215,
+    171,
+    178,
+    471,
+    163,
+    331,
+    118,
+    102,
+    33,
+    283,
+    144,
+    null,
+    155,
+    199,
+    null,
+    187,
+    160,
+    null,
+    228,
+    41,
+    35,
+    97,
+    210,
+    106,
+    317,
+    123,
+    305,
+    null,
+    72,
+    60,
+    null,
+    null,
+    55,
+    52,
+    265,
+    44,
+    165,
+    236,
+    151,
+    109,
+    33,
+    85,
+    209,
+    104,
+    347,
+    130,
+    95,
+    null,
+    137,
+    137,
+    null
+   ],
+   "first_divergence_median": 149.0,
+   "cmd_absdiff_max_over_agreeing_mode_reason": 3.1415998935699463,
+   "mode_disagree_steps": 5220,
+   "reason_disagree_steps": 4593,
+   "verdict": "FAIL"
+  },
+  "compare_e68_cpuA_vs_cudaR3.json": {
+   "B0_meta_match": true,
+   "B0_scene_digest_match": true,
+   "first_divergence_quartiles": [
+    113.0,
+    270.0,
+    322.0
+   ],
+   "ref": {
+    "device": "cpu",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 1733.7008657455444,
+    "peak_mem_mb": null,
+    "torch": "2.4.1+cu121"
+   },
+   "new": {
+    "device": "cuda",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 394.69919633865356,
+    "peak_mem_mb": 1003.1767578125,
+    "torch": "2.4.1+cu121"
+   },
+   "compared_env_steps": 31223,
+   "B1_decision_agreement": 0.9092335778112289,
+   "B2_outcome_agreement": 0.90625,
+   "B3_rates": {
+    "crash": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "contact": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "out_of_bounds": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "success": {
+     "cpu": 0.421875,
+     "new": 0.390625,
+     "wilson_half": 0.11760092992785803,
+     "ok": true
+    },
+    "safe_miss": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "timeout": {
+     "cpu": 0.53125,
+     "new": 0.5625,
+     "wilson_half": 0.11875962761676476,
+     "ok": true
+    },
+    "final_reached": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "target_collision": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "running": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "route_fail": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    }
+   },
+   "B3": true,
+   "B4_non_timeout_ref": 29,
+   "B4": true,
+   "envs_with_divergence": 13,
+   "first_divergence_steps": [
+    360,
+    113,
+    null,
+    null,
+    null,
+    270,
+    315,
+    null,
+    301,
+    null,
+    null,
+    null,
+    null,
+    322,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    522,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    102,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    99,
+    null,
+    null,
+    null,
+    51,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    218,
+    186,
+    null,
+    null,
+    null,
+    null,
+    540,
+    null,
+    null
+   ],
+   "first_divergence_median": 270.0,
+   "cmd_absdiff_max_over_agreeing_mode_reason": 3.1415998935699463,
+   "mode_disagree_steps": 1203,
+   "reason_disagree_steps": 846,
+   "verdict": "LIMITED"
+  },
+  "run_53f112e0/compare_cpuA_vs_cpuB_positive.json": {
+   "B0_meta_match": true,
+   "B0_scene_digest_match": true,
+   "first_divergence_quartiles": null,
+   "ref": {
+    "device": "cpu",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 2018.2032961845398,
+    "peak_mem_mb": null,
+    "torch": "2.4.1+cu121"
+   },
+   "new": {
+    "device": "cpu",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 2480.8310074806213,
+    "peak_mem_mb": null,
+    "torch": "2.4.1+cu121"
+   },
+   "compared_env_steps": 31425,
+   "B1_decision_agreement": 1.0,
+   "B2_outcome_agreement": 1.0,
+   "B3_rates": {
+    "crash": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "contact": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "out_of_bounds": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "success": {
+     "cpu": 0.421875,
+     "new": 0.421875,
+     "wilson_half": 0.11760092992785803,
+     "ok": true
+    },
+    "safe_miss": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "timeout": {
+     "cpu": 0.53125,
+     "new": 0.53125,
+     "wilson_half": 0.11875962761676476,
+     "ok": true
+    },
+    "final_reached": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "target_collision": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "running": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "route_fail": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    }
+   },
+   "B3": true,
+   "B4_non_timeout_ref": 29,
+   "B4": true,
+   "envs_with_divergence": 0,
+   "first_divergence_steps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "first_divergence_median": null,
+   "cmd_absdiff_max_over_agreeing_mode_reason": 0.0,
+   "mode_disagree_steps": 0,
+   "reason_disagree_steps": 0,
+   "verdict": "PASS"
+  },
+  "run_53f112e0/compare_cpuA_vs_cudaBAD1_knownbad.json": {
+   "B0_meta_match": true,
+   "B0_scene_digest_match": false,
+   "first_divergence_quartiles": [
+    97.5,
+    150.0,
+    221.0
+   ],
+   "ref": {
+    "device": "cpu",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 2018.2032961845398,
+    "peak_mem_mb": null,
+    "torch": "2.4.1+cu121"
+   },
+   "new": {
+    "device": "cuda",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": "hard_r",
+    "wall_total_s": 386.80956625938416,
+    "peak_mem_mb": 1003.1767578125,
+    "torch": "2.4.1+cu121"
+   },
+   "compared_env_steps": 30252,
+   "B1_decision_agreement": 0.4712085151394949,
+   "B2_outcome_agreement": 0.8125,
+   "B3_rates": {
+    "crash": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "contact": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "out_of_bounds": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "success": {
+     "cpu": 0.421875,
+     "new": 0.328125,
+     "wilson_half": 0.11760092992785803,
+     "ok": true
+    },
+    "safe_miss": {
+     "cpu": 0.015625,
+     "new": 0.046875,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "timeout": {
+     "cpu": 0.53125,
+     "new": 0.59375,
+     "wilson_half": 0.11875962761676476,
+     "ok": true
+    },
+    "final_reached": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "target_collision": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "running": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "route_fail": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    }
+   },
+   "B3": true,
+   "B4_non_timeout_ref": 29,
+   "B4": true,
+   "envs_with_divergence": 54,
+   "first_divergence_steps": [
+    354,
+    77,
+    29,
+    99,
+    345,
+    270,
+    183,
+    null,
+    294,
+    132,
+    223,
+    null,
+    149,
+    215,
+    171,
+    178,
+    471,
+    163,
+    331,
+    118,
+    102,
+    33,
+    283,
+    144,
+    null,
+    155,
+    199,
+    null,
+    187,
+    160,
+    null,
+    228,
+    41,
+    35,
+    97,
+    210,
+    106,
+    317,
+    123,
+    305,
+    null,
+    72,
+    60,
+    null,
+    null,
+    55,
+    52,
+    265,
+    44,
+    165,
+    236,
+    151,
+    109,
+    33,
+    85,
+    209,
+    104,
+    347,
+    130,
+    95,
+    null,
+    137,
+    137,
+    null
+   ],
+   "first_divergence_median": 149.0,
+   "cmd_absdiff_max_over_agreeing_mode_reason": 3.1415998935699463,
+   "mode_disagree_steps": 5220,
+   "reason_disagree_steps": 4593,
+   "verdict": "FAIL"
+  },
+  "run_53f112e0/compare_cpuA_vs_cudaR1.json": {
+   "B0_meta_match": true,
+   "B0_scene_digest_match": false,
+   "first_divergence_quartiles": [
+    113.0,
+    270.0,
+    322.0
+   ],
+   "ref": {
+    "device": "cpu",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 2018.2032961845398,
+    "peak_mem_mb": null,
+    "torch": "2.4.1+cu121"
+   },
+   "new": {
+    "device": "cuda",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 654.7232093811035,
+    "peak_mem_mb": 1003.1767578125,
+    "torch": "2.4.1+cu121"
+   },
+   "compared_env_steps": 31223,
+   "B1_decision_agreement": 0.9092335778112289,
+   "B2_outcome_agreement": 0.90625,
+   "B3_rates": {
+    "crash": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "contact": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "out_of_bounds": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "success": {
+     "cpu": 0.421875,
+     "new": 0.390625,
+     "wilson_half": 0.11760092992785803,
+     "ok": true
+    },
+    "safe_miss": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "timeout": {
+     "cpu": 0.53125,
+     "new": 0.5625,
+     "wilson_half": 0.11875962761676476,
+     "ok": true
+    },
+    "final_reached": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "target_collision": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "running": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "route_fail": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    }
+   },
+   "B3": true,
+   "B4_non_timeout_ref": 29,
+   "B4": true,
+   "envs_with_divergence": 13,
+   "first_divergence_steps": [
+    360,
+    113,
+    null,
+    null,
+    null,
+    270,
+    315,
+    null,
+    301,
+    null,
+    null,
+    null,
+    null,
+    322,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    522,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    102,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    99,
+    null,
+    null,
+    null,
+    51,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    218,
+    186,
+    null,
+    null,
+    null,
+    null,
+    540,
+    null,
+    null
+   ],
+   "first_divergence_median": 270.0,
+   "cmd_absdiff_max_over_agreeing_mode_reason": 3.1415998935699463,
+   "mode_disagree_steps": 1203,
+   "reason_disagree_steps": 846,
+   "verdict": "FAIL"
+  },
+  "run_53f112e0/compare_cudaR1_vs_cudaR2_repeat.json": {
+   "B0_meta_match": true,
+   "B0_scene_digest_match": true,
+   "first_divergence_quartiles": null,
+   "ref": {
+    "device": "cuda",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 654.7232093811035,
+    "peak_mem_mb": 1003.1767578125,
+    "torch": "2.4.1+cu121"
+   },
+   "new": {
+    "device": "cuda",
+    "behaviour": "teacher",
+    "N": 64,
+    "steps": 600,
+    "seed": 101,
+    "bad": null,
+    "wall_total_s": 598.2912592887878,
+    "peak_mem_mb": 1003.1767578125,
+    "torch": "2.4.1+cu121"
+   },
+   "compared_env_steps": 31629,
+   "B1_decision_agreement": 1.0,
+   "B2_outcome_agreement": 1.0,
+   "B3_rates": {
+    "crash": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "contact": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "out_of_bounds": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "success": {
+     "cpu": 0.390625,
+     "new": 0.390625,
+     "wilson_half": 0.1162625646574373,
+     "ok": true
+    },
+    "safe_miss": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "timeout": {
+     "cpu": 0.5625,
+     "new": 0.5625,
+     "wilson_half": 0.11809890669301956,
+     "ok": true
+    },
+    "final_reached": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "target_collision": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    },
+    "running": {
+     "cpu": 0.0,
+     "new": 0.0,
+     "wilson_half": 0.02831202989640267,
+     "ok": true
+    },
+    "route_fail": {
+     "cpu": 0.015625,
+     "new": 0.015625,
+     "wilson_half": 0.04028873703880258,
+     "ok": true
+    }
+   },
+   "B3": true,
+   "B4_non_timeout_ref": 27,
+   "B4": true,
+   "envs_with_divergence": 0,
+   "first_divergence_steps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "first_divergence_median": null,
+   "cmd_absdiff_max_over_agreeing_mode_reason": 0.0,
+   "mode_disagree_steps": 0,
+   "reason_disagree_steps": 0,
+   "verdict": "PASS"
+  }
+ },
+ "level_a_53f112e0": [
+  {
+   "case": "r4_planner",
+   "seed": 3,
+   "steps": 30,
+   "n_fields_differ": 2,
+   "differ": [
+    "scene_digest missing",
+    "support_m missing"
+   ],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 30,
+   "wall_ref_s": 9.0,
+   "wall_new_s": 7.1,
+   "PASS": false
+  },
+  {
+   "case": "r6_planner",
+   "seed": 8,
+   "steps": 600,
+   "n_fields_differ": 2,
+   "differ": [
+    "scene_digest missing",
+    "support_m missing"
+   ],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 600,
+   "wall_ref_s": 209.6,
+   "wall_new_s": 246.4,
+   "PASS": false
+  },
+  {
+   "case": "r6_teacher",
+   "seed": 7,
+   "steps": 600,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "steps_ref": 554,
+   "wall_ref_s": 358.2,
+   "wall_new_s": 356.3,
+   "PASS": true
+  }
+ ],
+ "n_independence_53f112e0": [
+  {
+   "case": "teacher",
+   "decisions_envs23_eq_offset2": {
+    "mode": true,
+    "reason": true,
+    "cmd": true,
+    "alive": true,
+    "det_valid": true
+   },
+   "fields_eq": {
+    "outcome": true,
+    "t_end": true,
+    "min_clear": true,
+    "return": true,
+    "t_first_det": true,
+    "reason_counts": true
+   },
+   "repeat_identical": {
+    "mode": true,
+    "reason": true,
+    "cmd": true,
+    "alive": true,
+    "det_valid": true
+   },
+   "outcomes": [
+    4,
+    3,
+    5,
+    5
+   ],
+   "modes_seen": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    7
+   ],
+   "PASS": true
+  }
+ ],
+ "dagger_bc_cuda_53f112e0": {
+  "collect_beta1": {
+   "N": 64,
+   "steps": 200,
+   "loop_s": 37.886255502700806,
+   "total_s": 62.52672457695007,
+   "samples": 12710,
+   "samples_per_s_loop": 335.4778621258556,
+   "route_fail": 0
+  },
+  "collect_beta05": {
+   "loop_s": 52.302727937698364,
+   "samples": 12711,
+   "teacher_share": 0.4969711273699945,
+   "onpolicy_mse": 0.16301731029765804
+  },
+  "bc": {
+   "steps": 300,
+   "s": 2.088268280029297,
+   "steps_per_s": 143.65968617052067,
+   "last": {
+    "step": 300,
+    "loss": 0.00962277315557003,
+    "margin": 0.0,
+    "val_mse": 0.021096227690577507,
+    "val_const_mse": 0.09917768090963364
+   }
+  },
+  "cpu_vs_cuda": {
+   "N": 4,
+   "steps": 60,
+   "samples_cpu": 240,
+   "samples_cuda": 240,
+   "common": 240,
+   "obs_exact_share": 0.0,
+   "obs_maxabs": 1.0,
+   "label_close_share_1e4": 1.0,
+   "label_maxabs": 7.152557373046875e-07
+  }
+ },
+ "notes": [
+  "Level A cases r4_planner/r6_planner list only the two metadata keys added at 53f112e0 (scene_digest, support_m; None / float in legacy mode) as differing; every result field equal",
+  "CUDA runs shared the GPU with other agents' jobs (machine rule <= 4 processes); wall times are not throughput measurements"
+ ]
+}

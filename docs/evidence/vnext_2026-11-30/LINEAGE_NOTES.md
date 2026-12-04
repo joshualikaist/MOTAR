@@ -472,3 +472,10 @@ LocalMotionA only) and `tests/test_vnext_search_yaw_scan.py` (8 PASS); OFF byte-
 four earlier normal cells). CUDA N=64, seeds 102/103: acquisition 20 bars 49→53 / 46→48, 205 bars 46→49 / 44→50;
 success 39→36 / 40→40, 28→25 / 25→25. Verdict under the plan's rule: does not help search (acquisition up, success not).
 Current outcome rule; D-2026-12-04-7 not in this source. Raw in `~/motar_tmp/vnext_search_yaw_20261204/`.
+
+2026-12-04 GPU port (D-2026-12-04-6), DEV engineering: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `gpu_port/README.md` (read first), `gpu_port/PLAN.md`, `gpu_port/REVIEW_r1.md`,
+`gpu_port/LEVEL_A_AND_PERF_2026-12-04.json`, `gpu_port/LEVEL_B_RESULT_2026-12-04.json`, `gpu_port/BINDINGS.json` and
+`gpu_port/REVIEW_r2.md`. New code only, on local branch `vnext/gpu-port` (rng.py, gpu_port.py, bench_batched.py,
+imitation/dagger_batched.py, tests/test_vnext_gpu_port.py); CPU reference modules byte-unchanged. Static finding
+reported separately: the shared moving-target route generator couples environments (coordinator's record).
