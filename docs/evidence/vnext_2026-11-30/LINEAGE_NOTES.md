@@ -395,3 +395,14 @@ episodes; hold breaks by relative speed 1/512. Not paired with the old CPU cohor
 verified) and not route-paired between arms (shared target RNG, note above). Remaining bottleneck: search at 20 bars;
 search and the FINAL approach (NOT_CLOSE) about equally at 205 bars. Run plan, probe and raw in
 `~/motar_tmp/vnext_newrule_cohort_20261204/`. Not independently reviewed.
+
+2026-12-04 WM-0 `opt` belief as the teacher's SEARCH belief: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/OPT_SEARCH_BELIEF_2026-12-04.md` (read first) and
+`imitation_engineering/OPT_SEARCH_BELIEF_2026-12-04.json`. DEV, descriptive, not reviewed. Source on local branch
+`vnext/opt-belief` (8101e513, not merged): default-OFF provider `motar_vnext/imitation/opt_belief.py` (torch port of
+WM-0 v4 `opt`, parity max abs difference <= 5.6e-17) and `tests/test_vnext_opt_search_belief.py` (16 PASS). OFF
+reproduces the native 300-step CPU trace byte for byte; CUDA re-runs of the 20/205-bar normal cells reproduce all trace
+arrays. CUDA N=64, today's layout: opt_search success 20 bars 31 (s102) / 33 (s103) vs normal 39 / 40; 205 bars 25 / 22
+vs 28 / 25; acquisition lower at 20 bars (39 / 38 vs 49 / 46). Under opt the searcher stands still in 63-80 % of search
+steps (normal 20-29 %); removing the 1 s look-ahead (A1 `opt_nola`) does not change that. Verdict: opt does not close
+any part of the search gap. Raw, plan and scripts in `~/motar_tmp/vnext_opt_belief_20261204/`.
