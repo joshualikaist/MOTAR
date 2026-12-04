@@ -148,3 +148,90 @@ class BatchedBenchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CounterOnlyPartsTest(unittest.TestCase):
+    """Review r1 P2-3: direct tests of the counter-path replacements against their originals."""
+
+    def _scene(self, N=3, seed=2):
+        g = torch.Generator().manual_seed(seed)
+        sc = S.random_bar_scene(N, 205, 20.0, (0.10, 0.15), generator=g)
+        sc.target_p = torch.tensor([[3.0, 1.0, 1.5]]).repeat(N, 1) + torch.rand(N, 3, generator=g)
+        return sc, g
+
+    def test_raycast_ew_equals_raycast(self):
+        sc, g = self._scene()
+        o = torch.tensor([[0.0, 0.0, 1.5]]).repeat(3, 1)
+        d = torch.randn(3, 2000, 3, generator=g)
+        d = d / d.norm(dim=-1, keepdim=True)
+        r0, k0, b0 = S.raycast(sc, o, d, max_range=20.0)
+        r1, k1, b1 = GP.raycast_ew(sc, o, d, max_range=20.0, elem_budget=50_000)
+        self.assertTrue(torch.equal(k0, k1) and torch.equal(b0, b1))
+        fin = torch.isfinite(r0)
+        self.assertTrue(torch.equal(fin, torch.isfinite(r1)))
+        # NOT bit-identical. The float32 quadratic disc = b^2 - 4ac cancels |oc|^2 (~100 m^2) against r^2 (~0.01 m^2),
+        # so an ulp change in b (CPU einsum/bmm vs element-wise products) moves far-bar ranges by ~1e-4 m. Measured
+        # 2026-12-04: 98.3 % of finite rays within 1e-5 m, max 2.05e-4 m; hit kinds and bar ids identical.
+        dif = (r0[fin] - r1[fin]).abs()
+        self.assertGreaterEqual(float((dif <= 1e-5).float().mean()), 0.95)
+        self.assertLess(float(dif.max()), 1e-3)
+        self.assertGreater(int((k0 == S.HIT_BAR).sum()), 0)
+        sc2, _ = self._scene(seed=3)
+        r2, _, _ = GP.raycast_ew(sc2, o, d, max_range=20.0)
+        self.assertFalse(torch.equal(torch.nan_to_num(r1, posinf=-1), torch.nan_to_num(r2, posinf=-1)))  # negative control
+
+    def test_emulate_noise_equals_emulate(self):
+        from motar_vnext import detector_emulator as DE, geometry as G
+        sc, _ = self._scene(N=64)
+        cam = G.PinholeCamera()
+        cfg = DE.DetectorConfig()
+        o = torch.zeros(64, 3)
+        o[:, 2] = 1.5
+        yaw = torch.atan2(sc.target_p[:, 1], sc.target_p[:, 0])
+        q = G.quat_from_euler(torch.zeros(64), torch.zeros(64), yaw)
+        origin, R = G.camera_pose_O(cam, o, q)
+        los = DE.bar_scene_los(sc)
+        rs = torch.ones(64)
+        g1 = torch.Generator().manual_seed(9)
+        ref = DE.emulate(cfg, cam, sc.target_p, sc.target_half, origin, R, los, rs, generator=g1)
+        g2 = torch.Generator().manual_seed(9)
+        noise = {"n_det": torch.rand(64, generator=g2), "n_box": torch.randn(64, 3, generator=g2),
+                 "n_conf": torch.randn(64, generator=g2), "n_fp": torch.rand(64, generator=g2),
+                 "n_fpbox": torch.rand(64, 4, generator=g2)}
+        new = GP.emulate_noise(cfg, cam, sc.target_p, sc.target_half, origin, R, los, rs, noise)
+        for f in ("detected", "u", "v", "w", "h", "conf", "clipped"):
+            self.assertTrue(torch.equal(getattr(ref, f), getattr(new, f)), f)
+        self.assertGreater(int(ref.detected.sum()), 0)
+        noise["n_det"] = 1.0 - noise["n_det"]
+        bad = GP.emulate_noise(cfg, cam, sc.target_p, sc.target_half, origin, R, los, rs, noise)
+        self.assertFalse(torch.equal(ref.detected, bad.detected))                 # negative control
+
+    def test_mixed_teacher_mask_path_equals_run_batch(self):
+        """BatchedPipeline._command with a per-env mixed teacher mask (mask_hint None) == VNextPipeline._command."""
+        class Req:
+            def __call__(self, step, out, pipe, sim):
+                v, yr = pipe.motion_a(out)
+                n = v.shape[0]
+                mask = (torch.arange(n) + step) % 2 == 0
+                return BB.BenchRequest(v, yr, mask, torch.zeros(n, dtype=torch.bool), torch.ones(n, dtype=torch.bool))
+        cfg = BB.BenchConfig(num_envs=2, seed=5, filter_cfg=replace(BB.BenchConfig().filter_cfg, level="R6"))
+        ref = BB.run_batch(cfg, max_steps=10, requester_hook=Req())
+        new = BBB.run_batch_batched(cfg, rng="legacy", max_steps=10, requester_hook=Req())
+        self.assertTrue(_eq(ref, new))
+        self.assertGreater(int(ref["alive_steps"].sum()), 0)
+
+    def test_tape_equals_online_target_and_is_isolated(self):
+        cfg = BB.BenchConfig(num_envs=2, seed=7)
+        prep = BBB.prepare_counter_scene(cfg, 0, 120)
+        sc = prep["scene"]
+        mt = GP.BatchedRouteTarget(1, cfg.moving_target_cfg, seed=cfg.seed + BB.STREAM_TARGET, env_gids=[1])
+        ah = torch.full((1, 2), cfg.arena_half_m)
+        u = RNG.CounterRNG(cfg.seed, torch.arange(2)).uniform("target_speed", 0)[1:2]
+        mt.reset_with_speed_u(torch.arange(1), sc.target_p[1:2], sc.bar_xy[1:2], sc.bar_r[1:2, :, None].expand(-1, -1, 2),
+                              -ah, ah, prep["t_sup"], u)
+        online = [mt.p.clone()] + [mt.step(cfg.dt, torch.ones(1, dtype=torch.bool))[0].clone() for _ in range(120)]
+        self.assertTrue(torch.equal(torch.stack(online)[:, 0], prep["tape"][0][:, 1]))
+        self.assertGreater(float((prep["tape"][0][-1, 1] - prep["tape"][0][0, 1]).norm()), 1.0)   # it moves
+        alone = BBB.prepare_counter_scene(replace(cfg, num_envs=1), 1, 120)                    # env 1 alone
+        self.assertEqual(BBB.scene_digest(alone)[0], BBB.scene_digest(prep)[1])
+        self.assertNotEqual(BBB.scene_digest(prep)[0], BBB.scene_digest(prep)[1])

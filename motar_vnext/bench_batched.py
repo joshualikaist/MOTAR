@@ -92,7 +92,7 @@ def _place_target_u(cfg, scene, start_p, yaw0, cam, ang_u, dist_u, dev, raycast_
     clear = ((clear_d > 0.6) | (scene.bar_r[:, None, :] == 0)).all(-1) & ~inside
     if cfg.target_motion == "route":
         mc = cfg.moving_target_cfg
-        sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
+        sup = support_bound(cfg)                        # counter mode: config bound, not the batch maximum
         ext = scene.bar_r[:, None, :] + sup + mc.tracking_margin_m
         dxy = (cand[:, :, None, :2] - scene.bar_xy[:, None, :, :]).abs()
         in_box = (dxy <= ext[..., None]).all(-1) & (scene.bar_r[:, None, :] > 0)
@@ -112,32 +112,50 @@ def _place_target_u(cfg, scene, start_p, yaw0, cam, ang_u, dist_u, dev, raycast_
     return cand[ar, idx], occl[ar, idx], outfov[ar, idx]
 
 
-def _tape_chunk(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, env_gids):
-    """Target tape of a subset of envs (CPU). Per-env generators: the result does not depend on the subset."""
-    n = bar_xy.shape[0]
-    mt = GP.BatchedRouteTarget(n, cfg.moving_target_cfg, seed=int(seed) + BB.STREAM_TARGET, env_gids=env_gids)
-    cfg.moving_target_cfg.validate(cfg.dt)
-    ah = torch.full((n, 2), cfg.arena_half_m)
-    mt.reset_with_speed_u(torch.arange(n), target_p, bar_xy, bar_r[..., None].expand(-1, -1, 2), -ah, ah, t_sup, speed_u)
-    P = torch.zeros(steps + 1, n, 3)
-    V = torch.zeros(steps + 1, n, 3)
+def _tape_one(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, gid):
+    """Target tape of ONE env (its own GTRouteTarget and generator): nothing another env does can change it."""
+    mt = GP.BatchedRouteTarget(1, cfg.moving_target_cfg, seed=int(seed) + BB.STREAM_TARGET, env_gids=[gid])
+    ah = torch.full((1, 2), cfg.arena_half_m)
+    P = torch.zeros(steps + 1, 1, 3)
+    V = torch.zeros(steps + 1, 1, 3)
+    P[:] = target_p.reshape(1, 1, 3)
+    fail = steps + 1
+    try:
+        mt.reset_with_speed_u(torch.arange(1), target_p.reshape(1, 3), bar_xy[None], bar_r[None, :, None].expand(-1, -1, 2),
+                              -ah, ah, t_sup, speed_u.reshape(1))
+    except RuntimeError:
+        return P, V, 0, mt.records()                         # no route-safe start: route failure at step 0
     P[0] = mt.p
-    fail = torch.full((n,), steps + 1, dtype=torch.long)
-    alive = torch.ones(n, dtype=torch.bool)
+    alive = torch.ones(1, dtype=torch.bool)
     for k in range(steps):
         try:
             p, v = mt.step(cfg.dt, alive)
         except RuntimeError:
-            for e in sorted(mt._route_failures):
-                fail[e] = k
-                alive[e] = False
-                mt.active[e] = False
-            mt._route_failures.clear()
-            p, v = mt.step(cfg.dt, alive)
+            fail = k
+            P[k + 1:] = P[k]                                 # frozen after the failure (never read while alive)
+            break
         P[k + 1], V[k + 1] = p, v
-    rec = mt.records()
-    return P, V, fail, {k: rec[k] for k in ("speed", "plan_fail", "routes", "start_fallback", "floor_relaxed",
-                                            "lookahead_growths", "tail_backtracks")}, rec["plan_calls"], rec["plan_wall_s"]
+    return P, V, fail, mt.records()
+
+
+def _tape_chunk(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, env_gids):
+    """Target tapes of a subset of envs, one independent target per env (CPU)."""
+    cfg.moving_target_cfg.validate(cfg.dt)
+    n = bar_xy.shape[0]
+    P = torch.zeros(steps + 1, n, 3)
+    V = torch.zeros(steps + 1, n, 3)
+    fail = torch.full((n,), steps + 1, dtype=torch.long)
+    keys = ("speed", "plan_fail", "routes", "start_fallback", "floor_relaxed", "lookahead_growths", "tail_backtracks")
+    rec = {k: [] for k in keys}
+    calls, wall = 0, 0.0
+    for e in range(n):
+        Pe, Ve, fe, r = _tape_one(cfg, bar_xy[e], bar_r[e], target_p[e], t_sup, speed_u[e], steps, seed, env_gids[e])
+        P[:, e], V[:, e], fail[e] = Pe[:, 0], Ve[:, 0], fe
+        for k in keys:
+            rec[k].append(r[k][0])
+        calls += r["plan_calls"]
+        wall += r["plan_wall_s"]
+    return P, V, fail, {k: torch.stack(v) for k, v in rec.items()}, calls, wall
 
 
 def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int = 0):
@@ -157,7 +175,7 @@ def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int 
     import multiprocessing as mp
     bounds = [round(i * N / workers) for i in range(workers + 1)]
     parts = [None] * workers
-    with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("fork")) as ex:
+    with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
         futs = {ex.submit(_tape_chunk, cfg, bxy[a:b], br[a:b], tp[a:b], t_sup, su[a:b], steps, seed, gids[a:b]): i
                 for i, (a, b) in enumerate(zip(bounds[:-1], bounds[1:]))}
         for f in cf.as_completed(futs):
@@ -197,6 +215,71 @@ def _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, proposal_u):
     scene.bar_h = torch.cat([scene.bar_h, torch.full((N, cfg.moving_obstacles), 3., device=dev)], 1)
 
 
+def support_bound(cfg: BB.BenchConfig) -> float:
+    """Counter mode: the target's xy support radius from the LARGEST target the config can draw (bench.run_batch uses
+    the batch maximum, which couples envs). Conservative: >= every env's own support."""
+    if cfg.target_quad:
+        w = .222
+        return MT.xy_support_from_half([w / 2, w / 2, w * .08])
+    return MT.xy_support_from_half([0.10, 0.10, 0.04])
+
+
+def _place_dynobs_per_env(cfg, scene, start, dynobs, t_sup, moving, proposal_u):
+    """Counter mode: _place_dynobs with each env's acceptance decided by its own tests only (the batch version runs
+    the route-room test only once no env fails the cheap test, which couples envs). An env keeps re-drawing with its
+    own attempt index until both tests pass."""
+    N = start.shape[0]
+    ah = torch.full((N, 2), cfg.arena_half_m)
+    target_extent = .95 + t_sup + (cfg.moving_target_cfg.tracking_margin_m if moving else 0.)
+    done = torch.zeros(N, dtype=torch.bool)
+    for attempt in range(129):
+        bad = (dynobs.centre - start[:, None, :2]).norm(dim=-1) < 2
+        delta = (dynobs.centre - scene.target_p[:, None, :2]).abs()
+        bad |= (delta <= target_extent).all(-1)
+        cheap_env = bad.any(-1)
+        room_fail = torch.zeros(N, dtype=torch.bool)
+        check = ~cheap_env & ~done
+        if moving and bool(check.any()):
+            ids = check.nonzero().flatten()
+            xy = torch.cat([scene.bar_xy[ids], dynobs.centre[ids]], 1)
+            half = torch.cat([scene.bar_r[ids][..., None].expand(-1, -1, 2), torch.full_like(dynobs.centre[ids], .95)], 1)
+            room = MT.route_start_room_mask(scene.target_p[ids][:, None, :2], xy, half, -ah[ids], ah[ids], t_sup,
+                                            cfg=cfg.moving_target_cfg)[:, 0]
+            room_fail[ids] = ~room
+        redraw = ((bad | room_fail[:, None]) & ~done[:, None])          # as the batch rule: room failure redraws all
+        done |= ~cheap_env & ~room_fail
+        if bool(done.all()):
+            break
+        if attempt == 128:
+            raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
+        proposal = -ah[:, None, :] + 2 + proposal_u(attempt) * (2 * ah - 4)[:, None, :]
+        dynobs.centre = torch.where(redraw[..., None], proposal, dynobs.centre)
+    scene.bar_xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
+    scene.bar_r = torch.cat([scene.bar_r, torch.full((N, cfg.moving_obstacles), .95)], 1)
+    scene.bar_h = torch.cat([scene.bar_h, torch.full((N, cfg.moving_obstacles), 3.)], 1)
+
+
+def scene_digest(prep: dict) -> list:
+    """Per-env SHA-256 (16 hex) of the prepared scene: bars, target start and tape, yaw0, moving obstacles."""
+    import hashlib
+    sc = prep["scene"]
+    out = []
+    for e in range(prep["num_envs"]):
+        h = hashlib.sha256()
+        for t in (sc.bar_xy[e], sc.bar_r[e], sc.bar_h[e], sc.target_p[e], sc.target_half[e], prep["yaw0"][e],
+                  prep["phase"][e]):
+            h.update(t.detach().cpu().contiguous().numpy().tobytes())
+        if prep["tape"] is not None:
+            for t in prep["tape"]:
+                h.update(t[..., e].detach().cpu().contiguous().numpy().tobytes() if t.dim() == 1
+                         else t[:, e].detach().cpu().contiguous().numpy().tobytes())
+        if prep["dynobs"] is not None:
+            for k in ("centre", "phase"):
+                h.update(prep["dynobs"][k][e].contiguous().numpy().tobytes())
+        out.append(h.hexdigest()[:16])
+    return out
+
+
 def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int | None = None, tape_workers: int = 0,
                           scene_hook=None) -> dict:
     """Everything simulation-side that precedes the step loop, for rng='counter', computed on the CPU whatever the run
@@ -222,7 +305,7 @@ def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int |
     if scene_hook is not None:
         scene_hook(scene)
     moving = cfg.target_motion == "route"
-    t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
+    t_sup = support_bound(cfg)
     dyn = None
     if cfg.moving_obstacles:
         ah = torch.full((N, 2), cfg.arena_half_m)
@@ -231,8 +314,8 @@ def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int |
         d.centre = -ah[:, None, :] + 2 + C.uniform("dynobs_u", 0, (cfg.moving_obstacles, 2)) * (2 * ah - 4)[:, None, :]
         d.phase = C.uniform("dynobs_phase", 0, (cfg.moving_obstacles,)) * 2 * math.pi
         d.half = torch.full_like(d.centre, .3)
-        _place_dynobs(cfg, scene, start, d, t_sup, moving,
-                      lambda attempt: C.uniform("dynobs_retry", attempt, (cfg.moving_obstacles, 2)))
+        _place_dynobs_per_env(cfg, scene, start, d, t_sup, moving,
+                              lambda attempt: C.uniform("dynobs_retry", attempt, (cfg.moving_obstacles, 2)))
         dyn = {"centre": d.centre, "phase": d.phase, "half": d.half}
     tape = records = None
     if moving:
@@ -749,6 +832,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         **contact_rec.records(),
         "rng": rng, "env_offset": int(env_offset), "device": str(dev), "route_fail": route_fail,
         "route_failed": route_failed.cpu(),
+        "scene_digest": None if legacy else scene_digest(prep), "support_m": float(t_sup),
     }
     if record:
         res["decisions"] = {k: torch.stack(v_).cpu() for k, v_ in rec.items()}

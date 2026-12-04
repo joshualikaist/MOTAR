@@ -69,7 +69,7 @@ class BatchedImitationRequester:
         tout = self.teacher.act(out, pipe, gt, alive=sim["alive"])
         a_s = None
         if self.student is not None:
-            a_s = self.student(obs.detach())
+            a_s = self.student(obs.detach().clone())
         if a_s is None or self.beta >= 1.0:
             exec_t = torch.ones(N, dtype=torch.bool, device=self.dev)
             hint = "all"
@@ -106,12 +106,13 @@ class BatchedImitationRequester:
         k = keep.long()
         self.samples += k.sum()
         self.teacher_exec += (exec_t & keep).long().sum()
-        self.mode_counts += torch.bincount(torch.where(keep, mode, torch.full_like(mode, 0)), weights=k.double(),
-                                           minlength=PA.NUM_MODES).long()
-        self.priv_counts += torch.bincount(tout.priv.long(), weights=k.double(), minlength=256).long()
+        # scatter_add (fixed output size) instead of bincount, which synchronises on CUDA
+        self.mode_counts.scatter_add_(0, mode.long().clamp(0, PA.NUM_MODES - 1), k)
+        self.priv_counts.scatter_add_(0, tout.priv.long(), k)
         if a_s is not None:
             m = keep & (ovr == 0)
-            self.sq_err_sum += (((a_s - tout.actions) ** 2) * m[:, None]).sum(0).double()
+            err = torch.where(m[:, None], (a_s - tout.actions) ** 2, torch.zeros_like(a_s))   # no NaN leak from masked rows
+            self.sq_err_sum += err.sum(0).double()
             self.sq_err_n += m.long().sum()
         self.steps += 1
         if len(self._stage) >= self.flush_every:
@@ -216,7 +217,8 @@ class DeviceBCTrainer(BC.BCTrainer):
             return {"n": 0}
         p, t, w, m = torch.cat(P), torch.cat(T), torch.cat(Wt), torch.cat(M)
         aw = self.cfg.axis_weights
-        out = {"n": int((w > 0).sum()), "mse": float(weighted_mse(p, t, w, aw)), "per_mode": {}}
+        out = {"n": int((w > 0).sum()), "mse": float(weighted_mse(p, t, w, aw)),
+               "mse_axis": (((p - t) ** 2 * w[:, None]).sum(0) / w.sum().clamp(min=1e-9)).tolist(), "per_mode": {}}
         for k in range(PA.NUM_MODES):
             sel = (m == k) & (w > 0)
             if bool(sel.any()):
