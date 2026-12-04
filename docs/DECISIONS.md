@@ -84,6 +84,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
 | D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path | amended the same day: evaluation also defaults to the GPU (note below) |
 | D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target |  |
+| D-2026-12-05-1 | GPU port adopted for training despite Level B LIMITED; breadcrumb variant deferred |  |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1331,3 +1332,17 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   labelled as such. Implemented as the default of `OutcomeConfig`, with a flag that replays the previous rule.
 - **Reversal.** A user decision.
 
+## D-2026-12-05-1 — GPU port adopted for training despite Level B LIMITED; breadcrumb variant deferred
+
+- **Source (user, 2026-12-05).** The agent listed four pending decisions with recommendations: (1) opt-in safety-filter
+  fixes, brake model matched to the plant (τ 0.35 s) and target escape over SOFT unknown, then a GPU A/B; (2) merge
+  the five experiment branches into vnext/dev keeping both sides of the append-only log conflicts, then remove the
+  branches and worktrees; (3) use the GPU port for training as is, despite the Level B LIMITED verdict; (4) defer the
+  fixed look-ahead breadcrumb variant until after the filter fix. The user answered "권장대로" (as recommended).
+- **Decision.** The batched GPU path (`motar_vnext/bench_batched.py`, `gpu_port.py`, `imitation/dagger_batched.py`,
+  record `docs/evidence/vnext_2026-11-30/gpu_port/`) may be used for training (BC/DAgger rollouts). Level B stays
+  LIMITED: CPU and GPU decisions diverge through sub-millimetre ray-cast differences amplified in closed loop, so a
+  GPU run is not paired episode by episode with a CPU run, and an evaluation that must reproduce a CPU record uses
+  the CPU reference. Review r2's open P2-A..D stay open. The breadcrumb variant (fixed look-ahead) is deferred until
+  the safety-filter A/B has a result. Items (1) and (2) are carried out under this decision.
+- **Reversal.** A user decision.

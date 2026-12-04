@@ -2734,3 +2734,22 @@ unchanged); tests 51/51.
 - **Next:** a user decision on Level B LIMITED. Options: a new preregistered teacher-forced per-step decision check,
   or more episodes. Then review r2's P2-A..D, the WM-0 port for NMF evaluation, and a decision on CPU route A* (scene
   generation). No push, no main merge.
+
+## 2026-12-05 — Experiment branches merged into vnext/dev; D-2026-12-05-1
+
+- User decision "권장대로" (D-2026-12-05-1): merge, GPU port usable for training, breadcrumb variant deferred,
+  safety-filter A/B started on local branch vnext/safety-filter (from d9c593b3).
+- Merges (`--no-ff`, local, no push): final-diag 449c22dd, opt-belief 0e25e260, search-yaw 1defe5b4, safemiss
+  01c1b933, gpu-port d9c593b3. WORKLOG.md and LINEAGE_NOTES.md conflicts were single append-point hunks; both sides
+  kept in order. search-yaw also conflicted in `motar_vnext/imitation/teacher.py`: two new default-OFF TeacherConfig
+  fields (`trail_follow`, `search_yaw_scan` + `search_yaw_scan_max_off_deg`) at the same line; both kept.
+- Full vnext + doc test run on d9c593b3 (CPU, `CUDA_VISIBLE_DEVICES=""`, log
+  `~/motar_tmp/vnext_merge_20261205/tests_merged_d9c593b3.log`): 594 tests, 1 failure, 2 errors, 1 skipped.
+  - 2 errors, merge interaction: safemiss added `safe_miss_closing_gate` to bench.py results, the batched path did not
+    carry the key. The batched path already used the same `OutcomeTracker(cfg.outcome_cfg)`, so the rule was applied;
+    only the record field was missing. Fixed in `motar_vnext/bench_batched.py`; test_vnext_gpu_port +
+    test_vnext_outcome_reward: 61 OK, 1 skipped.
+  - 1 failure, pre-existing: test_vnext_design_page `sitl_*` quotes (e.g. "yaw clamp test -120 deg/s") are absent from
+    WORKLOG.md since cleanup phase 3 (072c3692) moved July–November entries to docs/worklog/; absent at 2f60334e
+    too. Not fixed here.
+- Test note: `tests/test_vnext_search_yaw_scan.py` needs `PYTHONPATH=<repo>` (no sys.path insert of its own).

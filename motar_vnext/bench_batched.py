@@ -833,6 +833,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         "rel_speed_end": rel_speed_end.cpu(),
         "target_records": (None if mtgt is None else mtgt.records()) if legacy else target_records,
         "contact_terminal": bool(cfg.outcome_cfg.contact_terminal),
+        "safe_miss_closing_gate": bool(cfg.outcome_cfg.safe_miss_closing_gate),   # D-2026-12-04-7 (same OutcomeTracker)
         **contact_rec.records(),
         "rng": rng, "env_offset": int(env_offset), "device": str(dev), "route_fail": route_fail,
         "route_failed": route_failed.cpu(),
