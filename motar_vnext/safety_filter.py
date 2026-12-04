@@ -78,6 +78,29 @@ is given) therefore rotates the candidate (an O-frame velocity at decision time)
 velocity turns at r, during the control period the first-order response tracks R(r t) c, braking is along the current
 velocity (a zero command is zero in any frame). R6's escape path is the arc from the latency-predicted position. R1's
 stopping corridor stays straight (no prediction at R1).
+Opt-in fixes (2026-12-05, user-approved DEV unit; SAFETY_DIAG_2026-12-04; both default OFF, OFF = the previous
+arithmetic, tests/test_vnext_safety_fixes.py):
+  (a) brake_model 'first_order': the bench plant is first order (tau 0.15-0.35 s, a_max 6 m/s^2) and stops in about
+       v tau, while the 'const' model stops in v^2 / (2 brake_mps2) after a tau_v_s = 0.25 s response, which is shorter
+       below 1.4 m/s at tau = 0.35 (O1 / O2 overshoot 0.10 m vs the 0.04 m HARD margin). With 'first_order' every
+       plant response in a rollout (in-flight commands, the candidate, the brake as a zero command) is first order with
+       tau_v_max_s (0.35 s, the slowest of the prior), integrated exactly per check step, acceleration limit
+       plant_a_max_mps2 (6 m/s^2, the plant's). For a first-order plant the rest position is p + sum(u dt) + tau v0,
+       which along the current velocity is largest at the largest tau; the slowest plant at the plant's limit is the
+       model itself. So the model bounds how far the plant travels along its current velocity (the braking overshoot
+       of O1 / O2) and along a non-reversing candidate over the whole prior, checked against bench.dynamics_step in
+       the test. Limit: along a candidate that reverses the motion, a faster plant or a one-step delay gets up to
+       ~7 cm further than the model; the 'const' model has the same gap and (a) does not change it (a response /
+       delay matter, not braking). The command delay is unchanged: the latency budget
+       (latency_s = 0.2 s = the prior's largest delay, 2 commands in flight) already rolls out the commands in flight.
+  (b) target_escape_priority (R6 with r6_target_keepout): when the target keep-out is active and the target is
+       closing (target_escape_admission), candidates up to target_escape_vmax_mps (1.0 m/s, the S0 blind cap) whose
+       rollouts stay clear of SOFT around OCCUPIED space and increase the minimum predicted separation from the target
+       beyond braking's are feasible even though they enter SOFT unknown space; a brake selection is replaced by the
+       one with the largest separation. Applies in FINAL as well (the keep-out's own escape exception above does not).
+       An extra ring (escape_dirs x target_escape_speeds) is added and is admissible only through this rule. The target
+       state is FilterInputs' (the measured track in deployment; the privileged teacher's own F receives its GT-derived
+       target from pipeline.command, as before): the rule reads no ground-truth field.
 (R6 of the spec ladder, intervention feedback to learning, changes nothing for a non-learned planner and is an output
 here; the level name "R6" above is the filter v2 of 2026-11-30, not that ladder step.)
 Every level returns the intervention magnitude |v_out - v_des| and the reason code (spec 6 ExecutionFeedback).
@@ -169,6 +192,19 @@ class FilterConfig:
     cmd_period_s: float = 0.1          # send period of commands (length of each in-flight segment)
     free_sphere_mode: str = "voxel"    # "voxel": unknown / stale-free VOXELS within free_sphere_r_m of the current
                                        # position are exempt; "point": rollout POINTS within it ignore unknown (r2)
+    # Opt-in fixes of 2026-12-05 (SAFETY_DIAG_2026-12-04; module docstring "Opt-in fixes"). Defaults = the previous
+    # arithmetic exactly.
+    brake_model: str = "const"         # "const": response tau_v_s, then brake at brake_mps2 (previous model);
+                                       # "first_order": every plant response in a rollout (in-flight commands, the
+                                       # candidate, the brake = zero command) is first order with tau_v_max_s,
+                                       # integrated exactly per check step, acceleration limit plant_a_max_mps2
+    tau_v_max_s: float = 0.35          # first_order: the slowest response of the bench prior (BenchConfig.tau_v_range)
+    plant_a_max_mps2: float = 6.0      # first_order: the plant's acceleration limit (BenchConfig.a_max_mps2)
+    target_escape_priority: bool = False   # R6 + r6_target_keepout: a target escape outranks SOFT unknown (docstring)
+    target_escape_closing_mps: float = 0.20   # threat: the tracked target's own speed toward the vehicle exceeds this
+    target_escape_vmax_mps: float = 1.0       # admitted target escapes are limited to this speed (= blind_mps)
+    target_escape_speeds: tuple = (0.5, 1.0)  # extra O-frame ring (escape_dirs directions), target escapes only
+    target_escape_gain_m: float = 0.05        # admitted only if its minimum predicted separation beats braking by this
 
 
 def candidate_set(v_des_xy: torch.Tensor, cfg: FilterConfig) -> torch.Tensor:
@@ -218,6 +254,23 @@ def rot_integral(xy: torch.Tensor, r: torch.Tensor, T: torch.Tensor) -> torch.Te
     return torch.stack([a * xy[..., 0] - b * xy[..., 1], b * xy[..., 0] + a * xy[..., 1]], -1)
 
 
+def _fo_step(vel: torch.Tensor, tgt: torch.Tensor, tau: float, a_lim: float, dt: float):
+    """brake_model 'first_order': one check step of the first-order response vel -> tgt (time constant tau, target held
+    over the step). Unsaturated (|tgt - vel| / tau <= a_lim at the step start): exact solution, displacement
+    tgt dt + (vel - tgt) tau (1 - e^{-dt/tau}). Saturated: constant acceleration a_lim towards tgt, not passing it.
+    Returns (displacement, new velocity), both [..., 2]."""
+    E = math.exp(-dt / tau)
+    dv = tgt - vel
+    dn = dv.norm(dim=-1, keepdim=True)
+    sat = dn / tau > a_lim
+    v_lin = tgt - dv * E
+    d_lin = tgt * dt + (vel - tgt) * (tau * (1.0 - E))
+    step = torch.clamp(dn, max=a_lim * dt)
+    v_sat = vel + dv / dn.clamp(min=1e-12) * step
+    d_sat = 0.5 * (vel + v_sat) * dt
+    return torch.where(sat, d_sat, d_lin), torch.where(sat, v_sat, v_lin)
+
+
 def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg: FilterConfig, latency_s=None,
                    yaw_rate=None, inflight=None):
     """R2+: positions [N, C, M, 3] of: hold the current velocity for the latency, first-order response to the candidate
@@ -229,8 +282,11 @@ def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg:
     (2026-12-01): the latency is n x cmd_period_s and during it the vehicle responds (first order, as to a candidate) to
     the n commands already sent, oldest first, re-rotated with the predicted yaw (C-H), instead of holding its velocity.
     latency_s is then ignored."""
+    if cfg.brake_model not in ("const", "first_order"):
+        raise ValueError("unknown brake_model %r" % cfg.brake_model)
     if inflight is not None:
         return _rollout_inflight(p, v, cand_xy, cfg, yaw_rate, inflight)
+    fo = cfg.brake_model == "first_order"
     N, C, _ = cand_xy.shape
     lat = cfg.latency_s if latency_s is None else latency_s
     lat = _as_env(lat, N, p)[:, None, None]                                        # [N, 1, 1]
@@ -247,6 +303,16 @@ def rollout_points(p: torch.Tensor, v: torch.Tensor, cand_xy: torch.Tensor, cfg:
     for _ in range(M):
         sp = vel.norm(dim=-1, keepdim=True)
         tgt = _rot(cand_xy, r * t) if arcs else cand_xy
+        if fo:                                   # brake_model 'first_order': latency segment unchanged (held velocity)
+            v_l = _rot(vel, rot_dt.expand(N, C)) if arcs else vel
+            d_fo, v_fo = _fo_step(vel, torch.where(t < lat + cfg.control_period_s, tgt, torch.zeros_like(tgt)),
+                                  cfg.tau_v_max_s, cfg.plant_a_max_mps2, dt)
+            in_lat = t < lat
+            pos = pos + torch.where(in_lat, v_l * dt, d_fo)
+            vel = torch.where(in_lat, v_l, v_fo)
+            out.append(pos.clone())
+            t += dt
+            continue
         a_resp = (tgt - vel) / cfg.tau_v_s
         a_brake = -vel / sp.clamp(min=1e-6) * torch.minimum(sp / dt, torch.full_like(sp, cfg.brake_mps2))
         acc = torch.where(t < lat, torch.zeros_like(vel),
@@ -289,15 +355,20 @@ def _rollout_inflight(p, v, cand_xy, cfg: FilterConfig, yaw_rate, inflight):
         tgt_if = _rot(cH[:, :2], yaw0 + (dpsi if arcs else 0.0))                      # [N, 2] O frame
         tgt_c = _rot(cand_xy, dpsi[:, None]) if arcs else cand_xy                     # [N, C, 2]
         tgt = torch.where(in_lat[:, None, None], tgt_if[:, None, :], tgt_c)
-        sp = vel.norm(dim=-1, keepdim=True)
-        a_resp = (tgt - vel) / cfg.tau_v_s
-        a_brake = -vel / sp.clamp(min=1e-6) * torch.minimum(sp / dt, torch.full_like(sp, cfg.brake_mps2))
         resp = (t < lat + cfg.control_period_s - 1e-6)[:, None, None]
-        acc = torch.where(resp, a_resp, a_brake)
-        amag = acc.norm(dim=-1, keepdim=True)
-        acc = acc * torch.clamp(cfg.brake_mps2 * 2.0 / amag.clamp(min=1e-9), max=1.0)
-        vel = vel + acc * dt
-        pos = pos + vel * dt
+        if cfg.brake_model == "first_order":      # in-flight commands, candidate and brake: first order, tau_v_max_s
+            d_fo, vel = _fo_step(vel, torch.where(resp, tgt, torch.zeros_like(tgt)), cfg.tau_v_max_s,
+                                 cfg.plant_a_max_mps2, dt)
+            pos = pos + d_fo
+        else:
+            sp = vel.norm(dim=-1, keepdim=True)
+            a_resp = (tgt - vel) / cfg.tau_v_s
+            a_brake = -vel / sp.clamp(min=1e-6) * torch.minimum(sp / dt, torch.full_like(sp, cfg.brake_mps2))
+            acc = torch.where(resp, a_resp, a_brake)
+            amag = acc.norm(dim=-1, keepdim=True)
+            acc = acc * torch.clamp(cfg.brake_mps2 * 2.0 / amag.clamp(min=1e-9), max=1.0)
+            vel = vel + acc * dt
+            pos = pos + vel * dt
         out.append(pos.clone())
         if arcs:
             dpsi = dpsi + torch.where(in_lat, cH[:, 2], r) * dt
@@ -487,7 +558,7 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
               pts_n: torch.Tensor, d_occ_n: torch.Tensor, d_unk_n: torch.Tensor, d_occ_e: torch.Tensor,
               p_lat: torch.Tensor, d_occ_lat: torch.Tensor, d_unk_lat: torch.Tensor,
               pts_k: torch.Tensor, d_occ_k: torch.Tensor, d_unk_k: torch.Tensor, extra_block: torch.Tensor | None = None,
-              alternative_normal_ok=None, escape_target_block=None):
+              alternative_normal_ok=None, escape_target_block=None, target_escape=None):
     """The R6 candidate rule and selection (distances capped at soft_r_m).
     cand [N, C, 2] (index 0 = the request, last = brake); p0 [N, 3]; d_occ0 [N]: vehicle to the nearest occupied voxel.
     Normal rule: the standard rollout pts_n [N, C, M, 3] (latency, candidate for one control period, brake) with
@@ -496,7 +567,10 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     p_lat [N, 3] (d_*_lat [N]) has a non-decreasing SOFT clearance (d_*_k [N, C, K]); the dynamic rollout of the
     candidate held for escape_hold_s (d_occ_e [N, C, M]) never enters HARD; speed <= escape_vmax_mps. Inside HARD
     (escape_in_hard) the HARD clearance along the path must be non-decreasing as well and the held rollout may not go
-    deeper than now - escape_slack_m. Returns (idx [N], reason [N], details dict)."""
+    deeper than now - escape_slack_m. target_escape (opt-in, target_escape_admission's dict; None = unchanged):
+    candidates in its 'only' mask [C] are feasible only through its 'ok' [N, C]; when the selection is the brake and
+    'ok' has a candidate, the one with the largest predicted separation 'sep' [N, C] is selected (reason ESCAPE).
+    Returns (idx [N], reason [N], details dict)."""
     N, C, M = d_occ_n.shape
     dev = cand.device
     cap = float(cfg.soft_r_m)
@@ -534,9 +608,14 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     if extra_block is not None:
         normal_ok = normal_ok & ~extra_block
         escape_ok = escape_ok & ~(extra_block if escape_target_block is None else escape_target_block)
+    if target_escape is not None:               # the extra ring is admissible only as a target escape
+        normal_ok = normal_ok & ~target_escape["only"][None, :]
+        escape_ok = escape_ok & ~target_escape["only"][None, :]
     gain = seq_c[..., -1] - c_soft0[:, None].clamp(max=cap)
     is_brake = cand.norm(dim=-1) < 1e-6
     feasible = normal_ok | escape_ok
+    if target_escape is not None:
+        feasible = feasible | target_escape["ok"]
     feasible[:, -1] = True                               # brake is always executable; NO_FEASIBLE records its state
     cost = (cand - v_des_xy[:, None, :]).norm(dim=-1)
     cost = torch.where(feasible, cost, torch.full_like(cost, float("inf")))
@@ -548,6 +627,11 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     best = torch.where(eligible, gain, torch.full_like(gain, -float("inf"))).argmax(-1)
     override = inside_soft & is_brake[ar, idx] & eligible.any(-1)
     idx = torch.where(override, best, idx)
+    if target_escape is not None:               # a target escape replaces a brake selection
+        tok = target_escape["ok"]
+        best_t = torch.where(tok, target_escape["sep"], torch.full_like(target_escape["sep"], -float("inf"))).argmax(-1)
+        override_t = is_brake[ar, idx] & tok.any(-1)
+        idx = torch.where(override_t, best_t, idx)
     sel_normal = normal_ok[ar, idx]
     sel_brake = is_brake[ar, idx]
     reason = torch.full((N,), REASON_REDIRECTED, dtype=torch.long, device=dev)
@@ -559,7 +643,43 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
                "inside_soft": inside_soft, "inside_hard": inside_hard, "clear_soft0": c_soft0,
                "nonbrake_feasible": (normal_ok & ~is_brake).any(-1), "candidates": cand,
                "rollout_min_occ": d_occ_n.amin(-1)}
+    if target_escape is not None:
+        sel_t = target_escape["ok"][ar, idx] & ~sel_normal & ~escape_ok[ar, idx] & ~sel_brake
+        details.update(target_threat=target_escape["threat"], target_escape_ok=target_escape["ok"],
+                       target_escape_sel=sel_t)
     return idx, reason, details
+
+
+def target_escape_admission(cfg: FilterConfig, x, cand: torch.Tensor, only: torch.Tensor, pts_n: torch.Tensor,
+                            pts_e: torch.Tensor, d_occ_n: torch.Tensor, d_occ_e: torch.Tensor) -> dict:
+    """Opt-in target escape (target_escape_priority; module docstring "Opt-in fixes", (b)). Reads only FilterInputs
+    (vehicle estimate, map distances, and the target state the caller supplied: the track in deployment).
+    threat [N]: the keep-out is active for the env (target_active), the target's own velocity component toward the
+    vehicle exceeds target_escape_closing_mps, and the brake continuation comes within the FINAL floor
+    (final_keepout_m + 2 sigma) of the constant-velocity target prediction inside the horizon.
+    ok [N, C]: threat, not the brake, speed <= target_escape_vmax_mps, the standard and escape-hold rollouts both stay
+    clear of SOFT around OCCUPIED (so HARD vetoes; unknown space is not checked: it is the space the escape must
+    enter), and the minimum predicted separation on the escape-hold rollout (the candidate held escape_hold_s, then
+    brake; the same continuation that is checked against OCCUPIED) beats braking's (standard rollout of the zero
+    command) by target_escape_gain_m.
+    sep [N, C]: that minimum separation (the selection key). No ground-truth field of FilterInputs is read."""
+    N, C, M = d_occ_n.shape
+    dev = cand.device
+    tt = (torch.arange(M, device=dev, dtype=x.p.dtype) + 1) * cfg.check_dt_s
+    tp = x.target_p[:, None, None, :] + x.target_v[:, None, None, :] * tt[None, None, :, None]
+    sep_n = (pts_n - tp).norm(dim=-1)                                                         # [N, C, M]
+    sep_e = (pts_e - tp).norm(dim=-1)
+    floor = cfg.final_keepout_m + 2.0 * x.target_sigma
+    rel = x.p[:, :2] - x.target_p[:, :2]
+    approach = (x.target_v[:, :2] * rel).sum(-1) / rel.norm(dim=-1).clamp(min=1e-6)
+    brake_min = sep_n[:, -1].amin(-1)                                                          # brake = last candidate
+    threat = x.target_active & (approach > cfg.target_escape_closing_mps) & (brake_min < floor)
+    sep = sep_e.amin(-1)                    # the escape continuation (held escape_hold_s, then brake), as checked
+    speed = cand.norm(dim=-1)
+    occ_clear = (d_occ_n >= cfg.soft_r_m - 1e-6).all(-1) & (d_occ_e >= cfg.soft_r_m - 1e-6).all(-1)
+    ok = threat[:, None] & occ_clear & (speed > 1e-6) & (speed <= cfg.target_escape_vmax_mps + 1e-6) \
+        & (sep > brake_min[:, None] + cfg.target_escape_gain_m)
+    return {"ok": ok, "sep": sep, "threat": threat, "only": only}
 
 
 def apply(cfg: FilterConfig, x: FilterInputs):
@@ -650,8 +770,11 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     """R6 / R6_ORACLE (see the module docstring). Returns (out_xy, reason, feasible_share, details)."""
     N = x.p.shape[0]
     dev = x.p.device
-    cand = torch.cat([candidate_set(v_des_xy, cfg)[:, :-1], escape_candidates(N, cfg, dev),
-                      torch.zeros(N, 1, 2, device=dev)], 1)                                   # brake stays last
+    te_on = cfg.target_escape_priority and cfg.r6_target_keepout and x.target_p is not None
+    parts = [candidate_set(v_des_xy, cfg)[:, :-1], escape_candidates(N, cfg, dev)]
+    if te_on:                                  # (opt-in) target-escape ring, admissible only as a target escape
+        parts.append(escape_candidates(N, replace(cfg, escape_speeds=cfg.target_escape_speeds), dev))
+    cand = torch.cat(parts + [torch.zeros(N, 1, 2, device=dev)], 1)                           # brake stays last
     C = cand.shape[1]
     lat = x.oracle_latency_s if cfg.level in TRUE_DELAY_LEVELS else cfg.latency_s
     lat_t = _as_env(lat, N, x.p)
@@ -734,9 +857,14 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
                 brake_ok = ~((d_occ_n < cfg.hard_r_m) | (torch.minimum(d_occ_n, un) < cap)).any(-1) & ~extra
             alternative = alternative | brake_ok
             extra = torch.zeros_like(extra)
+    te = None
+    if te_on:
+        only = torch.zeros(C, dtype=torch.bool, device=dev)
+        only[C - 1 - cfg.escape_dirs * len(cfg.target_escape_speeds):C - 1] = True
+        te = target_escape_admission(cfg, x, cand, only, pts_n, pts_e, d_occ_n, d_occ_e)
     idx, reason, det = r6_select(cfg, cand, v_des_xy, x.p, d_occ0, pts_n, d_occ_n, d_unk_n, d_occ_e, p_lat, d_occ_lat,
                                  d_unk_lat, pts_k, d_occ_k, d_unk_k, extra_block=extra,
-                                 alternative_normal_ok=alternative, escape_target_block=escape_extra)
+                                 alternative_normal_ok=alternative, escape_target_block=escape_extra, target_escape=te)
     out_xy = cand[torch.arange(N, device=dev), idx]
     feas = det["normal_ok"] | det["escape_ok"]
     if DG.SINK is not None:                    # opt-in diagnosis (diag.py); read-only, default OFF
