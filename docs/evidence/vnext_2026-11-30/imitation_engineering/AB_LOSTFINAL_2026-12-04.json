@@ -1,0 +1,816 @@
+{
+ "scope": "DEV A/B, unpaired; not a gate, not reviewed",
+ "usage": "USAGE_UNKNOWN",
+ "branch": "vnext/final-diag",
+ "run_source_commit": "a64fc0b495cd30bb9a1c925c31cf9d991ae7be86",
+ "control_s102_source_commit": "7e6b85a8f7119ef49d61abc4ecaee5c984c78ffb",
+ "default_path_check_cpu_n8_300": true,
+ "control_reuse_check": "sources equal True 30\n{'caps': ({'cores': [16], 'nice': 10, 'threads': 1, 'vm_kib': None, 'rss_cap': 'systemd-run MemoryMax', 'timeout_s': 10800, 'kill_after_s': 5, 'cuda_visible_devices': '0'}, {'cores': [12], 'nice': 10, 'threads': 1, 'vm_kib': 16777216, 'rss_cap': 'ulimit -v', 'timeout_s': 10800, 'kill_after_s': 5, 'cuda_visible_devices': ''}), 'max_steps': (None, 300), 'commit': ('7e6b85a8f7119ef49d61abc4ecaee5c984c78ffb', 'a64fc0b495cd30bb9a1c925c31cf9d991ae7be86'), 'diag': (True, False), 'scope': ('FINAL_DIAG_DEV', 'AB_LOSTFINAL_REFCHECK_DEV'), 'runner_sha256': ('b048a6e6122047eba777888c29880e3d35632e594fb11ffc78303956fc21d97e', '22d0a15dc12512e172e60358d8737d815cc69881292a0c9e368bc2c1112096c3'), 'run_plan_sha256': ('0cff148aff40b0f6f59cf59e0ea009cb0607c856e17ebe9f0fd407229c969f1d', '086823ee4ecf0c9f7e5ced263fdb8156544b5ab0a2e850179125e13a93f27084'), 'n': (64, 8), 'device': ('cuda', 'cpu')}\nsources equal True\n{'run_plan_sha256': ('0cff148aff40b0f6f59cf59e0ea009cb0607c856e17ebe9f0fd407229c969f1d', '086823ee4ecf0c9f7e5ced263fdb8156544b5ab0a2e850179125e13a93f27084'), 'scope': ('FINAL_DIAG_DEV', 'AB_LOSTFINAL_DEV'), 'commit': ('7e6b85a8f7119ef49d61abc4ecaee5c984c78ffb', 'a64fc0b495cd30bb9a1c925c31cf9d991ae7be86'), 'runner_sha256': ('b048a6e6122047eba777888c29880e3d35632e594fb11ffc78303956fc21d97e', '22d0a15dc12512e172e60358d8737d815cc69881292a0c9e368bc2c1112096c3'), 'lost_final_s': (None, 1.0)}\n",
+ "events": [
+  {
+   "wall": "2026-12-04T20:40:03",
+   "event": "start",
+   "pid": 2799396,
+   "kernel": 0
+  },
+  {
+   "wall": "2026-12-04T20:46:16",
+   "event": "launch",
+   "job": "lf10:normal:102",
+   "core": 16,
+   "vram_before_mib": 4785,
+   "gpu_procs_before": 3,
+   "kernel_before": 0,
+   "runner_pid": "2811585"
+  },
+  {
+   "wall": "2026-12-04T20:47:08",
+   "event": "launch",
+   "job": "lf10:gt_search:102",
+   "core": 16,
+   "vram_before_mib": 3899,
+   "gpu_procs_before": 3,
+   "kernel_before": 0,
+   "runner_pid": "2814668"
+  },
+  {
+   "wall": "2026-12-04T20:47:41",
+   "event": "launcher_stopped",
+   "pid": 2799396,
+   "why": "busy_core pattern runner.py did not match diag_runner_v2.py, so job 2 was pinned to core 16 with job 1; job 2 re-pinned to core 17 (taskset -p, affinity only); remaining 4 jobs via launch_ab_r2.sh"
+  },
+  {
+   "wall": "2026-12-04T20:47:46",
+   "event": "start",
+   "pid": 2816231,
+   "kernel": 0
+  },
+  {
+   "wall": "2026-12-04T20:51:09",
+   "event": "launcher_stopped",
+   "pid": 2816231,
+   "why": "coordinator 20:49: launch only with <= 3 compute processes and <= 5.2 GB used, re-checked right before start; nothing launched by r2; replaced by launch_ab_r3.sh"
+  },
+  {
+   "wall": "2026-12-04T20:51:09",
+   "event": "start",
+   "pid": 2823847,
+   "kernel": 0
+  },
+  {
+   "wall": "2026-12-04T20:52:43",
+   "event": "launch",
+   "job": "lf03:normal:103",
+   "core": 18,
+   "vram_before_mib": 3414,
+   "gpu_procs_before": 2,
+   "kernel_before": 0,
+   "runner_pid": "2826615"
+  },
+  {
+   "wall": "2026-12-04T20:54:48",
+   "event": "end",
+   "job": "lf10:normal:102",
+   "rc": 0,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T20:55:32",
+   "event": "end",
+   "job": "lf10:gt_search:102",
+   "rc": 0,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T20:56:01",
+   "event": "launch",
+   "job": "lf03:gt_search:103",
+   "core": 16,
+   "vram_before_mib": 3471,
+   "gpu_procs_before": 3,
+   "kernel_before": 0,
+   "runner_pid": "2835247"
+  },
+  {
+   "wall": "2026-12-04T20:59:42",
+   "event": "end",
+   "job": "lf03:normal:103",
+   "rc": 97,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T21:00:06",
+   "event": "launch",
+   "job": "lf10:normal:103",
+   "core": 17,
+   "vram_before_mib": 4851,
+   "gpu_procs_before": 3,
+   "kernel_before": 0,
+   "runner_pid": "2843934"
+  },
+  {
+   "wall": "2026-12-04T21:02:13",
+   "event": "attempt_aborted",
+   "job": "lf03:normal:103",
+   "why": "capwatch whole-GPU VRAM breach 7479 > 7444 MiB at step ~400 (other agents' processes included), rc 97, run killed by capwatch; kept in ab/lf03/normal_s103 as an aborted attempt, not analysed; rerun once into ab/lf03b/normal_s103"
+  },
+  {
+   "wall": "2026-12-04T21:02:21",
+   "event": "start",
+   "pid": 2850938,
+   "kernel": 0
+  },
+  {
+   "wall": "2026-12-04T21:02:33",
+   "event": "launcher_stopped",
+   "pid": 2850938,
+   "why": "r4 started before r3's last launch; stopped to avoid two of my launchers racing; nothing launched"
+  },
+  {
+   "wall": "2026-12-04T21:03:01",
+   "event": "launch",
+   "job": "lf10:gt_search:103",
+   "core": 18,
+   "vram_before_mib": 3414,
+   "gpu_procs_before": 2,
+   "kernel_before": 0,
+   "runner_pid": "2852428"
+  },
+  {
+   "wall": "2026-12-04T21:03:03",
+   "event": "start",
+   "pid": 2853422,
+   "kernel": 0
+  },
+  {
+   "wall": "2026-12-04T21:05:54",
+   "event": "end",
+   "job": "lf03:gt_search:103",
+   "rc": 0,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T21:06:17",
+   "event": "launch",
+   "job": "lf03b:normal:103",
+   "core": 16,
+   "vram_before_mib": 4956,
+   "gpu_procs_before": 3,
+   "kernel_before": 0,
+   "runner_pid": "2861155"
+  },
+  {
+   "wall": "2026-12-04T21:09:10",
+   "event": "end",
+   "job": "lf10:normal:103",
+   "rc": 0,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T21:11:14",
+   "event": "end",
+   "job": "lf10:gt_search:103",
+   "rc": 0,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T21:11:14",
+   "event": "done",
+   "kernel": 0
+  },
+  {
+   "wall": "2026-12-04T21:13:53",
+   "event": "end",
+   "job": "lf03b:normal:103",
+   "rc": 0,
+   "kernel_after": 0
+  },
+  {
+   "wall": "2026-12-04T21:13:53",
+   "event": "done",
+   "kernel": 0
+  }
+ ],
+ "cells": {
+  "lf03_s102_normal": {
+   "cond": "lf03",
+   "lost_final_s": 0.3,
+   "seed": 102,
+   "arm": "normal",
+   "n": 64,
+   "success": 28,
+   "success_wilson": [
+    0.3229,
+    0.5591
+   ],
+   "acquired": 46,
+   "acquired_wilson": [
+    0.5987,
+    0.8141
+   ],
+   "funnel": {
+    "acquired": 46,
+    "final_entered": 43,
+    "hold_started": 30,
+    "success": 28
+   },
+   "not_close_post_acq": 13,
+   "not_close_timeouts": 10,
+   "post_acq_failures": 18,
+   "outcomes": {
+    "crash": 1,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 28,
+    "safe_miss": 3,
+    "timeout": 32,
+    "final_reached": 0,
+    "target_collision": 0
+   },
+   "safe_miss_wilson": [
+    0.0161,
+    0.129
+   ],
+   "contact_flag": 0,
+   "final_episodes": 43,
+   "aborts_mean": 1.0,
+   "aborts_total": 43,
+   "final_eps_with_abort": 22,
+   "min_d_final_median": 0.581,
+   "min_d_final_min": 0.527,
+   "min_tdist_cell": 0.527,
+   "min_obstacle_clear_cell": 0.177,
+   "coast_s_total": 0.0,
+   "coast_episodes": 0,
+   "coast_min_obstacle_clear": null,
+   "coast_min_target_dist": null,
+   "bindings": {
+    "result": "3b305fa5f6f47e65316aaf6debf39e06a69632184657a8a0a129f01d431e5cfb",
+    "trace": "e20e96ca54b2b55c16089243954f96dad7711725e4978c18e78ad08aef148b2d",
+    "decomp": "6da53a247b324b5a35148e860551e2979a7f982abecf8ea932bd4e43383c8b42"
+   }
+  },
+  "lf03_s102_gt_search": {
+   "cond": "lf03",
+   "lost_final_s": 0.3,
+   "seed": 102,
+   "arm": "gt_search",
+   "n": 64,
+   "success": 42,
+   "success_wilson": [
+    0.534,
+    0.7608
+   ],
+   "acquired": 64,
+   "acquired_wilson": [
+    0.9434,
+    1.0
+   ],
+   "funnel": {
+    "acquired": 64,
+    "final_entered": 60,
+    "hold_started": 45,
+    "success": 42
+   },
+   "not_close_post_acq": 15,
+   "not_close_timeouts": 14,
+   "post_acq_failures": 22,
+   "outcomes": {
+    "crash": 1,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 42,
+    "safe_miss": 1,
+    "timeout": 20,
+    "final_reached": 0,
+    "target_collision": 0
+   },
+   "safe_miss_wilson": [
+    0.0028,
+    0.0833
+   ],
+   "contact_flag": 0,
+   "final_episodes": 60,
+   "aborts_mean": 1.05,
+   "aborts_total": 63,
+   "final_eps_with_abort": 36,
+   "min_d_final_median": 0.579,
+   "min_d_final_min": 0.517,
+   "min_tdist_cell": 0.517,
+   "min_obstacle_clear_cell": 0.177,
+   "coast_s_total": 0.0,
+   "coast_episodes": 0,
+   "coast_min_obstacle_clear": null,
+   "coast_min_target_dist": null,
+   "bindings": {
+    "result": "b214fccf6ef2e9cbfb96072938e4627c88d233b7e675aa36ea8ef95eddf0d2b4",
+    "trace": "c3711de103da2e941998d9cfbc1a0b94658820680f6a2003dba1673b35f0309d",
+    "decomp": "6da53a247b324b5a35148e860551e2979a7f982abecf8ea932bd4e43383c8b42"
+   }
+  },
+  "lf03_s103_normal": {
+   "cond": "lf03",
+   "lost_final_s": 0.3,
+   "seed": 103,
+   "arm": "normal",
+   "n": 64,
+   "success": 25,
+   "success_wilson": [
+    0.2806,
+    0.5131
+   ],
+   "acquired": 44,
+   "acquired_wilson": [
+    0.5661,
+    0.7877
+   ],
+   "funnel": {
+    "acquired": 44,
+    "final_entered": 40,
+    "hold_started": 27,
+    "success": 25
+   },
+   "not_close_post_acq": 12,
+   "not_close_timeouts": 10,
+   "post_acq_failures": 18,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 25,
+    "safe_miss": 3,
+    "timeout": 35,
+    "final_reached": 0,
+    "target_collision": 1
+   },
+   "safe_miss_wilson": [
+    0.0161,
+    0.129
+   ],
+   "contact_flag": 1,
+   "final_episodes": 40,
+   "aborts_mean": 0.775,
+   "aborts_total": 31,
+   "final_eps_with_abort": 19,
+   "min_d_final_median": 0.581,
+   "min_d_final_min": 0.423,
+   "min_tdist_cell": 0.296,
+   "min_obstacle_clear_cell": 0.209,
+   "coast_s_total": 0.0,
+   "coast_episodes": 0,
+   "coast_min_obstacle_clear": null,
+   "coast_min_target_dist": null,
+   "bindings": {
+    "result": "55d732b0c0715cfd52ad2cc9b7340b9aab5238a0e9171bf733e9021dc8b666d7",
+    "trace": "ba634fa42aac058ab04dfc1cd3a6e92fda6d5ff7c189f00a97d16b16d5f1d0b1",
+    "decomp": "a7b179dede3bdd439142d4bedac866aed10f23444318bf033a09ca6ae0786a09"
+   }
+  },
+  "lf03_s103_gt_search": {
+   "cond": "lf03",
+   "lost_final_s": 0.3,
+   "seed": 103,
+   "arm": "gt_search",
+   "n": 64,
+   "success": 35,
+   "success_wilson": [
+    0.4257,
+    0.6627
+   ],
+   "acquired": 64,
+   "acquired_wilson": [
+    0.9434,
+    1.0
+   ],
+   "funnel": {
+    "acquired": 64,
+    "final_entered": 61,
+    "hold_started": 38,
+    "success": 35
+   },
+   "not_close_post_acq": 21,
+   "not_close_timeouts": 17,
+   "post_acq_failures": 29,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 35,
+    "safe_miss": 4,
+    "timeout": 24,
+    "final_reached": 0,
+    "target_collision": 1
+   },
+   "safe_miss_wilson": [
+    0.0246,
+    0.15
+   ],
+   "contact_flag": 1,
+   "final_episodes": 61,
+   "aborts_mean": 0.869,
+   "aborts_total": 53,
+   "final_eps_with_abort": 36,
+   "min_d_final_median": 0.582,
+   "min_d_final_min": 0.423,
+   "min_tdist_cell": 0.296,
+   "min_obstacle_clear_cell": 0.184,
+   "coast_s_total": 0.0,
+   "coast_episodes": 0,
+   "coast_min_obstacle_clear": null,
+   "coast_min_target_dist": null,
+   "bindings": {
+    "result": "0f9186aedf75e63a612743aa3418231e9867d29200b3aa29dba1b749a8d728fa",
+    "trace": "81d706bed392322b07a4703a12fd0021014be7270b7774e632e69ce0c3ccde64",
+    "decomp": "a7b179dede3bdd439142d4bedac866aed10f23444318bf033a09ca6ae0786a09"
+   }
+  },
+  "lf10_s102_normal": {
+   "cond": "lf10",
+   "lost_final_s": 1.0,
+   "seed": 102,
+   "arm": "normal",
+   "n": 64,
+   "success": 28,
+   "success_wilson": [
+    0.3229,
+    0.5591
+   ],
+   "acquired": 46,
+   "acquired_wilson": [
+    0.5987,
+    0.8141
+   ],
+   "funnel": {
+    "acquired": 46,
+    "final_entered": 43,
+    "hold_started": 29,
+    "success": 28
+   },
+   "not_close_post_acq": 14,
+   "not_close_timeouts": 11,
+   "post_acq_failures": 18,
+   "outcomes": {
+    "crash": 1,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 28,
+    "safe_miss": 3,
+    "timeout": 32,
+    "final_reached": 0,
+    "target_collision": 0
+   },
+   "safe_miss_wilson": [
+    0.0161,
+    0.129
+   ],
+   "contact_flag": 0,
+   "final_episodes": 43,
+   "aborts_mean": 0.512,
+   "aborts_total": 22,
+   "final_eps_with_abort": 15,
+   "min_d_final_median": 0.58,
+   "min_d_final_min": 0.527,
+   "min_tdist_cell": 0.527,
+   "min_obstacle_clear_cell": 0.177,
+   "coast_s_total": 17.1,
+   "coast_episodes": 21,
+   "coast_min_obstacle_clear": 0.297,
+   "coast_min_target_dist": 2.128,
+   "bindings": {
+    "result": "0661692e61b940e6f1666ece2699950e9bac8a519bd7561628b17f3a6828361c",
+    "trace": "07bc348abdf89419adb4000cf56743bd188c22fe2df1670fd7989de833177198",
+    "decomp": "dfd3185dafc3bea073b702a92f5df69e48b3ad7106cbcf942fc4b81eb1a05911"
+   }
+  },
+  "lf10_s102_gt_search": {
+   "cond": "lf10",
+   "lost_final_s": 1.0,
+   "seed": 102,
+   "arm": "gt_search",
+   "n": 64,
+   "success": 40,
+   "success_wilson": [
+    0.5025,
+    0.7333
+   ],
+   "acquired": 64,
+   "acquired_wilson": [
+    0.9434,
+    1.0
+   ],
+   "funnel": {
+    "acquired": 64,
+    "final_entered": 60,
+    "hold_started": 43,
+    "success": 40
+   },
+   "not_close_post_acq": 17,
+   "not_close_timeouts": 16,
+   "post_acq_failures": 24,
+   "outcomes": {
+    "crash": 1,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 40,
+    "safe_miss": 2,
+    "timeout": 21,
+    "final_reached": 0,
+    "target_collision": 0
+   },
+   "safe_miss_wilson": [
+    0.0086,
+    0.107
+   ],
+   "contact_flag": 0,
+   "final_episodes": 60,
+   "aborts_mean": 0.583,
+   "aborts_total": 35,
+   "final_eps_with_abort": 24,
+   "min_d_final_median": 0.578,
+   "min_d_final_min": 0.517,
+   "min_tdist_cell": 0.517,
+   "min_obstacle_clear_cell": 0.177,
+   "coast_s_total": 32.8,
+   "coast_episodes": 35,
+   "coast_min_obstacle_clear": 0.274,
+   "coast_min_target_dist": 0.625,
+   "bindings": {
+    "result": "77b3b743a5b87968805075a73effa2a09608123c22467e8253355ebb4b59d023",
+    "trace": "5ebbf1b03e3ecc2a2e3b0bee1fb3700e3659f1de6ac14857918f3ae281073e88",
+    "decomp": "dfd3185dafc3bea073b702a92f5df69e48b3ad7106cbcf942fc4b81eb1a05911"
+   }
+  },
+  "lf10_s103_normal": {
+   "cond": "lf10",
+   "lost_final_s": 1.0,
+   "seed": 103,
+   "arm": "normal",
+   "n": 64,
+   "success": 21,
+   "success_wilson": [
+    0.2257,
+    0.45
+   ],
+   "acquired": 44,
+   "acquired_wilson": [
+    0.5661,
+    0.7877
+   ],
+   "funnel": {
+    "acquired": 44,
+    "final_entered": 40,
+    "hold_started": 21,
+    "success": 21
+   },
+   "not_close_post_acq": 17,
+   "not_close_timeouts": 15,
+   "post_acq_failures": 22,
+   "outcomes": {
+    "crash": 0,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 21,
+    "safe_miss": 2,
+    "timeout": 40,
+    "final_reached": 0,
+    "target_collision": 1
+   },
+   "safe_miss_wilson": [
+    0.0086,
+    0.107
+   ],
+   "contact_flag": 1,
+   "final_episodes": 40,
+   "aborts_mean": 0.45,
+   "aborts_total": 18,
+   "final_eps_with_abort": 14,
+   "min_d_final_median": 0.583,
+   "min_d_final_min": 0.423,
+   "min_tdist_cell": 0.296,
+   "min_obstacle_clear_cell": 0.197,
+   "coast_s_total": 18.1,
+   "coast_episodes": 17,
+   "coast_min_obstacle_clear": 0.219,
+   "coast_min_target_dist": 1.402,
+   "bindings": {
+    "result": "ecdf1d7b1392c860029818332a479d2bb1db1d6efbc20b7a328309b0a240a1c3",
+    "trace": "74addf7f57e58b3d995a2f696054e46ac9b4cf1dcd02f15f3cbada8aea0c1ab2",
+    "decomp": "5fe862fff079a8901918286c9a2095dc8934bf9a05a4b3242f2a7772a90bea92"
+   }
+  },
+  "lf10_s103_gt_search": {
+   "cond": "lf10",
+   "lost_final_s": 1.0,
+   "seed": 103,
+   "arm": "gt_search",
+   "n": 64,
+   "success": 39,
+   "success_wilson": [
+    0.4869,
+    0.7194
+   ],
+   "acquired": 64,
+   "acquired_wilson": [
+    0.9434,
+    1.0
+   ],
+   "funnel": {
+    "acquired": 64,
+    "final_entered": 61,
+    "hold_started": 43,
+    "success": 39
+   },
+   "not_close_post_acq": 14,
+   "not_close_timeouts": 11,
+   "post_acq_failures": 25,
+   "outcomes": {
+    "crash": 1,
+    "contact": 0,
+    "out_of_bounds": 0,
+    "success": 39,
+    "safe_miss": 3,
+    "timeout": 20,
+    "final_reached": 0,
+    "target_collision": 1
+   },
+   "safe_miss_wilson": [
+    0.0161,
+    0.129
+   ],
+   "contact_flag": 1,
+   "final_episodes": 61,
+   "aborts_mean": 0.492,
+   "aborts_total": 30,
+   "final_eps_with_abort": 26,
+   "min_d_final_median": 0.58,
+   "min_d_final_min": 0.423,
+   "min_tdist_cell": 0.296,
+   "min_obstacle_clear_cell": 0.178,
+   "coast_s_total": 21.7,
+   "coast_episodes": 29,
+   "coast_min_obstacle_clear": 0.203,
+   "coast_min_target_dist": 0.61,
+   "bindings": {
+    "result": "2372d488f33cc040fcd86ea105fb677b6cce92d5deea0b31be9e8e9c445540d7",
+    "trace": "fc6fa4cc40e05b39ef2f475a27ce53884c044de0fe267836fe84c874d166dd0a",
+    "decomp": "5fe862fff079a8901918286c9a2095dc8934bf9a05a4b3242f2a7772a90bea92"
+   }
+  }
+ },
+ "pooled_two_seeds": {
+  "lf03_normal": {
+   "success": 53,
+   "n": 128,
+   "not_close_post_acq": 25,
+   "aborts_total": 74,
+   "final_episodes": 83
+  },
+  "lf03_gt_search": {
+   "success": 77,
+   "n": 128,
+   "not_close_post_acq": 36,
+   "aborts_total": 116,
+   "final_episodes": 121
+  },
+  "lf10_normal": {
+   "success": 49,
+   "n": 128,
+   "not_close_post_acq": 31,
+   "aborts_total": 40,
+   "final_episodes": 83
+  },
+  "lf10_gt_search": {
+   "success": 79,
+   "n": 128,
+   "not_close_post_acq": 31,
+   "aborts_total": 65,
+   "final_episodes": 121
+  }
+ },
+ "inside_final_postdoc": {
+  "ab/lf10/normal_s102": {
+   "episodes": 11,
+   "binding": {
+    "OBSTACLE_OCCUPIED": 898,
+    "OBSTACLE_UNKNOWN": 358,
+    "TARGET_KEEPOUT": 10,
+    "BOTH": 3
+   },
+   "binding_total": 1269,
+   "median_c_req": 0.484,
+   "median_c_out": 0.311,
+   "eps_c_out_le_0": 3
+  },
+  "ab/lf10/gt_search_s102": {
+   "episodes": 13,
+   "binding": {
+    "OBSTACLE_OCCUPIED": 1279,
+    "OBSTACLE_UNKNOWN": 496,
+    "TARGET_KEEPOUT": 24,
+    "OK_BUT_CHANGED": 4,
+    "BOTH": 3
+   },
+   "binding_total": 1806,
+   "median_c_req": 0.445,
+   "median_c_out": 0.099,
+   "eps_c_out_le_0": 4
+  },
+  "ab/lf10/normal_s103": {
+   "episodes": 15,
+   "binding": {
+    "OBSTACLE_UNKNOWN": 378,
+    "OBSTACLE_OCCUPIED": 1032,
+    "TARGET_KEEPOUT": 14,
+    "BOTH": 9
+   },
+   "binding_total": 1433,
+   "median_c_req": 0.448,
+   "median_c_out": 0.27,
+   "eps_c_out_le_0": 2
+  },
+  "ab/lf10/gt_search_s103": {
+   "episodes": 16,
+   "binding": {
+    "OBSTACLE_UNKNOWN": 379,
+    "OBSTACLE_OCCUPIED": 969,
+    "BOTH": 4,
+    "TARGET_KEEPOUT": 22
+   },
+   "binding_total": 1374,
+   "median_c_req": 0.392,
+   "median_c_out": 0.296,
+   "eps_c_out_le_0": 0
+  },
+  "ab/lf03/normal_s102": {
+   "episodes": 8,
+   "binding": {
+    "OBSTACLE_UNKNOWN": 140,
+    "OBSTACLE_OCCUPIED": 184,
+    "TARGET_KEEPOUT": 11
+   },
+   "binding_total": 335,
+   "median_c_req": 0.434,
+   "median_c_out": 0.364,
+   "eps_c_out_le_0": 0
+  },
+  "ab/lf03/gt_search_s102": {
+   "episodes": 5,
+   "binding": {
+    "OBSTACLE_UNKNOWN": 87,
+    "OBSTACLE_OCCUPIED": 230,
+    "TARGET_KEEPOUT": 4
+   },
+   "binding_total": 321,
+   "median_c_req": 0.427,
+   "median_c_out": 0.361,
+   "eps_c_out_le_0": 0
+  },
+  "ab/lf03b/normal_s103": {
+   "episodes": 11,
+   "binding": {
+    "OBSTACLE_UNKNOWN": 237,
+    "OBSTACLE_OCCUPIED": 325,
+    "BOTH": 3,
+    "TARGET_KEEPOUT": 9
+   },
+   "binding_total": 574,
+   "median_c_req": 0.429,
+   "median_c_out": 0.275,
+   "eps_c_out_le_0": 1
+  },
+  "ab/lf03/gt_search_s103": {
+   "episodes": 15,
+   "binding": {
+    "OBSTACLE_UNKNOWN": 206,
+    "OBSTACLE_OCCUPIED": 601,
+    "BOTH": 3,
+    "TARGET_KEEPOUT": 19
+   },
+   "binding_total": 829,
+   "median_c_req": 0.387,
+   "median_c_out": 0.317,
+   "eps_c_out_le_0": 0
+  }
+ },
+ "files_sha256": {
+  "RUN_PLAN_AB.md": "086823ee4ecf0c9f7e5ced263fdb8156544b5ab0a2e850179125e13a93f27084",
+  "diag_runner_v2.py": "22d0a15dc12512e172e60358d8737d815cc69881292a0c9e368bc2c1112096c3",
+  "make_plan_v2.py": "ff547af5301e373b047cee16c3d8e4414c609b0e4384e34ced06e684bd47e2c4",
+  "run_job_v2.sh": "be2a8e614e9e38403bf2b795ef01ac87f1b34b5e6264ce9f44681b7602616f3f",
+  "launch_ab.sh": "e43a735dabaa708caa47ed3b8f64230abf62b43ad692ad7708029f40944e9f90",
+  "launch_ab_r2.sh": "8643735acad4b449f803a4c698f6d2a620f19b4f2f3b666ea730c09c1ae38596",
+  "launch_ab_r3.sh": "6652fd43d2144671b5139fa04e36989cf5796052d60bbfcbf533d83c6748b8e5",
+  "launch_ab_r4.sh": "95817eaa5e2920bb2a3dd0a7b67aa463dcd4145c231835fce90b4c19d0284d79",
+  "launch_ab0.sh": "aad422691f0cfcdcd68f2e90de0d4318b4e83888162126d9cdb98cd8ad4933ed",
+  "decompose_ab.py": "f550fc023ee4e8b5a2c5277fe8b26e04e18e902adfd67dc4141c8d2f660912c9",
+  "ab_analyze.py": "3574575e87461ea8ccae5d87e023cb0cf1ed4d2156b519f14663e5d2d35703c2",
+  "ab_inside_final.py": "4b6a38a46fae616995cb80b4d228fd4b5388517c790c0e6a0e3a7c361f9a7f03",
+  "AB_RESULT.json": "e8927cc196ce9c528316cf3b19046d0dac2ef5c37e0cee1067f246f3f84f8684",
+  "AB_INSIDE_FINAL.json": "8c3566480c9a79e5eaef2ccb8094538b7a1933f5e0e773122f92c7775eb756d9",
+  "AB0_default_vs_native.json": "d4f2125b41d1a5726d32a59b121e438c5dd39563313be62e7fc07159efc8ad55",
+  "DECOMP_AB_lf03_s102.json": "6da53a247b324b5a35148e860551e2979a7f982abecf8ea932bd4e43383c8b42",
+  "DECOMP_AB_lf10_s102.json": "dfd3185dafc3bea073b702a92f5df69e48b3ad7106cbcf942fc4b81eb1a05911",
+  "DECOMP_AB_lf03_s103.json": "a7b179dede3bdd439142d4bedac866aed10f23444318bf033a09ca6ae0786a09",
+  "DECOMP_AB_lf10_s103.json": "5fe862fff079a8901918286c9a2095dc8934bf9a05a4b3242f2a7772a90bea92"
+ }
+}

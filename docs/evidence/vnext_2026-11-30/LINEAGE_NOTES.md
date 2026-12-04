@@ -406,3 +406,12 @@ longer than lost_final_s = 0.3 s (OCCLUDED 16 / 16 aborts, gaps ≤ 1 s in 30 of
 while still closing, late FINAL entry, repeated aborts); filter-cut 0 / 1. In FINAL, F binds on mapped obstacles
 (occupied ~2/3, unknown ~1/3), the target keep-out on 1–2 % of changed steps; speed limits do not bind. Next proposed:
 DEV A/B lost_final_s 0.3 → 1.0 s. Plans, raw and scripts in `~/motar_tmp/vnext_final_diag_20261204/`.
+
+2026-12-04 A/B lost_final_s 0.3 vs 1.0 at 205 bars: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/AB_LOSTFINAL_2026-12-04.md` (read first) and
+`imitation_engineering/AB_LOSTFINAL_2026-12-04.json`. DEV, unpaired, not reviewed; branch `vnext/final-diag`, runner-level
+opt-in override (no source change; default path = native on CPU). CUDA N=64, seeds 102/103, normal + gt_search: FINAL
+aborts roughly halve (pooled 74 → 40, 116 → 65) but success (53 → 49, 77 → 79 of 128) and NOT_CLOSE (25 → 31,
+36 → 31) do not improve; NOT_SUPPORTED, default kept. Inside FINAL, F's measured-map obstacle clearance cuts the
+teacher's closing request (occupied 71 %, unknown 27 %, keep-out 1.2 % of changed steps). Raw in
+`~/motar_tmp/vnext_final_diag_20261204/ab/`.

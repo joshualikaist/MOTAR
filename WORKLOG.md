@@ -2380,3 +2380,33 @@ unchanged); tests 51/51.
 - Next: DEV A/B `lost_final_s` 0.3 → 1.0 s on the same two cells (diag ON, unpaired); alternative: no 3 s OBSERVE dwell
   on FINAL re-entry after an occlusion abort. SAFE_MISS-while-closing is a judgement-rule question for the user.
   Merge of `vnext/final-diag` (diag sink) into vnext/dev awaits the coordinator.
+
+## 2026-12-04 — A/B lost_final_s 0.3 vs 1.0 at 205 bars (DEV): aborts halve, success and NOT_CLOSE unchanged; NOT_SUPPORTED
+
+- Coordinator request after FINAL_DIAG. Branch `vnext/final-diag` only (no vnext/dev merge: user decision). Run plan
+  `RUN_PLAN_AB.md` before launch. Override in runner `diag_runner_v2.py` (PLAN.json `lost_final_s`, asserted against the
+  ModeMachine; absent = default 0.3); no motar_vnext change. Default path CPU N=8 300 steps = native P1 in 75/75 arrays.
+  Seed-102 controls = FINAL_DIAG R1 (identical sources and config apart from the docs-only commit, runner, scope).
+- CUDA N=64, 205 bars, diag ON, TF32 off, kernel 0 → 0. Seed-103 control normal attempt killed by capwatch (whole-GPU
+  7,479 > 7,444 MiB incl. other agents) at ~step 400, kept, rerun once (rc 0). Launcher core-check bug (two runs on core
+  16; one re-pinned with taskset -p); after the coordinator's 20:49 note, launches only at ≤ 3 processes / ≤ 5.2 GB,
+  re-checked just before start.
+
+| Seed | Arm | Success 0.3 → 1.0 | NOT_CLOSE 0.3 → 1.0 | Aborts / FINAL ep 0.3 → 1.0 |
+| --- | --- | --- | --- | --- |
+| 102 | normal | 28 → 28 | 13 → 14 | 1.00 → 0.51 |
+| 102 | gt_search | 42 → 40 | 15 → 17 | 1.05 → 0.58 |
+| 103 | normal | 25 → 21 | 12 → 17 | 0.78 → 0.45 |
+| 103 | gt_search | 35 → 39 | 21 → 14 | 0.87 → 0.49 |
+
+- Pooled (128/cell): success normal 53 → 49, gt_search 77 → 79. SAFE_MISS 1–4, crash 0–1 per cell. Seed-103
+  TARGET_COLLISION is one event (env 10, 11.0 s, target closing at 0.25 m/s) in all four cells, independent of the setting.
+  Coasting under 1.0 s: 17–33 s per cell; min obstacle clearance while coasting 0.20–0.30 m (cell minima 0.18–0.21 m),
+  min target distance 0.61 m.
+- Hypothesis "FINAL aborts on detection gaps cause NOT_CLOSE" rejected at DEV scale: aborts halve without a gain.
+  Post hoc: with FINAL kept, the teacher requests 0.39–0.48 m/s relative closing; F cuts it to 0.10–0.31 m/s median
+  (≤ 0 in 9 episodes), binding occupied 71 %, unknown 27 %, keep-out 1.2 % of 5,879 changed steps.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/AB_LOSTFINAL_2026-12-04.{md,json}`; raw/scripts/
+  SHA256SUMS_AB in `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next: log the nearest occupied cell of the request candidate in FINAL to split real bars from phantom / target-trail
+  cells (occ_hold_s 10 s); the OBSERVE-dwell-skip fallback is not run (it only keeps FINAL, shown insufficient here).
