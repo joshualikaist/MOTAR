@@ -1026,7 +1026,7 @@ def run_episodes(task, vn, behaviour, max_steps, log=print):
         # D-2026-12-04-2 changed the defaults (0.30 m/s, contact reported); the historical protocol keeps 0.15 m/s
         # and the terminal CONTACT outcome it was registered with.
         rt.outc.cfg = replace(rt.outc.cfg,hold_s=2.0,hold_entry_r_m=None,stop_speed_mps=0.15,contact_terminal=True,
-                              target_collision_r_m=None)
+                              target_collision_r_m=None,safe_miss_closing_gate=False)   # D-2026-12-04-7: off
         rt.rew.cfg = replace(rt.rew.cfg,k_close=0.0)        # D-2026-12-04-4 penalty: not part of the protocol
     N, dev = rt.N, rt.dev
     OR = vn._modules().OR

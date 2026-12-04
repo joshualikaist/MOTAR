@@ -206,7 +206,8 @@ def fig_mission(D):
             f'({D("observe_band_m")} m), FINAL, STOP-HOLD (stop target {D("stop_target_d_star_m")} m). Outcomes '
             f'in priority order: CRASH (any obstacle), TARGET_COLLISION (centre distance at most '
             f'{D("outcome_target_collision_r_m")} m), OUT_OF_BOUNDS, SUCCESS (stopped at most {D("outcome_success_r_m")} m, held {D("outcome_hold_s")} s, '
-            f'target in view), SAFE_MISS ({D("outcome_success_r_m")} to {D("outcome_safe_miss_r_m")} m), TIMEOUT. '
+            f'target in view), SAFE_MISS ({D("outcome_success_r_m")} to {D("outcome_safe_miss_r_m")} m, not closing), '
+            f'TIMEOUT. '
             f'Contact ({D("outcome_target_collision_r_m")} to {D("outcome_contact_r_m")} m) is reported, not a failure.')
     f.text(24, 46, 'Mission and outcome rules', TITLE, bold=True, maxw=912)
     f.text(24, 80, 'One episode, from search to a rule-based stop (schematic)', SUB, fill=MUTED, maxw=912)
@@ -263,7 +264,8 @@ def fig_mission(D):
             ('OUT_OF_BOUNDS', 'left the flight volume', EDGE),
             ('SUCCESS', f'stopped ≤ {D("outcome_success_r_m")} m, held {D("outcome_hold_s")} s, target in view',
              TEAL),
-            ('SAFE_MISS', f'the same at {D("outcome_success_r_m")}–{D("outcome_safe_miss_r_m")} m', BLUE),
+            ('SAFE_MISS', f'the same at {D("outcome_success_r_m")}–{D("outcome_safe_miss_r_m")} m, not closing',
+             BLUE),
             ('TIMEOUT', 'time ran out', EDGE)]
     top = 500
     f.arrow(38, top + 8, 38, top + 6 * 50 - 14, stroke=MUTED, sw=2.4)
@@ -789,8 +791,10 @@ def build():
         '(D-2026-11-30-7).',
         f'SUCCESS: stopped at a centre distance of at most {D("outcome_success_r_m")} m, held {D("outcome_hold_s")} s, '
         f'with the target in view. SAFE_MISS: the same at {D("outcome_success_r_m")}–'
-        f'{D("outcome_safe_miss_r_m")} m (upper bound provisional). Both are counted separately '
-        '(D-2026-11-30-2, D-2026-11-30-3, D-2026-11-30-4).',
+        f'{D("outcome_safe_miss_r_m")} m (upper bound provisional), counting only steps that are not closing on the '
+        f'target (range rate at least −{D("outcome_safe_miss_max_closing_mps")} m/s, provisional); a closing step '
+        'restarts the SAFE_MISS hold and the episode continues, so it can still become SUCCESS. Both are counted '
+        'separately (D-2026-11-30-2, D-2026-11-30-3, D-2026-11-30-4, D-2026-12-04-7).',
         'Any obstacle hit is CRASH and outranks every other outcome; a stop seen through a wall or bar counts as '
         'neither SUCCESS nor SAFE_MISS (D-2026-11-30-4, D-2026-11-30-7). Judged in '
         '<code>motar_vnext/outcome_reward.py</code>.'])

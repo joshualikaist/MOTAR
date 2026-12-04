@@ -313,7 +313,8 @@ class VnextDesignPageTest(unittest.TestCase):
                          v['gw_yaw_rate_max_dps']['value'])
         out = ROOT / 'motar_vnext/outcome_reward.py'
         for key, field in (('outcome_contact_r_m', 'contact_r_m'), ('outcome_success_r_m', 'success_r_m'),
-                           ('outcome_safe_miss_r_m', 'safe_miss_r_m'), ('outcome_hold_s', 'hold_s')):
+                           ('outcome_safe_miss_r_m', 'safe_miss_r_m'), ('outcome_hold_s', 'hold_s'),
+                           ('outcome_safe_miss_max_closing_mps', 'safe_miss_max_closing_mps')):
             self.assertEqual(py_default(out, 'OutcomeConfig', field), v[key]['value'])
         self.assertEqual(py_default(out, 'RewardConfig', 'd_star_m'), v['stop_target_d_star_m']['value'])
         lm = ROOT / 'motar_vnext/local_map.py'

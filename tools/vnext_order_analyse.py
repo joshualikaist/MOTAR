@@ -234,7 +234,9 @@ def outcome_config(meta):
     # D-2026-12-04-2 / -3 added contact_terminal (default False = contact reported, not an outcome) and
     # target_collision_r_m (0.30 m TARGET_COLLISION). Logs recorded before them lack the fields and were judged with
     # contact as the terminal CONTACT outcome and no separate target collision: replay them that way.
-    added = {"contact_terminal": True, "target_collision_r_m": None}
+    # D-2026-12-04-7 added the SAFE_MISS closing gate; logs without it were judged without the gate.
+    added = {"contact_terminal": True, "target_collision_r_m": None, "safe_miss_closing_gate": False,
+             "safe_miss_max_closing_mps": 0.05}
     if isinstance(recorded, dict) and set(recorded) < names and names - set(recorded) <= set(added):
         recorded = dict(recorded, **{k: added[k] for k in names - set(recorded)})
     if not isinstance(recorded, dict) or set(recorded) != names:
