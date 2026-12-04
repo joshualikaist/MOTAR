@@ -41,6 +41,11 @@ class TeacherConfig:
     label_clip: float | None = AC.LABEL_CLIP
     trailing_approach: bool = True            # confirmed moving-target approach; False replays radial-only teacher
     trail_follow: bool = False                # opt-in breadcrumb trailing in FINAL from the deployable track (DEV 2026-12-04)
+    # Opt-in (DEV 2026-12-04, default OFF): in SEARCH / RE_SEARCH, once a committed move has started, the camera yaw is
+    # decoupled from the travel direction and points at the heading (within search_yaw_scan_max_off_deg of travel) that
+    # reveals the most not-yet-seen belief mass from the current position (planner_a.LocalMotionA._scan_heading).
+    search_yaw_scan: bool = False
+    search_yaw_scan_max_off_deg: float = 90.0
 
 
 @dataclass
@@ -155,6 +160,11 @@ class PrivilegedTeacher:
                                         trailing_approach=cfg.trailing_approach, trail_follow=cfg.trail_follow,
                                         trail_dt_s=pipe.cfg.dt if hasattr(pipe.cfg, "dt") else 0.1)
         self.motion = self.core.motion
+        if cfg.search_yaw_scan:
+            if not 0.0 < cfg.search_yaw_scan_max_off_deg <= 180.0:
+                raise ValueError("search_yaw_scan_max_off_deg must be in (0, 180]")
+            self.motion.yaw_scan = True
+            self.motion.yaw_scan_max_off = math.radians(cfg.search_yaw_scan_max_off_deg)
         self.motion.reach_inflate_m = pipe.motion.reach_inflate_m
         self.motion.reach_free_sphere_m = pipe.motion.reach_free_sphere_m
         self.motion.reach_inflate_z_m = pipe.motion.reach_inflate_z_m
