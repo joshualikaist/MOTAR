@@ -408,3 +408,47 @@ behind the camera) was blocked by R6's unknown-space SOFT rule, and the keep-out
 ≥ 2.3 s against a 0.5–0.8 s sidestep. With the target never in view (opt_search stall, one crossing case), a
 deployable keep-out had no information. The fixes are proposed only; they change safety-filter settings or the
 D-2026-12-01-2 free sphere, so they need the user. Raw in `~/motar_tmp/vnext_safety_diag_20261204/`.
+
+2026-12-04 FINAL-approach diagnosis at 205 bars (NOT_CLOSE): family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/FINAL_DIAG_2026-12-04.md` (read first) and
+`imitation_engineering/FINAL_DIAG_2026-12-04.json`. DEV, descriptive, not reviewed. Opt-in diagnostic sink
+(`motar_vnext/diag.py`, default OFF) on local branch `vnext/final-diag` (7e6b85a8): OFF reproduces the native CPU probe
+exactly, ON equals OFF, and the CUDA N=64 seed-102 reruns (diag ON) reproduce the cohort's trace arrays byte for byte.
+Of the 27 NOT_CLOSE episodes (normal 13, gt_search 14): FINAL aborts (MODE_CHURN) 7 / 12, mostly by bar occlusion
+longer than lost_final_s = 0.3 s (OCCLUDED 16 / 16 aborts, gaps ≤ 1 s in 30 of 43); CLOSING_NO_PROGRESS 6 / 1 (SAFE_MISS
+while still closing, late FINAL entry, repeated aborts); filter-cut 0 / 1. In FINAL, F binds on mapped obstacles
+(occupied ~2/3, unknown ~1/3), the target keep-out on 1–2 % of changed steps; speed limits do not bind. Next proposed:
+DEV A/B lost_final_s 0.3 → 1.0 s. Plans, raw and scripts in `~/motar_tmp/vnext_final_diag_20261204/`.
+
+2026-12-04 A/B lost_final_s 0.3 vs 1.0 at 205 bars: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/AB_LOSTFINAL_2026-12-04.md` (read first) and
+`imitation_engineering/AB_LOSTFINAL_2026-12-04.json`. DEV, unpaired, not reviewed; branch `vnext/final-diag`, runner-level
+opt-in override (no source change; default path = native on CPU). CUDA N=64, seeds 102/103, normal + gt_search: FINAL
+aborts roughly halve (pooled 74 → 40, 116 → 65) but success (53 → 49, 77 → 79 of 128) and NOT_CLOSE (25 → 31,
+36 → 31) do not improve; NOT_SUPPORTED, default kept. Inside FINAL, F's measured-map obstacle clearance cuts the
+teacher's closing request (occupied 71 %, unknown 27 %, keep-out 1.2 % of changed steps). Raw in
+`~/motar_tmp/vnext_final_diag_20261204/ab/`.
+
+2026-12-04 blocking-cell classification inside FINAL at 205 bars: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/BLK_DIAG_2026-12-04.md` (read first) and
+`imitation_engineering/BLK_DIAG_2026-12-04.json`. DEV, not reviewed; branch `vnext/final-diag` source f01928f8 (opt-in
+nearest-occupied-cell emit; OFF = native, ON trace = OFF, CUDA traces identical to the earlier default runs). Of 7,927
+blocked FINAL steps (seeds 102/103, normal + gt_search): real bar 33 %, unknown space 34 %, target trail 19 %, other
+phantom 13 %; in NOT_CLOSE episodes real bar 43 %, unknown 31 %, trail 9 %, phantom 17 %. A dynamic-mask / occ_hold fix
+is therefore not the next smallest test; next = locate the unknown cells (trail-related or not).
+
+2026-12-04 unknown-cell classification inside FINAL at 205 bars: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/UNK_DIAG_2026-12-04.md` (read first) and
+`imitation_engineering/UNK_DIAG_2026-12-04.json`. DEV, not reviewed; branch `vnext/final-diag` source 43f1d2d1 (opt-in
+nearest-unknown-cell emit; OFF = native, CUDA traces identical to the BLK runs). Unknown-binding steps are almost all
+never-observed space (24.6 % of all blocked FINAL steps), not target-trail shadow (0.7 %) or bar shadow (0.0 %). In
+NOT_CLOSE episodes trail + phantom = 27 % (< 50 %), so the next test is the teacher's FINAL path choice
+(breadcrumb trailing, design in the record), not the dynamic-mask fix.
+
+2026-12-04 breadcrumb trailing A/B (step 1, user-approved): family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/TRAIL_FOLLOW_AB_2026-12-04.md` (read first) and
+`imitation_engineering/TRAIL_FOLLOW_AB_2026-12-04.json`. DEV, unpaired, not reviewed; branch `vnext/final-diag`
+6a66ca50 (opt-in `PrivilegedTeacherA(trail_follow)`, deployable track history only; flag OFF = native). Current rule
+for both arms (D-2026-12-04-7 not applied). Pooled success normal 53 → 18, gt_search 77 → 34 of 128; NOT_CLOSE 25 → 55,
+36 → 74; TARGET_COLLISION (all target-caused) 2 → 10: NOT_SUPPORTED, harmful. Design flaw: Δ = (d − 0.57)/v places
+the reference at the drone's own path position (median d 3.0 m on breadcrumb steps).

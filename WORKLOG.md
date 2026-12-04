@@ -2382,3 +2382,146 @@ unchanged); tests 51/51.
   scripts, outputs and SHA-256 manifests are in `~/motar_tmp/vnext_safety_diag_20261204/`. Usage USAGE_UNKNOWN.
 - Next: a user decision on the R6 brake model and the target-escape priority. Then a DEV A/B with OFF = native shown
   first. The search-yaw cohort was still running and is not covered.
+
+## 2026-12-04 — FINAL-approach diagnosis at 205 bars (DEV): NOT_CLOSE is mostly FINAL aborts by bar occlusion; F binds on obstacles, not the target keep-out
+
+- Question: why the teacher enters FINAL but never gets within 0.60 m with a detection (13/18 normal post-acquisition
+  failures, 14/20 gt_search timeouts of the new-rule cohort, CUDA N=64 seed 102, 205 bars).
+- Labelling rule `PLAN_LABELS.md` written before classifying; read-only pass on the cohort archives; the binding R6
+  component was NOT_RECORDED there, so opt-in logging was added on local branch `vnext/final-diag` (base fcc81434,
+  commit 7e6b85a8): `motar_vnext/diag.py` (SINK None by default), guarded emits in `safety_filter._apply_r6` and
+  `PrivilegedTeacherA.act`, `tests/test_vnext_diag.py` (4 tests). test_vnext_* 507 tests, 1 failure
+  (test_vnext_design_page record quotes), also failing on base vnext/dev.
+- Reference checks (RUN_PLAN.md before launch): CPU N=8 300 steps OFF = native probe P1 in 75/75 arrays; ON = OFF in
+  75/75. CUDA R1 (diag ON, normal + gt_search, 205 bars, N=64, seed 102): all 53 trace arrays byte-identical to the
+  cohort runs; only runner-side belief statistics differ at float-reduction level. Kernel 0 → 0, ~7.5 min per run, two
+  concurrent runs (4 GPU processes on the host incl. another agent), peak 5.4 GB whole-GPU, RSS 1.5 GiB, TF32 off.
+
+| Primary label (PLAN_LABELS rule) | normal (13) | gt_search (14) |
+| --- | --- | --- |
+| MODE_CHURN, detection-gap aborts | 6 | 10 |
+| MODE_CHURN, clipped-box aborts | 1 | 2 |
+| S4 filter cut (NO_FEASIBLE) | 0 | 1 |
+| CLOSING_NO_PROGRESS | 6 | 1 |
+
+- FINAL aborts by GT visibility: OCCLUDED 16 / 16, MIXED 4 / 5, CLIPPED 3 / 5, DETECTOR_MISS 1 / 1, out-of-FOV 0 / 0.
+  Gaps ≤ 1 s: 16/21 and 14/22 (post hoc).
+- F binding component on changed FINAL steps: occupied 419 / 514, unknown 226 / 238, target keep-out 12 / 7.
+- CLOSING_NO_PROGRESS (post hoc): SAFE_MISS while still closing (normal env 45, 50; env 9 too), late FINAL entry with
+  timeout while closing (normal 0, 42; gt_search 42), repeated occlusion aborts (normal 33, 57).
+- Hypothesis "a speed / closing-rate limit stops the approach" rejected: SPEED_CAP 0–3 % of not-close FINAL steps.
+  Hypothesis "the target keep-out blocks the approach" rejected: 1–2 % of changed FINAL steps. Teacher arrange branch
+  never the largest share.
+- Target-trail occupancy (occupied cell ≤ 0.10 m of the GT target's 0–10 s trail, no bar within 0.40 m) on ≥ 40 % of
+  occupied-binding steps in 8/27 episodes: consistent with a missed dynamic mask held by occ_hold_s, NOT_TESTED.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/FINAL_DIAG_2026-12-04.{md,json}`; raw, plans, scripts,
+  SHA256SUMS in `~/motar_tmp/vnext_final_diag_20261204/` (r0/, r1/). Usage USAGE_UNKNOWN; DEV, not reviewed.
+- Next: DEV A/B `lost_final_s` 0.3 → 1.0 s on the same two cells (diag ON, unpaired); alternative: no 3 s OBSERVE dwell
+  on FINAL re-entry after an occlusion abort. SAFE_MISS-while-closing is a judgement-rule question for the user.
+  Merge of `vnext/final-diag` (diag sink) into vnext/dev awaits the coordinator.
+
+## 2026-12-04 — A/B lost_final_s 0.3 vs 1.0 at 205 bars (DEV): aborts halve, success and NOT_CLOSE unchanged; NOT_SUPPORTED
+
+- Coordinator request after FINAL_DIAG. Branch `vnext/final-diag` only (no vnext/dev merge: user decision). Run plan
+  `RUN_PLAN_AB.md` before launch. Override in runner `diag_runner_v2.py` (PLAN.json `lost_final_s`, asserted against the
+  ModeMachine; absent = default 0.3); no motar_vnext change. Default path CPU N=8 300 steps = native P1 in 75/75 arrays.
+  Seed-102 controls = FINAL_DIAG R1 (identical sources and config apart from the docs-only commit, runner, scope).
+- CUDA N=64, 205 bars, diag ON, TF32 off, kernel 0 → 0. Seed-103 control normal attempt killed by capwatch (whole-GPU
+  7,479 > 7,444 MiB incl. other agents) at ~step 400, kept, rerun once (rc 0). Launcher core-check bug (two runs on core
+  16; one re-pinned with taskset -p); after the coordinator's 20:49 note, launches only at ≤ 3 processes / ≤ 5.2 GB,
+  re-checked just before start.
+
+| Seed | Arm | Success 0.3 → 1.0 | NOT_CLOSE 0.3 → 1.0 | Aborts / FINAL ep 0.3 → 1.0 |
+| --- | --- | --- | --- | --- |
+| 102 | normal | 28 → 28 | 13 → 14 | 1.00 → 0.51 |
+| 102 | gt_search | 42 → 40 | 15 → 17 | 1.05 → 0.58 |
+| 103 | normal | 25 → 21 | 12 → 17 | 0.78 → 0.45 |
+| 103 | gt_search | 35 → 39 | 21 → 14 | 0.87 → 0.49 |
+
+- Pooled (128/cell): success normal 53 → 49, gt_search 77 → 79. SAFE_MISS 1–4, crash 0–1 per cell. Seed-103
+  TARGET_COLLISION is one event (env 10, 11.0 s, target closing at 0.25 m/s) in all four cells, independent of the setting.
+  Coasting under 1.0 s: 17–33 s per cell; min obstacle clearance while coasting 0.20–0.30 m (cell minima 0.18–0.21 m),
+  min target distance 0.61 m.
+- Hypothesis "FINAL aborts on detection gaps cause NOT_CLOSE" rejected at DEV scale: aborts halve without a gain.
+  Post hoc: with FINAL kept, the teacher requests 0.39–0.48 m/s relative closing; F cuts it to 0.10–0.31 m/s median
+  (≤ 0 in 9 episodes), binding occupied 71 %, unknown 27 %, keep-out 1.2 % of 5,879 changed steps.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/AB_LOSTFINAL_2026-12-04.{md,json}`; raw/scripts/
+  SHA256SUMS_AB in `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next: log the nearest occupied cell of the request candidate in FINAL to split real bars from phantom / target-trail
+  cells (occ_hold_s 10 s); the OBSERVE-dwell-skip fallback is not run (it only keeps FINAL, shown insufficient here).
+
+## 2026-12-04 — Blocking-cell classification in FINAL (DEV): real bars and unknown space dominate; trail/phantom 27 % in NOT_CLOSE episodes
+
+- Coordinator request after AB_LOSTFINAL. Label rule `PLAN_LABELS_BLK.md` and run plan `RUN_PLAN_BLK.md` written before
+  classification and launch. Source f01928f8 on `vnext/final-diag`: `safety_filter.nearest_occupied_cell` + blk_* fields
+  in the opt-in r6 emit (test added; test_vnext_diag + filter_v2 + teacher_trailing 27 OK). Runner `diag_runner_v3.py`
+  (blk_* recording, opt-in `compact` that drops runner-side belief statistics).
+- Checks: CPU N=8 300 steps OFF = native P1 75/75; ON+compact trace = OFF 53/53. CUDA N=64, 205 bars, seeds 102/103,
+  normal + gt_search, diag ON, default lost_final_s: 4 runs rc 0, kernel 0 → 0, traces byte-identical to the earlier
+  default runs. Launch gate ≤ 3 processes / ≤ 5.2 GB re-checked 3 s before start. Raw 26.6 MB (blk/) + 4.4 MB (blk0/).
+
+| Group | All blocked FINAL steps (7,927) | NOT_CLOSE episodes (3,028 steps) | NOT_CLOSE episode majority (58) |
+| --- | --- | --- | --- |
+| Real bar | 33.1 % | 42.7 % | 28 |
+| Unknown space | 34.2 % | 30.7 % | 17 |
+| Target trail | 19.2 % | 9.4 % | 4 |
+| Other phantom | 13.4 % | 17.2 % | 9 |
+
+- Hypothesis "phantom / target-trail occupancy (dynamic-mask miss, occ_hold 10 s) is the main FINAL blocker" rejected:
+  27 % of blocked steps in NOT_CLOSE episodes (33 % over all episodes), 13/58 NOT_CLOSE majorities.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/BLK_DIAG_2026-12-04.{md,json}`; raw and SHA256SUMS_BLK in
+  `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next: locate unknown cells (on the target trail = dynamic-mask carve gap, or not); otherwise the teacher's FINAL path
+  choice around real bars.
+
+## 2026-12-04 — Unknown-cell classification in FINAL (DEV): unknown blockers are never-observed space; trail + phantom 27 % < 50 %
+
+- Coordinator request after BLK_DIAG. Rule `PLAN_LABELS_UNK.md` and run plan `RUN_PLAN_UNK.md` before classification and
+  launch. Source 43f1d2d1 on `vnext/final-diag`: nearest unknown cell + kind (never / uncertain / stale-free) in the
+  opt-in r6 emit, test with a positive case and a 360-degree control (28 related tests OK). Runner `diag_runner_v4.py`.
+- Checks: CPU OFF = native P1 75/75; ON + compact trace = OFF. CUDA N=64, 205 bars, seeds 102/103, normal + gt_search:
+  4 runs rc 0, kernel 0 → 0, traces identical to the BLK runs; launch gate ≤ 3 processes / ≤ 5.2 GB. Raw 26.9 MB.
+
+| Class (blocked FINAL steps) | All (7,927) | NOT_CLOSE (3,028) |
+| --- | --- | --- |
+| Real bar | 33.1 % | 42.7 % |
+| Unknown never observed | 24.6 % | 21.7 % |
+| Target trail (occupied) | 19.2 % | 9.4 % |
+| Other phantom + near bar | 13.3 % | 17.2 % |
+| Unknown other (stale-free / uncertain) | 9.0 % | 8.3 % |
+| Unknown target-trail shadow | 0.7 % | 0.7 % |
+| Unknown bar shadow | 0.0 % | 0.0 % |
+
+- Hypothesis "unknown blockers are the target's shadow (dynamic-mask carve failure)" rejected: 0.7 %. Decision metric
+  (NOT_CLOSE, trail-unknown + trail/phantom occupied) 27.2 % (strict 24.9 %) < 50 % → next is the teacher's FINAL path
+  choice. Proposed (not run): opt-in breadcrumb trailing in PrivilegedTeacherA (follow the GT target's path of the last
+  ≤ 3 s when d > 1.0 m), DEV A/B on the same 4 cells with the UNK runs as controls; design in the record.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/UNK_DIAG_2026-12-04.{md,json}`; raw and SHA256SUMS_UNK in
+  `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+
+## 2026-12-04 — Breadcrumb trailing A/B (DEV, step 1): NOT_SUPPORTED, harmful (success 53 → 18 / 77 → 34 of 128)
+
+- User approved the UNK_DIAG proposal ("진행", via coordinator). Opt-in `PrivilegedTeacherA(trail_follow=False)` /
+  `TeacherConfig.trail_follow` (6a66ca50): in FINAL beyond 1.0 m of the deployable track, request track_v +
+  0.8 (p_ref − p_est) (correction ≤ 0.5 m/s), p_ref = deployable track position Δ = clamp((d − 0.57)/|v|, 0, 3 s) ago
+  (no GT). Test `test_vnext_teacher_breadcrumb.py` (straight/curved/inactive/GT-independence); 44 related tests OK.
+  CPU flag OFF = native P1 75/75; ON smoke breadcrumb on 244/260 FINAL steps. Runner `diag_runner_v5.py`; plan
+  `RUN_PLAN_TF.md`. Current judgement rule for both arms and the controls (D-2026-12-04-7 not applied).
+- CUDA N=64, 205 bars, seeds 102/103, normal + gt_search, diag ON, compact; controls = UNK runs. Kernel 0 → 0, rc 0;
+  launch gate ≤ 3 processes / ≤ 5.2 GB, ≤ 4 machine-wide. Raw 30 MB.
+
+| Seed / arm | Success off → on | NOT_CLOSE | Aborts / FINAL ep | Median closest | TARGET_COLLISION |
+| --- | --- | --- | --- | --- | --- |
+| 102 normal | 28 → 6 | 13 → 31 | 1.00 → 2.26 | 0.58 → 1.22 m | 0 → 2 |
+| 102 gt_search | 42 → 14 | 15 → 40 | 1.05 → 2.10 | 0.58 → 1.02 m | 0 → 3 |
+| 103 normal | 25 → 12 | 12 → 24 | 0.78 → 1.88 | 0.58 → 1.10 m | 1 → 2 |
+| 103 gt_search | 35 → 20 | 21 → 34 | 0.87 → 1.72 | 0.58 → 0.80 m | 1 → 3 |
+
+- Blocked FINAL steps per FINAL second 2.3–2.5 → 2.7–3.3; min clearance unchanged (0.177–0.222 m); SAFE_MISS fewer.
+- Hypothesis "following the track's own path lets the teacher close in FINAL" rejected for this design: the delay
+  (d − 0.57)/v puts the reference where the drone already is (median d 3.0 m on breadcrumb steps, active on 77–82 %
+  of FINAL steps); all TARGET_COLLISION events are target-caused (own closing ≈ 0) while waiting on its route.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/TRAIL_FOLLOW_AB_2026-12-04.{md,json}`; raw and
+  SHA256SUMS_TF in `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
+- Next (needs approval, not run): fixed look-ahead variant Δ = L/|v| (L ≈ 0.8 m) with a target-route check; the flag
+  stays default OFF.

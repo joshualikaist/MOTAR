@@ -1,0 +1,1223 @@
+{
+ "scope": "DEV, descriptive; not a gate, not qualification, not independently reviewed",
+ "usage": "USAGE_UNKNOWN",
+ "branch": "vnext/final-diag",
+ "source_commit": "7e6b85a8f7119ef49d61abc4ecaee5c984c78ffb",
+ "unit_dir": "/home/fair/motar_tmp/vnext_final_diag_20261204",
+ "files_sha256": {
+  "PLAN_LABELS.md": "67327eab323b8b73b2a9de78c8bff98576bf7dccd61202d09e06a70d31d97761",
+  "RUN_PLAN.md": "0cff148aff40b0f6f59cf59e0ea009cb0607c856e17ebe9f0fd407229c969f1d",
+  "label_final.py": "385fd170584d805916417f6f7e6bd4900cadcb5886e1ab24e96295e05be6ac12",
+  "analyze_r1.py": "e569723e3ca15f80b7b220b186603df483a32fb16feccdb8c9430afcaae989d1",
+  "supplement_r1.py": "defad0ac361fc6081ec4f6c7d9a7fcdf7b7a3dcf80b22c139325e12e06db411c",
+  "diag_runner.py": "b048a6e6122047eba777888c29880e3d35632e594fb11ffc78303956fc21d97e",
+  "make_plan_diag.py": "4c47416396da7f0e3fa6dbd20604d492e6d810f7c76fdc8c2ba692d58b3f9af2",
+  "run_job.sh": "501718678d52aeefc9b503efbf281dd7bdf6769d8675ccc79564ae04f8c6f39b",
+  "launch_r0.sh": "22511eb3fb595e1cecd688dd8dee8d0a65dfe04424a686d9c6c363a7ffd90136",
+  "launch_r1.sh": "d60d0d8053b427ca57c34424c38e450b4b691b8fea3081e9b483540547aa179e",
+  "compare_npz.py": "9997cfa5ce340b28a96111de34a03f4a95cffe1b6662981225aa16d8e86ce2ba",
+  "capwatch.py": "12e1f370fb59fca24eb0b88616f92df71ae55bdc845b3cacb4c863c6733d10f4",
+  "LABELS_readonly.json": "05ee7c32b16a270eb7b57308d55624031e2ed22265a3f6eb364a8d37319ff092",
+  "LABELS_R1.json": "0246a97b39c6e20d9d78979219a45abf6bb53d246511ba7b523afbef85a7a469",
+  "ANALYSIS_R1.json": "0970ef393dafe50770ff311146ae48757e73746a44b27d33657fb4c57625b4af",
+  "SUPPLEMENT_R1.json": "4f3eb587845c9cdc472acc718e0200c9f92511571f3bec3c27b335f31e6209a4",
+  "DECOMP_R1.json": "e19e829e051bfd361b43b90d6c0c84b6ccfc532260741b58db4552a8988561a6",
+  "R0_OFF_vs_native.json": "1cccbb9c1124d20640ad5399455505d6cff89d5890db499932761e3ad597efa9",
+  "R0_ON_vs_OFF.json": "1e2f35c8fc53f83ebfa9d9d93aabaeecf79aceff9d0c730bc417b617eba630bc",
+  "R1_normal_vs_cohort.json": "19fb578e8962794bbf8ed2b660003a9c118ed67942ece75a5663466c321c7221",
+  "R1_gt_search_vs_cohort.json": "427bec55552277b958072ee76965bdfb902b78cbb3d1b82171a134ef1489e4db",
+  "r1/normal_s102/RESULT.json": "3b305fa5f6f47e65316aaf6debf39e06a69632184657a8a0a129f01d431e5cfb",
+  "r1/gt_search_s102/RESULT.json": "b214fccf6ef2e9cbfb96072938e4627c88d233b7e675aa36ea8ef95eddf0d2b4",
+  "r1/normal_s102/diag.npz": "2300213191cb75be62bd27a435d9123bbe848454990d61787663bf2aa9a43729",
+  "r1/gt_search_s102/diag.npz": "40497c6874c605b6cdc01d28268eca236569f93a26fab62bb79e9f941f541ca8"
+ },
+ "reference_checks": {
+  "R0_OFF_vs_native_P1_cpu_n8_300steps": true,
+  "R0_ON_vs_OFF_cpu_n8_300steps": true,
+  "R1_trace_vs_cohort_cuda": {
+   "normal": true,
+   "gt_search": true
+  },
+  "R1_extra_vs_cohort_cuda_differing_arrays": {
+   "normal": [
+    "belief16",
+    "belief_centroid",
+    "near10",
+    "near3",
+    "p_target_cell",
+    "pi_star",
+    "q"
+   ],
+   "gt_search": [
+    "belief16",
+    "belief_centroid",
+    "near10",
+    "near3",
+    "p_target_cell",
+    "pi_star",
+    "q"
+   ]
+  }
+ },
+ "readonly_labels_equal_R1_labels": true,
+ "arms": {
+  "normal": {
+   "n_target": 13,
+   "primary_labels": {
+    "CLOSING_NO_PROGRESS:": 6,
+    "MODE_CHURN:DET_GAP": 6,
+    "MODE_CHURN:CLIPPED": 1
+   },
+   "binding_final_changed": {
+    "OBSTACLE_OCCUPIED": 419,
+    "OBSTACLE_UNKNOWN": 226,
+    "TARGET_KEEPOUT": 12
+   },
+   "abort_kinds": {
+    "NOT_VISIBLE:OCCLUDED": 16,
+    "CLIPPED": 3,
+    "MIXED": 4,
+    "DETECTOR_MISS": 1
+   },
+   "gap_n": 21,
+   "gap_le_1s": 16,
+   "gap_le_2s": 20,
+   "gap_never_redetected": 0,
+   "gap_median_s": 0.8,
+   "episodes": [
+    {
+     "env": 0,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "timeout",
+     "t_first_final": 52.5,
+     "t_end": 59.900001525878906,
+     "min_d_final": 0.6248127818107605,
+     "t_min_d": 59.900001525878906,
+     "final_share": 1.0,
+     "binding": {},
+     "arrange_share_final": 0.013333333333333334,
+     "at_min_d": {
+      "t": 59.900001525878906,
+      "d": 0.6248127818107605,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 2.100614123104614,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.48683807253837585,
+      "det": false,
+      "arrange": false
+     },
+     "abort_kinds": {},
+     "gap_s": [],
+     "trail_share_occ_bind": null,
+     "mode_after_first_abort": {},
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 4,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 19.799999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.0138368606567383,
+     "t_min_d": 27.0,
+     "final_share": 0.39303482587064675,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 43,
+      "OBSTACLE_UNKNOWN": 29
+     },
+     "arrange_share_final": 0.1518987341772152,
+     "at_min_d": {
+      "t": 27.0,
+      "d": 2.0138368606567383,
+      "reason": "REDIRECTED",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.6761571050106775,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.1597366333007812,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2
+     },
+     "gap_s": [
+      1.0,
+      0.9
+     ],
+     "trail_share_occ_bind": 0.13953488372093023,
+     "mode_after_first_abort": {
+      "lost": 0.20186335403726707,
+      "observe": 0.5559006211180124,
+      "final": 0.2422360248447205
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 9,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "safe_miss",
+     "t_first_final": 11.699999809265137,
+     "t_end": 44.79999923706055,
+     "min_d_final": 0.7058194279670715,
+     "t_min_d": 44.79999923706055,
+     "final_share": 0.4006024096385542,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 18,
+      "OBSTACLE_OCCUPIED": 13
+     },
+     "arrange_share_final": 0.022556390977443608,
+     "at_min_d": {
+      "t": 44.79999923706055,
+      "d": 0.7058194279670715,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.281937066221902,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.5627845525741577,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.7000000000000001
+     ],
+     "trail_share_occ_bind": 0.0,
+     "mode_after_first_abort": {
+      "lost": 0.1865079365079365,
+      "observe": 0.6031746031746031,
+      "final": 0.21031746031746032
+     },
+     "safe_miss_last1s": {
+      "rel_speed_max": 0.2729228138923645,
+      "radial_cmd_min": 0.09620460867881775,
+      "d_first": 0.8332081437110901,
+      "d_last": 0.7058194279670715
+     }
+    },
+    {
+     "env": 14,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 9.0,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.2496652603149414,
+     "t_min_d": 28.700000762939453,
+     "final_share": 0.11176470588235295,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 34,
+      "OBSTACLE_UNKNOWN": 5
+     },
+     "arrange_share_final": 0.03508771929824561,
+     "at_min_d": {
+      "t": 28.700000762939453,
+      "d": 2.2496652603149414,
+      "reason": "REDIRECTED",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.6163115474820452,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.3496124744415283,
+      "det": false,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2
+     },
+     "gap_s": [
+      0.6000000000000001,
+      0.6000000000000001
+     ],
+     "trail_share_occ_bind": 0.08823529411764706,
+     "mode_after_first_abort": {
+      "lost": 0.48739495798319327,
+      "observe": 0.4642857142857143,
+      "final": 0.04831932773109244
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 18,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 16.299999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.611694097518921,
+     "t_min_d": 16.299999237060547,
+     "final_share": 0.39816933638443935,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 109,
+      "OBSTACLE_UNKNOWN": 29
+     },
+     "arrange_share_final": 0.1896551724137931,
+     "at_min_d": {
+      "t": 16.299999237060547,
+      "d": 2.611694097518921,
+      "reason": "ESCAPE",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.39585631790596976,
+      "map_clear": 0.29589152336120605,
+      "target_speed": 1.4702227115631104,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 3
+     },
+     "gap_s": [
+      0.9,
+      1.1,
+      0.7000000000000001
+     ],
+     "trail_share_occ_bind": 0.5321100917431193,
+     "mode_after_first_abort": {
+      "lost": 0.17577197149643706,
+      "observe": 0.4489311163895487,
+      "final": 0.3752969121140142
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 23,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 10.699999809265137,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.409271717071533,
+     "t_min_d": 13.5,
+     "final_share": 0.24543610547667344,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 48,
+      "OBSTACLE_OCCUPIED": 4
+     },
+     "arrange_share_final": 0.3884297520661157,
+     "at_min_d": {
+      "t": 13.5,
+      "d": 2.409271717071533,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.0453722120613904,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.9899272918701172,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.6000000000000001
+     ],
+     "trail_share_occ_bind": 0.0,
+     "mode_after_first_abort": {
+      "lost": 0.6478494623655914,
+      "observe": 0.3521505376344086,
+      "final": 0.0
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 27,
+     "label": "MODE_CHURN",
+     "sub": "CLIPPED",
+     "outcome": "timeout",
+     "t_first_final": 20.5,
+     "t_end": 59.900001525878906,
+     "min_d_final": 0.7599471211433411,
+     "t_min_d": 31.100000381469727,
+     "final_share": 0.3240506329113924,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 21,
+      "OBSTACLE_UNKNOWN": 4,
+      "TARGET_KEEPOUT": 1
+     },
+     "arrange_share_final": 0.2578125,
+     "at_min_d": {
+      "t": 31.100000381469727,
+      "d": 0.7599471211433411,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 0.9457702468443645,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.4396690130233765,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "CLIPPED": 1,
+      "MIXED": 1
+     },
+     "gap_s": [
+      1.2000000000000002
+     ],
+     "trail_share_occ_bind": 0.09523809523809523,
+     "mode_after_first_abort": {
+      "lost": 0.6445993031358885,
+      "observe": 0.2857142857142857,
+      "final": 0.06968641114982578
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 33,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "timeout",
+     "t_first_final": 22.299999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.694643259048462,
+     "t_min_d": 22.899999618530273,
+     "final_share": 0.5676392572944297,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 26,
+      "OBSTACLE_OCCUPIED": 51,
+      "TARGET_KEEPOUT": 3
+     },
+     "arrange_share_final": 0.12149532710280374,
+     "at_min_d": {
+      "t": 22.899999618530273,
+      "d": 2.694643259048462,
+      "reason": "NO_FEASIBLE",
+      "binding": "OBSTACLE_UNKNOWN",
+      "gt_clear": 0.5698475070659931,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.124794363975525,
+      "det": false,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2,
+      "MIXED": 1
+     },
+     "gap_s": [
+      1.0,
+      0.5,
+      1.1
+     ],
+     "trail_share_occ_bind": 0.49019607843137253,
+     "mode_after_first_abort": {
+      "lost": 0.0,
+      "observe": 0.44054054054054054,
+      "final": 0.5594594594594594
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 42,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "timeout",
+     "t_first_final": 36.29999923706055,
+     "t_end": 59.900001525878906,
+     "min_d_final": 1.409138560295105,
+     "t_min_d": 59.900001525878906,
+     "final_share": 0.8734177215189873,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 15,
+      "OBSTACLE_OCCUPIED": 48
+     },
+     "arrange_share_final": 0.27053140096618356,
+     "at_min_d": {
+      "t": 59.900001525878906,
+      "d": 1.409138560295105,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 2.080621669452975,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.21956467628479,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.8
+     ],
+     "trail_share_occ_bind": 0.020833333333333332,
+     "mode_after_first_abort": {
+      "lost": 0.0,
+      "observe": 0.43478260869565216,
+      "final": 0.5652173913043478
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 45,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "safe_miss",
+     "t_first_final": 9.100000381469727,
+     "t_end": 18.0,
+     "min_d_final": 0.7052001953125,
+     "t_min_d": 18.0,
+     "final_share": 1.0,
+     "binding": {
+      "TARGET_KEEPOUT": 1,
+      "OBSTACLE_OCCUPIED": 7
+     },
+     "arrange_share_final": 0.08888888888888889,
+     "at_min_d": {
+      "t": 18.0,
+      "d": 0.7052001953125,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.7957095045867106,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.672694981098175,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {},
+     "gap_s": [],
+     "trail_share_occ_bind": 0.8571428571428571,
+     "mode_after_first_abort": {},
+     "safe_miss_last1s": {
+      "rel_speed_max": 0.23237568140029907,
+      "radial_cmd_min": 0.09338407963514328,
+      "d_first": 0.8491774797439575,
+      "d_last": 0.7052001953125
+     }
+    },
+    {
+     "env": 50,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "safe_miss",
+     "t_first_final": 13.0,
+     "t_end": 36.70000076293945,
+     "min_d_final": 0.7043887972831726,
+     "t_min_d": 36.70000076293945,
+     "final_share": 0.8739495798319328,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 24
+     },
+     "arrange_share_final": 0.3125,
+     "at_min_d": {
+      "t": 36.70000076293945,
+      "d": 0.7043887972831726,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.5706607801118293,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.390968680381775,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.6000000000000001
+     ],
+     "trail_share_occ_bind": null,
+     "mode_after_first_abort": {
+      "lost": 0.0,
+      "observe": 0.3614457831325301,
+      "final": 0.6385542168674698
+     },
+     "safe_miss_last1s": {
+      "rel_speed_max": 0.26851823925971985,
+      "radial_cmd_min": 0.059201523661613464,
+      "d_first": 0.8200845122337341,
+      "d_last": 0.7043887972831726
+     }
+    },
+    {
+     "env": 57,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "timeout",
+     "t_first_final": 17.0,
+     "t_end": 59.900001525878906,
+     "min_d_final": 0.604927122592926,
+     "t_min_d": 50.79999923706055,
+     "final_share": 0.6883720930232559,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 29,
+      "OBSTACLE_UNKNOWN": 28,
+      "TARGET_KEEPOUT": 6
+     },
+     "arrange_share_final": 0.06418918918918919,
+     "at_min_d": {
+      "t": 50.79999923706055,
+      "d": 0.604927122592926,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 2.2881766516289472,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.0962097644805908,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1,
+      "MIXED": 1,
+      "CLIPPED": 2
+     },
+     "gap_s": [
+      1.5,
+      0.5
+     ],
+     "trail_share_occ_bind": 0.06896551724137931,
+     "mode_after_first_abort": {
+      "lost": 0.01675977653631285,
+      "observe": 0.3575418994413408,
+      "final": 0.6256983240223464
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 59,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 13.399999618530273,
+     "t_end": 59.900001525878906,
+     "min_d_final": 1.780574917793274,
+     "t_min_d": 16.899999618530273,
+     "final_share": 0.3669527896995708,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 60,
+      "TARGET_KEEPOUT": 1
+     },
+     "arrange_share_final": 0.19883040935672514,
+     "at_min_d": {
+      "t": 16.899999618530273,
+      "d": 1.780574917793274,
+      "reason": "NO_FEASIBLE",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 1.2394650721122074,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.45291900634765625,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "DETECTOR_MISS": 1,
+      "NOT_VISIBLE:OCCLUDED": 2,
+      "MIXED": 1
+     },
+     "gap_s": [
+      0.5,
+      0.8,
+      14.100000000000001,
+      0.7000000000000001
+     ],
+     "trail_share_occ_bind": 0.9166666666666666,
+     "mode_after_first_abort": {
+      "lost": 0.35751295336787564,
+      "observe": 0.4067357512953368,
+      "final": 0.23575129533678757
+     },
+     "safe_miss_last1s": null
+    }
+   ]
+  },
+  "gt_search": {
+   "n_target": 14,
+   "primary_labels": {
+    "MODE_CHURN:DET_GAP": 10,
+    "S4_FILTER_CUT:NO_FEASIBLE": 1,
+    "MODE_CHURN:CLIPPED": 2,
+    "CLOSING_NO_PROGRESS:": 1
+   },
+   "binding_final_changed": {
+    "OBSTACLE_OCCUPIED": 514,
+    "TARGET_KEEPOUT": 7,
+    "OBSTACLE_UNKNOWN": 238
+   },
+   "abort_kinds": {
+    "NOT_VISIBLE:OCCLUDED": 16,
+    "CLIPPED": 5,
+    "MIXED": 5,
+    "DETECTOR_MISS": 1
+   },
+   "gap_n": 22,
+   "gap_le_1s": 14,
+   "gap_le_2s": 18,
+   "gap_never_redetected": 3,
+   "gap_median_s": 0.7000000000000001,
+   "episodes": [
+    {
+     "env": 3,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 16.899999618530273,
+     "t_end": 59.900001525878906,
+     "min_d_final": 1.3350495100021362,
+     "t_min_d": 21.0,
+     "final_share": 0.33410672853828305,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 127
+     },
+     "arrange_share_final": 0.375,
+     "at_min_d": {
+      "t": 21.0,
+      "d": 1.3350495100021362,
+      "reason": "NO_FEASIBLE",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.4213052222498799,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.095984935760498,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2
+     },
+     "gap_s": [
+      6.7,
+      0.7000000000000001
+     ],
+     "trail_share_occ_bind": 0.14960629921259844,
+     "mode_after_first_abort": {
+      "lost": 0.40217391304347827,
+      "observe": 0.37771739130434784,
+      "final": 0.22010869565217392
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 6,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 19.399999618530273,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.216506004333496,
+     "t_min_d": 19.799999237060547,
+     "final_share": 0.46798029556650245,
+     "binding": {
+      "TARGET_KEEPOUT": 2,
+      "OBSTACLE_UNKNOWN": 29,
+      "OBSTACLE_OCCUPIED": 82
+     },
+     "arrange_share_final": 0.4473684210526316,
+     "at_min_d": {
+      "t": 19.799999237060547,
+      "d": 2.216506004333496,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 0.9523437021731753,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.7044887542724609,
+      "det": false,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2
+     },
+     "gap_s": [
+      0.7000000000000001,
+      null
+     ],
+     "trail_share_occ_bind": 0.4268292682926829,
+     "mode_after_first_abort": {
+      "lost": 0.7079646017699115,
+      "observe": 0.24778761061946902,
+      "final": 0.04424778761061947
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 14,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 9.0,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.2496652603149414,
+     "t_min_d": 28.700000762939453,
+     "final_share": 0.11568627450980393,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 34,
+      "OBSTACLE_UNKNOWN": 5,
+      "TARGET_KEEPOUT": 2
+     },
+     "arrange_share_final": 0.06779661016949153,
+     "at_min_d": {
+      "t": 28.700000762939453,
+      "d": 2.2496652603149414,
+      "reason": "REDIRECTED",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.6163115474820452,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.3496124744415283,
+      "det": false,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2
+     },
+     "gap_s": [
+      0.6000000000000001,
+      0.6000000000000001
+     ],
+     "trail_share_occ_bind": 0.08823529411764706,
+     "mode_after_first_abort": {
+      "lost": 0.3550420168067227,
+      "observe": 0.592436974789916,
+      "final": 0.052521008403361345
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 16,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 25.299999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.6073498725891113,
+     "t_min_d": 27.600000381469727,
+     "final_share": 0.19020172910662825,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 23,
+      "OBSTACLE_OCCUPIED": 16
+     },
+     "arrange_share_final": 0.6060606060606061,
+     "at_min_d": {
+      "t": 27.600000381469727,
+      "d": 2.6073498725891113,
+      "reason": "NO_FEASIBLE",
+      "binding": "OBSTACLE_UNKNOWN",
+      "gt_clear": 1.2971059224262103,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.189079761505127,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.9
+     ],
+     "trail_share_occ_bind": 0.0,
+     "mode_after_first_abort": {
+      "lost": 0.693950177935943,
+      "observe": 0.30604982206405695,
+      "final": 0.0
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 18,
+     "label": "S4_FILTER_CUT",
+     "sub": "NO_FEASIBLE",
+     "outcome": "timeout",
+     "t_first_final": 10.899999618530273,
+     "t_end": 59.900001525878906,
+     "min_d_final": 0.673551082611084,
+     "t_min_d": 58.099998474121094,
+     "final_share": 0.5315682281059063,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 58,
+      "OBSTACLE_OCCUPIED": 57
+     },
+     "arrange_share_final": 0.13026819923371646,
+     "at_min_d": {
+      "t": 58.099998474121094,
+      "d": 0.673551082611084,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.3730499296872514,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.5678752660751343,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "CLIPPED": 2,
+      "NOT_VISIBLE:OCCLUDED": 2,
+      "MIXED": 1
+     },
+     "gap_s": [
+      0.8,
+      1.1,
+      0.5
+     ],
+     "trail_share_occ_bind": 0.0,
+     "mode_after_first_abort": {
+      "lost": 0.017241379310344827,
+      "observe": 0.47844827586206895,
+      "final": 0.5043103448275862
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 23,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 10.699999809265137,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.409271717071533,
+     "t_min_d": 13.5,
+     "final_share": 0.37322515212981744,
+     "binding": {
+      "OBSTACLE_UNKNOWN": 48,
+      "OBSTACLE_OCCUPIED": 12
+     },
+     "arrange_share_final": 0.5760869565217391,
+     "at_min_d": {
+      "t": 13.5,
+      "d": 2.409271717071533,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.0453722120613904,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.9899272918701172,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 2
+     },
+     "gap_s": [
+      0.6000000000000001,
+      null
+     ],
+     "trail_share_occ_bind": 0.0,
+     "mode_after_first_abort": {
+      "lost": 0.33064516129032256,
+      "observe": 0.5,
+      "final": 0.1693548387096774
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 26,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 31.299999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.5118727684020996,
+     "t_min_d": 31.799999237060547,
+     "final_share": 0.34494773519163763,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 90
+     },
+     "arrange_share_final": 0.08080808080808081,
+     "at_min_d": {
+      "t": 31.799999237060547,
+      "d": 2.5118727684020996,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.3356222714828756,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.323168158531189,
+      "det": false,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "DETECTOR_MISS": 1,
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.7000000000000001,
+      null
+     ],
+     "trail_share_occ_bind": 0.2777777777777778,
+     "mode_after_first_abort": {
+      "lost": 0.5373665480427047,
+      "observe": 0.13167259786476868,
+      "final": 0.3309608540925267
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 27,
+     "label": "MODE_CHURN",
+     "sub": "CLIPPED",
+     "outcome": "timeout",
+     "t_first_final": 20.5,
+     "t_end": 59.900001525878906,
+     "min_d_final": 0.7599471211433411,
+     "t_min_d": 31.100000381469727,
+     "final_share": 0.3240506329113924,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 21,
+      "OBSTACLE_UNKNOWN": 4,
+      "TARGET_KEEPOUT": 1
+     },
+     "arrange_share_final": 0.2578125,
+     "at_min_d": {
+      "t": 31.100000381469727,
+      "d": 0.7599471211433411,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 0.9457702468443645,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.4396690130233765,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "CLIPPED": 1,
+      "MIXED": 1
+     },
+     "gap_s": [
+      1.2000000000000002
+     ],
+     "trail_share_occ_bind": 0.09523809523809523,
+     "mode_after_first_abort": {
+      "lost": 0.5365853658536586,
+      "observe": 0.39372822299651566,
+      "final": 0.06968641114982578
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 38,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 29.399999618530273,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.111896276473999,
+     "t_min_d": 31.399999618530273,
+     "final_share": 0.13725490196078433,
+     "binding": {
+      "TARGET_KEEPOUT": 1
+     },
+     "arrange_share_final": 0.5714285714285714,
+     "at_min_d": {
+      "t": 31.399999618530273,
+      "d": 2.111896276473999,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.2442400824061794,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.6575138568878174,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "MIXED": 2
+     },
+     "gap_s": [
+      0.6000000000000001,
+      0.5
+     ],
+     "trail_share_occ_bind": null,
+     "mode_after_first_abort": {
+      "lost": 0.2894736842105263,
+      "observe": 0.7030075187969925,
+      "final": 0.007518796992481203
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 42,
+     "label": "CLOSING_NO_PROGRESS",
+     "sub": "",
+     "outcome": "timeout",
+     "t_first_final": 48.599998474121094,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.0245473384857178,
+     "t_min_d": 51.79999923706055,
+     "final_share": 0.7368421052631579,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 3
+     },
+     "arrange_share_final": 0.23809523809523808,
+     "at_min_d": {
+      "t": 51.79999923706055,
+      "d": 2.0245473384857178,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 0.754071966710453,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 0.8466945886611938,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "MIXED": 1
+     },
+     "gap_s": [
+      0.5
+     ],
+     "trail_share_occ_bind": 1.0,
+     "mode_after_first_abort": {
+      "lost": 0.0,
+      "observe": 0.46153846153846156,
+      "final": 0.5384615384615384
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 43,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 23.299999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 1.5890334844589233,
+     "t_min_d": 23.299999237060547,
+     "final_share": 0.43869209809264303,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 54,
+      "OBSTACLE_UNKNOWN": 20
+     },
+     "arrange_share_final": 0.2857142857142857,
+     "at_min_d": {
+      "t": 23.299999237060547,
+      "d": 1.5890334844589233,
+      "reason": "REDIRECTED",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 1.4653878415178994,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.28885817527771,
+      "det": true,
+      "arrange": true
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.9
+     ],
+     "trail_share_occ_bind": 0.8148148148148148,
+     "mode_after_first_abort": {
+      "lost": 0.3114754098360656,
+      "observe": 0.3639344262295082,
+      "final": 0.32459016393442625
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 51,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 11.5,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.2768125534057617,
+     "t_min_d": 12.699999809265137,
+     "final_share": 0.026804123711340205,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 2
+     },
+     "arrange_share_final": 0.07692307692307693,
+     "at_min_d": {
+      "t": 12.699999809265137,
+      "d": 2.2768125534057617,
+      "reason": "REDIRECTED",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.5188584141865936,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.0371687412261963,
+      "det": false,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      1.1
+     ],
+     "trail_share_occ_bind": 0.0,
+     "mode_after_first_abort": {
+      "lost": 0.4385593220338983,
+      "observe": 0.5614406779661016,
+      "final": 0.0
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 53,
+     "label": "MODE_CHURN",
+     "sub": "DET_GAP",
+     "outcome": "timeout",
+     "t_first_final": 24.299999237060547,
+     "t_end": 59.900001525878906,
+     "min_d_final": 2.7807366847991943,
+     "t_min_d": 29.399999618530273,
+     "final_share": 0.1484593837535014,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 6
+     },
+     "arrange_share_final": 0.03773584905660377,
+     "at_min_d": {
+      "t": 29.399999618530273,
+      "d": 2.7807366847991943,
+      "reason": "REDIRECTED",
+      "binding": "OBSTACLE_OCCUPIED",
+      "gt_clear": 0.7403100719839837,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.3680245876312256,
+      "det": false,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1
+     },
+     "gap_s": [
+      0.8
+     ],
+     "trail_share_occ_bind": 1.0,
+     "mode_after_first_abort": {
+      "lost": 0.6677631578947368,
+      "observe": 0.33223684210526316,
+      "final": 0.0
+     },
+     "safe_miss_last1s": null
+    },
+    {
+     "env": 57,
+     "label": "MODE_CHURN",
+     "sub": "CLIPPED",
+     "outcome": "timeout",
+     "t_first_final": 17.0,
+     "t_end": 59.900001525878906,
+     "min_d_final": 1.330396056175232,
+     "t_min_d": 52.099998474121094,
+     "final_share": 0.4116279069767442,
+     "binding": {
+      "OBSTACLE_OCCUPIED": 10,
+      "OBSTACLE_UNKNOWN": 51,
+      "TARGET_KEEPOUT": 1
+     },
+     "arrange_share_final": 0.096045197740113,
+     "at_min_d": {
+      "t": 52.099998474121094,
+      "d": 1.330396056175232,
+      "reason": "NONE",
+      "binding": "NONE",
+      "gt_clear": 1.4248297118228674,
+      "map_clear": 0.30000001192092896,
+      "target_speed": 1.4345670938491821,
+      "det": true,
+      "arrange": false
+     },
+     "abort_kinds": {
+      "NOT_VISIBLE:OCCLUDED": 1,
+      "CLIPPED": 2
+     },
+     "gap_s": [
+      1.4000000000000001
+     ],
+     "trail_share_occ_bind": 0.1,
+     "mode_after_first_abort": {
+      "lost": 0.26944444444444443,
+      "observe": 0.43333333333333335,
+      "final": 0.2972222222222222
+     },
+     "safe_miss_last1s": null
+    }
+   ]
+  }
+ }
+}
