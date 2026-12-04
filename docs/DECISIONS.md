@@ -85,6 +85,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path | amended the same day: evaluation also defaults to the GPU (note below) |
 | D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target |  |
 | D-2026-12-05-1 | GPU port adopted for training despite Level B LIMITED; breadcrumb variant deferred |  |
+| D-2026-12-05-2 | Safety-filter fixes (a)+(b) merged opt-in; teacher default only after a preregistered confirmatory A/B |  |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1345,4 +1346,19 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   GPU run is not paired episode by episode with a CPU run, and an evaluation that must reproduce a CPU record uses
   the CPU reference. Review r2's open P2-A..D stay open. The breadcrumb variant (fixed look-ahead) is deferred until
   the safety-filter A/B has a result. Items (1) and (2) are carried out under this decision.
+- **Reversal.** A user decision.
+
+## D-2026-12-05-2 — Safety-filter fixes (a)+(b) merged opt-in; teacher default only after a preregistered confirmatory A/B
+
+- **Source (user, 2026-12-05).** After the DEV A/B (`imitation_engineering/SAFETY_FIX_AB_2026-12-05.md`: OFF success
+  346/512, CRASH 3, TARGET_COLLISION 3; (a)+(b) 368/512, 0, 1; (a) alone MIXED, (b) alone SUPPORTED) the agent
+  recommended merging the branch (opt-in, OFF byte-identical) and running a preregistered confirmatory A/B on new seeds
+  before making (a)+(b) the teacher default. The user answered "ㄱㄱ" (go).
+- **Decision.** `vnext/safety-filter` is merged into vnext/dev (614b3df0) with `brake_model="const"` and
+  `target_escape_priority=False` as defaults. A confirmatory A/B, OFF vs (a)+(b), on seeds not used before, is
+  preregistered and reviewed before it runs. If it meets its preregistered rule, (a)+(b) becomes the teacher default
+  for new runs (student data generation included); new teacher cohorts are then not compared with earlier ones without
+  that label. If it does not, the defaults stay OFF and the result goes back to the user.
+- **Limits carried.** (b) was measured on the teacher's GT-derived target state only; under the deployable track it is
+  NOT_TESTED, so this decision covers the teacher, not the deployed filter.
 - **Reversal.** A user decision.
