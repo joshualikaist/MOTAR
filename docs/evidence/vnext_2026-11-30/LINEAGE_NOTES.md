@@ -479,3 +479,14 @@ Current outcome rule; D-2026-12-04-7 not in this source. Raw in `~/motar_tmp/vne
 `gpu_port/REVIEW_r2.md`. New code only, on local branch `vnext/gpu-port` (rng.py, gpu_port.py, bench_batched.py,
 imitation/dagger_batched.py, tests/test_vnext_gpu_port.py); CPU reference modules byte-unchanged. Static finding
 reported separately: the shared moving-target route generator couples environments (coordinator's record).
+
+2026-12-05 safety-filter fixes (a) first-order brake model and (b) target escape over SOFT unknown, DEV GPU A/B:
+family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/` adds
+`imitation_engineering/SAFETY_FIX_AB_2026-12-05.md` (read first), `imitation_engineering/SAFETY_FIX_AB_2026-12-05.json`,
+`imitation_engineering/PLAN_SAFETY_FIX_AB_2026-12-05.md` (committed before the runs) and
+`imitation_engineering/REVIEW_SAFETY_FIX_r1_2026-12-05.md` / `REVIEW_SAFETY_FIX_r2_2026-12-05.md`. Follows
+`SAFETY_DIAG_2026-12-04`. Source on local branch `vnext/safety-filter` (e0bb0575, cdbf1812, 6164e7ef; not merged):
+opt-in `FilterConfig.brake_model` / `target_escape_priority` (default OFF, OFF identical to d9c593b3) and
+`tests/test_vnext_safety_fixes.py`. CUDA N=64, 512 episodes per arm, SAFE_MISS closing gate on: success / CRASH /
+TARGET_COLLISION OFF 346 / 3 / 3, A 368 / 0 / 6 (MIXED), B 340 / 3 / 1 (SUPPORTED), AB 368 / 0 / 1 (SUPPORTED).
+Review r1 FAIL (fixed), r2 PASS_WITH_FINDINGS. Raw in `~/motar_tmp/vnext_safety_filter_20261205/`.

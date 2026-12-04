@@ -2734,3 +2734,47 @@ unchanged); tests 51/51.
 - **Next:** a user decision on Level B LIMITED. Options: a new preregistered teacher-forced per-step decision check,
   or more episodes. Then review r2's P2-A..D, the WM-0 port for NMF evaluation, and a decision on CPU route A* (scene
   generation). No push, no main merge.
+
+## 2026-12-05 — Safety-filter fixes (a) first-order brake model, (b) target escape over SOFT unknown: DEV GPU A/B
+
+- **Scope.** User approval 2026-12-05 ("권장대로", via the coordinator) for the two opt-in fixes of
+  `SAFETY_DIAG_2026-12-04` plus a GPU A/B. DEV, descriptive, no GO. Branch `vnext/safety-filter` from vnext/dev
+  d9c593b3 (worktree `~/motar_tmp/vnext_safety_filter_20261205/wt`); not merged, not pushed. Usage: USAGE_UNKNOWN.
+- **Code** (`motar_vnext/safety_filter.py`, both default OFF; e0bb0575, cdbf1812, 6164e7ef):
+  - (a) `brake_model="first_order"`: every R6 rollout response (in-flight commands, candidate, brake) is first order at
+    τ 0.35 s with the plant's 6 m/s² limit, exact per check step.
+  - (b) `target_escape_priority`: keep-out active + target approaching > 0.2 m/s + braking would come within
+    0.52 m + 2σ of the CV prediction → escapes ≤ 1.0 m/s that stay clear of SOFT around OCCUPIED and beat braking's
+    predicted separation by 0.05 m may replace a brake selection, although they enter SOFT unknown (FINAL included).
+  - Target state: F reads only FilterInputs (track in deployment; the privileged teacher's own F gets its GT-derived
+    target as before). Reads no GT field (test).
+- **Verification.** `tests/test_vnext_safety_fixes.py` 11 OK (OFF = base commit's filter on 72 cases; plant-bound and
+  decision controls; no-GT); real-state snapshot replays (O1, T1, T2) OFF identical, fixes change the decisions;
+  run-level OFF byte identity vs base captures (CUDA N=64 100 steps, CPU N=8 170 steps); smoke of every arm.
+  Related suites at 6164e7ef: 138 run, 136 OK, 2 ERROR in `test_vnext_gpu_port` (bench_batched lacks
+  `safe_miss_closing_gate`; pre-existing at d9c593b3, fixed on vnext/dev by 2e031002).
+- **Review** (Claude Opus 5.5 subagent): r1 FAIL (P1-1: an admitted escape could displace a feasible redirect in FINAL;
+  fixed in cdbf1812: escapes only replace a brake selection); r2 PASS_WITH_FINDINGS, no P1/P2 open; P2 limits
+  documented in the docstring.
+- **A/B** (CUDA N=64, sf_runner = newrule runner + filter flags; 20/205 bars × s102/s103 × normal/gt_search; SAFE_MISS
+  closing gate on; 32 runs 02:15–03:19, ≤ 3 own GPU runners, peak 5,186 MiB, kernel faults 0 → 0):
+
+  | arm | success | CRASH | TARGET_COLLISION | TIMEOUT | NO_FEASIBLE s/ep | verdict |
+  |---|---|---|---|---|---|---|
+  | OFF | 346 / 512 | 3 | 3 | 160 | 2.35 | — |
+  | A | 368 | 0 | 6 | 138 | 1.74 | MIXED (TC +3 > +2 limit) |
+  | B | 340 | 3 | 1 | 168 | 2.39 | SUPPORTED |
+  | AB | 368 | 0 | 1 | 143 | 1.73 | SUPPORTED |
+
+  - Named scenes: O1 crash in OFF/B, SUCCESS in A/AB; O2 no crash in this config; T1 collision in OFF, TIMEOUT in B,
+    SUCCESS in A/AB; T2 (CPU N=8) collision in OFF, none in A/B/AB. Known-bad control met.
+  - A alone adds 5 T1-type collisions (hover + NO_FEASIBLE, target flies in); AB removes all five. Remaining AB
+    collision = T4 crossing (20 bars s103 env 25), in every arm, out of scope.
+  - Limits: few events, scene- not route-paired (shared GTRouteTarget RNG), (b) measured on the teacher's GT target
+    state, unknown space entered by (b) is unchecked, (a) bound per direction (review P2-1/P2-2).
+- **Records:** `docs/evidence/vnext_2026-11-30/imitation_engineering/SAFETY_FIX_AB_2026-12-05.{md,json}` (read first),
+  `PLAN_SAFETY_FIX_AB_2026-12-05.md`, `REVIEW_SAFETY_FIX_r{1,2}_2026-12-05.md`. Raw/scripts/captures and `SHA256SUMS`
+  in `~/motar_tmp/vnext_safety_filter_20261205/`.
+- **Next:** user decision — adopt (a)+(b) as teacher defaults (changes the teacher; new cohorts not comparable with
+  earlier ones) or a preregistered confirmatory A/B on more seeds; (b) on the student/track path is untested. No push,
+  no main merge.
