@@ -741,7 +741,8 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     feas = det["normal_ok"] | det["escape_ok"]
     if DG.SINK is not None:                    # opt-in diagnosis (diag.py); read-only, default OFF
         _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold,
-                 occ_slab=None if cfg.level == "R6_ORACLE" else (occ, x.grid_map.origin, x.grid_map.cfg.voxel_m))
+                 occ_slab=None if cfg.level == "R6_ORACLE" else (occ, x.grid_map.origin, x.grid_map.cfg.voxel_m),
+                 unk_slab=None if cfg.level == "R6_ORACLE" else unk)
     return out_xy, reason, feas[:, :-1].float().mean(-1), det
 
 
@@ -773,7 +774,24 @@ def nearest_occupied_cell(slab, origin, voxel_m, pts_xy, cap_m):
     return dmin.clamp(max=cap_m), cell
 
 
-def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold, occ_slab=None):
+def _unknown_kind_slabs(lmap, cls_ring, z_O, band_m, unk):
+    """Diagnosis helper: the unknown slab split into never-observed (UNKNOWN, n_obs == 0), uncertain (UNKNOWN, n_obs >
+    0) and stale-free (STALE_FREE) columns, each restricted to the given unknown slab (window order)."""
+    from motar_vnext import local_map as LM
+    c = lmap.window_order(cls_ring)
+    n = lmap.window_order(lmap.n_obs)
+    v = lmap.cfg.voxel_m
+    Z = c.shape[3]
+    zc = lmap.cfg.z0_m + (torch.arange(Z, device=c.device, dtype=z_O.dtype) + 0.5) * v
+    band = ((((zc[None, :] - z_O[:, None]).abs() - 0.5 * v).clamp(min=0.0)) < band_m - 1e-6)[:, None, None, :]
+    never = (((c == LM.UNKNOWN) & (n == 0)) & band).any(-1) & unk
+    uncertain = (((c == LM.UNKNOWN) & (n > 0)) & band).any(-1) & unk
+    stale = ((c == LM.STALE_FREE) & band).any(-1) & unk
+    return never, uncertain, stale
+
+
+def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold, occ_slab=None,
+             unk_slab=None):
     """Emit the R6 rule's components per candidate [N, C] (diag.SINK only; changes nothing). Standard rollout:
     hard (occupied < hard_r_m), soft_occ (occupied < soft_r_m), soft_unk (unknown < soft_r_m, after the free-sphere
     exemption), tgt (target keep-out). Hold continuation (use_hold): hold_occ, hold_unk, hold_tgt. A candidate is
@@ -806,6 +824,14 @@ def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_
         j = dq.argmin(-1)
         ar = torch.arange(q.shape[0], device=q.device)
         blk = dict(blk_dist=dq[ar, j], blk_cell_xy=cq[ar, j], blk_point_xy=q[ar, j], blk_on_hold=j >= pts_n.shape[2])
+        if unk_slab is not None:               # nearest unknown cell (the slab F used, body cells exempt) and its kind
+            du, cu = nearest_occupied_cell(unk_slab, origin, voxel_m, q, cap)
+            ju = du.argmin(-1)
+            blk.update(ublk_dist=du[ar, ju], ublk_cell_xy=cu[ar, ju], ublk_on_hold=ju >= pts_n.shape[2])
+            for name, sl in zip(("never", "uncertain", "stale"),
+                                _unknown_kind_slabs(x.grid_map, x.map_classes, x.p[:, 2], cfg.inflate_z_m, unk_slab)):
+                dk, _ = nearest_occupied_cell(sl, origin, voxel_m, q, cap)
+                blk["ublk_%s_dist" % name] = dk.amin(-1)
     DG.emit("r6", **blk, idx=idx, reason=reason, cand=cand, normal_ok=det["normal_ok"], escape_ok=det["escape_ok"],
             inside_soft=det["inside_soft"], inside_hard=det["inside_hard"], d_occ0=d_o[:, 0], d_unk0=d_u[:, 0],
             hard=(d_occ_n < cfg.hard_r_m).any(-1), soft_occ=(d_occ_n < soft).any(-1), soft_unk=(un < soft).any(-1),

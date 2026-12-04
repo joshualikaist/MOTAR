@@ -128,6 +128,32 @@ class DiagTest(unittest.TestCase):
             else:
                 self.assertTrue(bool(torch.isnan(c).all()))
 
+    def test_nearest_unknown_cell(self):
+        # one frame facing +x, lateral request at 1 m/s into never-seen space (filter_v2 fixture): an unknown cell of
+        # kind 'never' is found; control: after a 360 deg scan of an empty scene no unknown cell is found
+        from motar_vnext import local_map as LM
+        import math
+        p = torch.tensor([[0.0, 0.0, 1.5]])
+        v = torch.tensor([[0.0, 1.0, 0.0]])
+        for scan, found in ((False, True), (True, False)):
+            m = LM.LocalMap(1, LM.MapConfig())
+            m.reset(torch.tensor([0]), p)
+            scene = FV.bars_scene([(30.0, 30.0, 0.15)])
+            for k in range(12 if scan else 1):
+                FV.integrate(m, scene, p, k * math.pi / 6)
+            sink = Sink()
+            DG.SINK = sink
+            try:
+                FV.filt("R6", m, p, v, v.clone(), fs=0.20)
+            finally:
+                DG.SINK = None
+            r = sink.records[0][1]
+            du = float(r["ublk_dist"][0])
+            self.assertEqual(du < 0.30, found)
+            self.assertEqual(bool(torch.isnan(r["ublk_cell_xy"][0]).any()), not found)
+            if found:
+                self.assertAlmostEqual(float(r["ublk_never_dist"][0]), du, places=5)
+
     def test_teacher_trailing_emit(self):
         for kw, arrange in ((TT.request(PA.FINAL), True), (TT.request(PA.FINAL, rear=True), False)):
             off = PA.PrivilegedTeacherA(1, trailing_approach=True).act(**kw)
