@@ -1,0 +1,1053 @@
+{
+ "analysis": {},
+ "arms": {
+  "C": {
+   "best_sha256": "2da47200c85f89d45c8dc977ec3f1285e441e6e190b40762c807db83f610bd24",
+   "cap_s": 1663,
+   "core": 14,
+   "device": "cpu",
+   "elapsed_s": 380.998,
+   "lane": "cpu_c",
+   "latest_sha256": "2da47200c85f89d45c8dc977ec3f1285e441e6e190b40762c807db83f610bd24",
+   "maxrss_kib": 1108728,
+   "status": {
+    "best_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/C.pt",
+    "best_checkpoint_written": true,
+    "best_metric": 6.968192856204551,
+    "best_sha256": "2da47200c85f89d45c8dc977ec3f1285e441e6e190b40762c807db83f610bd24",
+    "best_validated": true,
+    "checkpoint_kind": "weights_only",
+    "epoch": 0,
+    "epochs_completed": 1,
+    "exact_resume": false,
+    "latest_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/C.latest.pt",
+    "status": "completed",
+    "step": 727,
+    "stop_reason": null,
+    "validation_completed": true,
+    "validation_episodes": 290,
+    "wall_s": 378.401
+   },
+   "status_sha256": "7bd5e784c0bb543099e2a5d565c76f594fe223c8ee49ad89b623ee7a8e3c22a7",
+   "timing": {
+    "cli_returncode": 0,
+    "coverage": {
+     "train_m1": 1500,
+     "train_m2": 1410,
+     "val_m1": 150,
+     "val_m2": 140
+    },
+    "device": "cpu",
+    "device_provenance": {
+     "cublas_workspace": null,
+     "cuda": "12.1",
+     "cuda_available": false,
+     "cuda_visible_devices": "",
+     "cudnn": null,
+     "cudnn_benchmark": false,
+     "cudnn_deterministic": false,
+     "cudnn_tf32": true,
+     "deterministic": false,
+     "device": "cpu",
+     "gpu": null,
+     "matmul_tf32": false,
+     "torch": "2.4.1+cu121",
+     "torch_num_threads": 1
+    },
+    "file": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/timing/C.json",
+    "load_total_s": 0.760213,
+    "peak_rss_kib": 1108728,
+    "save_count": 63,
+    "save_max_s": 0.053497,
+    "save_total_s": 0.243355,
+    "sha256": "d6dbae2acf047382d257140784a191e56c6ca41c3eaf627408e2be24eb5f3cf7",
+    "train": {
+     "m1": {
+      "count": 1500,
+      "max_s": 0.166844,
+      "mean_s": 0.1004,
+      "total_s": 150.6176
+     },
+     "m2": {
+      "count": 1410,
+      "max_s": 0.188101,
+      "mean_s": 0.1517,
+      "total_s": 213.906
+     }
+    },
+    "train_phase_s": 364.965846,
+    "val": {
+     "m1": {
+      "count": 150,
+      "max_s": 0.043742,
+      "mean_s": 0.0337,
+      "total_s": 5.0524
+     },
+     "m2": {
+      "count": 140,
+      "max_s": 0.07309,
+      "mean_s": 0.0597,
+      "total_s": 8.3633
+     }
+    },
+    "val_phase_s": 13.431878,
+    "validation_passes": [
+     {
+      "completed": true,
+      "coverage_completed": true,
+      "episodes": 290,
+      "n_input": 290,
+      "scored_episodes": 289,
+      "start_s": 366.420459,
+      "stop_reason": null,
+      "wall_s": 13.431878
+     }
+    ],
+    "vm_peak": "VmPeak:\t 4169672 kB",
+    "wall_total_s": 379.915117,
+    "warmup": {
+     "kind": "m2",
+     "wall_s": 0.205064
+    }
+   }
+  },
+  "hyb": {
+   "best_sha256": "f9947e0a956c9db5ac2bbec276e4496e20dbac67f56d45b49c7cd33faec07746",
+   "cap_s": 2911,
+   "core": 12,
+   "device": "cuda",
+   "elapsed_s": 997.657,
+   "lane": "gpu0",
+   "latest_sha256": "f9947e0a956c9db5ac2bbec276e4496e20dbac67f56d45b49c7cd33faec07746",
+   "maxrss_kib": 2028828,
+   "status": {
+    "best_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb.pt",
+    "best_checkpoint_written": true,
+    "best_metric": 6.802973207717948,
+    "best_sha256": "f9947e0a956c9db5ac2bbec276e4496e20dbac67f56d45b49c7cd33faec07746",
+    "best_validated": true,
+    "checkpoint_kind": "weights_only",
+    "epoch": 0,
+    "epochs_completed": 1,
+    "exact_resume": false,
+    "latest_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb.latest.pt",
+    "status": "completed",
+    "step": 727,
+    "stop_reason": null,
+    "validation_completed": true,
+    "validation_episodes": 290,
+    "wall_s": 994.801
+   },
+   "status_sha256": "292d18aeb5f1fea0cddedc0e5e8014068e1d7c1e5f24db5416714060e5820ebb",
+   "timing": {
+    "cli_returncode": 0,
+    "coverage": {
+     "train_m1": 1500,
+     "train_m2": 1410,
+     "val_m1": 150,
+     "val_m2": 140
+    },
+    "device": "cuda",
+    "device_provenance": {
+     "cublas_workspace": ":4096:8",
+     "cuda": "12.1",
+     "cuda_available": true,
+     "cuda_visible_devices": "0",
+     "cudnn": 90100,
+     "cudnn_benchmark": false,
+     "cudnn_deterministic": true,
+     "cudnn_tf32": false,
+     "deterministic": true,
+     "device": "cuda",
+     "gpu": "NVIDIA GeForce RTX 3070",
+     "matmul_tf32": false,
+     "max_memory_allocated": 607022080,
+     "max_memory_reserved": 643825664,
+     "torch": "2.4.1+cu121",
+     "torch_num_threads": 1
+    },
+    "file": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/timing/hyb.json",
+    "load_total_s": 0.725359,
+    "peak_rss_kib": 2028676,
+    "save_count": 63,
+    "save_max_s": 0.0054,
+    "save_total_s": 0.174585,
+    "sha256": "7f7c0702907cd5b69bc05daad90ec30f62a38528c4d4fc2136b7870bbedb2b13",
+    "train": {
+     "m1": {
+      "count": 1500,
+      "max_s": 0.742616,
+      "mean_s": 0.4112,
+      "total_s": 616.77
+     },
+     "m2": {
+      "count": 1410,
+      "max_s": 0.292659,
+      "mean_s": 0.2299,
+      "total_s": 324.2083
+     }
+    },
+    "train_phase_s": 941.634838,
+    "val": {
+     "m1": {
+      "count": 150,
+      "max_s": 0.430514,
+      "mean_s": 0.2507,
+      "total_s": 37.6078
+     },
+     "m2": {
+      "count": 140,
+      "max_s": 0.114164,
+      "mean_s": 0.1109,
+      "total_s": 15.5286
+     }
+    },
+    "val_phase_s": 53.162759,
+    "validation_passes": [
+     {
+      "completed": true,
+      "coverage_completed": true,
+      "episodes": 290,
+      "n_input": 290,
+      "scored_episodes": 289,
+      "start_s": 943.217852,
+      "stop_reason": null,
+      "wall_s": 53.162759
+     }
+    ],
+    "vm_peak": "VmPeak:\t11259808 kB",
+    "wall_total_s": 996.449737,
+    "warmup": {
+     "kind": "m2",
+     "wall_s": 0.489511
+    }
+   }
+  },
+  "hyb_conv": {
+   "best_sha256": "53cdad0fe6529a8db8144da931b4e7fd8eee9ed52dead9c10e488143f06121dc",
+   "cap_s": 1511,
+   "core": 10,
+   "device": "cpu",
+   "elapsed_s": 337.763,
+   "lane": "cpu_conv",
+   "latest_sha256": "53cdad0fe6529a8db8144da931b4e7fd8eee9ed52dead9c10e488143f06121dc",
+   "maxrss_kib": 1236660,
+   "status": {
+    "best_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_conv.pt",
+    "best_checkpoint_written": true,
+    "best_metric": 6.835421113406911,
+    "best_sha256": "53cdad0fe6529a8db8144da931b4e7fd8eee9ed52dead9c10e488143f06121dc",
+    "best_validated": true,
+    "checkpoint_kind": "weights_only",
+    "epoch": 0,
+    "epochs_completed": 1,
+    "exact_resume": false,
+    "latest_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_conv.latest.pt",
+    "status": "completed",
+    "step": 727,
+    "stop_reason": null,
+    "validation_completed": true,
+    "validation_episodes": 290,
+    "wall_s": 335.166
+   },
+   "status_sha256": "67d73ac37d4d6323240597ed94b6dba0abf355e264a08e49c5c010fbbdef2c5b",
+   "timing": {
+    "cli_returncode": 0,
+    "coverage": {
+     "train_m1": 1500,
+     "train_m2": 1410,
+     "val_m1": 150,
+     "val_m2": 140
+    },
+    "device": "cpu",
+    "device_provenance": {
+     "cublas_workspace": null,
+     "cuda": "12.1",
+     "cuda_available": false,
+     "cuda_visible_devices": "",
+     "cudnn": null,
+     "cudnn_benchmark": false,
+     "cudnn_deterministic": false,
+     "cudnn_tf32": true,
+     "deterministic": false,
+     "device": "cpu",
+     "gpu": null,
+     "matmul_tf32": false,
+     "torch": "2.4.1+cu121",
+     "torch_num_threads": 1
+    },
+    "file": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/timing/hyb_conv.json",
+    "load_total_s": 0.759945,
+    "peak_rss_kib": 1235188,
+    "save_count": 63,
+    "save_max_s": 0.006765,
+    "save_total_s": 0.172541,
+    "sha256": "749cb7576b15d5654e8280925f41e4bdbb3002b3e30b032bd75a6343449d8392",
+    "train": {
+     "m1": {
+      "count": 1500,
+      "max_s": 0.17938,
+      "mean_s": 0.1093,
+      "total_s": 163.9135
+     },
+     "m2": {
+      "count": 1410,
+      "max_s": 0.178277,
+      "mean_s": 0.1145,
+      "total_s": 161.3854
+     }
+    },
+    "train_phase_s": 325.65338,
+    "val": {
+     "m1": {
+      "count": 150,
+      "max_s": 0.04858,
+      "mean_s": 0.0329,
+      "total_s": 4.9354
+     },
+     "m2": {
+      "count": 140,
+      "max_s": 0.034516,
+      "mean_s": 0.0326,
+      "total_s": 4.5583
+     }
+    },
+    "val_phase_s": 9.509389,
+    "validation_passes": [
+     {
+      "completed": true,
+      "coverage_completed": true,
+      "episodes": 290,
+      "n_input": 290,
+      "scored_episodes": 289,
+      "start_s": 327.105407,
+      "stop_reason": null,
+      "wall_s": 9.509389
+     }
+    ],
+    "vm_peak": "VmPeak:\t 4234292 kB",
+    "wall_total_s": 336.683238,
+    "warmup": {
+     "kind": "m2",
+     "wall_s": 0.191504
+    }
+   }
+  },
+  "hyb_mod": {
+   "best_sha256": "8a0d20afd70e648ee24f77e674e92b8cea0c42e1b22bbaa2c1e0ad019adc4150",
+   "cap_s": 2983,
+   "core": 12,
+   "device": "cuda",
+   "elapsed_s": 1250.558,
+   "lane": "gpu0",
+   "latest_sha256": "8a0d20afd70e648ee24f77e674e92b8cea0c42e1b22bbaa2c1e0ad019adc4150",
+   "maxrss_kib": 2021592,
+   "status": {
+    "best_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_mod.pt",
+    "best_checkpoint_written": true,
+    "best_metric": 6.998198010929728,
+    "best_sha256": "8a0d20afd70e648ee24f77e674e92b8cea0c42e1b22bbaa2c1e0ad019adc4150",
+    "best_validated": true,
+    "checkpoint_kind": "weights_only",
+    "epoch": 0,
+    "epochs_completed": 1,
+    "exact_resume": false,
+    "latest_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_mod.latest.pt",
+    "status": "completed",
+    "step": 727,
+    "stop_reason": null,
+    "validation_completed": true,
+    "validation_episodes": 290,
+    "wall_s": 1247.684
+   },
+   "status_sha256": "f58e37dad5888cb4090a7f12b42e77f3d5edfc87800136ad758263231808bc70",
+   "timing": {
+    "cli_returncode": 0,
+    "coverage": {
+     "train_m1": 1500,
+     "train_m2": 1410,
+     "val_m1": 150,
+     "val_m2": 140
+    },
+    "device": "cuda",
+    "device_provenance": {
+     "cublas_workspace": ":4096:8",
+     "cuda": "12.1",
+     "cuda_available": true,
+     "cuda_visible_devices": "0",
+     "cudnn": 90100,
+     "cudnn_benchmark": false,
+     "cudnn_deterministic": true,
+     "cudnn_tf32": false,
+     "deterministic": true,
+     "device": "cuda",
+     "gpu": "NVIDIA GeForce RTX 3070",
+     "matmul_tf32": false,
+     "max_memory_allocated": 602977792,
+     "max_memory_reserved": 639631360,
+     "torch": "2.4.1+cu121",
+     "torch_num_threads": 1
+    },
+    "file": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/timing/hyb_mod.json",
+    "load_total_s": 0.720009,
+    "peak_rss_kib": 2021436,
+    "save_count": 63,
+    "save_max_s": 0.061594,
+    "save_total_s": 0.380025,
+    "sha256": "cb0be792adb92c06264f77555c50cb4ba8de36e994426b0ac6908d9e49b38a7e",
+    "train": {
+     "m1": {
+      "count": 1500,
+      "max_s": 0.789274,
+      "mean_s": 0.4974,
+      "total_s": 746.1698
+     },
+     "m2": {
+      "count": 1410,
+      "max_s": 0.36912,
+      "mean_s": 0.3096,
+      "total_s": 436.5913
+     }
+    },
+    "train_phase_s": 1183.624944,
+    "val": {
+     "m1": {
+      "count": 150,
+      "max_s": 0.531107,
+      "mean_s": 0.3075,
+      "total_s": 46.1313
+     },
+     "m2": {
+      "count": 140,
+      "max_s": 0.130836,
+      "mean_s": 0.1278,
+      "total_s": 17.8965
+     }
+    },
+    "val_phase_s": 64.05447,
+    "validation_passes": [
+     {
+      "completed": true,
+      "coverage_completed": true,
+      "episodes": 290,
+      "n_input": 290,
+      "scored_episodes": 289,
+      "start_s": 1185.105939,
+      "stop_reason": null,
+      "wall_s": 64.05447
+     }
+    ],
+    "vm_peak": "VmPeak:\t11191784 kB",
+    "wall_total_s": 1249.287799,
+    "warmup": {
+     "kind": "m2",
+     "wall_s": 0.540844
+    }
+   }
+  },
+  "hyb_nores": {
+   "best_sha256": "67d8dba09826b7e9e9dd2ef1ef13e0475632cac064be3b609f3ccdaf9507b701",
+   "cap_s": 3056,
+   "core": 12,
+   "device": "cuda",
+   "elapsed_s": 980.58,
+   "lane": "gpu0",
+   "latest_sha256": "67d8dba09826b7e9e9dd2ef1ef13e0475632cac064be3b609f3ccdaf9507b701",
+   "maxrss_kib": 2036048,
+   "status": {
+    "best_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_nores.pt",
+    "best_checkpoint_written": true,
+    "best_metric": 6.798899229835062,
+    "best_sha256": "67d8dba09826b7e9e9dd2ef1ef13e0475632cac064be3b609f3ccdaf9507b701",
+    "best_validated": true,
+    "checkpoint_kind": "weights_only",
+    "epoch": 0,
+    "epochs_completed": 1,
+    "exact_resume": false,
+    "latest_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_nores.latest.pt",
+    "status": "completed",
+    "step": 727,
+    "stop_reason": null,
+    "validation_completed": true,
+    "validation_episodes": 290,
+    "wall_s": 977.797
+   },
+   "status_sha256": "e4e92bf3782bcd8eda561f560f2e8e032287029ced4cdb6a90e525da2026f39b",
+   "timing": {
+    "cli_returncode": 0,
+    "coverage": {
+     "train_m1": 1500,
+     "train_m2": 1410,
+     "val_m1": 150,
+     "val_m2": 140
+    },
+    "device": "cuda",
+    "device_provenance": {
+     "cublas_workspace": ":4096:8",
+     "cuda": "12.1",
+     "cuda_available": true,
+     "cuda_visible_devices": "0",
+     "cudnn": 90100,
+     "cudnn_benchmark": false,
+     "cudnn_deterministic": true,
+     "cudnn_tf32": false,
+     "deterministic": true,
+     "device": "cuda",
+     "gpu": "NVIDIA GeForce RTX 3070",
+     "matmul_tf32": false,
+     "max_memory_allocated": 607152128,
+     "max_memory_reserved": 643825664,
+     "torch": "2.4.1+cu121",
+     "torch_num_threads": 1
+    },
+    "file": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/timing/hyb_nores.json",
+    "load_total_s": 0.713136,
+    "peak_rss_kib": 2035876,
+    "save_count": 63,
+    "save_max_s": 0.004693,
+    "save_total_s": 0.168701,
+    "sha256": "e42f8aa28147d24b6e9f93e008a83ae5410cae9cdb734fc71e230c2bfb56ebd8",
+    "train": {
+     "m1": {
+      "count": 1500,
+      "max_s": 0.712241,
+      "mean_s": 0.4047,
+      "total_s": 606.9931
+     },
+     "m2": {
+      "count": 1410,
+      "max_s": 0.272971,
+      "mean_s": 0.2251,
+      "total_s": 317.3313
+     }
+    },
+    "train_phase_s": 924.972016,
+    "val": {
+     "m1": {
+      "count": 150,
+      "max_s": 0.428681,
+      "mean_s": 0.2491,
+      "total_s": 37.3636
+     },
+     "m2": {
+      "count": 140,
+      "max_s": 0.113713,
+      "mean_s": 0.1102,
+      "total_s": 15.4347
+     }
+    },
+    "val_phase_s": 52.821234,
+    "validation_passes": [
+     {
+      "completed": true,
+      "coverage_completed": true,
+      "episodes": 290,
+      "n_input": 290,
+      "scored_episodes": 289,
+      "start_s": 926.536592,
+      "stop_reason": null,
+      "wall_s": 52.821234
+     }
+    ],
+    "vm_peak": "VmPeak:\t11268460 kB",
+    "wall_total_s": 979.435741,
+    "warmup": {
+     "kind": "m2",
+     "wall_s": 0.486549
+    }
+   }
+  },
+  "hyb_unif": {
+   "best_sha256": "ed7796b66e01ef2c4dab9c4c85e3d3963633cca5e1c9d3fa9fd52da60e28cbd4",
+   "cap_s": 2807,
+   "core": 12,
+   "device": "cuda",
+   "elapsed_s": 987.234,
+   "lane": "gpu0",
+   "latest_sha256": "ed7796b66e01ef2c4dab9c4c85e3d3963633cca5e1c9d3fa9fd52da60e28cbd4",
+   "maxrss_kib": 1978272,
+   "status": {
+    "best_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_unif.pt",
+    "best_checkpoint_written": true,
+    "best_metric": 6.823628501496101,
+    "best_sha256": "ed7796b66e01ef2c4dab9c4c85e3d3963633cca5e1c9d3fa9fd52da60e28cbd4",
+    "best_validated": true,
+    "checkpoint_kind": "weights_only",
+    "epoch": 0,
+    "epochs_completed": 1,
+    "exact_resume": false,
+    "latest_checkpoint": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/ckpt/hyb_unif.latest.pt",
+    "status": "completed",
+    "step": 727,
+    "stop_reason": null,
+    "validation_completed": true,
+    "validation_episodes": 290,
+    "wall_s": 984.386
+   },
+   "status_sha256": "80363d9e82b6a8bbf92152193608ba1e2c1e2ae43caf7366b1b4478944e053f2",
+   "timing": {
+    "cli_returncode": 0,
+    "coverage": {
+     "train_m1": 1500,
+     "train_m2": 1410,
+     "val_m1": 150,
+     "val_m2": 140
+    },
+    "device": "cuda",
+    "device_provenance": {
+     "cublas_workspace": ":4096:8",
+     "cuda": "12.1",
+     "cuda_available": true,
+     "cuda_visible_devices": "0",
+     "cudnn": 90100,
+     "cudnn_benchmark": false,
+     "cudnn_deterministic": true,
+     "cudnn_tf32": false,
+     "deterministic": true,
+     "device": "cuda",
+     "gpu": "NVIDIA GeForce RTX 3070",
+     "matmul_tf32": false,
+     "max_memory_allocated": 602473984,
+     "max_memory_reserved": 639631360,
+     "torch": "2.4.1+cu121",
+     "torch_num_threads": 1
+    },
+    "file": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2/exec/timing/hyb_unif.json",
+    "load_total_s": 0.717716,
+    "peak_rss_kib": 1978200,
+    "save_count": 63,
+    "save_max_s": 0.12105,
+    "save_total_s": 0.972407,
+    "sha256": "602cdcbaa5e8bcdb3dd00ab68b8379b70c3a29b9664a72984d77f13ecf8b82f6",
+    "train": {
+     "m1": {
+      "count": 1500,
+      "max_s": 0.722516,
+      "mean_s": 0.4089,
+      "total_s": 613.3297
+     },
+     "m2": {
+      "count": 1410,
+      "max_s": 0.284888,
+      "mean_s": 0.225,
+      "total_s": 317.1983
+     }
+    },
+    "train_phase_s": 931.948589,
+    "val": {
+     "m1": {
+      "count": 150,
+      "max_s": 0.423824,
+      "mean_s": 0.2476,
+      "total_s": 37.1464
+     },
+     "m2": {
+      "count": 140,
+      "max_s": 0.112246,
+      "mean_s": 0.109,
+      "total_s": 15.2648
+     }
+    },
+    "val_phase_s": 52.433818,
+    "validation_passes": [
+     {
+      "completed": true,
+      "coverage_completed": true,
+      "episodes": 290,
+      "n_input": 290,
+      "scored_episodes": 289,
+      "start_s": 933.446192,
+      "stop_reason": null,
+      "wall_s": 52.433818
+     }
+    ],
+    "vm_peak": "VmPeak:\t11165600 kB",
+    "wall_total_s": 985.948074,
+    "warmup": {
+     "kind": "m2",
+     "wall_s": 0.455487
+    }
+   }
+  }
+ },
+ "budget_sha256": "db0f6db7cd403bd51e01bdc41bbfda1a0a4511c4c8c18ae789f4719c2e019516",
+ "device_probe": {
+  "problems": [],
+  "provenance": {
+   "capability": [
+    8,
+    6
+   ],
+   "cublas_workspace": ":4096:8",
+   "cuda": "12.1",
+   "cuda_available": true,
+   "cuda_visible_devices": "0",
+   "cudnn": 90100,
+   "cudnn_benchmark": false,
+   "cudnn_deterministic": true,
+   "cudnn_tf32": false,
+   "deterministic": true,
+   "device": "cuda",
+   "gpu": "NVIDIA GeForce RTX 3070",
+   "matmul_tf32": false,
+   "model_module": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1/motar_vnext/wm/nmf/model.py",
+   "torch": "2.4.1+cu121",
+   "torch_num_threads": 1
+  },
+  "requested": "cuda",
+  "schema": "NMF_DEVICE_PROBE_r5",
+  "sha256": "c88b768f24fae2dee46345f5e2c81b87076b3e1e67b21c5c6156e0e4cb957aa0",
+  "status": "PASS"
+ },
+ "devices": {
+  "C": "cpu",
+  "hyb": "cuda",
+  "hyb_conv": "cpu",
+  "hyb_mod": "cuda",
+  "hyb_nores": "cuda",
+  "hyb_unif": "cuda"
+ },
+ "eval": {},
+ "exit_code": 3,
+ "final_verdict": null,
+ "frozen": {
+  "code_files": {
+   "bind_env.py": "a4b1e7417be5bc9c54bf22775f2db556b5709834909cb43b619013e4bf97a2d7",
+   "device_probe.py": "2e6d8bbf1fa67cc3486aa55d7dd320e9c02447cd2403beaa8ef3e3ac1214d59c",
+   "generator_binding.py": "53f9d287cdb3a47ab5fcde56857368e63abe7a180e99bc40adfeb12b91609395",
+   "nmf_timed_train.py": "4c809cf750de30d586e6ba34714c6fa604d0e2f3f741406f2546e2d2d4c08dab",
+   "phase1_calibration.py": "8b40ef62bd5dfc41b82d2f97a23505fdbabc33a9a036bbf286d80a769c6b065b",
+   "phase2_full_dev.py": "7da94380ae8b77e984ef2e046bff5a4f21a17ba16dfef0e63544676176437fca",
+   "rebind.py": "f0765b6ea7206342dc45b34bd42ff872fd4f09556768b8eec585d0ee42ca03d1",
+   "runner_common.py": "6c9acceccd7e100a159527b0ff6db8477439a05d95b80fe4a8a73653f1c80fd6",
+   "shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+   "source_exec.py": "e136c1adab5aad810b1d00fafe4d4bf5cabee04a127ffef4c82aa78dd88037a3",
+   "test_runner_r5.py": "e9c1e5640d4a0cc3fe029824aea449307c09501ed7324794a89e01e00d83d9d1",
+   "vnext_nmf_collision_gate.py": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+  },
+  "runner_files": {
+   "ENV_BINDING_r5.json": "62f0d43e8f926452ffaf15eab8f9eae19d18eab09e54f6fb3ad332dd84d503fe",
+   "GENERATOR_BINDING.json": "589e0e57b40526532eb22f81e671a2f1f04a6b1b432fda810e7eaf0439b3ef2b",
+   "bind_env.py": "a4b1e7417be5bc9c54bf22775f2db556b5709834909cb43b619013e4bf97a2d7",
+   "device_probe.py": "2e6d8bbf1fa67cc3486aa55d7dd320e9c02447cd2403beaa8ef3e3ac1214d59c",
+   "generator_binding.py": "53f9d287cdb3a47ab5fcde56857368e63abe7a180e99bc40adfeb12b91609395",
+   "nmf_timed_train.py": "4c809cf750de30d586e6ba34714c6fa604d0e2f3f741406f2546e2d2d4c08dab",
+   "phase1_calibration.py": "8b40ef62bd5dfc41b82d2f97a23505fdbabc33a9a036bbf286d80a769c6b065b",
+   "phase2_full_dev.py": "7da94380ae8b77e984ef2e046bff5a4f21a17ba16dfef0e63544676176437fca",
+   "rebind.py": "f0765b6ea7206342dc45b34bd42ff872fd4f09556768b8eec585d0ee42ca03d1",
+   "runner_common.py": "6c9acceccd7e100a159527b0ff6db8477439a05d95b80fe4a8a73653f1c80fd6",
+   "shard_check.py": "c6070aff9edd211a771eff719e8cee50440c886a2713d4e51dc5df8d3cf63a33",
+   "source_exec.py": "e136c1adab5aad810b1d00fafe4d4bf5cabee04a127ffef4c82aa78dd88037a3",
+   "test_runner_r5.py": "e9c1e5640d4a0cc3fe029824aea449307c09501ed7324794a89e01e00d83d9d1",
+   "vnext_nmf_collision_gate.py": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+  },
+  "runner_manifest_sha256": "4de7bbcd0c7d75c078e283bce963b1d0dc19c7d73a33a7f373113da9c0e52a51",
+  "source_files": 22,
+  "source_manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a"
+ },
+ "generator": {
+  "acceptance": {
+   "adopted_for_nmf": true,
+   "adoption": {
+    "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/adoption/ADOPTION.json",
+    "sha256": "e39cf231fc6fc6df65f69e4a697c2e542d81f7614e6678b5d970e2da0faedfe7"
+   },
+   "context": {
+    "data_sha256": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+    "generation_source_manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+    "generation_source_tree_sha256": "78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b",
+    "scan_files_sha256": "0119c0acdd86d676f7cc70872899b99585655eae29eea8ef00d3646017dd843b",
+    "scan_format": "TM3_ACCEPTANCE_SCAN",
+    "scan_summary_sha256": "651115607197632a1eeb5917c009425c0e30d4198b7171b3983b7ac0cc03bb13",
+    "scan_tag": "v5",
+    "scenes_sha256": "9ee28a8a527c7159e65202a0d2ecbca9f6b88f3ca2d5b2b0ff6c31ee8858c0f1",
+    "source_review_sha256": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576",
+    "wm0_tree_sha256": "abf736ac4f391e46ac76475246c47fcc4c582b08194221ac1aad258ef3ddf689"
+   },
+   "key": "verdict_final",
+   "label": "ACCEPT_WITH_LIMITS",
+   "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/adoption/ACCEPTANCE.json",
+   "review": {
+    "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/adoption/REVIEW.json",
+    "sha256": "9538c52584457923e65962ea72aeeae241655fe023f7b81d633df510a640f3b2"
+   },
+   "sha256": "55562dd625111d9de04df7ede959e962f9cdfd83a61a4a7758e412dc43353a9b"
+  },
+  "binding_path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/runner_r5_v5_r1/GENERATOR_BINDING.json",
+  "binding_sha256": "589e0e57b40526532eb22f81e671a2f1f04a6b1b432fda810e7eaf0439b3ef2b",
+  "generator": "WM-0 v5 (TM-v4), D-2026-12-04-1/2",
+  "seed_scan": {
+   "coverage": "full JSONL records and headers",
+   "failing": 0,
+   "files": {
+    "wm0_v5_test_ho_a.jsonl": {
+     "n": 150,
+     "sha256": "f07e143826ec48c57fc89eee400f859fb086a383aa1fbdeac250739bdaa2997d",
+     "split": "test_ho",
+     "start": 0
+    },
+    "wm0_v5_test_ho_b.jsonl": {
+     "n": 150,
+     "sha256": "dc74a51a8d33a1894b5d8b95c20259dc264a1025489bd97f240c66ff80776320",
+     "split": "test_ho",
+     "start": 150
+    },
+    "wm0_v5_test_id.jsonl": {
+     "n": 90,
+     "sha256": "743b3765b70906a27181dd07801b623617f75a81bc14b32093d1e21be5aad8c2",
+     "split": "test_id",
+     "start": 0
+    },
+    "wm0_v5_train_a.jsonl": {
+     "n": 216,
+     "sha256": "8df0d3f4fa3847d7bdc22bf194d93f84a964a835bf2c628c5d6eb2b41ebc3450",
+     "split": "train",
+     "start": 0
+    },
+    "wm0_v5_train_b.jsonl": {
+     "n": 216,
+     "sha256": "7f084ae2849717d3519c347e9f9c24e065ccc6948ef0ab24ca4058a42c188460",
+     "split": "train",
+     "start": 216
+    },
+    "wm0_v5_train_c.jsonl": {
+     "n": 216,
+     "sha256": "792122b99c8d6a360159dd4049bbc9c88acdbf279d23b8e50942f680a1b458f5",
+     "split": "train",
+     "start": 432
+    },
+    "wm0_v5_train_d.jsonl": {
+     "n": 216,
+     "sha256": "0e645fe72ffd5e3e840c4315c8e20a5c7f8a2b5ab08e80f4176e4b157fd2dfe4",
+     "split": "train",
+     "start": 648
+    },
+    "wm0_v5_train_e.jsonl": {
+     "n": 216,
+     "sha256": "ab3a077778c8fd11784f4963ea6230f0a7660599f40fcc466f48b0d6b00af513",
+     "split": "train",
+     "start": 864
+    },
+    "wm0_v5_train_f.jsonl": {
+     "n": 216,
+     "sha256": "588af3ac41ce4f380184de0cf97816b3af68f406307781ee263ea87603e4a5a8",
+     "split": "train",
+     "start": 1080
+    },
+    "wm0_v5_train_g.jsonl": {
+     "n": 212,
+     "sha256": "ebbdd577267cdad7800a9e4669902ff0225e2cccb9d12ed258fa5ac94001ea56",
+     "split": "train",
+     "start": 1296
+    },
+    "wm0_v5_val_a.jsonl": {
+     "n": 77,
+     "sha256": "1a705b6e8f60483d71c261c1a3922553d64f3116c0ea59a744bb4dfb3dc478ed",
+     "split": "val",
+     "start": 0
+    },
+    "wm0_v5_val_b.jsonl": {
+     "n": 77,
+     "sha256": "3af2ce7b3c03fde41f3f1d6923c6b91cf22004bdefcd09e469a89bdc128d23fc",
+     "split": "val",
+     "start": 77
+    }
+   },
+   "files_sha256": "0119c0acdd86d676f7cc70872899b99585655eae29eea8ef00d3646017dd843b",
+   "format": "TM3_ACCEPTANCE_SCAN",
+   "full_record_proof": true,
+   "informational_hard_fields": {
+    "sample_size": {
+     "PASS": false,
+     "rule": ">= 200 dense and >= 200 sparse per family (disclosed, not in verdict)",
+     "value": {
+      "eth": [
+       74,
+       122
+      ],
+      "goal": [
+       532,
+       616
+      ],
+      "mixture": [
+       86,
+       104
+      ],
+      "patrol": [
+       624,
+       516
+      ],
+      "wall": [
+       112,
+       102
+      ],
+      "wander": [
+       610,
+       606
+      ]
+     }
+    }
+   },
+   "n_seeds": 2052,
+   "path": "/home/fair/motar_tmp/vnext_tmv4_20261204/scan/TMV4_SCAN_SUMMARY.json",
+   "sha256": "651115607197632a1eeb5917c009425c0e30d4198b7171b3983b7ac0cc03bb13",
+   "tag": "v5"
+  },
+  "tree": {
+   "generation_source": {
+    "baseline_manifest_sha256": "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944",
+    "changed_files": [
+     "motar_vnext/wm/nmf/data.py"
+    ],
+    "compatibility_review": {
+     "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/H1_SOURCE_COMPATIBILITY_REVIEW.json",
+     "sha256": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576"
+    },
+    "data_path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1/motar_vnext/wm/nmf/data.py",
+    "data_sha256": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+    "manifest": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/H1_SOURCE_SHA256.txt",
+    "manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+    "model_port_unchanged": true,
+    "root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1",
+    "tree_sha256": "78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b"
+   },
+   "scenes_sha256": "9ee28a8a527c7159e65202a0d2ecbca9f6b88f3ca2d5b2b0ff6c31ee8858c0f1",
+   "tree_files": 5,
+   "tree_sha256": "abf736ac4f391e46ac76475246c47fcc4c582b08194221ac1aad258ef3ddf689",
+   "wm0_root": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v4",
+   "wm_dir": "/home/fair/motar_tmp/vnext_20261202_claude/wm0_v4/motar_vnext/wm"
+  }
+ },
+ "gpu_precheck": {
+  "driver": "570.133.07",
+  "name": "NVIDIA GeForce RTX 3070",
+  "samples": [
+   {
+    "apps": [
+     {
+      "pid": 1780703,
+      "process": "/usr/share/rustdesk/rustdesk",
+      "used_mib": 190
+     }
+    ],
+    "gpus": [
+     {
+      "driver": "570.133.07",
+      "index": 0,
+      "name": "NVIDIA GeForce RTX 3070",
+      "total_mib": 8192,
+      "used_mib": 595,
+      "util_pct": 2
+     }
+    ],
+    "utc": "2026-12-04T01:41:19Z"
+   },
+   {
+    "apps": [
+     {
+      "pid": 1780703,
+      "process": "/usr/share/rustdesk/rustdesk",
+      "used_mib": 190
+     }
+    ],
+    "gpus": [
+     {
+      "driver": "570.133.07",
+      "index": 0,
+      "name": "NVIDIA GeForce RTX 3070",
+      "total_mib": 8192,
+      "used_mib": 595,
+      "util_pct": 2
+     }
+    ],
+    "utc": "2026-12-04T01:41:20Z"
+   },
+   {
+    "apps": [
+     {
+      "pid": 1780703,
+      "process": "/usr/share/rustdesk/rustdesk",
+      "used_mib": 190
+     }
+    ],
+    "gpus": [
+     {
+      "driver": "570.133.07",
+      "index": 0,
+      "name": "NVIDIA GeForce RTX 3070",
+      "total_mib": 8192,
+      "used_mib": 593,
+      "util_pct": 3
+     }
+    ],
+    "utc": "2026-12-04T01:41:20Z"
+   }
+  ],
+  "total_mib": 8192
+ },
+ "kernel_after": 0,
+ "kernel_before": 0,
+ "label": "DEV_NOT_INTERPRETED_AS_JUDGMENT",
+ "paired_check": {
+  "audit_verdict": "LIMITED_VALIDITY",
+  "cuda_arms_not_covered": [
+   "hyb_unif",
+   "hyb_nores"
+  ],
+  "full_training_qualification": false,
+  "historical_launch_proof": false,
+  "kernel": [
+   "0",
+   "0"
+  ],
+  "limitations": [
+   "Launch-time source/data/snapshot bindings absent in P2-2; current hashes do not prove historical execution bytes",
+   "run.sh does not check child/eval exit statuses and appends ALL_DONE unconditionally",
+   "Only scalar metric finiteness verified; checkpoint tensors and per-episode counts not inspected",
+   "No bitwise/trajectory/statistical equivalence, full-training qualification, performance, or speed claim",
+   "Shared CPU cores contaminate timing; no attribution to a specific cause",
+   "Plan SHA and file mtimes consistent with early plan but not authenticated preregistration chronology",
+   "Kernel evidence in P2-2 is two count files, not full kernel logs or command exit-status receipts"
+  ],
+  "path": "/home/fair/motar_tmp/vnext_nmf_gpu_20261203/paired_p22/P22_RESULT.json",
+  "plan_sha256": "fc4ce9c1b193113550ddd9d426f95f73b37022666a2db2c7a3ed54c0cff2b869",
+  "review_path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/p22_review/RECEIPT.json",
+  "review_sha256": "20a8ada268e8d7439d99ed32077ef372bf0cf7a98a5f2f343882298ec42bb972",
+  "sha256": "b6adc6429324b28d98cf9f4d2a96a7420bf06188cc16754ba811493994fc4cb6",
+  "source_compatibility": {
+   "baseline_manifest_sha256": "8efbe0aaad61c5693e8249eebbe325bedceff7371479b5ebb4e208979c9e4944",
+   "changed_files": [
+    "motar_vnext/wm/nmf/data.py"
+   ],
+   "compatibility_review": {
+    "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/adapter_h1_review_r1/H1_SOURCE_COMPATIBILITY_REVIEW.json",
+    "sha256": "9d330801b88f1192f8bc97491765b01e0c8609769749bd449470fab030834576"
+   },
+   "data_path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1/motar_vnext/wm/nmf/data.py",
+   "data_sha256": "834584212baeacf7b45a75be2e5794ea977bfdf685deffd13fdb31e1bb9fbe1d",
+   "manifest": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/H1_SOURCE_SHA256.txt",
+   "manifest_sha256": "58a0886086245f6802e77fb97457363c4f66942d1274ee6c858e884030d9ba9a",
+   "model_port_unchanged": true,
+   "root": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1",
+   "tree_sha256": "78a36789295cab6e7054da8afd0fed5391720206f9cb841516b2fd29066df68b"
+  },
+  "source_proof": "CURRENT_AUDIT_BYTES_NOT_LAUNCH_PROOF",
+  "speed_claim": false,
+  "verdicts": {
+   "C": "PASS",
+   "hyb": "PASS",
+   "hyb_mod": "PASS"
+  }
+ },
+ "plan_amendments": {
+  "A1": "dd389f8bb6ed1cf4c5e5f394ae7e80d45cdd179079a89e931a3f4bd30a3d6689",
+  "A2": "2292aedbb4989c81fcb5c0a29029eea87e0d0ad0dbcb4871a8bf938c4847afcd",
+  "A4": "a7afc7971083d27fefc66a4598ced24aea49f546311420f5352c7cb04cac3931"
+ },
+ "schema": "NMF_PHASE2_RESULT_r5",
+ "state": "FAILED_PHASE",
+ "tools": {
+  "analyzer": "3107dc0802ade9ad26a175a8da71c2cb9a1aa0d3fe282d0e678429ca832838b8",
+  "collision_gate": "3ab38d9abe56c4843e664762f227f11f5afdd7d2e622576cf9f8c1a0dc7158f6"
+ }
+}

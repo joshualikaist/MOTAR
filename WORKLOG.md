@@ -2237,3 +2237,37 @@ unchanged); tests 51/51.
   need another code revision and review; the full re-evaluation reports the 140-record equality instead.
 - Next: launch `phase2_eval_resume.py resume` (CPU 12/14) into `~/motar_tmp/vnext_nmf_v5_dev_20261204/phase2_eval_a6`;
   tree frozen while it runs.
+
+## 2026-12-04 — Hybrid-NMF v5 DEV result under A6: claim test NOT_SUPPORTED, A3 gate PASS, final NOT_SUPPORTED (DEV)
+- Evaluation-only resume (runner_r5_v5_r2 `phase2_eval_resume.py`, PID 2102384, 13:57–18:14 KST, CPU 12/14, workers 2):
+  six execute3 checkpoints verified against receipt `040eebef…` and copied (18 files); checkpoint preflight PASS;
+  test_ho 300 records (11880 s) and test_id 90 (3558 s), record checks PASS, 0 problems; **EVAL_RESUME_COMPLETE_DEV**,
+  exit 0, kernel 0 → 0. Receipt `~/motar_tmp/vnext_nmf_v5_dev_20261204/phase2_eval_a6/RESULT_RECEIPT.json` `398868ca…`.
+- Claim test (test_ho, paired scene bootstrap 95 % CI, 2000 resamples seed 0, n = 287 LOST; negative favours hyb):
+
+| contrast | metric | mean diff | 95 % CI | upper < 0 |
+| --- | --- | --- | --- | --- |
+| hyb − A | OL_m2_nll | −1.300 | [−1.548, −1.085] | yes |
+| hyb − A | M2_rmst (s) | +0.038 | [−1.060, +1.214] | no |
+| hyb − C | OL_m2_nll | −0.488 | [−0.571, −0.403] | yes |
+| hyb − C | M2_rmst (s) | −2.497 | [−3.953, −0.999] | yes |
+
+- Analyzer verdict **NOT_SUPPORTED** (3 of 4 parts); A3 gate **PASS** (hyb collisions 0); final verdict
+  **NOT_SUPPORTED**, DEV_NOT_INTERPRETED_AS_JUDGMENT. test_id (80 LOST): NOT_SUPPORTED (hyb−A M2_rmst +1.384
+  [−0.935, +3.741], hyb−C M2_rmst −0.466 [−2.797, +1.934]). Hypothesis "hyb's closed-loop re-acquisition after a loss
+  beats the hand-built A arm on v5" rejected for this DEV run: measured hyb−A M2_rmst +0.04 s (CI upper +1.21 s).
+  hyb's open-loop M2 likelihood beats A and C, and its M2 search time beats C.
+- Reproducibility: 140/141 partial execute3 records identical (wall_s excluded); 400139 differs only in orc_gen.
+  Reuse of the partial records not taken (exact-cohort check in the resume entry).
+- Limits: DEV only, one training seed and one epoch; review r2 **P2-1** memory preflight (≥ 20 GiB) was borderline
+  (passed at launch); **P3-1** A6 wording corrected in the previous entry (generator never starts in an inadmissible
+  cell; the M2 oracle restarts mid-trajectory); **P3-6** the frozen analyzer's bootstrap depends on record order,
+  which varies between 2-worker runs, so CI bounds shift slightly (not decisive here: the failing upper bound is
+  +1.21 s); A5 v5 limits (corr=C retention 0.615, under-represented most-occluded goals, P22 not covering
+  hyb_unif/hyb_nores, mixed CPU/CUDA devices); orc_gen admissibility-conditioned and reported only.
+- Records: `hybrid_nmf_runtime/NMF_V5_DEV_A6_RESULT_2026-12-04.md` and byte copies (summaries `79026885…`/`939e92e4…`,
+  gate `f774712c…`, receipt `398868ca…`, partial consistency `a9fcd6a4…`, failed execute3 receipt `040eebef…`); raw
+  `eval_test_ho.jsonl` `f25c77d9…`, `eval_test_id.jsonl` `53dd4aa0…` stay outside Git. The A6 addendum paragraph
+  that commit 4c4997a6 appended to `docs/EXPERIMENTS.md` moved verbatim to `LINEAGE_NOTES.md` (addenda rule); the
+  vnext family Status now carries this verdict.
+- Next: a user decision on the next NMF step (no new run started).

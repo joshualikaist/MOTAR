@@ -1,0 +1,129 @@
+{
+ "analyzer_claim_parts": {
+  "hyb-A|M2_rmst": false,
+  "hyb-A|OL_m2_nll": true,
+  "hyb-C|M2_rmst": true,
+  "hyb-C|OL_m2_nll": true
+ },
+ "analyzer_claim_verdict": "NOT_SUPPORTED",
+ "collision_gate": "PASS",
+ "criterion": "NMF_COLLISION_CRITERION_A3_2026-12-03",
+ "final_verdict": "NOT_SUPPORTED",
+ "gate_arm": "hyb",
+ "gate_rule": "hyb total collisions (M1 all scenes + M2 LOST scenes) == 0",
+ "hyb_total_collisions": 0,
+ "inputs": {
+  "analyzer": {
+   "path": "/home/fair/motar_tmp/vnext_codex_takeover_20261203/source_h1_r1/tools/vnext_nmf_analyse.py",
+   "sha256": "3107dc0802ade9ad26a175a8da71c2cb9a1aa0d3fe282d0e678429ca832838b8"
+  },
+  "records": [
+   {
+    "path": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2_eval_a6/eval_test_ho.jsonl",
+    "sha256": "f25c77d974c2da2526410371c011a239f1775c3c686714f0bbe5cab2b2f2e043"
+   }
+  ],
+  "summary": {
+   "path": "/home/fair/motar_tmp/vnext_nmf_v5_dev_20261204/phase2_eval_a6/NMF_SUMMARY_test_ho.json",
+   "sha256": "790268858bb3477ee10799152a69ff4a231275810f14be0c018b23feb8d22b22"
+  }
+ },
+ "n_scenes": 300,
+ "note": "other arms are reported only; the gate reads the hyb arm alone",
+ "per_arm": {
+  "A": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "C": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "hyb": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "hyb_conv": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "hyb_mod": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "hyb_nores": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "hyb_unif": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "opt": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  },
+  "orc_gen": {
+   "colliding": [
+    {
+     "collisions": 2,
+     "phase": "M2",
+     "seed": 400010
+    },
+    {
+     "collisions": 1,
+     "phase": "M2",
+     "seed": 400235
+    }
+   ],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 3,
+   "m2_episodes": 287,
+   "total_collisions": 3
+  },
+  "vi": {
+   "colliding": [],
+   "m1_collisions": 0,
+   "m1_episodes": 300,
+   "m2_collisions": 0,
+   "m2_episodes": 287,
+   "total_collisions": 0
+  }
+ },
+ "run_label": "DEV (amendment A1); this gate does not make the run judgment evidence",
+ "split": "test_ho",
+ "state": "EVALUATED"
+}

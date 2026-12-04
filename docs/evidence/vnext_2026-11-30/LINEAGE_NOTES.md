@@ -355,3 +355,19 @@ location; C differs also in M1 start distance (10 vs 17 m), start visibility, sl
 sensitivity (100 seeds, monkeypatch) places p = 2, c = 0.02 in a middle regime. Recommendation: keep the running v5 DEV
 run, analyse claim W per family/kind with wander as internal negative control, match C/I start rules in the next
 generator. No training, NMF or GPU.
+
+2026-12-04 hybrid-NMF v5 phase-2 execute FAILED_PHASE and amendment A6: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `hybrid_nmf_runtime/NMF_RUN_PLAN_r1_AMENDMENT_A6_2026-12-04.json` (byte copy of the
+pinned external A6) and `hybrid_nmf_runtime/REVIEW_RUNNER_R5_V5_R2_2026-12-04.md` (verbatim review, PASS_WITH_LIMITS).
+Six arms trained; test_ho evaluation stopped at 141/300 on an orc_gen StartInadmissible (seed 400139). A6: orc_gen M2
+seeding conditioned on lattice admissibility (runner_r5_v5_r2, in-process patch, bound source unchanged); evaluation-only
+resume on the verified checkpoints. Claim test and A3 unchanged; DEV. (Moved here from the end of `docs/EXPERIMENTS.md`, where commit 4c4997a6 placed it against the addenda rule.)
+
+2026-12-04 hybrid-NMF v5 DEV result under A6: family `vnext`, existing evidence member `docs/evidence/vnext_2026-11-30/`
+adds `hybrid_nmf_runtime/NMF_V5_DEV_A6_RESULT_2026-12-04.md` (read first) with the byte copies
+`hybrid_nmf_runtime/NMF_V5_DEV_A6_SUMMARY_test_ho_2026-12-04.json`, `hybrid_nmf_runtime/NMF_V5_DEV_A6_SUMMARY_test_id_2026-12-04.json`,
+`hybrid_nmf_runtime/NMF_V5_DEV_A6_COLLISION_GATE_2026-12-04.json`, `hybrid_nmf_runtime/NMF_V5_DEV_A6_RESULT_RECEIPT_2026-12-04.json`,
+`hybrid_nmf_runtime/NMF_V5_DEV_A6_PARTIAL_CONSISTENCY_2026-12-04.json` and the failed execute3 receipt
+`hybrid_nmf_runtime/NMF_V5_DEV_EXECUTE3_FAILED_RESULT_RECEIPT_2026-12-04.json`. Evaluation-only resume (runner_r5_v5_r2)
+on the six execute3 checkpoints: claim test NOT_SUPPORTED on test_ho (hyb-A M2_rmst fails) and test_id, A3 gate PASS
+(0 hyb collisions), final verdict NOT_SUPPORTED, DEV; 140/141 partial records reproduced.
