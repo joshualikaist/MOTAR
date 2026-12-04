@@ -260,3 +260,51 @@ class DeviceBCTrainer(BC.BCTrainer):
         for s_, l_, m_ in pending:
             self.history.append({"step": s_, "loss": float(l_), "margin": float(m_)})
         return self.history
+
+
+def _prepare(cfg, env_offset, steps, tape_workers):
+    import torch as _t
+    _t.set_num_threads(1)
+    return BBB.prepare_counter_scene(cfg, env_offset, steps, tape_workers=tape_workers)
+
+
+def collect_many(cfg: BB.BenchConfig, buffer, n_batches: int, *, device="cuda", env_offset0: int = 0, student=None,
+                 beta=1.0, iteration=0, teacher_cfg=TE.TeacherConfig(), max_steps=None, prefetch: bool = True,
+                 tape_workers: int = 0, flush_every: int = 50, sync_every: int = 50):
+    """n_batches consecutive batches (global env ids env_offset0 + k * N ...). With prefetch the next batch's CPU scene
+    (placement, target tape) is prepared in a spawned CPU process while the GPU runs the current batch; the prepared
+    scene is identical to the inline one (prepare_counter_scene runs on the CPU in both cases)."""
+    import concurrent.futures as cf
+    import multiprocessing as mp
+    N = cfg.num_envs
+    steps = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
+    pcfg = replace(cfg, behaviour="planner")
+    out = []
+    ex = cf.ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) if prefetch else None
+    nxt = None
+    try:
+        nxt = ex.submit(_prepare, pcfg, env_offset0, steps, tape_workers) if ex else None
+        for k in range(n_batches):
+            off = env_offset0 + k * N
+            prep = nxt.result() if ex else BBB.prepare_counter_scene(pcfg, off, steps, tape_workers=tape_workers)
+            if ex and k + 1 < n_batches:
+                nxt = ex.submit(_prepare, pcfg, off + N, steps, tape_workers)
+            dev = torch.device(device)
+            gids = torch.arange(off, off + N, device=dev)
+            req = BatchedImitationRequester(buffer, device=dev, env_gids=gids, student=student, beta=beta,
+                                            iteration=iteration, seed=cfg.seed, teacher_cfg=teacher_cfg,
+                                            flush_every=flush_every)
+            res = BBB.run_batch_batched(pcfg, device=dev, rng="counter", env_offset=off, max_steps=steps,
+                                        requester_hook=req, sync_every=sync_every, route_fail="exclude", prepared=prep)
+            req.flush()
+            if req.teacher is not None and bool(req.teacher.overflow.any()):
+                raise RuntimeError("teacher GT occupancy overflow (kmax)")
+            s = req.summary()
+            s.update({"env_offset": off, "loop_s": res["wall_s"], "route_fail_excluded": int(res["route_failed"].sum())})
+            out.append(s)
+    finally:
+        if ex:
+            if nxt is not None:
+                nxt.cancel()                       # Python 3.8: no shutdown(cancel_futures=...)
+            ex.shutdown(wait=True)
+    return out

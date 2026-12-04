@@ -170,6 +170,80 @@ def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int 
     return P, V, fail, rec
 
 
+def _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, proposal_u):
+    """bench.run_batch's moving-obstacle placement loop (reset time), then the obstacles join the bar arrays."""
+    N = start.shape[0]
+    dev = start.device
+    ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
+    target_extent = .95 + t_sup + (cfg.moving_target_cfg.tracking_margin_m if moving else 0.)
+    for attempt in range(129):
+        bad = (dynobs.centre - start[:, None, :2]).norm(dim=-1) < 2
+        delta = (dynobs.centre - scene.target_p[:, None, :2]).abs()
+        bad |= (delta <= target_extent).all(-1)
+        if moving and not bool(bad.any()):
+            xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
+            half = torch.cat([scene.bar_r[..., None].expand(-1, -1, 2), torch.full_like(dynobs.centre, .95)], 1)
+            room = MT.route_start_room_mask(scene.target_p[:, None, :2], xy, half, -ah, ah, t_sup,
+                                            cfg=cfg.moving_target_cfg)[:, 0]
+            bad |= ~room[:, None]
+        if not bool(bad.any()):
+            break
+        if attempt == 128:
+            raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
+        proposal = -ah[:, None, :] + 2 + proposal_u(attempt) * (2 * ah - 4)[:, None, :]
+        dynobs.centre = torch.where(bad[..., None], proposal, dynobs.centre)
+    scene.bar_xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
+    scene.bar_r = torch.cat([scene.bar_r, torch.full((N, cfg.moving_obstacles), .95, device=dev)], 1)
+    scene.bar_h = torch.cat([scene.bar_h, torch.full((N, cfg.moving_obstacles), 3., device=dev)], 1)
+
+
+def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int | None = None, tape_workers: int = 0,
+                          scene_hook=None) -> dict:
+    """Everything simulation-side that precedes the step loop, for rng='counter', computed on the CPU whatever the run
+    device (scenes are then identical on every device by construction, and the next batch can be prepared in the
+    background while the GPU runs). Returns CPU tensors."""
+    N = cfg.num_envs
+    steps = int(round(cfg.episode_s / cfg.dt)) if steps is None else int(steps)
+    C = RNG.CounterRNG(cfg.seed, torch.arange(env_offset, env_offset + N))
+    start = torch.zeros(N, 3)
+    start[:, 2] = cfg.alt_m
+    cam = G.PinholeCamera().scaled(cfg.cam_downsample)
+    scene = _random_bar_scene_u(N, cfg, start, C.uniform("scene_xy", 0, (cfg.num_bars, 2)),
+                                C.uniform("scene_r", 0, (cfg.num_bars,)), "cpu")
+    phase = C.uniform("real_phase", 0, (2,)) * 2 * math.pi
+    scene.target_quad = cfg.target_quad
+    if cfg.target_quad:
+        width = .165 + C.uniform("real_width", 0) * (.222 - .165)
+        scene.target_half = torch.stack([width / 2, width / 2, width * .08], -1)
+    yaw0 = (C.uniform("yaw0", 0) * 2 - 1) * math.pi
+    tgt, occl, outfov = _place_target_u(cfg, scene, start, yaw0, cam, C.uniform("place_ang", 0, (32,)),
+                                        C.uniform("place_dist", 0, (32,)), "cpu", GP.raycast_ew)
+    scene.target_p = tgt
+    if scene_hook is not None:
+        scene_hook(scene)
+    moving = cfg.target_motion == "route"
+    t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
+    dyn = None
+    if cfg.moving_obstacles:
+        ah = torch.full((N, 2), cfg.arena_half_m)
+        d = REAL.MovingObstacles.__new__(REAL.MovingObstacles)
+        d.count = cfg.moving_obstacles
+        d.centre = -ah[:, None, :] + 2 + C.uniform("dynobs_u", 0, (cfg.moving_obstacles, 2)) * (2 * ah - 4)[:, None, :]
+        d.phase = C.uniform("dynobs_phase", 0, (cfg.moving_obstacles,)) * 2 * math.pi
+        d.half = torch.full_like(d.centre, .3)
+        _place_dynobs(cfg, scene, start, d, t_sup, moving,
+                      lambda attempt: C.uniform("dynobs_retry", attempt, (cfg.moving_obstacles, 2)))
+        dyn = {"centre": d.centre, "phase": d.phase, "half": d.half}
+    tape = records = None
+    if moving:
+        P, V, fail, records = target_tape(cfg, scene, t_sup, C.uniform("target_speed", 0), steps, cfg.seed,
+                                          list(range(env_offset, env_offset + N)), workers=tape_workers)
+        tape = (P, V, fail)
+    return {"num_envs": N, "env_offset": int(env_offset), "steps": steps, "seed": int(cfg.seed), "scene": scene,
+            "phase": phase, "yaw0": yaw0, "start_occluded": occl, "start_outfov": outfov, "t_sup": t_sup,
+            "dynobs": dyn, "tape": tape, "target_records": records}
+
+
 def run_batch_batched(cfg: BB.BenchConfig, device="cpu", **kw):
     """Play cfg.num_envs episodes in lock-step. Returns bench.run_batch's result dict (+ 'decisions' with record=True:
     per-step mode, F reason, executed command, alive, det_valid as CPU tensors [T, N, ...]). Keywords: rng ('counter' |
@@ -182,7 +256,8 @@ def run_batch_batched(cfg: BB.BenchConfig, device="cpu", **kw):
 def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", env_offset: int = 0,
                        filter_level: str | None = None, max_steps: int | None = None, sync_every: int = 50,
                        record: bool = False, requester_hook=None, teacher_belief=None, scene_hook=None,
-                       bad_control: str | None = None, tape_workers: int = 0, route_fail: str = "raise"):
+                       bad_control: str | None = None, tape_workers: int = 0, route_fail: str = "raise",
+                       prepared: dict | None = None):
     if rng not in ("legacy", "counter"):
         raise ValueError("rng must be 'legacy' or 'counter'")
     dev = torch.device(device)
@@ -205,74 +280,36 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
     start[:, 2] = cfg.alt_m
     steps_total = int(round(cfg.episode_s / cfg.dt)) if max_steps is None else int(max_steps)
     # ---- scene (simulation side) -----------------------------------------------------------------------------------
+    if cfg.target_motion not in BB.TARGET_MOTIONS:
+        raise ValueError("unknown target_motion %r" % cfg.target_motion)
+    moving = cfg.target_motion == "route"
+    dynobs = None
+    t_vel = torch.zeros(N, 3, device=dev)
+    mtgt = None
+    tape = None
+    target_records = None
     if legacy:
         scene = S.random_bar_scene(N, cfg.num_bars, cfg.arena_half_m, cfg.bar_r_range, clear_xy=start[:, None, :2],
                                    clear_radius=1.2, generator=L.g, device=dev)
         L.g_real = torch.Generator(device=dev).manual_seed(int(cfg.seed) + 10_000_003)
         phase = torch.rand(N, 2, generator=L.g_real, device=dev) * 2 * math.pi
-    else:
-        scene = _random_bar_scene_u(N, cfg, start, C.uniform("scene_xy", 0, (cfg.num_bars, 2)),
-                                    C.uniform("scene_r", 0, (cfg.num_bars,)), dev)
-        phase = C.uniform("real_phase", 0, (2,)) * 2 * math.pi
-    scene.target_quad = cfg.target_quad
-    if cfg.target_quad:
-        uw = torch.rand(N, generator=L.g_real, device=dev) if legacy else C.uniform("real_width", 0)
-        width = .165 + uw * (.222 - .165)
-        scene.target_half = torch.stack([width / 2, width / 2, width * .08], -1)
-    u_yaw = torch.rand(N, generator=L.g, device=dev) if legacy else C.uniform("yaw0", 0)
-    yaw0 = (u_yaw * 2 - 1) * math.pi
-    if legacy:
+        scene.target_quad = cfg.target_quad
+        if cfg.target_quad:
+            uw = torch.rand(N, generator=L.g_real, device=dev)
+            width = .165 + uw * (.222 - .165)
+            scene.target_half = torch.stack([width / 2, width / 2, width * .08], -1)
+        yaw0 = (torch.rand(N, generator=L.g, device=dev) * 2 - 1) * math.pi
         tgt, start_occluded, start_outfov = BB._place_target(cfg, scene, start, yaw0, cam, L.g, dev)
-    else:
-        tgt, start_occluded, start_outfov = _place_target_u(cfg, scene, start, yaw0, cam, C.uniform("place_ang", 0, (32,)),
-                                                            C.uniform("place_dist", 0, (32,)), dev, raycast_fn)
-    scene.target_p = tgt
-    if scene_hook is not None:
-        scene_hook(scene)
-    if cfg.target_motion not in BB.TARGET_MOTIONS:
-        raise ValueError("unknown target_motion %r" % cfg.target_motion)
-    moving = cfg.target_motion == "route"
-    dynobs = None
-    t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
-    if cfg.moving_obstacles:
-        ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
-        if legacy:
+        scene.target_p = tgt
+        if scene_hook is not None:
+            scene_hook(scene)
+        t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
+        if cfg.moving_obstacles:
+            ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
             dynobs = REAL.MovingObstacles(N, cfg.moving_obstacles, -ah, ah, L.g_real, dev)
-        else:
-            dynobs = REAL.MovingObstacles.__new__(REAL.MovingObstacles)
-            dynobs.count = cfg.moving_obstacles
-            u = C.uniform("dynobs_u", 0, (cfg.moving_obstacles, 2))
-            dynobs.centre = -ah[:, None, :] + 2 + u * (2 * ah - 4)[:, None, :]
-            dynobs.phase = C.uniform("dynobs_phase", 0, (cfg.moving_obstacles,)) * 2 * math.pi
-            dynobs.half = torch.full_like(dynobs.centre, .3)
-        target_extent = .95 + t_sup + (cfg.moving_target_cfg.tracking_margin_m if moving else 0.)
-        for attempt in range(129):               # reset-time loop (not the step loop)
-            bad = (dynobs.centre - start[:, None, :2]).norm(dim=-1) < 2
-            delta = (dynobs.centre - scene.target_p[:, None, :2]).abs()
-            bad |= (delta <= target_extent).all(-1)
-            if moving and not bool(bad.any()):
-                xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
-                half = torch.cat([scene.bar_r[..., None].expand(-1, -1, 2), torch.full_like(dynobs.centre, .95)], 1)
-                room = MT.route_start_room_mask(scene.target_p[:, None, :2], xy, half, -ah, ah, t_sup,
-                                                cfg=cfg.moving_target_cfg)[:, 0]
-                bad |= ~room[:, None]
-            if not bool(bad.any()):
-                break
-            if attempt == 128:
-                raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
-            uu = torch.rand(N, cfg.moving_obstacles, 2, generator=L.g_real, device=dev) if legacy else \
-                C.uniform("dynobs_retry", attempt, (cfg.moving_obstacles, 2))
-            proposal = -ah[:, None, :] + 2 + uu * (2 * ah - 4)[:, None, :]
-            dynobs.centre = torch.where(bad[..., None], proposal, dynobs.centre)
-        scene.bar_xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
-        scene.bar_r = torch.cat([scene.bar_r, torch.full((N, cfg.moving_obstacles), .95, device=dev)], 1)
-        scene.bar_h = torch.cat([scene.bar_h, torch.full((N, cfg.moving_obstacles), 3., device=dev)], 1)
-    t_vel = torch.zeros(N, 3, device=dev)
-    mtgt = None
-    tape = None
-    target_records = None
-    if moving:
-        if legacy:
+            _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, lambda attempt: torch.rand(
+                N, cfg.moving_obstacles, 2, generator=L.g_real, device=dev))
+        if moving:
             g_tgt = torch.Generator(device=dev)
             g_tgt.manual_seed(int(cfg.seed) + BB.STREAM_TARGET)
             mtgt = MT.GTRouteTarget(N, cfg.moving_target_cfg, device=dev, seed=int(cfg.seed) + BB.STREAM_TARGET)
@@ -280,10 +317,24 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
             ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
             mtgt.reset(torch.arange(N, device=dev), scene.target_p, scene.bar_xy,
                        scene.bar_r[..., None].expand(-1, -1, 2), -ah, ah, t_sup, generator=g_tgt)
-        else:
-            tP, tV, t_fail, target_records = target_tape(cfg, scene, t_sup, C.uniform("target_speed", 0).cpu(),
-                                                         steps_total, cfg.seed, gids.tolist(), workers=tape_workers)
-            tape = (tP.to(dev), tV.to(dev), t_fail.to(dev))
+    else:
+        prep = prepared if prepared is not None else prepare_counter_scene(
+            cfg, env_offset, steps_total, tape_workers=tape_workers, scene_hook=scene_hook)
+        if prep["num_envs"] != N or prep["env_offset"] != int(env_offset) or prep["steps"] < steps_total \
+                or prep["seed"] != int(cfg.seed):
+            raise ValueError("prepared scene does not match this batch")
+        scene = prep["scene"].to(dev)
+        scene.target_quad = cfg.target_quad
+        phase, yaw0 = prep["phase"].to(dev), prep["yaw0"].to(dev)
+        start_occluded, start_outfov = prep["start_occluded"].to(dev), prep["start_outfov"].to(dev)
+        t_sup = prep["t_sup"]
+        if prep["dynobs"] is not None:
+            dynobs = REAL.MovingObstacles.__new__(REAL.MovingObstacles)
+            dynobs.count = cfg.moving_obstacles
+            dynobs.centre, dynobs.phase, dynobs.half = (prep["dynobs"][k].to(dev) for k in ("centre", "phase", "half"))
+        if moving:
+            tape = tuple(x.to(dev) for x in prep["tape"])
+            target_records = prep["target_records"]
             scene.target_p = tape[0][0].clone()
     t_min_clear = torch.full((N,), float("inf"), device=dev)
     t_coll_steps = torch.zeros(N, dtype=torch.long, device=dev)

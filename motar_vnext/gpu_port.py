@@ -91,15 +91,21 @@ class SyncFreeLocalMap(LM.LocalMap):
         # only "count > 0" is used: idempotent marks (index_fill_) instead of atomic counts, same result
         free_cnt = torch.zeros(total + 1, dtype=torch.bool, device=dev)
         chunk = max(1, int(self.sample_budget // max(1, N * S_)))
-        env = torch.arange(N, device=dev)[:, None, None]
+        X, Y, Z = cfg.dims
+        v = cfg.voxel_m
+        env32 = (torch.arange(N, device=dev, dtype=torch.int32) * (X * Y * Z))[:, None, None]
+        ox32, oy32 = self.origin[:, 0].to(torch.int32)[:, None, None], self.origin[:, 1].to(torch.int32)[:, None, None]
         for c0 in range(0, P, chunk):
             sl = slice(c0, min(P, c0 + chunk))
             free_ok = valid[:, sl, None] & (s[None, None, :] < (r_free[:, sl] - cfg.voxel_m)[..., None])
-            pts = origin_O[:, None, None, :] + dirs_O[:, sl, None, :] * s[None, None, :, None]
-            ix, iy, iz = self.world_index(pts)
-            m = free_ok & self._in_window(ix, iy, iz, self.origin[:, None, None, :])
-            fl = self._flat(env, ix, iy, iz)
-            fl = torch.where(m, fl, torch.full_like(fl, dummy)).reshape(-1)
+            # per component, the same float expressions as LocalMap.world_index(origin + dirs * s) (int32 indices)
+            ix = torch.floor((origin_O[:, None, None, 0] + dirs_O[:, sl, None, 0] * s[None, None, :]) / v).to(torch.int32)
+            iy = torch.floor((origin_O[:, None, None, 1] + dirs_O[:, sl, None, 1] * s[None, None, :]) / v).to(torch.int32)
+            iz = torch.floor(((origin_O[:, None, None, 2] + dirs_O[:, sl, None, 2] * s[None, None, :]) - cfg.z0_m) / v
+                             ).to(torch.int32)
+            m = free_ok & (ix >= ox32) & (ix < ox32 + X) & (iy >= oy32) & (iy < oy32 + Y) & (iz >= 0) & (iz < Z)
+            fl = env32 + (torch.remainder(ix, X) * Y + torch.remainder(iy, Y)) * Z + iz
+            fl = torch.where(m, fl, torch.full_like(fl, dummy)).reshape(-1).long()
             free_cnt.index_fill_(0, fl, True)
         hit_cnt = torch.zeros(total + 1, dtype=torch.bool, device=dev)
         hp = origin_O[:, None, :] + dirs_O * range_m.clamp(max=max_range_m)[..., None]
