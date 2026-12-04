@@ -82,6 +82,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-3 | Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size) |  |
 | D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m |  |
 | D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
+| D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path |  |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1281,3 +1282,26 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Sources.** [`cleanup/repo_cleanup_2026-12-04.md`](cleanup/repo_cleanup_2026-12-04.md); plan
   `~/motar_tmp/repo_cleanup_20261204/PLAN.md` and its independent review (`review_r1/`).
 - **Reversal.** A user decision; each step is its own commit, undone with `git revert`.
+
+## D-2026-12-04-6 — All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path
+
+- **Source (user, 2026-12-04).** After being told that the vNext teacher bench runs on the CPU (8 environments per run,
+  about 1.4 s per 10 Hz control step) and why (per-environment Python decision logic with 43 CPU synchronisation
+  points; correctness-first bench; byte-exact CPU reproduction; the TF32 hazard):
+  "아니 모든 것을 다 gpu에 맞춰. 평가하는거는 cpu로 하면되는데 학습 돌리는거는 무조건 gpu로 해야지"
+  (fit everything to the GPU; evaluation can run on the CPU, but training must always run on the GPU).
+- **Decision.**
+  - Every training run uses the GPU: PPO, NMF/predictor training (all arms, including those previously given CPU
+    lanes), behaviour cloning / DAgger student training, and the teacher rollouts that generate training data.
+  - Evaluation (cohorts, gates, CPU replays) may stay on the CPU, where byte-exact reproduction is the reference.
+  - The vNext bench and teacher (`motar_vnext/bench.py` and its teacher stack) get a GPU-batched path: all
+    environments and rays as tensor operations, no per-step host synchronisation in the hot loop, many environments
+    per run. The CPU path stays as the reference.
+  - The GPU path is adopted only after an equivalence check against the CPU reference on identical scenes (TF32 off,
+    exact difference norms for clearance; AGENTS "TF32 in distance checks"), with the decision-level agreement and any
+    residual differences recorded. GPU and CPU cohorts are not paired episode by episode unless the scenes are made
+    identical.
+- **Unchanged.** One GPU job at a time unless a plan says otherwise; memory caps, `timeout -k`, kernel fault counts;
+  run plan (DEV) or reviewed preregistration (judgement) before launch (D-2026-12-03-1).
+- **Reversal.** A user decision.
+

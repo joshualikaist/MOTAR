@@ -2271,3 +2271,14 @@ unchanged); tests 51/51.
   that commit 4c4997a6 appended to `docs/EXPERIMENTS.md` moved verbatim to `LINEAGE_NOTES.md` (addenda rule); the
   vnext family Status now carries this verdict.
 - Next: a user decision on the next NMF step (no new run started).
+
+## 2026-12-04 — Decision D-2026-12-04-6: training on the GPU only; evaluation may stay on the CPU
+
+- The user decided that every training run uses the GPU and evaluation may use the CPU ("모든 것을 다 gpu에 맞춰.
+  평가하는거는 cpu로 하면되는데 학습 돌리는거는 무조건 gpu로 해야지"). Recorded as D-2026-12-04-6 in `docs/DECISIONS.md`.
+- Context: the vNext teacher bench takes about 1.4 s per 10 Hz control step with 8 environments on the CPU (mean
+  834 s per 8-env, 60 s run over 49 runs in `~/motar_tmp/vnext_search_improve_20261203/runs*/*/RESULT.json`); the
+  NMF v5 DEV trained C and hyb_conv on CPU lanes. Both are now out of rule for training.
+- Next: the new-rule 64-episode teacher cohort (evaluation, CPU allowed) runs in a detached worktree under
+  `~/motar_tmp/vnext_newrule_cohort_20261204/`; a GPU-batched bench/teacher port is planned with a CPU-equivalence
+  check before adoption.
