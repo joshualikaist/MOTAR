@@ -2343,3 +2343,10 @@ unchanged); tests 51/51.
   SHA256SUMS in `~/motar_tmp/vnext_newrule_cohort_20261204/`. Usage USAGE_UNKNOWN; DEV, not reviewed.
 - Next: the FINAL-approach closing at 205 bars (NOT_CLOSE) and the search at both densities; for paired arm contrasts,
   use per-environment target generators (GPU port) before any McNemar test.
+
+## 2026-12-04 — Decision D-2026-12-04-7: SAFE_MISS does not end an episode while still closing
+
+- All three normal-arm SAFE_MISS outcomes at 205 bars (seed 102) fired while the teacher was still closing
+  (FINAL diagnosis on branch `vnext/final-diag`). The user took the recommendation: a SAFE_MISS hold step needs
+  range rate ≥ −0.05 m/s (provisional); a closing step restarts it and the episode continues. Recorded in
+  `docs/DECISIONS.md`; implementation follows on its own branch with a legacy-replay flag.

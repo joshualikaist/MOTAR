@@ -83,6 +83,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m |  |
 | D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
 | D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path | amended the same day: evaluation also defaults to the GPU (note below) |
+| D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target |  |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1315,4 +1316,18 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   The CPU stays the reference only for equivalence checks and byte-exact reproduction of earlier records; a CPU
   evaluation needs a stated reason in its plan. GPU and CPU cohorts are not paired episode by episode unless the scenes
   are made identical. The other conditions of D-2026-12-04-6 are unchanged.
+
+## D-2026-12-04-7 — SAFE_MISS does not end an episode while the drone is still closing on the target
+
+- **Source (user, 2026-12-04).** After the FINAL diagnosis (`imitation_engineering/FINAL_DIAG_2026-12-04.md`, branch
+  `vnext/final-diag`) showed that all three normal-arm SAFE_MISS outcomes at 205 bars, seed 102, fired while the
+  teacher was still closing (for example env 45: 0.85 → 0.71 m, closing command ≥ 0.09 m/s, relative speed ≤ 0.24 m/s),
+  the agent recommended "다가가는 중에는 SAFE_MISS로 끝내지 않는다"; the user answered "권장" (take the recommendation).
+- **Decision.** The SAFE_MISS hold, in (0.70, 0.85] m, counts a step only if the drone is not closing on the target:
+  range rate ≥ −0.05 m/s (provisional threshold, to be checked against the recorded cases). A closing step restarts the
+  SAFE_MISS hold and the episode continues, so it can still become SUCCESS. SUCCESS, TARGET_COLLISION, contact,
+  CRASH and all other rules of D-2026-12-04-2/3/4 are unchanged.
+- **Scope.** New runs only; recorded results keep the rule they were measured under. Comparisons across the change are
+  labelled as such. Implemented as the default of `OutcomeConfig`, with a flag that replays the previous rule.
+- **Reversal.** A user decision.
 
