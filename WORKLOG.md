@@ -2282,3 +2282,84 @@ unchanged); tests 51/51.
 - Next: the new-rule 64-episode teacher cohort (evaluation, CPU allowed) runs in a detached worktree under
   `~/motar_tmp/vnext_newrule_cohort_20261204/`; a GPU-batched bench/teacher port is planned with a CPU-equivalence
   check before adoption.
+
+## 2026-12-04 — GPU port of the vNext bench / teacher / DAgger path (DEV, D-2026-12-04-6): Level A equal, Level B LIMITED, review r2 PASS_WITH_LIMITS, not adopted
+
+- **Unit and scope.**
+  - Local branch `vnext/gpu-port` (worktree `~/motar_tmp/vnext_gpu_port_20261204/wt`, base `vnext/dev` 0460b542).
+  - Evidence: `docs/evidence/vnext_2026-11-30/gpu_port/` (read `README.md` first). Raw runs and checks stay in
+    `~/motar_tmp/vnext_gpu_port_20261204/` (`BINDINGS.json`).
+  - User instruction via the coordinator: "지금 바로 gpu로 다 바꿔"; evaluation also defaults to the GPU.
+- **Code.** New files only; the CPU reference modules are byte-unchanged and sealed-runner pins are intact.
+  - `motar_vnext/rng.py`: counter RNG, identical on CPU and CUDA, independent of N.
+  - `motar_vnext/gpu_port.py`:
+    - sync-free LocalMap / OccluderMap2D / CVTrack;
+    - einsum-free raycast;
+    - emulator with injected noise;
+    - mask-only `BatchedPipeline._command`;
+    - certified teacher GT occupancy;
+    - per-env route generators;
+    - scoped device constants.
+  - `motar_vnext/bench_batched.py` (`run_batch_batched`): rng legacy | counter, CPU scene preparation with a per-env
+    `scene_digest`, precomputed target tape, opt-in `route_fail='exclude'`.
+  - `motar_vnext/imitation/dagger_batched.py`: batched DAgger with scene prefetch, device BC.
+  - `tests/test_vnext_gpu_port.py`: 11 tests, OK on the CPU.
+- **Static finding, confirmed by a CPU probe.** The shared numpy route generator in `GTRouteTarget` couples
+  environments. In the probe, all 7 other envs' target trajectories changed when env 0 ended early. In the archived
+  paired runs, 4/64 (normal vs gt_search) and 6/64 (speed2 vs normal) pairs diverge while both arms are alive.
+  Reported to the coordinator, who writes the record note: `~/motar_tmp/vnext_gpu_port_20261204/FINDING_route_rng_coupling_2026-12-04.md`.
+- **Level A** (rng=legacy, CPU, vs `bench.run_batch`, every result field):
+
+  | Case | Steps | Result |
+  |---|---|---|
+  | R4 planner | 30 | equal |
+  | R6 planner | 120 / 600 | equal |
+  | R6 teacher | 120 / 600 (terminal outcomes) | equal |
+
+  Two 53f112e0 log lines list only the new metadata keys (PLAN 4f).
+- **Level B** (teacher R6, N = 64, 600 steps, seed 101; criteria fixed in PLAN 4a/4c before data):
+
+  | Comparison | B0 | B1 | B2 | B3 | Verdict |
+  |---|---|---|---|---|---|
+  | CPU vs CUDA (e68ff592) | ok | 0.909 | 0.906 | ok | **LIMITED** |
+  | CPU vs CUDA known-bad (hard/soft +0.05 m) | ok | 0.471 | 0.813 | ok | FAIL (required) |
+  | CPU vs CPU (53f112e0) | ok | 1.000 | 1.000 | ok | PASS |
+  | CUDA vs CUDA (53f112e0) | ok | 1.000 | 1.000 | ok | PASS |
+
+  - The e68ff592 runs reproduce the 53f112e0 runs bit for bit.
+  - 53f112e0 CPU-vs-CUDA reads B0 FAIL (digest-timing bug, PLAN 4e) and is kept as recorded.
+  - A stale-file comparison is INVALID (PLAN 4d).
+  - Hypothesis "the CUDA path reproduces CPU closed-loop decisions at >= 98 %" rejected: measured 0.909, with 13/64
+    envs diverging after a median of 270 steps.
+  - Known sources: the float32 raycast conditioning, about 1e-4 m (measured); ulp and transcendental differences.
+- **Throughput** (CUDA, final code, teacher R6, 150 steps, `LEVEL_A_AND_PERF_2026-12-04.json`):
+
+  | N | env-steps/s | loop util (nvidia-smi) | setup |
+  |---|---|---|---|
+  | 256 | 566 | 93.6 % | 54 s |
+  | 512 | 600 | 97.2 % | 124 s |
+
+  - Peak 6.6 MB/env allocated; 5.1 GB reserved at N = 512, so the maximum N under the 7 GB rule is about 600.
+  - Pre-optimisation code: 373 / 450 / 457 env-steps/s at N = 64 / 256 / 512.
+  - N = 1024: NOT_RUN (over the 7 GB rule).
+  - Hypothesis "the GPU is only about 50 % used" rejected: whole-process means included the CPU setup; loop-window
+    utilisation is 90-97 % at N >= 256.
+- **DAgger / BC on CUDA** (`dagger_cuda_e68ff592.json`, smoke only):
+  - 12,710 samples in a 37.9 s loop at N = 64.
+  - BC: 144 steps/s; validation MSE 0.021 vs constant baseline 0.099.
+  - CPU vs CUDA: labels within 7.2e-7; observations not bit-exact.
+- **Reviews.**
+  - r1 (Claude Opus 5.5 subagent): FAIL. P1-1 evidence pinning; P2-1 batch couplings; P2-2 to P2-5.
+  - r2 (Claude Opus 5.5 subagent): PASS_WITH_LIMITS, no P1.
+  - Open P2 (PLAN 4f):
+    - A: the mixed teacher-mask test is vacuous; the DAgger beta < 1 path is unchecked.
+    - B: CUDA float `scatter_add_` makes returns differ by up to 1.9e-6.
+    - C: per-step host syncs unmeasured.
+    - D: no breakdown of the observation differences.
+- **NMF.** Notes in `~/motar_tmp/vnext_gpu_port_20261204/NMF_GPU_ONLY.md`.
+  - Training: all arms already support CUDA, and the runner should move C and hyb_conv to a CUDA lane.
+  - Batched NMF evaluation needs a WM-0 port: NOT_STARTED.
+- **Not adopted for training.**
+- **Next:** a user decision on Level B LIMITED. Options: a new preregistered teacher-forced per-step decision check,
+  or more episodes. Then review r2's P2-A..D, the WM-0 port for NMF evaluation, and a decision on CPU route A* (scene
+  generation). No push, no main merge.

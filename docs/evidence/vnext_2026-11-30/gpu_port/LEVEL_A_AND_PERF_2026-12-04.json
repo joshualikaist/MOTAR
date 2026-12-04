@@ -1,0 +1,460 @@
+{
+ "level_a": [
+  {
+   "case": "r4_planner",
+   "seed": 3,
+   "steps": 30,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 30,
+   "wall_ref_s": 5.1,
+   "wall_new_s": 5.3,
+   "PASS": true,
+   "log": "level_a_r1.log"
+  },
+  {
+   "case": "r6_planner",
+   "seed": 5,
+   "steps": 120,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 120,
+   "wall_ref_s": 22.7,
+   "wall_new_s": 22.4,
+   "PASS": true,
+   "log": "level_a_r1.log"
+  },
+  {
+   "case": "r6_teacher",
+   "seed": 7,
+   "steps": 120,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 120,
+   "wall_ref_s": 35.7,
+   "wall_new_s": 35.6,
+   "PASS": true,
+   "log": "level_a_r1.log"
+  },
+  {
+   "case": "r4_planner",
+   "seed": 3,
+   "steps": 30,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 30,
+   "wall_ref_s": 5.0,
+   "wall_new_s": 5.0,
+   "PASS": true,
+   "log": "level_a_r2.log"
+  },
+  {
+   "case": "r6_planner",
+   "seed": 5,
+   "steps": 120,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 120,
+   "wall_ref_s": 22.3,
+   "wall_new_s": 25.6,
+   "PASS": true,
+   "log": "level_a_r2.log"
+  },
+  {
+   "case": "r6_teacher",
+   "seed": 7,
+   "steps": 600,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "steps_ref": 554,
+   "wall_ref_s": 180.1,
+   "wall_new_s": 288.9,
+   "PASS": true,
+   "log": "level_a_r2.log"
+  },
+  {
+   "case": "r6_planner",
+   "seed": 8,
+   "steps": 600,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 600,
+   "wall_ref_s": 132.5,
+   "wall_new_s": 149.7,
+   "PASS": true,
+   "log": "level_a_r2.log"
+  },
+  {
+   "case": "r6_planner",
+   "seed": 5,
+   "steps": 120,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 120,
+   "wall_ref_s": 32.8,
+   "wall_new_s": 37.5,
+   "PASS": true,
+   "log": "level_a_r3.log"
+  },
+  {
+   "case": "r6_teacher",
+   "seed": 7,
+   "steps": 600,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "steps_ref": 554,
+   "wall_ref_s": 314.5,
+   "wall_new_s": 363.5,
+   "PASS": true,
+   "log": "level_a_r3.log"
+  },
+  {
+   "case": "r6_teacher",
+   "seed": 12,
+   "steps": 600,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 600,
+   "wall_ref_s": 349.6,
+   "wall_new_s": 362.5,
+   "PASS": true,
+   "log": "level_a_r3.log"
+  }
+ ],
+ "level_a_r3_source_sha256": [
+  "fc4fedf7595c031ef0541103cb17360f22fb2499942bc58859daa407000b69a4  ../wt/motar_vnext/gpu_port.py",
+  "7b57e4103dcfc3b2e89c79c483a9bbbea0ac7efdf26cf2d4048223d6f6340925  ../wt/motar_vnext/bench_batched.py",
+  "f8f6857a402a1fd7d252e2f216bc920e69de57ba4506a73dcc0329356a78386f  ../wt/motar_vnext/rng.py",
+  ""
+ ],
+ "perf_sweep_r2": {
+  "perf_r2_n256.json": {
+   "behaviour": "teacher",
+   "N": 256,
+   "steps": 150,
+   "loop_wall_s": 85.30107307434082,
+   "setup_s": 88.63347339630127,
+   "env_steps_per_s": 450.17018679863475,
+   "peak_mb": 1703.1806640625,
+   "peak_mb_per_env": 6.653049468994141,
+   "reserved_mb": 3910.0,
+   "outcomes": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    253,
+    0,
+    1
+   ]
+  },
+  "perf_r2_n512.json": {
+   "loop_t0": 1796382634.356182,
+   "loop_t1": 1796382802.5047302,
+   "behaviour": "teacher",
+   "N": 512,
+   "steps": 150,
+   "loop_wall_s": 168.1485481262207,
+   "setup_s": 312.33106803894043,
+   "env_steps_per_s": 456.7390016496014,
+   "peak_mb": 3391.32861328125,
+   "peak_mb_per_env": 6.623688697814941,
+   "reserved_mb": 5510.0,
+   "outcomes": [
+    0,
+    0,
+    0,
+    3,
+    3,
+    503,
+    0,
+    3
+   ]
+  },
+  "perf_r2_n64.json": {
+   "behaviour": "teacher",
+   "N": 64,
+   "steps": 150,
+   "loop_wall_s": 25.75755000114441,
+   "setup_s": 36.46591758728027,
+   "env_steps_per_s": 372.7062550426369,
+   "peak_mb": 1072.966796875,
+   "peak_mb_per_env": 16.765106201171875,
+   "reserved_mb": 1892.0,
+   "outcomes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    64,
+    0,
+    0
+   ]
+  }
+ },
+ "util_sweep_r2": {
+  "util_r2_n256.txt": {
+   "samples": 513,
+   "mean": 61.37426900584796,
+   "frac_ge_90": 0.5380116959064327
+  },
+  "util_r2_n512.txt": {
+   "samples": 1446,
+   "mean": 46.211618257261414,
+   "frac_ge_90": 0.43015214384508993
+  },
+  "util_r2_n64.txt": {
+   "samples": 191,
+   "mean": 48.774869109947645,
+   "frac_ge_90": 0.27225130890052357
+  }
+ },
+ "notes": [
+  "N=1024 NOT_RUN (stopped in CPU setup; projected > 7 GB rule)",
+  "sweep r2 source = pin 90faef1f-equivalent working tree (before index_fill / int32 changes)",
+  "CPU reference jobs were running on cores 8-15 during N>=256"
+ ],
+ "util_sweep_r2_note": "whole-process means (first quarter dropped) INCLUDE the CPU setup phase (GPU idle): superseded by util_loop_window",
+ "util_loop_window": {
+  "64": {
+   "samples": 103,
+   "mean": 84.0,
+   "frac_ge_90": 0.44660194174757284,
+   "method": "last loop_wall_s/0.25 samples before the final 6 (1.5 s exit tail), 250 ms nvidia-smi sampling"
+  },
+  "256": {
+   "samples": 341,
+   "mean": 90.24633431085044,
+   "frac_ge_90": 0.7947214076246334,
+   "method": "last loop_wall_s/0.25 samples before the final 6 (1.5 s exit tail), 250 ms nvidia-smi sampling"
+  },
+  "512": {
+   "samples": 672,
+   "mean": 96.4389880952381,
+   "frac_ge_90": 0.9181547619047619,
+   "method": "last loop_wall_s/0.25 samples before the final 6 (1.5 s exit tail), 250 ms nvidia-smi sampling"
+  }
+ },
+ "perf_sweep_r3_final_code_e68ff592": {
+  "note": "pin e68ff592, teacher R6, 150 steps, tape_workers=4, no other GPU compute process (190 MB display process only)",
+  "results": {
+   "256": {
+    "perf": {
+     "loop_t0": 1796390090.3307667,
+     "loop_t1": 1796390158.1549044,
+     "behaviour": "teacher",
+     "N": 256,
+     "steps": 150,
+     "loop_wall_s": 67.8241376876831,
+     "setup_s": 54.1694552898407,
+     "env_steps_per_s": 566.1701174414409,
+     "peak_mb": 1702.64111328125,
+     "peak_mb_per_env": 6.650941848754883,
+     "reserved_mb": 3680.0,
+     "outcomes": [
+      0,
+      0,
+      0,
+      2,
+      0,
+      253,
+      0,
+      1
+     ]
+    },
+    "loop_util_mean": 93.55350553505535,
+    "loop_util_frac_ge_90": 0.6900369003690037
+   },
+   "512": {
+    "perf": {
+     "loop_t0": 1796390283.260411,
+     "loop_t1": 1796390411.273696,
+     "behaviour": "teacher",
+     "N": 512,
+     "steps": 150,
+     "loop_wall_s": 128.01328492164612,
+     "setup_s": 123.88482403755188,
+     "env_steps_per_s": 599.9377333923385,
+     "peak_mb": 3389.5322265625,
+     "peak_mb_per_env": 6.620180130004883,
+     "reserved_mb": 5128.0,
+     "outcomes": [
+      0,
+      0,
+      0,
+      3,
+      3,
+      503,
+      0,
+      3
+     ]
+    },
+    "loop_util_mean": 97.205078125,
+    "loop_util_frac_ge_90": 0.880859375
+   }
+  }
+ },
+ "level_a_53f112e0": [
+  {
+   "case": "r4_planner",
+   "seed": 3,
+   "steps": 30,
+   "n_fields_differ": 2,
+   "differ": [
+    "scene_digest missing",
+    "support_m missing"
+   ],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 30,
+   "wall_ref_s": 9.0,
+   "wall_new_s": 7.1,
+   "PASS": false
+  },
+  {
+   "case": "r6_planner",
+   "seed": 8,
+   "steps": 600,
+   "n_fields_differ": 2,
+   "differ": [
+    "scene_digest missing",
+    "support_m missing"
+   ],
+   "outcomes": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "steps_ref": 600,
+   "wall_ref_s": 209.6,
+   "wall_new_s": 246.4,
+   "PASS": false
+  },
+  {
+   "case": "r6_teacher",
+   "seed": 7,
+   "steps": 600,
+   "n_fields_differ": 0,
+   "differ": [],
+   "outcomes": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "steps_ref": 554,
+   "wall_ref_s": 358.2,
+   "wall_new_s": 356.3,
+   "PASS": true
+  }
+ ],
+ "n_independence_53f112e0": [
+  {
+   "case": "teacher",
+   "decisions_envs23_eq_offset2": {
+    "mode": true,
+    "reason": true,
+    "cmd": true,
+    "alive": true,
+    "det_valid": true
+   },
+   "fields_eq": {
+    "outcome": true,
+    "t_end": true,
+    "min_clear": true,
+    "return": true,
+    "t_first_det": true,
+    "reason_counts": true
+   },
+   "repeat_identical": {
+    "mode": true,
+    "reason": true,
+    "cmd": true,
+    "alive": true,
+    "det_valid": true
+   },
+   "outcomes": [
+    4,
+    3,
+    5,
+    5
+   ],
+   "modes_seen": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    7
+   ],
+   "PASS": true
+  }
+ ]
+}

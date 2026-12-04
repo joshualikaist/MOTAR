@@ -146,9 +146,6 @@ class BatchedBenchTest(unittest.TestCase):
         self.assertNotEqual(float(a["tau_v"][0]), float(a["tau_v"][1]))          # negative control: envs differ
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class CounterOnlyPartsTest(unittest.TestCase):
     """Review r1 P2-3: direct tests of the counter-path replacements against their originals."""
@@ -239,3 +236,7 @@ class CounterOnlyPartsTest(unittest.TestCase):
         alone = BBB.prepare_counter_scene(replace(cfg, num_envs=1), 1, 120)                    # env 1 alone
         self.assertEqual(BBB.scene_digest(alone)[0], BBB.scene_digest(prep)[1])
         self.assertNotEqual(BBB.scene_digest(prep)[0], BBB.scene_digest(prep)[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

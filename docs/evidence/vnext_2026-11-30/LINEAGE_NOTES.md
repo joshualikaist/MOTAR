@@ -371,3 +371,10 @@ adds `hybrid_nmf_runtime/NMF_V5_DEV_A6_RESULT_2026-12-04.md` (read first) with t
 `hybrid_nmf_runtime/NMF_V5_DEV_EXECUTE3_FAILED_RESULT_RECEIPT_2026-12-04.json`. Evaluation-only resume (runner_r5_v5_r2)
 on the six execute3 checkpoints: claim test NOT_SUPPORTED on test_ho (hyb-A M2_rmst fails) and test_id, A3 gate PASS
 (0 hyb collisions), final verdict NOT_SUPPORTED, DEV; 140/141 partial records reproduced.
+
+2026-12-04 GPU port (D-2026-12-04-6), DEV engineering: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `gpu_port/README.md` (read first), `gpu_port/PLAN.md`, `gpu_port/REVIEW_r1.md`,
+`gpu_port/LEVEL_A_AND_PERF_2026-12-04.json`, `gpu_port/LEVEL_B_RESULT_2026-12-04.json`, `gpu_port/BINDINGS.json` and
+`gpu_port/REVIEW_r2.md`. New code only, on local branch `vnext/gpu-port` (rng.py, gpu_port.py, bench_batched.py,
+imitation/dagger_batched.py, tests/test_vnext_gpu_port.py); CPU reference modules byte-unchanged. Static finding
+reported separately: the shared moving-target route generator couples environments (coordinator's record).
