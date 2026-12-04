@@ -2525,3 +2525,53 @@ unchanged); tests 51/51.
   SHA256SUMS_TF in `~/motar_tmp/vnext_final_diag_20261204/`. Usage USAGE_UNKNOWN.
 - Next (needs approval, not run): fixed look-ahead variant Δ = L/|v| (L ≈ 0.8 m) with a target-route check; the flag
   stays default OFF.
+
+## 2026-12-04 — WM-0 `opt` belief as the teacher's SEARCH belief (DEV): no gain; the searcher stalls
+
+- Source: local branch `vnext/opt-belief` (worktree `~/motar_tmp/vnext_opt_belief_20261204/wt`, base vnext/dev
+  fcc81434), source commit 8101e513: new default-OFF provider `motar_vnext/imitation/opt_belief.py` and
+  `tests/test_vnext_opt_search_belief.py`; no existing file changed. Torch port of WM-0 v4 `opt`, batched over envs,
+  float64, CPU or CUDA:
+  - 0.5 m heading chain;
+  - exact null update with the per-step p_detect;
+  - unknown = free on the measured occluder map;
+  - exact Bellman-Ford geodesic v_max gating after a loss;
+  - 1 s look-ahead;
+  - M2 shadow chain seeded at the last detection and copied in on RE_SEARCH entry. No GT input.
+- Checks:
+  - unit tests 16/16 PASS, each negative check with a positive control;
+  - WM-0 parity on 5 fixed scenes: max abs difference ≤ 5.6e-17, geodesic exact, keep-set mismatches 0; controls
+    (p_d, v_max, corner cutting) detected;
+  - OFF reproduction: CPU, N = 8, 205 bars, seed 102, 300 steps vs the native probe P1. 53 + 22 arrays
+    byte-identical; only `wall_s` differs;
+  - all 29 hashed sources equal 4df92164 apart from the new file;
+  - CUDA re-runs of the 20/205 normal cells: trace byte-identical, outcomes equal. Only the native-belief statistics
+    differ, at float32 rounding.
+- Run plan `PLAN.md`, written before launch. Amendment A1 (before launch) adds the diagnostic `opt_nola` (look-ahead 0).
+  CUDA, N = 64, today's layout, TF32 off, capwatch, kernel 0 → 0.
+
+| Bars | Seed | normal success / acquired | gt_search | opt_search | opt_nola | Search speed normal / opt (m/s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20 | 102 | 39 / 49 | 59 / 64 | 31 / 39 | 31 / 41 | 0.75 / 0.22 |
+| 20 | 103 | 40 / 46 | — | 33 / 38 | 33 / 38 | 0.75 / 0.19 |
+| 205 | 102 | 28 / 46 | 42 / 64 | 25 / 45 | — | 0.68 / 0.33 |
+| 205 | 103 | 25 / 44 | — | 22 / 40 | — | 0.66 / 0.23 |
+
+- Hypothesis "opt closes part of the search gap" rejected. Measured gap share at seed 102: 20 bars −0.40, 205 bars
+  −0.21. The loss sits before acquisition: never acquired at 20 bars, normal 15 / 17 vs opt 23 / 26.
+- Mechanism (descriptive):
+  - under opt, 63–80 % of search steps are below 0.1 m/s (normal 20–29 %);
+  - opt's mean probability at the target cell is 1.5–6.5× uniform, against 1.2–4.0× for the native belief;
+  - hypothesis "the 1 s look-ahead causes the stall" rejected: opt_nola still stands still 73–80 % of search steps;
+  - which property of the chain belief makes the teacher's score prefer turning in place is NOT_TESTED;
+  - TARGET_COLLISION: opt 2 / 1 / 2 (20 s102 / 205 s102 / 205 s103). The seed-102 cases are never-acquired SEARCH
+    episodes in which the target closed on the stationary drone.
+- GPU: two cells were killed by the whole-GPU memory cap while five processes (other agents included) ran: 205 normal
+  s103 and 20 opt_nola s103. Both are kept as aborted attempts and were rerun into `rerun205/` and `rerun20/`. After the
+  coordinator's 20:49 message, launches required ≤ 3 compute processes and ≤ 5.2 GB, re-checked right before start.
+- Record: `docs/evidence/vnext_2026-11-30/imitation_engineering/OPT_SEARCH_BELIEF_2026-12-04.{md,json}`. Raw, plan,
+  scripts and SHA256SUMS are in `~/motar_tmp/vnext_opt_belief_20261204/`. DEV, not reviewed; usage USAGE_UNKNOWN.
+- Next:
+  - do not merge the provider as a search improvement;
+  - if search work continues, probe why the viewpoint score stalls on a heading-chain belief (stay vs move gain on
+    recorded states), or improve the search policy rather than the belief.
