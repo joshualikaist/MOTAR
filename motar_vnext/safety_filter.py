@@ -88,16 +88,22 @@ arithmetic, tests/test_vnext_safety_fixes.py):
        plant_a_max_mps2 (6 m/s^2, the plant's). For a first-order plant the rest position is p + sum(u dt) + tau v0,
        which along the current velocity is largest at the largest tau; the slowest plant at the plant's limit is the
        model itself. So the model bounds how far the plant travels along its current velocity (the braking overshoot
-       of O1 / O2) and along a non-reversing candidate over the whole prior, checked against bench.dynamics_step in
-       the test. Limit: along a candidate that reverses the motion, a faster plant or a one-step delay gets up to
-       ~7 cm further than the model; the 'const' model has the same gap and (a) does not change it (a response /
-       delay matter, not braking). The command delay is unchanged: the latency budget
+       of O1 / O2) and along a non-reversing candidate over the whole prior with a 2-step delay, checked against
+       bench.dynamics_step in the test. Limits (review r1 P2-1 / P2-2, shared by the 'const' model, not changed by
+       (a)): the bound is per direction, not for the whole 2-D path (on a turning candidate a plant path can lie a few
+       cm off the model's); along a candidate that reverses the motion a faster plant gets up to ~7 cm further; with a
+       1-step plant delay the model replays an in-flight command the plant has already applied, so when that command
+       opposed the motion the model can fall short by several cm (more at high reversal speed). Above about 1.85 m/s
+       the 'const' model brakes longer than this one. The command delay is unchanged: the latency budget
        (latency_s = 0.2 s = the prior's largest delay, 2 commands in flight) already rolls out the commands in flight.
   (b) target_escape_priority (R6 with r6_target_keepout): when the target keep-out is active and the target is
        closing (target_escape_admission), candidates up to target_escape_vmax_mps (1.0 m/s, the S0 blind cap) whose
        rollouts stay clear of SOFT around OCCUPIED space and increase the minimum predicted separation from the target
-       beyond braking's are feasible even though they enter SOFT unknown space; a brake selection is replaced by the
-       one with the largest separation. Applies in FINAL as well (the keep-out's own escape exception above does not).
+       beyond braking's are admitted although they enter SOFT unknown space. They are used only when F would otherwise
+       select the brake (a feasible normal / escape candidate is never displaced), choosing the largest separation.
+       Applies in FINAL as well (the keep-out's own escape exception above does not). Limit: nothing is checked inside
+       the unknown space it enters (up to about 0.55 m of travel at 1.0 m/s with tau 0.35); with the 'const' brake
+       model that travel is under-predicted as for (a).
        An extra ring (escape_dirs x target_escape_speeds) is added and is admissible only through this rule. The target
        state is FilterInputs' (the measured track in deployment; the privileged teacher's own F receives its GT-derived
        target from pipeline.command, as before): the rule reads no ground-truth field.
@@ -568,8 +574,9 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     candidate held for escape_hold_s (d_occ_e [N, C, M]) never enters HARD; speed <= escape_vmax_mps. Inside HARD
     (escape_in_hard) the HARD clearance along the path must be non-decreasing as well and the held rollout may not go
     deeper than now - escape_slack_m. target_escape (opt-in, target_escape_admission's dict; None = unchanged):
-    candidates in its 'only' mask [C] are feasible only through its 'ok' [N, C]; when the selection is the brake and
-    'ok' has a candidate, the one with the largest predicted separation 'sep' [N, C] is selected (reason ESCAPE).
+    candidates in its 'only' mask [C] are never normal / escape candidates; its 'ok' [N, C] candidates are used only
+    when the selection would otherwise be the brake: then the one with the largest predicted separation 'sep' [N, C]
+    is selected (reason ESCAPE). A feasible normal or escape candidate is never displaced (review r1 P1-1).
     Returns (idx [N], reason [N], details dict)."""
     N, C, M = d_occ_n.shape
     dev = cand.device
@@ -613,9 +620,7 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
         escape_ok = escape_ok & ~target_escape["only"][None, :]
     gain = seq_c[..., -1] - c_soft0[:, None].clamp(max=cap)
     is_brake = cand.norm(dim=-1) < 1e-6
-    feasible = normal_ok | escape_ok
-    if target_escape is not None:
-        feasible = feasible | target_escape["ok"]
+    feasible = normal_ok | escape_ok                      # target escapes never compete with these (review r1 P1-1)
     feasible[:, -1] = True                               # brake is always executable; NO_FEASIBLE records its state
     cost = (cand - v_des_xy[:, None, :]).norm(dim=-1)
     cost = torch.where(feasible, cost, torch.full_like(cost, float("inf")))
@@ -770,9 +775,10 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
     """R6 / R6_ORACLE (see the module docstring). Returns (out_xy, reason, feasible_share, details)."""
     N = x.p.shape[0]
     dev = x.p.device
-    te_on = cfg.target_escape_priority and cfg.r6_target_keepout and x.target_p is not None
+    te_ring = bool(cfg.target_escape_priority)  # the ring whenever the flag is set (equal shapes in mixed batches)
+    te_on = te_ring and cfg.r6_target_keepout and x.target_p is not None
     parts = [candidate_set(v_des_xy, cfg)[:, :-1], escape_candidates(N, cfg, dev)]
-    if te_on:                                  # (opt-in) target-escape ring, admissible only as a target escape
+    if te_ring:                                # (opt-in) target-escape ring, admissible only as a target escape
         parts.append(escape_candidates(N, replace(cfg, escape_speeds=cfg.target_escape_speeds), dev))
     cand = torch.cat(parts + [torch.zeros(N, 1, 2, device=dev)], 1)                           # brake stays last
     C = cand.shape[1]
@@ -858,15 +864,22 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
             alternative = alternative | brake_ok
             extra = torch.zeros_like(extra)
     te = None
-    if te_on:
+    if te_ring:
         only = torch.zeros(C, dtype=torch.bool, device=dev)
         only[C - 1 - cfg.escape_dirs * len(cfg.target_escape_speeds):C - 1] = True
-        te = target_escape_admission(cfg, x, cand, only, pts_n, pts_e, d_occ_n, d_occ_e)
+        if te_on:
+            te = target_escape_admission(cfg, x, cand, only, pts_n, pts_e, d_occ_n, d_occ_e)
+        else:                                  # no keep-out / no target: nothing is admitted
+            z = torch.zeros(N, C, dtype=torch.bool, device=dev)
+            te = {"ok": z, "sep": torch.zeros(N, C, device=dev, dtype=x.p.dtype), "only": only,
+                  "threat": torch.zeros(N, dtype=torch.bool, device=dev)}
     idx, reason, det = r6_select(cfg, cand, v_des_xy, x.p, d_occ0, pts_n, d_occ_n, d_unk_n, d_occ_e, p_lat, d_occ_lat,
                                  d_unk_lat, pts_k, d_occ_k, d_unk_k, extra_block=extra,
                                  alternative_normal_ok=alternative, escape_target_block=escape_extra, target_escape=te)
     out_xy = cand[torch.arange(N, device=dev), idx]
     feas = det["normal_ok"] | det["escape_ok"]
+    if te is not None:                         # share over the standard set (the ring is never normal / escape)
+        feas = torch.cat([feas[:, :-1][:, ~te["only"][:-1]], feas[:, -1:]], 1)
     if DG.SINK is not None:                    # opt-in diagnosis (diag.py); read-only, default OFF
         _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold,
                  occ_slab=None if cfg.level == "R6_ORACLE" else (occ, x.grid_map.origin, x.grid_map.cfg.voxel_m),

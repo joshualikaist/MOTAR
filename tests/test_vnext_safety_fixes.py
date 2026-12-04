@@ -315,6 +315,38 @@ class TargetEscapeTest(unittest.TestCase):
             n += 1
         self.assertEqual(n, 3)
 
+    def test_threat_never_displaces_a_feasible_candidate(self):
+        # review r1 P1-1: FINAL, a target closing from 3 m ahead and a safe redirect available. The target escape must
+        # leave F's choice alone (it only replaces a brake selection); positive control: the threat is detected
+        m = FV.approach_map(FV.bars_scene([FAR]), FV.APPROACH)
+        n_threat = 0
+        for ang in (0.0, 90.0):
+            for fin in (True,):
+                p = torch.tensor([[0.9, 0.0, 1.5]])
+                m.recentre(p)
+                vd = (0.8 * math.cos(math.radians(ang)), 0.8 * math.sin(math.radians(ang)), 0.0)
+                x = target_inputs(m, p, tp=(3.9, 0.0, 1.5), fin=fin, v_des=vd)
+                v_off, i_off = SF.apply(SF.FilterConfig(**KO), x)
+                self.assertNotEqual(int(i_off["reason"][0]), SF.REASON_NO_FEASIBLE)
+                self.assertGreater(float(v_off[0, :2].norm()), 0.1)            # OFF moves (a feasible candidate)
+                v_on, i_on = SF.apply(SF.FilterConfig(**KO, **ON_B), x)
+                n_threat += int(i_on["r6"]["target_threat"][0])
+                self.assertTrue(torch.equal(v_off, v_on), msg=(ang, fin))
+                self.assertTrue(torch.equal(i_off["reason"], i_on["reason"]))
+                self.assertFalse(bool(i_on["r6"]["target_escape_sel"][0]))
+        self.assertGreater(n_threat, 0)
+
+    def test_ring_shape_without_keepout(self):
+        # the ring is present whenever the flag is set, so teacher (keep-out on) and student (off) infos have one shape
+        x = target_inputs(self.m, self.p)
+        _, i_ko = SF.apply(SF.FilterConfig(**KO, **ON_B), x)
+        _, i_no = SF.apply(replace(SF.FilterConfig(**KO, **ON_B), r6_target_keepout=False), x)
+        self.assertEqual(i_ko["r6"]["candidates"].shape, i_no["r6"]["candidates"].shape)
+        self.assertFalse(bool(i_no["r6"]["target_escape_ok"].any()))
+        self.assertTrue(bool(i_ko["r6"]["target_escape_ok"].any()))
+        _, i_off = SF.apply(SF.FilterConfig(**KO), x)
+        self.assertEqual(i_ko["feasible_share"].shape, i_off["feasible_share"].shape)
+
     def test_observed_bar_still_vetoes(self):
         # bar beside the vehicle at +y, observed (yaw +90 deg frame), voxel box face at y = 0.40; target closing in +x
         m, p = cold_map([FAR, (0.0, 0.50, 0.10)], [math.pi / 2, 0.0])
