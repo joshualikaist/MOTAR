@@ -611,5 +611,179 @@ class TestDecision20261204_4(unittest.TestCase):
         self.assertEqual(got[True]["terms"]["close"].tolist(), [0.0, 0.0])
 
 
+
+def _synthetic_inputs(N=48, T=90, dt=0.1):
+    """Deterministic (no RNG) OutcomeTracker inputs [T, N]: approaches at 0.04-0.12 m/s to stop distances 0.52-0.87 m,
+    hold wobble, detection gaps, visibility / latch / FINAL / clipping interruptions, a crash, an out-of-bounds and a
+    timeout. The same generator produced the golden hash below with the pre-D-2026-12-04-7 module (e642bfda)."""
+    d = torch.empty(T, N, dtype=torch.float32)
+    v = torch.empty(T, N, dtype=torch.float32)
+    det = torch.empty(T, N, dtype=torch.bool)
+    for i in range(N):
+        start, stop = 1.30 - 0.004 * i, 0.52 + 0.0075 * i
+        speed, amp = 0.04 + 0.01 * (i % 9), 0.002 * (i % 5)
+        x = start
+        for t in range(T):
+            if x > stop:
+                x = max(stop, x - speed * dt * (1.0 + 0.5 * math.sin(0.7 * t + i)))
+                vv = speed
+            else:
+                x = stop + amp * math.sin(0.9 * t + 0.3 * i)
+                vv = abs(amp * 0.9 * math.cos(0.9 * t + 0.3 * i)) / dt * 0.1
+            d[t, i] = x
+            v[t, i] = vv + (0.35 if (i % 11 == 3 and 40 <= t < 44) else 0.0)
+            det[t, i] = not (i % 7 == 2 and t % 4 == 0) and not (i % 13 == 5 and t % 2 == 0)
+    tt, ii = torch.arange(T)[:, None], torch.arange(N)[None, :]
+    f = {"crash": (ii % 17 == 9) & (tt == 70), "oob": (ii % 19 == 4) & (tt == 75),
+         "final": ~((ii % 10 == 6) & (tt >= 30) & (tt < 33)), "vis": ~((ii % 8 == 1) & (tt % 9 == 0)),
+         "latched": ~((ii % 12 == 7) & (tt < 50)), "clipped": (ii % 14 == 10) & (tt % 6 == 0), "timeout": tt == T - 1}
+    return d, v, det, f
+
+
+def _run_seq(cfg, d, v, det, f, device="cpu"):
+    T, N = d.shape
+    tr = OR.OutcomeTracker(N, cfg, device=device)
+    out = torch.empty(T, N, dtype=torch.long)
+    for t in range(T):
+        g = lambda x: x[t].to(device)    # noqa: E731
+        out[t] = tr.step(g(f["crash"]), g(d) <= cfg.contact_r_m, g(f["oob"]), g(f["final"]), g(d), g(v), g(det),
+                         g(f["timeout"]), target_visible=g(f["vis"]), stop_latched=g(f["latched"]),
+                         box_clipped=g(f["clipped"])).cpu()
+    return out
+
+
+class TestDecision20261204_7(unittest.TestCase):
+    """D-2026-12-04-7 (user 2026-12-04, new runs only): a SAFE_MISS hold step in (0.70, 0.85] m counts only if the
+    drone is not closing on the target, range rate >= -0.05 m/s; a closing step restarts the SAFE_MISS hold and the
+    episode continues. safe_miss_closing_gate=False replays the previous rule exactly."""
+
+    # outcome codes [90, 48] of _synthetic_inputs under the pre-decision module e642bfda (int64 bytes, sha256)
+    OLD_RULE_SHA = "4e7ecab0334b8403ee655f282c98e52fef815fec79500f1bd59d560ef0ae99e2"
+
+    def seq(self, dists, cfg=OR.OutcomeConfig(), speeds=None):
+        """One env in FINAL, latched, visible, detected; returns (step, outcome) of the first outcome."""
+        tr = OR.OutcomeTracker(1, cfg)
+        for k, d in enumerate(dists):
+            v = 0.1 if speeds is None else speeds[k]
+            out = int(tr.step(B(False), B(d <= cfg.contact_r_m), B(False), B(True), F(d), F(v), B(True), B(False),
+                              target_visible=B(True), stop_latched=B(True), box_clipped=B(False))[0])
+            if out != OR.NONE:
+                return k, out
+        return None, OR.NONE
+
+    def test_defaults(self):
+        cfg = OR.OutcomeConfig()
+        self.assertEqual((cfg.safe_miss_closing_gate, cfg.safe_miss_max_closing_mps), (True, 0.05))
+        self.assertEqual((cfg.success_r_m, cfg.safe_miss_r_m, cfg.hold_s, cfg.stop_speed_mps), (0.70, 0.85, 1.0, 0.30))
+
+    def test_flag_off_reproduces_the_previous_rule_bit_exactly(self):
+        import hashlib
+        d, v, det, f = _synthetic_inputs()
+        off = _run_seq(OR.OutcomeConfig(safe_miss_closing_gate=False), d, v, det, f)
+        self.assertEqual(hashlib.sha256(off.numpy().tobytes()).hexdigest(), self.OLD_RULE_SHA)
+        # the gate with an infinite limit never fires: identical to the flag off
+        inf = _run_seq(OR.OutcomeConfig(safe_miss_max_closing_mps=float("inf")), d, v, det, f)
+        self.assertTrue(torch.equal(off, inf))
+        # non-vacuous: the sequences end in SAFE_MISS and SUCCESS under the old rule, and the new rule changes some
+        on = _run_seq(OR.OutcomeConfig(), d, v, det, f)
+        first = lambda o: [int(c[(c != OR.NONE).nonzero()[0]]) for c in o.T]   # noqa: E731
+        f_off, f_on = first(off), first(on)
+        self.assertGreater(f_off.count(OR.SAFE_MISS), 20)
+        self.assertGreater(sum(a == OR.SAFE_MISS and b == OR.SUCCESS for a, b in zip(f_off, f_on)), 0)
+        self.assertFalse(torch.equal(off, on))
+
+    def test_closing_approach_in_band_is_not_safe_miss_and_can_become_success(self):
+        # 0.85 -> 0.71 m at 0.10 m/s closing (the FINAL_DIAG env-45 pattern), then on to 0.60 m and a 1 s stop
+        approach = [round(0.85 - 0.01 * k, 4) for k in range(26)]        # 0.85 ... 0.60
+        dists = approach + [0.60] * 12
+        speeds = [0.10] * len(approach) + [0.0] * 12
+        old = self.seq(dists, replace(OR.OutcomeConfig(), safe_miss_closing_gate=False), speeds)
+        self.assertEqual(old, (9, OR.SAFE_MISS))                           # the previous rule ended it at 0.76 m
+        k, out = self.seq(dists, OR.OutcomeConfig(), speeds)
+        self.assertEqual(out, OR.SUCCESS)
+        self.assertEqual(k, len(approach) - 1 + 9)                         # entry at 0.60 m, then the 1 s hold
+
+    def test_stopped_hold_in_band_is_still_safe_miss(self):
+        self.assertEqual(self.seq([0.78] * 12, speeds=[0.0] * 12), (9, OR.SAFE_MISS))        # positive control
+        # approach into the band, then stop at 0.78 m: closing steps do not count, the stop does
+        dists = [0.90, 0.88, 0.86, 0.84, 0.82, 0.80] + [0.78] * 12
+        # the step onto 0.78 m (index 6) still closes; the hold starts at index 7
+        self.assertEqual(self.seq(dists, speeds=[0.2] * 6 + [0.0] * 12), (7 + 9, OR.SAFE_MISS))
+        # a receding drone (range rate > 0) is not closing either
+        self.assertEqual(self.seq([round(0.72 + 0.01 * k, 4) for k in range(12)]), (9, OR.SAFE_MISS))
+
+    def test_closing_step_restarts_the_hold(self):
+        dists = [0.80] * 8 + [0.79] + [0.79] * 12                        # one 0.10 m/s closing step after 8 steps
+        self.assertEqual(self.seq(dists, speeds=[0.0] * len(dists)), (8 + 10, OR.SAFE_MISS))
+        old = replace(OR.OutcomeConfig(), safe_miss_closing_gate=False)
+        self.assertEqual(self.seq(dists, old, [0.0] * len(dists)), (9, OR.SAFE_MISS))
+
+    def test_threshold_boundary_exact(self):
+        # dyadic values so every distance and the limit * dt are exact: dt 1/8 s, limit 1/16 m/s -> 1/128 m per step
+        cfg = OR.OutcomeConfig(dt=0.125, hold_s=1.25, safe_miss_max_closing_mps=0.0625)
+        at_limit = [0.84375 - 0.0078125 * k for k in range(12)]           # range rate exactly -0.0625: counts
+        self.assertEqual(self.seq(at_limit, cfg), (9, OR.SAFE_MISS))
+        beyond = [0.84375 - (0.0078125 + 2 ** -12) * k for k in range(12)]  # -0.0645 m/s: closing
+        self.assertEqual(self.seq(beyond, cfg), (None, OR.NONE))
+        old = replace(cfg, safe_miss_closing_gate=False)
+        self.assertEqual(self.seq(beyond, old), (9, OR.SAFE_MISS))         # positive control for the same sequence
+
+    def test_threshold_default_049_051(self):
+        slow = [round(0.84 - 0.0049 * k, 6) for k in range(12)]           # -0.049 m/s: not closing
+        fast = [round(0.84 - 0.0051 * k, 6) for k in range(12)]           # -0.051 m/s: closing
+        self.assertEqual(self.seq(slow), (9, OR.SAFE_MISS))
+        self.assertEqual(self.seq(fast), (None, OR.NONE))
+
+    def test_range_rate_reset_and_float64(self):
+        tr = OR.OutcomeTracker(2)
+        for d in ((0.80, 0.80), (0.79, 0.81)):
+            tr.step(B(False, False), B(False, False), B(False, False), B(True, True), F(*d), F(0, 0), B(True, True),
+                    B(False, False), target_visible=B(True, True), stop_latched=B(True, True),
+                    box_clipped=B(False, False))
+        self.assertAlmostEqual(float(tr.range_rate[0]), -0.1, places=5)
+        self.assertAlmostEqual(float(tr.range_rate[1]), 0.1, places=5)
+        tr.reset(torch.tensor([0]))
+        self.assertTrue(bool(torch.isnan(tr.prev_dist[0])) and not bool(torch.isnan(tr.prev_dist[1])))
+        self.assertEqual(int(tr.miss_hold[0]), 0)
+        tr64 = OR.OutcomeTracker(1)
+        for k in range(12):
+            out = tr64.step(B(False), B(False), B(False), B(True), torch.tensor([0.78], dtype=torch.float64),
+                            torch.tensor([0.0], dtype=torch.float64), B(True), B(False), target_visible=B(True),
+                            stop_latched=B(True), box_clipped=B(False))
+            if int(out[0]) != OR.NONE:
+                break
+        self.assertEqual((k, int(out[0])), (9, OR.SAFE_MISS))
+        self.assertEqual(tr64.prev_dist.dtype, torch.float64)
+
+    def test_legacy_path_unchanged(self):
+        cfg = replace(OR.OutcomeConfig(), hold_s=2.0, hold_entry_r_m=None, contact_terminal=True)
+        closing = [round(0.85 - 0.003 * k, 4) for k in range(25)]          # legacy band/majority rule ignores the gate
+        on = self.seq(closing, cfg, [0.0] * 25)
+        off = self.seq(closing, replace(cfg, safe_miss_closing_gate=False), [0.0] * 25)
+        self.assertEqual(on, off)
+        self.assertEqual(on[1], OR.SAFE_MISS)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA not available")
+    def test_cpu_cuda_identical_outcomes(self):
+        d, v, det, f = _synthetic_inputs()
+        cfg = OR.OutcomeConfig()
+        self.assertTrue(torch.equal(_run_seq(cfg, d, v, det, f), _run_seq(cfg, d, v, det, f, device="cuda")))
+
+    def test_order_analysis_replays_old_logs_without_the_gate(self):
+        from dataclasses import asdict
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("vnext_order_analyse_d7_test", str(ROOT / "tools" /
+                                                                                       "vnext_order_analyse.py"))
+        VA = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(VA)
+        rec = asdict(OR.OutcomeConfig())
+        for k in ("safe_miss_closing_gate", "safe_miss_max_closing_mps"):
+            rec.pop(k)
+        cfg = VA.outcome_config({"format": "vnext-order-log-v1", "outcome_config": rec})
+        self.assertFalse(cfg.safe_miss_closing_gate)
+        full = VA.outcome_config({"format": "vnext-order-log-v1", "outcome_config": asdict(OR.OutcomeConfig())})
+        self.assertTrue(full.safe_miss_closing_gate)                       # positive control: recorded field kept
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,17 @@ D-2026-12-04-4 (user 2026-12-04): a small capped per-step shaping penalty applie
 safety filter stays an auxiliary backstop. A contact step during a hold restarts the hold (as implemented), and the
 TARGET_COLLISION terminal reward stays -15.
 
+D-2026-12-04-7 (user 2026-12-04, new runs only): the SAFE_MISS hold in (0.70, 0.85] m counts a step only if the drone is
+not closing on the target, range rate >= -OutcomeConfig.safe_miss_max_closing_mps (0.05 m/s, provisional). The range
+rate is the per-step change of the judged centre distance over dt, (d_t - d_{t-1}) / dt, from the distances the caller
+passes. The decision compares the change itself, d_t - d_{t-1} < -(limit * dt) = closing, so it needs only one
+elementwise IEEE subtraction and a comparison with a scalar: identical on CPU and CUDA for identical inputs (no
+division, whose CUDA scalar path multiplies by the reciprocal; no TF32-sensitive op). A closing step restarts the
+SAFE_MISS hold and the episode continues, so it can still become SUCCESS. The first judged step after a reset has no
+previous distance; it is not judged as closing (no evidence), so a completed hold still needs every later step of the
+hold to be non-closing. OutcomeConfig.safe_miss_closing_gate=False replays the previous rule exactly. SUCCESS,
+TARGET_COLLISION, contact, CRASH, rewards and the legacy band/majority path are unchanged.
+
 Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
 All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
 """
@@ -62,6 +73,10 @@ class OutcomeConfig:
     # D-2026-12-04-3: centre distance <= this is the TARGET_COLLISION failure (None = no such outcome). Ignored with
     # contact_terminal=True: the pre-decision rule had one CONTACT failure at contact_r_m, which contains it.
     target_collision_r_m: float | None = 0.30   # = TARGET_COLLISION_R_M (a literal so the design page reads it; tested)
+    # D-2026-12-04-7: a SAFE_MISS hold step needs range rate (d_t - d_{t-1}) / dt >= -safe_miss_max_closing_mps (not
+    # closing on the target); a closing step restarts the SAFE_MISS hold. False = the previous rule (replays).
+    safe_miss_closing_gate: bool = True
+    safe_miss_max_closing_mps: float = 0.05     # provisional (D-2026-12-04-7)
 
 
 # per-episode contact attribution (D-2026-12-04-2): who closed the distance at contact onset
@@ -198,6 +213,9 @@ class OutcomeTracker:
         self.zone_hist = torch.zeros(num_envs, self.win, dtype=torch.bool, device=device)   # True = success zone
         self.miss_hold = torch.zeros_like(self.hold)
         self.miss_det = torch.zeros_like(self.hold_det)
+        # D-2026-12-04-7: previous judged centre distance (NaN = none since reset) and the last range rate [m/s]
+        self.prev_dist = torch.full((num_envs,), float("nan"), device=device)
+        self.range_rate = torch.full((num_envs,), float("nan"), device=device)
 
     def reset(self, env_ids):
         self.hold[env_ids] = 0
@@ -205,6 +223,8 @@ class OutcomeTracker:
         self.zone_hist[env_ids] = False
         self.miss_hold[env_ids] = 0
         self.miss_det[env_ids] = 0
+        self.prev_dist[env_ids] = float("nan")
+        self.range_rate[env_ids] = float("nan")
 
     def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
              target_visible=None, *, stop_latched=None, box_clipped=None, target_collision=None):
@@ -215,7 +235,9 @@ class OutcomeTracker:
         through a wall or bar is not a success; the hold counts only steps where the target is visible. None = not
         supplied for legacy replays only. New-rule callers must supply visibility, the deployable STOP-HOLD latch,
         and clipping; missing inputs fail closed for SUCCESS. Entry is <=0.60 m; the following 1 s must remain in
-        (0.40, 0.70], visible, in FINAL and latched, at low RELATIVE speed. SAFE_MISS is a separate hold in (0.70,0.85].
+        (0.40, 0.70], visible, in FINAL and latched, at low RELATIVE speed. SAFE_MISS is a separate hold in (0.70,0.85],
+        counted only on steps that are not closing on the target (D-2026-12-04-7, OutcomeConfig.safe_miss_closing_gate;
+        range rate from successive target_dist).
         GT distance/visibility are judgement inputs only, never used to engage the controller's latch.
 
         contact (D-2026-12-04-2): with contact_terminal False (default) a contact step returns no outcome and the
@@ -265,6 +287,14 @@ class OutcomeTracker:
         # A miss never supplies entry credit for a later success. A 0.65 m stop without an earlier <=0.60 entry
         # is neither SUCCESS nor SAFE_MISS, so the episode continues.
         missing = base & (target_dist > c.success_r_m) & (target_dist <= c.safe_miss_r_m)
+        # D-2026-12-04-7: per-step distance change (NaN on the first step after a reset); range_rate is for logging,
+        # the decision uses the change itself (one subtraction + scalar comparison: the same on CPU and CUDA)
+        delta = target_dist - self.prev_dist.to(target_dist.dtype)
+        self.range_rate = delta / c.dt
+        self.prev_dist = target_dist.detach().clone()          # keeps the caller's dtype (float32 or float64)
+        if c.safe_miss_closing_gate:
+            # closing: rate < -limit (rate == -limit still counts); NaN (first step after a reset) is not closing
+            missing = missing & ~(delta < -(c.safe_miss_max_closing_mps * c.dt))
         self.miss_hold = torch.where(missing, self.miss_hold + 1, torch.zeros_like(self.miss_hold))
         self.miss_det = torch.where(missing, self.miss_det + detected.long(), torch.zeros_like(self.miss_det))
         done_miss = self.miss_hold >= self.hold_steps_needed

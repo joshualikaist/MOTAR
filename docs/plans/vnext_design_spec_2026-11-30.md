@@ -1605,3 +1605,26 @@ Appended note; §23.3, §24 and §25 above stay as written. Authority: user deci
   distance ruler shows COLLISION (≤0.30 m, fail) and the contact flag (0.30–0.40 m); the priority list shows
   TARGET_COLLISION. The value comes from `OutcomeConfig.target_collision_r_m` (record key
   `outcome_target_collision_r_m`).
+
+## 27. Amendment 2026-12-04: SAFE_MISS only when not closing (D-2026-12-04-7)
+
+Appended note; §20.13, §21.1 and §24–§26 above stay as written. Authority: user decision D-2026-12-04-7. New runs only;
+recorded results keep the rule they were measured under, and comparisons across the change are labelled as such.
+
+| Constant / rule | Before | Now | Source field |
+|---|---|---|---|
+| SAFE_MISS hold step, centre distance in (0.70, 0.85] m | stop conditions as SUCCESS (FINAL, visible, relative speed ≤0.30 m/s, no contact) | the same **and not closing**: range rate ≥ −0.05 m/s (inclusive, provisional); a closing step restarts the SAFE_MISS hold and the episode continues | `OutcomeConfig.safe_miss_closing_gate` (True), `OutcomeConfig.safe_miss_max_closing_mps` (0.05) |
+| SUCCESS, TARGET_COLLISION, contact flag, CRASH, terminal and step rewards, legacy band/majority replay | as §24–§26 | unchanged | — |
+
+- **Range rate.** (d_t − d_{t−1}) / dt from the centre distances the outcome judgement already receives
+  (`OutcomeTracker.step(target_dist=...)`). The decision compares the change itself, d_t − d_{t−1} < −(0.05 · dt) =
+  closing: one elementwise subtraction and a scalar comparison, so CPU and CUDA give the same decision for the same
+  inputs (no division, no TF32-sensitive op). The first judged step after a reset has no previous distance and is not
+  judged as closing. `OutcomeTracker.range_rate` holds the last value for logging.
+- **Why.** In the FINAL diagnosis at 205 bars (seed 102), all three normal-arm SAFE_MISS outcomes completed while the
+  teacher was still closing (for example 0.85 → 0.71 m in the last second at ≤0.24 m/s relative speed), so the 1 s
+  band hold ended episodes that could still have reached 0.60 m.
+- **Replays.** `safe_miss_closing_gate=False` reproduces the previous rule bit for bit. `tools/vnext_order_analyse.py`
+  replays logs recorded without the field with the gate off; the historical static ordering protocol in
+  `tools/vnext_order_run.py` pins it off (its band/majority rule never used the gate). Bench results carry
+  `safe_miss_closing_gate`.

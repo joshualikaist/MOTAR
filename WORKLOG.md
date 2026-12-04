@@ -2350,3 +2350,46 @@ unchanged); tests 51/51.
   (FINAL diagnosis on branch `vnext/final-diag`). The user took the recommendation: a SAFE_MISS hold step needs
   range rate ≥ −0.05 m/s (provisional); a closing step restarts it and the episode continues. Recorded in
   `docs/DECISIONS.md`; implementation follows on its own branch with a legacy-replay flag.
+
+## 2026-12-04 — Implement D-2026-12-04-7: SAFE_MISS hold counts only non-closing steps (branch vnext/safemiss)
+
+- Branch `vnext/safemiss` from `vnext/dev` e642bfda (worktree `~/motar_tmp/vnext_safemiss_20261204/wt`). CPU only.
+- `OutcomeConfig.safe_miss_closing_gate = True`, `safe_miss_max_closing_mps = 0.05` (provisional). In the follow
+  (non-legacy) step a SAFE_MISS hold step in (0.70, 0.85] m needs d_t − d_{t−1} ≥ −(0.05 · dt), i.e. range rate
+  ≥ −0.05 m/s (inclusive); a closing step restarts the SAFE_MISS hold, the episode continues and can still become
+  SUCCESS. Range rate from the judged distances the tracker already receives: one subtraction and a scalar comparison
+  (same decision on CPU and CUDA; no division, no TF32-sensitive op). First step after a reset: no previous distance,
+  not judged as closing. `OutcomeTracker.range_rate` kept for logging. SUCCESS, TARGET_COLLISION, contact, CRASH,
+  rewards and the legacy band/majority path unchanged; no caller change needed (bench, Isaac wrapper).
+- Replays: `safe_miss_closing_gate=False` = previous rule. `tools/vnext_order_analyse.py` replays logs without the
+  field with the gate off; `tools/vnext_order_run.py` static protocol pins it off; bench results carry
+  `safe_miss_closing_gate`. Spec §27 appended; design page: record value `outcome_safe_miss_max_closing_mps`
+  (py_default), mission text, figure and priority list say "not closing"; page regenerated.
+- Tests (`tests/test_vnext_outcome_reward.py`, class `TestDecision20261204_7`, 11 tests, CUDA parity test skipped
+  without a GPU):
+
+| Check | Result |
+| --- | --- |
+| Flag off vs pre-change module e642bfda, deterministic synthetic sequences 90 steps × 48 envs | outcome arrays identical, sha256 4e7ecab0…99e2 pinned (old rule: 30 SAFE_MISS); gate on changes 29 envs, incl. SAFE_MISS → SUCCESS |
+| Closing approach 0.85 → 0.60 m at 0.10 m/s, then stop | old: SAFE_MISS at step 9 (0.76 m); new: SUCCESS after the 0.60 m entry |
+| Stopped hold at 0.78 m (positive control) | SAFE_MISS at step 9; after a closing approach, 9 steps after the first non-closing step |
+| Boundary, dyadic dt 1/8 s, limit 1/16 m/s | rate exactly −limit counts (SAFE_MISS); −0.0645 never; default 0.049 counts / 0.051 does not |
+| Closing step after 8 hold steps | hold restarts (SAFE_MISS 10 steps later; old rule at step 9) |
+
+- Replay of the recorded FINAL-diag runs (`~/motar_tmp/vnext_final_diag_20261204/r1/*_s102/trace.npz`, logged
+  judgement inputs, CPU): gate off reproduces every recorded outcome and end step (normal 64/64, gt_search 64/64).
+  Gate on: all recorded SAFE_MISS episodes (normal envs 9, 45, 50; gt_search env 45) are still running at their
+  recorded SAFE_MISS step; no other episode changes. Range rate over the last 1 s: env 45 −0.12 to −0.26 m/s on every
+  step; env 9 −0.04 to −0.27; env 50 −0.004 to −0.29 (each 1 s hold window had ≥ 7 of 10 steps closing faster than 0.12 m/s, so 0.05
+  is not marginal for these cases). What they would have become is not in the logs (runs ended at SAFE_MISS):
+  NOT_RECORDED. Record `~/motar_tmp/vnext_safemiss_20261204/check/REPLAY_FINAL_DIAG.json` (sha256 9e0be99f…593c), script
+  `replay_final_diag.py`; old-rule check `old_rule_check.json`.
+- Test modules touching outcome_reward (CPU, `CUDA_VISIBLE_DEVICES=""`, nice 10, cores 6/7/12/13, 16 GB cap): 15 modules,
+  outcome_reward 50 OK (1 CUDA skip), isaac_wrapper 29, x2f 27, repairs 18, imitation 26, full_route_geometry 4,
+  pipeline 38, nmf_search_belief 18, imitation_requester 9, route_lookahead 11, bench_time 1, c1_prereqs 27,
+  moving_target 8 all OK. Pre-existing failures, identical at base e642bfda (detached worktree): order_tools
+  `LaunchResume.test_resume_and_no_overwrite` (subprocess preexec_fn fails under the taskset core list); design_page
+  `test_record_values_equal_their_sources` (4 `sitl_*` quotes not found in WORKLOG.md since the 2026-12-04 month split);
+  no new error from the added record value. `build_vnext_design_page.py --check` PASS, `check_public_docs.py` PASS.
+  Full PUBLIC_CPU suite not run. Usage USAGE_UNKNOWN.
+- Next: coordinator merges `vnext/safemiss` into `vnext/dev`; new cohorts label results as D-2026-12-04-7 rule.

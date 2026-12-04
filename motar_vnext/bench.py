@@ -792,6 +792,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "rel_speed_end": rel_speed_end.cpu(),
         "target_records": None if mtgt is None else mtgt.records(),
         "contact_terminal": bool(cfg.outcome_cfg.contact_terminal),
+        "safe_miss_closing_gate": bool(cfg.outcome_cfg.safe_miss_closing_gate),   # D-2026-12-04-7
         **contact_rec.records(),
     }
 

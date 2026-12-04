@@ -89,6 +89,20 @@
     "field": "safe_miss_r_m"
    }
   },
+  "outcome_safe_miss_max_closing_mps": {
+   "value": 0.05,
+   "display": "0.05",
+   "unit": "m/s",
+   "label": "DECIDED",
+   "decimals": 2,
+   "note": "D-2026-12-04-7 (provisional): a SAFE_MISS hold step needs range rate >= -this (not closing on the target); a closing step restarts the SAFE_MISS hold",
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "safe_miss_max_closing_mps"
+   }
+  },
   "outcome_hold_s": {
    "value": 1.0,
    "display": "1",
