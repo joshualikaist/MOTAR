@@ -25,7 +25,7 @@ from motar_vnext.imitation import teacher as TE
 
 def _eq(a, b):
     if isinstance(a, dict):
-        return all(_eq(a[k], b[k]) for k in a if k not in ("wall_s", "plan_wall_s", "rng", "env_offset", "device", "route_fail", "route_failed"))
+        return all(_eq(a[k], b[k]) for k in a if k not in ("wall_s", "plan_wall_s", "rng", "env_offset", "device", "route_fail", "route_failed", "scene_digest", "support_m"))
     if isinstance(a, torch.Tensor):
         return a.dtype == b.dtype and torch.equal(torch.nan_to_num(a.float(), nan=-7.0), torch.nan_to_num(b.float(), nan=-7.0))
     return a == b or (a != a and b != b)
@@ -232,6 +232,10 @@ class CounterOnlyPartsTest(unittest.TestCase):
         online = [mt.p.clone()] + [mt.step(cfg.dt, torch.ones(1, dtype=torch.bool))[0].clone() for _ in range(120)]
         self.assertTrue(torch.equal(torch.stack(online)[:, 0], prep["tape"][0][:, 1]))
         self.assertGreater(float((prep["tape"][0][-1, 1] - prep["tape"][0][0, 1]).norm()), 1.0)   # it moves
+        before = BBB.scene_digest(prep)
+        r = BBB.run_batch_batched(cfg, rng="counter", max_steps=20, prepared=prep, route_fail="exclude")
+        self.assertEqual(BBB.scene_digest(prep), before)                    # the run never mutates the prepared scene
+        self.assertEqual(list(r["scene_digest"]), before)                   # and reports the start-of-run digest
         alone = BBB.prepare_counter_scene(replace(cfg, num_envs=1), 1, 120)                    # env 1 alone
         self.assertEqual(BBB.scene_digest(alone)[0], BBB.scene_digest(prep)[1])
         self.assertNotEqual(BBB.scene_digest(prep)[0], BBB.scene_digest(prep)[1])

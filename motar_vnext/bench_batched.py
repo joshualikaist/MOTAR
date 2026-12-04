@@ -406,7 +406,11 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         if prep["num_envs"] != N or prep["env_offset"] != int(env_offset) or prep["steps"] < steps_total \
                 or prep["seed"] != int(cfg.seed):
             raise ValueError("prepared scene does not match this batch")
-        scene = prep["scene"].to(dev)
+        digest0 = scene_digest(prep)                  # before the loop: the loop updates moving obstacles in place
+        sc0 = prep["scene"]
+        scene = S.BarScene(sc0.bar_xy.to(dev, copy=True), sc0.bar_r.to(dev, copy=True), sc0.bar_h.to(dev, copy=True),
+                           sc0.target_p.to(dev, copy=True), sc0.target_half.to(dev, copy=True), sc0.floor, sc0.ceiling_z,
+                           None, cfg.target_quad)     # copies: the caller's prepared scene is never mutated
         scene.target_quad = cfg.target_quad
         phase, yaw0 = prep["phase"].to(dev), prep["yaw0"].to(dev)
         start_occluded, start_outfov = prep["start_occluded"].to(dev), prep["start_outfov"].to(dev)
@@ -832,7 +836,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         **contact_rec.records(),
         "rng": rng, "env_offset": int(env_offset), "device": str(dev), "route_fail": route_fail,
         "route_failed": route_failed.cpu(),
-        "scene_digest": None if legacy else scene_digest(prep), "support_m": float(t_sup),
+        "scene_digest": None if legacy else digest0, "support_m": float(t_sup),
     }
     if record:
         res["decisions"] = {k: torch.stack(v_).cpu() for k, v_ in rec.items()}
