@@ -91,6 +91,8 @@ import pathlib
 
 import torch
 
+from motar_vnext import diag as DG
+
 LEVELS = ("OFF", "S0", "S0b", "R1", "R2", "R3", "R4", "R5", "ORACLE", "R6", "R6_ORACLE", "R6_ORACLE_L")
 R6_LEVELS = ("R6", "R6_ORACLE", "R6_ORACLE_L")
 TRUE_DELAY_LEVELS = ("ORACLE", "R6_ORACLE", "R6_ORACLE_L")      # rollouts use FilterInputs.oracle_latency_s
@@ -737,4 +739,39 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
                                  alternative_normal_ok=alternative, escape_target_block=escape_extra)
     out_xy = cand[torch.arange(N, device=dev), idx]
     feas = det["normal_ok"] | det["escape_ok"]
+    if DG.SINK is not None:                    # opt-in diagnosis (diag.py); read-only, default OFF
+        _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold)
     return out_xy, reason, feas[:, :-1].float().mean(-1), det
+
+
+def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_unk_n, i3, use_hold):
+    """Emit the R6 rule's components per candidate [N, C] (diag.SINK only; changes nothing). Standard rollout:
+    hard (occupied < hard_r_m), soft_occ (occupied < soft_r_m), soft_unk (unknown < soft_r_m, after the free-sphere
+    exemption), tgt (target keep-out). Hold continuation (use_hold): hold_occ, hold_unk, hold_tgt. A candidate is
+    normal_ok iff (hold continuation clear of all three) or (standard rollout clear of all four), as in _apply_r6."""
+    N, C, M = d_occ_n.shape
+    cap = float(cfg.soft_r_m)
+    soft = cfg.soft_r_m
+    un = d_unk_n
+    if cfg.free_sphere_mode == "point":
+        un = torch.where((pts_n[..., :2] - x.p[:, None, None, :2]).norm(dim=-1) <= cfg.free_sphere_r_m,
+                         torch.full_like(d_unk_n, cap), d_unk_n)
+    zeros = torch.zeros(N, C, dtype=torch.bool, device=cand.device)
+    keep = cfg.r6_target_keepout and x.target_p is not None
+    tgt = target_keepout_blocked(cfg, x, cand, pts_n) if keep else zeros
+    hold_occ = hold_unk = hold_tgt = zeros
+    if use_hold:
+        oh, uh = d_o[:, i3:].reshape(N, C, M), d_u[:, i3:].reshape(N, C, M)
+        if cfg.free_sphere_mode == "point":
+            uh = torch.where((pts_h[..., :2] - x.p[:, None, None, :2]).norm(dim=-1) <= cfg.free_sphere_r_m,
+                             torch.full_like(uh, cap), uh)
+        hold_occ = ((oh < cfg.hard_r_m) | (oh < soft)).any(-1)
+        hold_unk = (uh < soft).any(-1)
+        hold_tgt = target_keepout_blocked(cfg, x, cand, pts_h)
+    tp = x.target_p if x.target_p is not None else torch.zeros_like(x.p)
+    DG.emit("r6", idx=idx, reason=reason, cand=cand, normal_ok=det["normal_ok"], escape_ok=det["escape_ok"],
+            inside_soft=det["inside_soft"], inside_hard=det["inside_hard"], d_occ0=d_o[:, 0], d_unk0=d_u[:, 0],
+            hard=(d_occ_n < cfg.hard_r_m).any(-1), soft_occ=(d_occ_n < soft).any(-1), soft_unk=(un < soft).any(-1),
+            tgt=tgt, hold_occ=hold_occ, hold_unk=hold_unk, hold_tgt=hold_tgt, use_hold=bool(use_hold),
+            min_occ_n=d_occ_n.amin(-1), min_unk_n=un.amin(-1), target_active=x.target_active,
+            final_approach=x.final_approach, target_p=tp, target_sigma=x.target_sigma)

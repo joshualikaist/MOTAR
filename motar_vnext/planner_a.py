@@ -62,6 +62,7 @@ import math
 
 import torch
 
+from motar_vnext import diag as DG
 from motar_vnext import local_map as LM
 
 SEARCH, CONFIRM, OBSERVE, FINAL, RE_SEARCH, HOLD, RECOVER, SCAN = 0, 1, 2, 3, 4, 5, 6, 7
@@ -942,4 +943,7 @@ class PrivilegedTeacherA:
             use = known & (speed > .2)
             vel = vel.clone()
             vel[:, :2] = torch.where(use[:, None], trial, vel[:, :2])
+            if DG.SINK is not None:            # opt-in diagnosis (diag.py); read-only, default OFF
+                DG.emit("teacher_trailing", d=d, close=close, alignment=alignment, angle=angle, arrange=arrange,
+                        radial=radial, orbit=orbit, use=use, latched=self.latched)
         return vel,yr,known
