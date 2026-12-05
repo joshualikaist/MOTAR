@@ -490,3 +490,13 @@ opt-in `FilterConfig.brake_model` / `target_escape_priority` (default OFF, OFF i
 `tests/test_vnext_safety_fixes.py`. CUDA N=64, 512 episodes per arm, SAFE_MISS closing gate on: success / CRASH /
 TARGET_COLLISION OFF 346 / 3 / 3, A 368 / 0 / 6 (MIXED), B 340 / 3 / 1 (SUPPORTED), AB 368 / 0 / 1 (SUPPORTED).
 Review r1 FAIL (fixed), r2 PASS_WITH_FINDINGS. Raw in `~/motar_tmp/vnext_safety_filter_20261205/`.
+
+2026-12-05 confirmatory A/B of the safety-filter fixes (a)+(b) as teacher default (D-2026-12-05-2): family `vnext`,
+existing evidence member `docs/evidence/vnext_2026-11-30/` adds `imitation_engineering/SAFETY_CONFIRM_2026-12-05.md`
+(read first), `imitation_engineering/SAFETY_CONFIRM_2026-12-05.json`, the preregistration
+`imitation_engineering/PREREG_SAFETY_CONFIRM_2026-12-05.md` with amendments `PREREG_SAFETY_CONFIRM_A1_2026-12-05.md`
+and `PREREG_SAFETY_CONFIRM_A2_2026-12-05.md` (all before any run), and reviews `REVIEW_SAFETY_CONFIRM_r1_2026-12-05.md`,
+`REVIEW_SAFETY_CONFIRM_r2_2026-12-05.md`, `REVIEW_SAFETY_CONFIRM_results_r1_2026-12-05.md`. Follows
+`SAFETY_FIX_AB_2026-12-05` (DEV). Seeds 110/111/112/114, CUDA N=64, 1,024 paired episodes per arm: success OFF 701, AB
+724 (non-inferior, both lower bounds > 0), CRASH 2 → 0, TARGET_COLLISION 6 → 4. Verdict CONFIRMED; results review
+PASS_WITH_FINDINGS. Branch `vnext/safety-confirm` (local). Raw in `~/motar_tmp/vnext_safety_confirm_20261205/`.
