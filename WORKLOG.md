@@ -2797,3 +2797,35 @@ unchanged); tests 51/51.
 - **Next:** user decision — adopt (a)+(b) as teacher defaults (changes the teacher; new cohorts not comparable with
   earlier ones) or a preregistered confirmatory A/B on more seeds; (b) on the student/track path is untested. No push,
   no main merge.
+
+## 2026-12-05 — Confirmatory A/B of safety-filter fixes (a)+(b) as teacher default: CONFIRMED (preregistered)
+
+- **Scope.** D-2026-12-05-2 (user "ㄱㄱ"): preregistered confirmatory A/B, OFF vs (a)+(b), before any default change.
+  Branch `vnext/safety-confirm` from 4cf43f1c (worktree `~/motar_tmp/vnext_safety_confirm_20261205/wt`); local only.
+  No default was changed by this unit. Usage: USAGE_UNKNOWN.
+- **Preregistration.** `PREREG_SAFETY_CONFIRM_2026-12-05.md` (5ef4cf19) + A1 (da4bfb1a) + A2 (86b569fd), all before any
+  run. Rule: S1 success non-inferiority (Newcombe paired and 8-layout cluster bootstrap 95 % lower bounds ≥ −3 pp),
+  S2 CRASH+TARGET_COLLISION AB ≤ OFF, S3 CRASH AB ≤ OFF, S4 TARGET_COLLISION AB ≤ OFF; validity incl. a known-bad gate
+  and rule-sensitivity checks. Seeds 110/111/112/114 (new for this bench).
+- **Pre-gate review** (Claude Opus 5.5 subagent): r1 FAIL (analysis trusted folder names; sensitivity not enforced) →
+  A1; r2 PASS_WITH_FINDINGS, no P1 → A2 (explicit run commit, joint operating characteristics: the safety part passes
+  only ≈ 0.31 at equal rates).
+- **Runs.** Smoke of the exact launch path; known-bad OFF re-runs of O1/T1 reproduced (gate PASS 08:38); 32 A/B runs
+  08:38–09:38, CUDA N=64, ≤ 3 own runners, peak 5,278 MiB, kernel faults 0 → 0, no rerun.
+
+  | arm (1,024 eps) | success | CRASH | TARGET_COLLISION | TIMEOUT | OUT_OF_BOUNDS |
+  |---|---|---|---|---|---|
+  | OFF | 701 | 2 | 6 | 313 | 2 |
+  | AB | 724 | 0 | 4 | 295 | 1 |
+
+  - S1 Δ +2.25 pp, Newcombe [+0.10, +4.39] pp, layout bootstrap [+0.39, +4.00] pp → holds. S2 8 → 4, S3 2 → 0,
+    S4 6 → 4 → hold. Per density (descriptive): 20 bars 406 → 417, 205 bars 295 → 307.
+  - **Verdict CONFIRMED**; results review r1 (Opus 5.5) PASS_WITH_FINDINGS, no P1/P2, byte-identical re-run.
+  - Limits: non-inferiority only (gain not preregistered); target collisions traded (1 shared, 5 OFF-only, 3 AB-only),
+    3 of 4 AB ones in SEARCH with the target undetected; scene- not route-paired (798/1,024 routes identical);
+    privileged expert (GT target in its F, `gt_search` oracle belief); (b) on the track path NOT_TESTED.
+- **Records:** `docs/evidence/vnext_2026-11-30/imitation_engineering/SAFETY_CONFIRM_2026-12-05.{md,json}` (read first),
+  the PREREG and A1/A2, `REVIEW_SAFETY_CONFIRM_r1/r2/results_r1_2026-12-05.md`. Raw and scripts in
+  `~/motar_tmp/vnext_safety_confirm_20261205/` (`SHA256SUMS`).
+- **Next:** coordinator — per D-2026-12-05-2, set (a)+(b) as the teacher default for new runs (label new cohorts);
+  (b) on the deployable track path remains to be tested. No push, no main merge.
