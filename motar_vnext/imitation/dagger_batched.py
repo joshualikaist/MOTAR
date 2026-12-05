@@ -34,9 +34,13 @@ EPISODE_STRIDE = 1_000_000
 class BatchedImitationRequester:
     def __init__(self, buffer, *, device, env_gids, student=None, beta: float = 1.0, iteration: int = 0,
                  seed: int = 0, teacher_cfg: TE.TeacherConfig = TE.TeacherConfig(), override_weight: float = 0.0,
-                 flush_every: int = 50):
+                 flush_every: int = 50, teacher_view_hook=None, record_stride: int = 1):
         if student is None and beta < 1.0:
             raise ValueError("beta < 1 needs a student")
+        if int(record_stride) < 1:
+            raise ValueError("record_stride must be >= 1")
+        self.teacher_view_hook = teacher_view_hook     # tests: fn(sim) -> sim seen by the teacher's GTView only
+        self.record_stride = int(record_stride)        # a sample is recorded on steps with step % stride == 0 only
         self.buf, self.student, self.beta, self.iteration = buffer, student, float(beta), int(iteration)
         self.dev = torch.device(device)
         self.gids = env_gids.to(self.dev)
@@ -65,7 +69,8 @@ class BatchedImitationRequester:
             self.teacher.__class__ = GP.batched_teacher_class()
             self.teacher.overflow = torch.zeros(N, dtype=torch.bool, device=self.dev)
         obs = OB.pack_actor(out.actor)
-        gt = PV.GTView(sim, N, device=self.dev, gt_target_modes=self.tcfg.gt_target_modes)
+        gt = PV.GTView(self.teacher_view_hook(sim) if self.teacher_view_hook else sim, N, device=self.dev,
+                       gt_target_modes=self.tcfg.gt_target_modes)
         tout = self.teacher.act(out, pipe, gt, alive=sim["alive"])
         a_s = None
         if self.student is not None:
@@ -100,7 +105,8 @@ class BatchedImitationRequester:
         for key, bit in (("d_latch", PV.OVR_LATCH), ("d_scan", PV.OVR_SCAN), ("d_enforced", PV.OVR_RECOVER)):
             ovr |= finfo.get(key, empty).to(torch.uint8) * bit
         w = torch.where(ovr != 0, torch.full((N,), self.override_weight, device=self.dev), torch.ones(N, device=self.dev))
-        self._stage.append(dict(obs=obs, action=tout.actions, mode=mode.clone(), step=step, keep=keep,
+        rec_keep = keep if step % self.record_stride == 0 else torch.zeros_like(keep)   # statistics use every step
+        self._stage.append(dict(obs=obs, action=tout.actions, mode=mode.clone(), step=step, keep=rec_keep,
                                 priv=tout.priv, override=ovr, exec_t=exec_t, weight=w,
                                 student_action=a_s))
         k = keep.long()
@@ -155,17 +161,20 @@ class BatchedImitationRequester:
 
 def collect_batched(cfg: BB.BenchConfig, buffer, *, device="cuda", env_offset: int = 0, student=None, beta=1.0,
                     iteration=0, teacher_cfg=TE.TeacherConfig(), max_steps=None, flush_every: int = 50,
-                    sync_every: int = 50, route_fail: str = "exclude", tape_workers: int = 0):
+                    sync_every: int = 50, route_fail: str = "exclude", tape_workers: int = 0, teacher_view_hook=None,
+                    record_stride: int = 1, scene_hook=None, requester_cls=None):
     """One batched bench batch with a BatchedImitationRequester (DAgger collection on the device)."""
     if cfg.filter_cfg.level in SF.GT_LEVELS or cfg.filter_cfg.level == "R6_ORACLE_L":
         raise ValueError("Imitation collection requires measured execution, not an oracle filter")
     dev = torch.device(device)
     gids = torch.arange(env_offset, env_offset + cfg.num_envs, device=dev)
-    req = BatchedImitationRequester(buffer, device=dev, env_gids=gids, student=student, beta=beta, iteration=iteration,
-                                    seed=cfg.seed, teacher_cfg=teacher_cfg, flush_every=flush_every)
+    req = (requester_cls or BatchedImitationRequester)(
+        buffer, device=dev, env_gids=gids, student=student, beta=beta, iteration=iteration, seed=cfg.seed,
+        teacher_cfg=teacher_cfg, flush_every=flush_every, teacher_view_hook=teacher_view_hook,
+        record_stride=record_stride)
     res = BBB.run_batch_batched(replace(cfg, behaviour="planner"), device=dev, rng="counter", env_offset=env_offset,
                                 max_steps=max_steps, requester_hook=req, sync_every=sync_every, route_fail=route_fail,
-                                tape_workers=tape_workers)
+                                tape_workers=tape_workers, scene_hook=scene_hook)
     req.flush()
     if req.teacher is not None and bool(req.teacher.overflow.any()):
         raise RuntimeError("teacher GT occupancy overflow (kmax)")
@@ -272,7 +281,8 @@ def _prepare(cfg, env_offset, steps, tape_workers):
 
 def collect_many(cfg: BB.BenchConfig, buffer, n_batches: int, *, device="cuda", env_offset0: int = 0, student=None,
                  beta=1.0, iteration=0, teacher_cfg=TE.TeacherConfig(), max_steps=None, prefetch: bool = True,
-                 tape_workers: int = 0, flush_every: int = 50, sync_every: int = 50):
+                 tape_workers: int = 0, flush_every: int = 50, sync_every: int = 50, record_stride: int = 1,
+                 requester_cls=None, on_batch=None):
     """n_batches consecutive batches (global env ids env_offset0 + k * N ...). With prefetch the next batch's CPU scene
     (placement, target tape) is prepared in a spawned CPU process while the GPU runs the current batch; the prepared
     scene is identical to the inline one (prepare_counter_scene runs on the CPU in both cases)."""
@@ -293,9 +303,9 @@ def collect_many(cfg: BB.BenchConfig, buffer, n_batches: int, *, device="cuda", 
                 nxt = ex.submit(_prepare, pcfg, off + N, steps, tape_workers)
             dev = torch.device(device)
             gids = torch.arange(off, off + N, device=dev)
-            req = BatchedImitationRequester(buffer, device=dev, env_gids=gids, student=student, beta=beta,
-                                            iteration=iteration, seed=cfg.seed, teacher_cfg=teacher_cfg,
-                                            flush_every=flush_every)
+            req = (requester_cls or BatchedImitationRequester)(
+                buffer, device=dev, env_gids=gids, student=student, beta=beta, iteration=iteration, seed=cfg.seed,
+                teacher_cfg=teacher_cfg, flush_every=flush_every, record_stride=record_stride)
             res = BBB.run_batch_batched(pcfg, device=dev, rng="counter", env_offset=off, max_steps=steps,
                                         requester_hook=req, sync_every=sync_every, route_fail="exclude", prepared=prep)
             req.flush()
@@ -304,6 +314,8 @@ def collect_many(cfg: BB.BenchConfig, buffer, n_batches: int, *, device="cuda", 
             s = req.summary()
             s.update({"env_offset": off, "loop_s": res["wall_s"], "route_fail_excluded": int(res["route_failed"].sum())})
             out.append(s)
+            if on_batch is not None:                       # caller's per-batch hook (result dict and requester)
+                on_batch(k, s, res, req)
     finally:
         if ex:
             if nxt is not None:

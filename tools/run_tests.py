@@ -35,6 +35,8 @@ GPU_REQUIRED = {
         "setUpClass starts a worker that imports aerial_gym (Isaac Gym and Warp need a CUDA device)",
     "test_navrl_physical_target_lower_contract.LowerContractTest.test_fresh_child_imports_isaacgym_before_packed_torch":
         "the child process imports isaacgym, which needs a CUDA device",
+    "test_vnext_student_batched_isolation.BatchedIsolationTest":
+        "N1 of the student run plan (2026-12-05): batched perturbation twin of the imitation collector on CUDA",
 }
 PROFILES = ("PUBLIC_CPU", "GPU_REQUIRED", "FULL_RESEARCH")
 

@@ -238,5 +238,36 @@ class CounterOnlyPartsTest(unittest.TestCase):
         self.assertNotEqual(BBB.scene_digest(prep)[0], BBB.scene_digest(prep)[1])
 
 
+
+class DeterministicBeliefTest(unittest.TestCase):
+    """gpu_port.DeterministicPresenceBelief (S0 of the student run plan, 2026-12-05): equals PresenceBelief.update bit
+    for bit on the CPU (same addition order as scatter_add_), on random beliefs, regions, detections and occluders,
+    with 1 and several transport substeps; a perturbed input changes the result (non-vacuous)."""
+
+    def test_equals_original_on_cpu(self):
+        g = torch.Generator().manual_seed(11)
+        N = 3
+        for dt in (0.1, 1.3):
+            ref, new = B.PresenceBelief(N), B.PresenceBelief(N)
+            new.__class__ = GP.DeterministicPresenceBelief
+            logp = torch.randn(N, ref.n * ref.n, generator=g) * 3.0
+            region = torch.rand(N, ref.n * ref.n, generator=g) > 0.1
+            for b_ in (ref, new):
+                b_.logp, b_.region = logp.clone(), region.clone()
+            occ = B.OccluderMap2D(N)
+            occ.occ = torch.rand(occ.occ.shape, generator=g) > 0.97
+            seen = torch.rand(N, ref.n * ref.n, generator=g) > 0.5
+            det = torch.tensor([True, False, False])
+            for _ in range(3):
+                ref.update(seen, det, dt, occluder=occ)
+                new.update(seen, det, dt, occluder=occ)
+                self.assertTrue(torch.equal(ref.logp, new.logp))
+            other = B.PresenceBelief(N)
+            other.__class__ = GP.DeterministicPresenceBelief
+            other.logp, other.region = logp.clone(), region.clone()
+            other.update(~seen, det, dt, occluder=occ)
+            self.assertFalse(torch.equal(other.logp, new.logp))
+
+
 if __name__ == "__main__":
     unittest.main()

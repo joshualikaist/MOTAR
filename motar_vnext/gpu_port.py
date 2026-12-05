@@ -7,6 +7,8 @@ pinned by sealed runners). Each replacement computes the same values as the orig
 - SyncFreeLocalMap.recentre / integrate: no `bool(any)` early exits and no boolean-mask gathers; masked samples
   scatter into a dummy slot. Integer counts are order-independent, so the map is bit-identical to LocalMap.
 - SyncFreeOccluderMap2D.update: index_put_ into a dummy slot instead of a boolean index.
+- DeterministicPresenceBelief.update (2026-12-05): the motion transport's float scatter_add_ (CUDA atomics, run-dependent
+  order) replaced by an ordered gather in the CPU scatter order; bit-identical on the CPU, deterministic on CUDA.
 - raycast_ew: scene.raycast with the einsum (a bmm on CUDA, TF32-exposed) replaced by the same two products and one
   sum, element-wise; the ray chunk follows an element budget (memory bound independent of N).
 - emulate_noise: detector_emulator.emulate with its five noise tensors passed in (counter RNG); with the legacy draws
@@ -336,6 +338,69 @@ def emulate_noise(cfg: DE.DetectorConfig, cam_full, target_p, target_half, cam_o
                              clipped=torch.where(tp, clip_tp, fp & clip_fp))
 
 
+# ---- belief: deterministic motion transport ---------------------------------------------------------------------------
+class DeterministicPresenceBelief(B.PresenceBelief):
+    """PresenceBelief whose motion transport sums each cell's incoming mass by an ordered gather instead of
+    scatter_add_. On CUDA scatter_add_ adds floats with atomics in a run-dependent order, so two identical CUDA runs
+    differed in actor_belief bytes from step 1 (student run plan S0 finding, 2026-12-05). The gather adds the same
+    terms in the same order as the CPU scatter_add_ (first the b-side scatter in edge order, then the a-side), starting
+    from 0, so it equals the original bit for bit on the CPU (tests/test_vnext_gpu_port.py) and is deterministic on
+    CUDA. Everything else is the original update()."""
+
+    def _incidence(self):
+        inc = getattr(self, "_inc", None)
+        if inc is None:
+            a, b = self._edge_a.cpu().tolist(), self._edge_b.cpu().tolist()
+            E, C = len(a), self.n * self.n
+            lists = [[] for _ in range(C)]
+            for e in range(E):
+                lists[b[e]].append(e)                 # scatter_add_(1, bi, ab): source column e
+            for e in range(E):
+                lists[a[e]].append(E + e)             # scatter_add_(1, ai, ba): source column E + e
+            K = max(len(x) for x in lists)
+            inc = torch.full((C, K), 2 * E, dtype=torch.long)          # padding -> a zero column (adds +0.0 last)
+            for c, x in enumerate(lists):
+                inc[c, :len(x)] = torch.tensor(x, dtype=torch.long)
+            inc = inc.to(self._edge_a.device)
+            self._inc = inc
+        return inc
+
+    def update(self, seen, detected, dt: float, occluder=None):
+        if not math.isfinite(dt) or dt < 0:
+            raise ValueError("belief dt must be finite and non-negative")
+        self.last_seen = seen
+        miss = math.log(max(1e-6, 1.0 - self.cfg.p_detect))
+        upd = seen & ~detected[:, None]
+        self.logp = self.logp + upd.float() * miss
+        travel = self.cfg.drone_speed_bound_mps * dt / self.cfg.cell_m
+        if travel > 0:
+            a, b = self._edge_a, self._edge_b
+            allowed = self.region[:, a] & self.region[:, b]
+            if occluder is not None:
+                if occluder.N != self.N or occluder.occ.device != self.logp.device:
+                    raise ValueError("belief and measured occluder map must have matching environments and device")
+                allowed = allowed & ~occluder.cardinal_segments_blocked(self.centres[a, :2], self.centres[b, :2])
+            steps = max(1, math.ceil(travel))
+            weight = travel / (4.0 * steps)
+            p = self.prob()
+            ai, bi = a[None].expand(self.N, -1), b[None].expand(self.N, -1)
+            # integer-valued floats (<= 4): exact in any order
+            degree = torch.zeros_like(p).scatter_add_(1, ai, allowed.float()).scatter_add_(1, bi, allowed.float())
+            stay = 1.0 - degree * weight
+            inc = self._incidence()
+            zcol = torch.zeros_like(p[:, :1])
+            for _ in range(steps):
+                ab = p[:, a] * allowed * weight
+                ba = p[:, b] * allowed * weight
+                src = torch.cat([ab, ba, zcol], 1)
+                incoming = torch.zeros_like(p)
+                for k in range(inc.shape[1]):
+                    incoming = incoming + src[:, inc[:, k]]
+                p = p * stay + incoming
+            self.logp = torch.where(self.region, torch.log(p), torch.full_like(p, -1e9))
+        self._normalise()
+
+
 # ---- pipeline -------------------------------------------------------------------------------------------------------
 class BatchedPipeline(PL.VNextPipeline):
     """VNextPipeline with sync-free maps and a mask-only command() (see module docstring)."""
@@ -350,6 +415,8 @@ class BatchedPipeline(PL.VNextPipeline):
         self.occl = SyncFreeOccluderMap2D(self.N, half_extent_m=oc.h, cell_m=oc.c, z_band=oc.zb, max_range_m=oc.rmax,
                                           device=dev)
         self.track = SyncFreeCVTrack(self.N, self.cfg.dt, q_acc=self.cfg.track_q_acc, device=dev)
+        if type(self.belief) is B.PresenceBelief:
+            self.belief.__class__ = DeterministicPresenceBelief      # deterministic transport (S0 2026-12-05)
         self.mask_hint = None        # 'all' | 'none' | None (= unknown: both filters, merged)
 
     def _command(self, out, v_des, yaw_rate_des, allow_latch, filter_level, oracle):
