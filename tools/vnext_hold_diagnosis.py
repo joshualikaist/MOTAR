@@ -46,22 +46,27 @@ class DiagnosticRequester(SI.make_requester_cls()):
         super().flush()
 
 
-def result_digest(res):
-    """Every native result value except wall time; tensors include dtype/shape and their exact bytes."""
+def result_digest(res, *, include_wall=False):
+    """Exact native values, excluding only the two named timing paths unless include_wall=True.
+
+    Target preparation is repeated per process, so target_records.plan_wall_s is also nondeterministic.
+    Never use this exclusion for any simulation-time or policy metric.
+    """
     h = hashlib.sha256()
 
-    def visit(x):
+    def visit(x, path=()):
         if torch.is_tensor(x):
             h.update(str((str(x.dtype), tuple(x.shape))).encode())
             h.update(x.cpu().contiguous().numpy().tobytes())
         elif isinstance(x, dict):
             for key in sorted(x):
-                if key == 'wall_s':
+                child = path + (key,)
+                if not include_wall and child in (('wall_s',), ('target_records', 'plan_wall_s')):
                     continue
-                h.update(str(key).encode()); visit(x[key])
+                h.update(str(key).encode()); visit(x[key], child)
         elif isinstance(x, (tuple, list)):
             for v in x:
-                visit(v)
+                visit(v, path)
         else:
             h.update(repr(x).encode())
     visit(res)
@@ -94,6 +99,11 @@ def run_cell(seed, bars, n, steps, device, policy, diagnostic, out_dir):
     return dict(seed=seed, bars=bars, n=n, steps=res['steps'], config=dataclasses.asdict(cfg),
                 scene_digest=res['scene_digest'], table=table, per_env=SI.per_env(res, list(range(n))),
                 result_digest=result_digest(res), observation_digest=req.observation_digest.hexdigest(),
+                full_result_digest=result_digest(res, include_wall=True),
+                native_field_digests={k: result_digest({k: v}) for k, v in res.items() if k != 'wall_s'},
+                full_field_digests={k: result_digest({k: v}, include_wall=True) for k, v in res.items()},
+                recorded_wall_times=dict(wall_s=res['wall_s'],
+                                         plan_wall_s=res['target_records']['plan_wall_s']),
                 label_digest=req.label_digest.hexdigest(), requester=req.summary(), diagnostic=summary,
                 trace_sha256=None if arrays is None else SI.sha_file(out_dir / ('trace_%d.npz' % bars)))
 

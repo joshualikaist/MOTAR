@@ -190,6 +190,19 @@ class T0ConfirmationTest(unittest.TestCase):
 
 
 class HoldDiagnosticTest(unittest.TestCase):
+    def test_native_digest_excludes_only_named_wall_times_and_preserves_raw_hashes(self):
+        from tools.vnext_hold_diagnosis import result_digest
+        a = dict(cmd=torch.tensor([[1., 2.]]), wall_s=1., target_records=dict(plan_wall_s=2., plan_calls=3))
+        b = dict(cmd=a['cmd'].clone(), wall_s=8., target_records=dict(plan_wall_s=9., plan_calls=3))
+        self.assertEqual(result_digest(a), result_digest(b))
+        self.assertNotEqual(result_digest(a, include_wall=True), result_digest(b, include_wall=True))
+        b['cmd'][0, 0] += 1.
+        self.assertNotEqual(result_digest(a), result_digest(b))
+        b['cmd'] = a['cmd']; b['target_records']['plan_calls'] += 1
+        self.assertNotEqual(result_digest(a), result_digest(b))
+        self.assertNotEqual(result_digest(dict(other=dict(wall_s=1.))),
+                            result_digest(dict(other=dict(wall_s=2.))))
+
     def test_actual_predicates_positive_resets_and_detection_fraction(self):
         rows = []
         tracker = OR.OutcomeTracker(12, diagnostic_hook=rows.append)
