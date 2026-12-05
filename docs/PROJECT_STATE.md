@@ -5,8 +5,8 @@ A short index of where MOTAR stands now. It is not a log; history lives in [`HIS
 [`EVIDENCE.md`](EVIDENCE.md); what the project is lives in [`PROJECT.md`](../PROJECT.md). Every status
 below names its record. Where this file and a record disagree, the record is right.
 
-**Last verified:** branch, phase and research-line rows on 2026-12-04 (repository cleanup); vNext engineering
-on 2026-12-02 KST, local `vnext/dev`. GitHub `main` was last published on 2026-12-03 (`c445453c`); later
+**Last verified:** vNext student DEV, T0 diagnosis and branch on 2026-12-05 KST, local `vnext/dev`;
+historical research-line rows on 2026-12-04 (repository cleanup). GitHub `main` was last published on 2026-12-03 (`c445453c`); later
 `vnext/dev` commits are unpublished.
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
@@ -14,8 +14,16 @@ Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
 Current vNext fixed CPU target-route gate is **PASS**: all 448 episodes complete (224 per density),
 with independent raw review PASS and no contacts, unsafe sweeps or stationary steps. This is a bounded
 route result, not expert qualification. Original v1 FAIL/INCOMPLETE remains recorded unchanged.
-Teacher remains NOT_QUALIFIED and C1′ NOT_READY/NOT_RUN; no GPU approved. Read the
+Teacher remains NOT_QUALIFIED and C1′ PPO NOT_READY/NOT_RUN; its next gate is the user's decision. Read the
 [transactional route result](evidence/vnext_2026-11-30/moving_repairs/TRANSACTION_RESULT_v2_2026-12-02.json).
+
+Current student BC → eight DAgger iterations → S6 GPU DEV is complete: **STUDENT_DEV_FAIL** at both densities
+under the fixed intervention/retention rule. The T0 information ablation is invalidated by a GT-provenance/confirmation
+latch coupling; its zero success does not establish an irreducible privilege gap. OFF improves student success but
+raises collisions, so no filter default changes follow. Evidence audit **LIMITED_VALIDITY**: missing internal kernel
+after-counts are preserved, with enclosing launcher/journal corroboration. Read the
+[student result and T0 diagnosis](evidence/vnext_2026-11-30/student_imitation/RESULT_STUDENT_IMITATION_2026-12-05.md).
+GPU DEV runs need a written plan, not per-run approval (D-2026-12-03-1); teacher/filter repairs need the user decision.
 
 ## In one line
 
@@ -29,7 +37,7 @@ an explicit local 3D memory, camera and VIO only (D-2026-11-30-1).
 
 | Line | Status | Record |
 | --- | --- | --- |
-| **MOTAR vNext (current, since 2026-11-30)** | Engineering and DEV runs; no established result. State as of 2026-12-02 in the paragraph above; newer state at the bottom of [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
+| **MOTAR vNext (current, since 2026-11-30)** | Student BC/DAgger DEV complete: STUDENT_DEV_FAIL at both densities; T0 latch diagnosis and measured student filter tradeoff remain open for repair decisions. Read the current paragraph above and [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
 | Sensor contract | RGB-D camera + LiDAR governs Policy F and the historical records; the real-vehicle line is camera-only by user decision (D-2026-11-04-3, D-2026-11-06-1) | [`SENSOR_CONTRACT.md`](SENSOR_CONTRACT.md), [`DECISIONS.md`](DECISIONS.md) |
 | Camera-only line, simulation (previous line) | CAM-S3-E: S3-W crash 25.4 %, BAR_NOT_MET_POINT; W − S0 NO_IMPROVEMENT; pointer STRUCTURAL_NEXT; results review PASS_WITH_LIMITS | [`evidence/camonly_2026-11-04/cams3/`](evidence/camonly_2026-11-04/cams3/REVIEW_E_results_r1.md) |
 | Camera-only line, vehicle runtime | RT-S3W: S3-W observation and action match the training-side functions on 7 analytic CPU scenes (built from the runtime's own configuration); review GO for a desk / hand-held shadow test only; no flight approved | [`evidence/camonly_2026-11-04/rt_s3w/`](evidence/camonly_2026-11-04/rt_s3w/REVIEW_r1.md) |
@@ -57,6 +65,7 @@ All families, with what to read first and what compares, are in [`EXPERIMENTS.md
 
 ## Known problems and blockers
 
+- **Current vNext follow-up:** T0 confirmation repair `motar-5la.41`, student filter diagnosis `motar-5la.42`, internal kernel observation `motar-5la.43`; original evidence is preserved and no new PPO gate is approved.
 - **Not flight-ready.** S3-W crashes in 25.4 % of simulated episodes; ground handling of outdoor depth and
   sky false-near returns are open; the target detector for an unmarked drone is not integrated.
 - **Shadow-test checks open (RT-S3W review P3):** the top-band invalid share of the vehicle's depth must match

@@ -1,0 +1,4907 @@
+{
+  "schema": "STUDENT_IMITATION_TAKEOVER_RESULT_v1",
+  "date": "2026-12-05",
+  "scope": "DEV; TEACHER_UNQUALIFIED; separate camera/VIO3112-D lineage",
+  "source_sha": "033f5aa6b27c1bd5d20dac26923d14dbaf4b0052",
+  "plan_commit": "b004cdad",
+  "driver_commit": "d1e40791",
+  "amendment_commit": "033f5aa6",
+  "raw_root": "/home/fair/motar_tmp/vnext_student_20261205/run_T1",
+  "run_argv": [
+    "/home/fair/motar_tmp/vnext_student_20261205/pin_033f5aa6/tools/vnext_student_imitation.py",
+    "train",
+    "--out",
+    "/home/fair/motar_tmp/vnext_student_20261205/run_T1",
+    "--seeds",
+    "2101:20,2102:205,2103:20,2104:205",
+    "--n",
+    "512",
+    "--stride",
+    "2",
+    "--bc-steps",
+    "20000",
+    "--batch",
+    "1024",
+    "--eval-every",
+    "500",
+    "--controls",
+    "shuffled,quarter,half",
+    "--then-eval",
+    "--then-dagger",
+    "--iters",
+    "8",
+    "--refit-steps",
+    "8000",
+    "--curriculum",
+    "1:20,20;2:20,205;3:20,205;4:205,205;5-8:20,205",
+    "--seed-base",
+    "2200",
+    "--then-final"
+  ],
+  "started": "2026-12-05T13:43:47+0900",
+  "finished": "2026-12-05T18:35:44+0900",
+  "wall_s": 17517.1,
+  "runtime": {
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "cuda": "12.1",
+    "cuda_available": true,
+    "driver": "570.133.07",
+    "gpu": "NVIDIA GeForce RTX 3070",
+    "python": "3.8.20",
+    "torch": "2.4.1+cu121"
+  },
+  "usage": "USAGE_UNKNOWN",
+  "audit": {
+    "scope": "DEV / TEACHER_UNQUALIFIED; not C1 qualification, no new simulator look",
+    "source_sha": "033f5aa6b27c1bd5d20dac26923d14dbaf4b0052",
+    "run": "/home/fair/motar_tmp/vnext_student_20261205/run_T1",
+    "checks": [
+      {
+        "check": "CUDA hidden",
+        "pass": true
+      },
+      {
+        "check": "one successful terminal wrapper marker",
+        "pass": true
+      },
+      {
+        "check": "original runner and timeout ended",
+        "pass": true
+      },
+      {
+        "check": "GPU compute idle",
+        "pass": true
+      },
+      {
+        "check": "pin HEAD",
+        "pass": true
+      },
+      {
+        "check": "pin clean",
+        "pass": true
+      },
+      {
+        "check": "launcher terminal exit receipt",
+        "pass": true
+      },
+      {
+        "check": "no watchdog abort artifacts",
+        "pass": true
+      },
+      {
+        "check": "preflight.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "preflight.json host validity",
+        "pass": true
+      },
+      {
+        "check": "preflight.json source binding",
+        "pass": true
+      },
+      {
+        "check": "preflight.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "calib.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "calib.json host validity",
+        "pass": true
+      },
+      {
+        "check": "calib.json source binding",
+        "pass": true
+      },
+      {
+        "check": "calib.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "calib.json watchdog bounds",
+        "pass": true
+      },
+      {
+        "check": "calib.json positive and negative repeat controls",
+        "pass": true
+      },
+      {
+        "check": "calib.json planned coverage",
+        "pass": true
+      },
+      {
+        "check": "calib.json repeated and negative cohorts",
+        "pass": true
+      },
+      {
+        "check": "calib.json repeated decisions_digest",
+        "pass": true
+      },
+      {
+        "check": "calib.json repeated digest",
+        "pass": true
+      },
+      {
+        "check": "calib.json repeated obs_digests",
+        "pass": true
+      },
+      {
+        "check": "calib.json repeated outcome_digest",
+        "pass": true
+      },
+      {
+        "check": "calib.json nonvacuous negative digest",
+        "pass": true
+      },
+      {
+        "check": "calib205.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "calib205.json host validity",
+        "pass": true
+      },
+      {
+        "check": "calib205.json source binding",
+        "pass": true
+      },
+      {
+        "check": "calib205.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "calib205.json watchdog bounds",
+        "pass": true
+      },
+      {
+        "check": "calib205.json positive and negative repeat controls",
+        "pass": true
+      },
+      {
+        "check": "calib205.json planned coverage",
+        "pass": true
+      },
+      {
+        "check": "calib205.json repeated and negative cohorts",
+        "pass": true
+      },
+      {
+        "check": "calib205.json repeated decisions_digest",
+        "pass": true
+      },
+      {
+        "check": "calib205.json repeated digest",
+        "pass": true
+      },
+      {
+        "check": "calib205.json repeated obs_digests",
+        "pass": true
+      },
+      {
+        "check": "calib205.json repeated outcome_digest",
+        "pass": true
+      },
+      {
+        "check": "calib205.json nonvacuous negative digest",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json enclosing launcher host corroboration",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json source binding",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json watchdog bounds",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json positive and negative repeat controls",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json planned coverage",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json repeated and negative cohorts",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json repeated decisions_digest",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json repeated digest",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json repeated obs_digests",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json repeated outcome_digest",
+        "pass": true
+      },
+      {
+        "check": "calib_mix.json nonvacuous negative digest",
+        "pass": true
+      },
+      {
+        "check": "train.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "train.json enclosing launcher host corroboration",
+        "pass": true
+      },
+      {
+        "check": "train.json source binding",
+        "pass": true
+      },
+      {
+        "check": "train.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "train.json watchdog bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T/eval.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "eval_T/eval.json host validity",
+        "pass": true
+      },
+      {
+        "check": "eval_T/eval.json source binding",
+        "pass": true
+      },
+      {
+        "check": "eval_T/eval.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "eval_T/eval.json watchdog bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/eval.json completed receipt",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/eval.json host validity",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/eval.json source binding",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/eval.json CUDA availability and requested execution device",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/eval.json watchdog bounds",
+        "pass": true
+      },
+      {
+        "check": "full train completed",
+        "pass": true
+      },
+      {
+        "check": "requested S4-S6 schedule",
+        "pass": true
+      },
+      {
+        "check": "training geometry and fit budget",
+        "pass": true
+      },
+      {
+        "check": "no smoke/teacher overrides",
+        "pass": true
+      },
+      {
+        "check": "both final stage receipts",
+        "pass": true
+      },
+      {
+        "check": "eval_T frozen source",
+        "pass": true
+      },
+      {
+        "check": "eval_T policy",
+        "pass": true
+      },
+      {
+        "check": "eval_T filter",
+        "pass": true
+      },
+      {
+        "check": "eval_T CUDA evaluation cohort",
+        "pass": true
+      },
+      {
+        "check": "eval_T label teacher",
+        "pass": true
+      },
+      {
+        "check": "eval_T density coverage",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_T/20 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_T/205 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 frozen source",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 policy",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 filter",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 CUDA evaluation cohort",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 label teacher",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 density coverage",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/20 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_T0/205 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC frozen source",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC policy",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC filter",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC CUDA evaluation cohort",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC label teacher",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC density coverage",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/20 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC/205 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_S frozen source",
+        "pass": true
+      },
+      {
+        "check": "eval_S policy",
+        "pass": true
+      },
+      {
+        "check": "eval_S filter",
+        "pass": true
+      },
+      {
+        "check": "eval_S CUDA evaluation cohort",
+        "pass": true
+      },
+      {
+        "check": "eval_S label teacher",
+        "pass": true
+      },
+      {
+        "check": "eval_S density coverage",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_S/20 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_S/205 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF frozen source",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF policy",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF filter",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF CUDA evaluation cohort",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF label teacher",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF density coverage",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/20 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 complete ordered gids",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 vector lengths",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 scene digests present",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 terminal outcomes",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 route code consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 route failure <=2%",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 alive step bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 intervention bounds",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 SCAN denominator",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 end time consistency",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 population counts",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 crash count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 crash Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 contact count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 contact Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 out_of_bounds count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 out_of_bounds Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 success count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 success Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 safe_miss count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 safe_miss Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 timeout count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 timeout Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 final_reached count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 final_reached Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 target_collision count/rate",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 target_collision Wilson",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 intervention recomputation",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 ever_final",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 ever_detected",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF/205 success after FINAL",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "paired gid equality",
+        "pass": true
+      },
+      {
+        "check": "paired scene digest equality",
+        "pass": true
+      },
+      {
+        "check": "paired route exclusion equality",
+        "pass": true
+      },
+      {
+        "check": "T canonical teacher identity",
+        "pass": true
+      },
+      {
+        "check": "T teacher bindings",
+        "pass": true
+      },
+      {
+        "check": "T0 canonical teacher identity",
+        "pass": true
+      },
+      {
+        "check": "T0 teacher bindings",
+        "pass": true
+      },
+      {
+        "check": "eval_T teacher label identity",
+        "pass": true
+      },
+      {
+        "check": "eval_T0 teacher label identity",
+        "pass": true
+      },
+      {
+        "check": "eval_SBC teacher label identity",
+        "pass": true
+      },
+      {
+        "check": "eval_S teacher label identity",
+        "pass": true
+      },
+      {
+        "check": "eval_SOFF teacher label identity",
+        "pass": true
+      },
+      {
+        "check": "D2 numerical selection",
+        "pass": true
+      },
+      {
+        "check": "BC curriculum coverage",
+        "pass": true
+      },
+      {
+        "check": "G-BC positive/negative controls recomputation",
+        "pass": true
+      },
+      {
+        "check": "one immutable final DAgger receipt",
+        "pass": true
+      },
+      {
+        "check": "permitted DAgger completion reason",
+        "pass": true
+      },
+      {
+        "check": "contiguous iterations",
+        "pass": true
+      },
+      {
+        "check": "progress matches immutable final receipt",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 1",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 1",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 1",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 1/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 1/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 1/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 1",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 1",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 1",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 1",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 2",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 2",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 2",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 2/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 2/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 2/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 2/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 2/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 2/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 2",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 2",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 2",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 2",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 3",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 3",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 3",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 3/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 3/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 3/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 3/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 3/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 3/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 3",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 3",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 3",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 3",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 4",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 4",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 4",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 4/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 4/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 4/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 4",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 4",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 4",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 4",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 5",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 5",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 5",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 5/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 5/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 5/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 5/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 5/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 5/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 5",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 5",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 5",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 5",
+        "pass": true
+      },
+      {
+        "check": "beta0 selection score 5",
+        "pass": true
+      },
+      {
+        "check": "DAgger continuation 5",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 6",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 6",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 6",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 6/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 6/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 6/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 6/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 6/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 6/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 6",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 6",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 6",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 6",
+        "pass": true
+      },
+      {
+        "check": "beta0 selection score 6",
+        "pass": true
+      },
+      {
+        "check": "DAgger continuation 6",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 7",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 7",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 7",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 7/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 7/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 7/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 7/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 7/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 7/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 7",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 7",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 7",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 7",
+        "pass": true
+      },
+      {
+        "check": "beta0 selection score 7",
+        "pass": true
+      },
+      {
+        "check": "DAgger continuation 7",
+        "pass": true
+      },
+      {
+        "check": "beta schedule 8",
+        "pass": true
+      },
+      {
+        "check": "DAgger cohort 8",
+        "pass": true
+      },
+      {
+        "check": "collecting checkpoint 8",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 8/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 8/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 8/20",
+        "pass": true
+      },
+      {
+        "check": "DAgger aggregate 8/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger rates 8/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger intervention 8/205",
+        "pass": true
+      },
+      {
+        "check": "DAgger MSE recomputation 8",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent continuation checks 8",
+        "pass": true
+      },
+      {
+        "check": "DAgger independent stop rule 8",
+        "pass": true
+      },
+      {
+        "check": "no iterations after stop 8",
+        "pass": true
+      },
+      {
+        "check": "beta0 selection score 8",
+        "pass": true
+      },
+      {
+        "check": "DAgger continuation 8",
+        "pass": true
+      },
+      {
+        "check": "best collecting iteration selection",
+        "pass": true
+      },
+      {
+        "check": "best source metadata and final stop",
+        "pass": true
+      },
+      {
+        "check": "best checkpoint bytes",
+        "pass": true
+      },
+      {
+        "check": "final ON/OFF identical checkpoint",
+        "pass": true
+      },
+      {
+        "check": "BC checkpoint bytes",
+        "pass": true
+      },
+      {
+        "check": "SBC evaluated BC checkpoint",
+        "pass": true
+      }
+    ],
+    "findings": [
+      {
+        "artifact": "calib_mix.json",
+        "original_host_valid": false,
+        "original_kernel_faults_after": -1,
+        "scope": "Receipt host observation is missing, not an observed fault increase. Enclosing stage launcher brackets 0 -> 0; post-run full journal is independently bound. Original receipt is preserved; this is corroboration, not a correction of its value."
+      },
+      {
+        "artifact": "train.json",
+        "original_host_valid": false,
+        "original_kernel_faults_after": -1,
+        "scope": "Receipt host observation is missing, not an observed fault increase. Enclosing stage launcher brackets 0 -> 0; post-run full journal is independently bound. Original receipt is preserved; this is corroboration, not a correction of its value."
+      }
+    ],
+    "artifacts": {
+      "/home/fair/motar_tmp/vnext_student_20261205/gpu.sh": {
+        "bytes": 1670,
+        "sha256": "6ef0c02c27817c6bc4015c0ef3a812d5adfd58efa24978527f3c52e5130798c3"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/make_record.py": {
+        "bytes": 9042,
+        "sha256": "cf73792fe4f6e4c59927dd4a8fba8a2d5a40133d21f9996a445932f217536f96"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/D2.json": {
+        "bytes": 590,
+        "sha256": "e09b43ed2ea21772c6c456fbfe20440ffd0b46de6c73c8d248eda7c1ddc1fa09"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/D2.log": {
+        "bytes": 590,
+        "sha256": "e09b43ed2ea21772c6c456fbfe20440ffd0b46de6c73c8d248eda7c1ddc1fa09"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/REPORT.json": {
+        "bytes": 26637,
+        "sha256": "21759dd11e0347c1cdd670ea59567c807572ea14bd3fa606ba41fb7b2fbc5047"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/bc.json": {
+        "bytes": 101370,
+        "sha256": "33ecf9371f3b528343395fef4875497dc2b080c506f4c054fcfcd6829b72f2e2"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/bc_best.pth": {
+        "bytes": 1843757,
+        "sha256": "38bb4f4ac1b59e76e381bb8f2a9561d3e733d6b048a4f5a305ab865b6aea10f7"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib.json": {
+        "bytes": 12764,
+        "sha256": "ed8b9f89b756c7f727eb425ef4029ac40877577f3e00ef746bf6fcc81d9a917b"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib.log": {
+        "bytes": 811,
+        "sha256": "89775de171862dbc922280d1e2d51ff94f69e2719ae2ab43e1eadb3a87341ee8"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib.vram": {
+        "bytes": 239,
+        "sha256": "416f866e2967c9427f3f0a67f5e312a2794746c70b2307a496a7d8e03684630a"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib205.json": {
+        "bytes": 12811,
+        "sha256": "64ee823f880092c883e63748267c69869780ba7c1d33ed9dbc5b2fd6f640d298"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib205.log": {
+        "bytes": 823,
+        "sha256": "defa06b5746e29b557fdfad51e8df5e306288bea8d48fd22ec0668e3e0c7edd2"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib205.vram": {
+        "bytes": 287,
+        "sha256": "354a2c5cd255883d0d2eb57afabb6ab6381497d5be215389a5664a373cde625c"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib_mix.json": {
+        "bytes": 13437,
+        "sha256": "6d9ec9ae9b3edde7e36bc7904a9d94652c4260c48462989894aad1f643aba594"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib_mix.log": {
+        "bytes": 873,
+        "sha256": "cccd1c01a0236f98cd00dc5518e56ca8aa007f9d8950ccbb16e0b0aba8d80acf"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/calib_mix.vram": {
+        "bytes": 383,
+        "sha256": "61d7a76aaa35f0865c7845f2fc587ace5f040bb8a45b1d7de9f7d38ac0adf462"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/ckpt_check.json": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/ckpt_strict_load.json": {
+        "bytes": 204,
+        "sha256": "06b849581231809701c455e447171ec2b0625baa67008633620f1c311302059e"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_1796461740.json": {
+        "bytes": 87076,
+        "sha256": "8ed894f39a7be16b91ab03d00da469e0463ba30583ff492cbc21d50b2b74a77b"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth": {
+        "bytes": 1843437,
+        "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_progress.json": {
+        "bytes": 86434,
+        "sha256": "4d6295b5aec7390069b4a002883e22e2fb95d23ca47262271e2e3ab9620b1f9a"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_S/eval.json": {
+        "bytes": 217226,
+        "sha256": "857670dc4b59e250d96d01f03ed9eabee3361516c63362a90cee5dbd3b9b216d"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_SBC/eval.json": {
+        "bytes": 215508,
+        "sha256": "bba1c58dbfe009599725e6b5dd50db9e08b07ed71b5b730e333390eb47f7af79"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_SOFF/eval.json": {
+        "bytes": 217800,
+        "sha256": "f80fb93fa78ff7a8dbdb0cfadf843425cf3ad8e7a55d7e3dbe42da2b1d6bb80e"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T/eval.json": {
+        "bytes": 222159,
+        "sha256": "dce4cf62e27851a462ed45b6534b8d022dcd0b91d163264f4faa6eb9336ac7ad"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T/probe.npz": {
+        "bytes": 69214689,
+        "sha256": "b043702dcb8d77fc11d4b0203889be33cd9570df0fb9b46ef153b20daab396d0"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T.log": {
+        "bytes": 612,
+        "sha256": "07d9204279709ccffa3ba27d01f9bfb96219e0de0e41a1019881467927812068"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T.vram": {
+        "bytes": 3623,
+        "sha256": "bfa56e85dc8f6a56ddad46b31e2b110b8ef64c981be5df1126d9f0513dd18cef"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T0/eval.json": {
+        "bytes": 217643,
+        "sha256": "69f18234d34e7f5bd11dc1bc69c6a81e97711fcf7b21f55fdc37eaf2e6fcf996"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T0/probe.npz": {
+        "bytes": 90050469,
+        "sha256": "3159af9108d56afd37d2f12326e247c3e9bbbe6e32e4f490ca919c9af4ee142c"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T0.log": {
+        "bytes": 610,
+        "sha256": "ba0e118db512a41b43a3f9a174c025549d8ee3356d29845928cffd0174469d68"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/eval_T0.vram": {
+        "bytes": 3623,
+        "sha256": "637dc1f6288ce8c7d38ff4b0f6cc64fe2fc64f0ebb94446d8e529c8dbc244b93"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/preflight.json": {
+        "bytes": 1833,
+        "sha256": "48c58efe9f3ca4d53d062f0adaf8fedc3135159dfaca65fbef275177da8df3b0"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/preflight.log": {
+        "bytes": 585,
+        "sha256": "f704dbbbf0d00869e856c377da575c8b1eeed42a3bfebab1e165156e2cd46ddd"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/preflight.vram": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/report.log": {
+        "bytes": 3847,
+        "sha256": "43e651830ffacb00bb7265626b35b924ebfdc6d62db8751fadf5e26a6e69774d"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter1.pth": {
+        "bytes": 1843437,
+        "sha256": "ec053849b918476d2dfe019357f37c1b3a00f786b875a32d16a8d56ba32eb525"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter2.pth": {
+        "bytes": 1843437,
+        "sha256": "e4f3bdfa921354a50c73658934a366ed0f3f3c362c3d098dfff360cafeeb29e0"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter3.pth": {
+        "bytes": 1843437,
+        "sha256": "fe24017b14e39c40771939ec3274250610ffef5a97b7460d47730d645df245e4"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter4.pth": {
+        "bytes": 1843437,
+        "sha256": "52e13b56d31f3e94b6493b7c3403e3d10c2163dd4198da81d497e8c8aec57193"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter5.pth": {
+        "bytes": 1843437,
+        "sha256": "3c502e16aa652bbd5375b4d619d97d18f007765110989ce61de50249345268a2"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter6.pth": {
+        "bytes": 1843437,
+        "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter7.pth": {
+        "bytes": 1843437,
+        "sha256": "7859ad38a898b1ed00b7c3580458b3b89f6cde664220d4aca5300d80e3ba6b9f"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter8.pth": {
+        "bytes": 1843437,
+        "sha256": "e7171e1385947c864fdab1896e039d6bdfbd7668aefa623dce21fb6194ee5a46"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/teacher_T.json": {
+        "bytes": 6304,
+        "sha256": "b331f43f194eb90d1550d2390b2f901fba5565b165b920d74edb34e75c2b17f9"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/teacher_T0.json": {
+        "bytes": 6288,
+        "sha256": "9c2279ac9eac235f5fe3932447ef11228df3c426ab4048e56840d1279a069c3c"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/train.json": {
+        "bytes": 3313,
+        "sha256": "00ac4516df09502b9e9072ebfd6305797ff6b1c11b36d0420f9c1adc6e8b8bb0"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/train.log": {
+        "bytes": 19739,
+        "sha256": "cdc50b36e88a488ab261a858b50b77d3bf13dd3e32febbc70493f68525e22834"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_T1/train.vram": {
+        "bytes": 55638,
+        "sha256": "2861abd0dd9d17f62b9b165db17ab479d03b936fbcddb45b4b3b080b81e14227"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_train.log": {
+        "bytes": 13,
+        "sha256": "7262002fbf5062fd1f4d0c078a05699655c2b13ec1323ba1e8875c6510f254b3"
+      },
+      "/home/fair/motar_tmp/vnext_student_20261205/run_train.sh": {
+        "bytes": 454,
+        "sha256": "9836f5813277d8c52b11c4f2e4e4e6d86159a5d1bb2bcfba92f1217f850f6003"
+      },
+      "/home/fair/motar_tmp/vnext_student_takeover_20261205/audit_completed_run_r2.py": {
+        "bytes": 19416,
+        "sha256": "07992db21ac4975560e42d284b84254832d3af91ebaf88ec030ef7cd1547baea"
+      }
+    },
+    "arms": {
+      "eval_T": {
+        "20": {
+          "n": 512,
+          "route_fail_excluded": 0,
+          "excluded_gids": [],
+          "crash": 0,
+          "crash_rate": 0.0,
+          "crash_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "success": 333,
+          "success_rate": 0.650390625,
+          "success_wilson95": [
+            0.6081055451543409,
+            0.6904357941439376
+          ],
+          "safe_miss": 0,
+          "safe_miss_rate": 0.0,
+          "safe_miss_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "timeout": 179,
+          "timeout_rate": 0.349609375,
+          "timeout_wilson95": [
+            0.30956420585606237,
+            0.391894454845659
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "target_collision": 0,
+          "target_collision_rate": 0.0,
+          "target_collision_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "ever_final": 378,
+          "ever_detected": 400,
+          "success_given_ever_final": 0.8809523809523809,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 10057,
+          "share_steps_sum": 193462,
+          "intervention_share": 0.0519843690233741
+        },
+        "205": {
+          "n": 510,
+          "route_fail_excluded": 2,
+          "excluded_gids": [
+            9,
+            180
+          ],
+          "crash": 2,
+          "crash_rate": 0.00392156862745098,
+          "crash_wilson95": [
+            0.001076095137080628,
+            0.014184368466552955
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "success": 245,
+          "success_rate": 0.4803921568627451,
+          "success_wilson95": [
+            0.43733993002135196,
+            0.5237375586586335
+          ],
+          "safe_miss": 0,
+          "safe_miss_rate": 0.0,
+          "safe_miss_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "timeout": 262,
+          "timeout_rate": 0.5137254901960784,
+          "timeout_wilson95": [
+            0.4704072281571664,
+            0.5568385297668436
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "target_collision": 1,
+          "target_collision_rate": 0.00196078431372549,
+          "target_collision_wilson95": [
+            0.0003462104689722868,
+            0.011022002002659848
+          ],
+          "ever_final": 365,
+          "ever_detected": 408,
+          "success_given_ever_final": 0.6712328767123288,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 28692,
+          "share_steps_sum": 222847,
+          "intervention_share": 0.12875201371344466
+        }
+      },
+      "eval_T0": {
+        "20": {
+          "n": 512,
+          "route_fail_excluded": 0,
+          "excluded_gids": [],
+          "crash": 0,
+          "crash_rate": 0.0,
+          "crash_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "success": 0,
+          "success_rate": 0.0,
+          "success_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "safe_miss": 3,
+          "safe_miss_rate": 0.005859375,
+          "safe_miss_wilson95": [
+            0.0019946757766868117,
+            0.017083780814683612
+          ],
+          "timeout": 508,
+          "timeout_rate": 0.9921875,
+          "timeout_wilson95": [
+            0.9800865850665386,
+            0.9969577980914639
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "target_collision": 1,
+          "target_collision_rate": 0.001953125,
+          "target_collision_wilson95": [
+            0.000344857757734943,
+            0.010979278332381498
+          ],
+          "ever_final": 358,
+          "ever_detected": 400,
+          "success_given_ever_final": 0.0,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 69691,
+          "share_steps_sum": 287961,
+          "intervention_share": 0.24201541180923805
+        },
+        "205": {
+          "n": 510,
+          "route_fail_excluded": 2,
+          "excluded_gids": [
+            9,
+            180
+          ],
+          "crash": 1,
+          "crash_rate": 0.00196078431372549,
+          "crash_wilson95": [
+            0.0003462104689722868,
+            0.011022002002659848
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "success": 0,
+          "success_rate": 0.0,
+          "success_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "safe_miss": 8,
+          "safe_miss_rate": 0.01568627450980392,
+          "safe_miss_wilson95": [
+            0.007969437025566017,
+            0.03064453337007625
+          ],
+          "timeout": 493,
+          "timeout_rate": 0.9666666666666667,
+          "timeout_wilson95": [
+            0.9472699091247037,
+            0.979085860291641
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "target_collision": 8,
+          "target_collision_rate": 0.01568627450980392,
+          "target_collision_wilson95": [
+            0.007969437025566017,
+            0.03064453337007625
+          ],
+          "ever_final": 349,
+          "ever_detected": 408,
+          "success_given_ever_final": 0.0,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 76582,
+          "share_steps_sum": 281995,
+          "intervention_share": 0.27157219099629426
+        }
+      },
+      "eval_SBC": {
+        "20": {
+          "n": 512,
+          "route_fail_excluded": 0,
+          "excluded_gids": [],
+          "crash": 1,
+          "crash_rate": 0.001953125,
+          "crash_wilson95": [
+            0.000344857757734943,
+            0.010979278332381498
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "out_of_bounds": 1,
+          "out_of_bounds_rate": 0.001953125,
+          "out_of_bounds_wilson95": [
+            0.000344857757734943,
+            0.010979278332381498
+          ],
+          "success": 4,
+          "success_rate": 0.0078125,
+          "success_wilson95": [
+            0.003042201908536067,
+            0.019913414933461354
+          ],
+          "safe_miss": 8,
+          "safe_miss_rate": 0.015625,
+          "safe_miss_wilson95": [
+            0.007938224937449142,
+            0.030526032907056258
+          ],
+          "timeout": 493,
+          "timeout_rate": 0.962890625,
+          "timeout_wilson95": [
+            0.9427707548350789,
+            0.9761162245635188
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "target_collision": 5,
+          "target_collision_rate": 0.009765625,
+          "target_collision_wilson95": [
+            0.0041783016802833806,
+            0.022654475412341033
+          ],
+          "ever_final": 307,
+          "ever_detected": 399,
+          "success_given_ever_final": 0.013029315960912053,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 29023,
+          "share_steps_sum": 286616,
+          "intervention_share": 0.1012609205347922
+        },
+        "205": {
+          "n": 510,
+          "route_fail_excluded": 2,
+          "excluded_gids": [
+            9,
+            180
+          ],
+          "crash": 0,
+          "crash_rate": 0.0,
+          "crash_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "success": 5,
+          "success_rate": 0.00980392156862745,
+          "success_wilson95": [
+            0.0041947148804950575,
+            0.022742502119142867
+          ],
+          "safe_miss": 1,
+          "safe_miss_rate": 0.00196078431372549,
+          "safe_miss_wilson95": [
+            0.0003462104689722868,
+            0.011022002002659848
+          ],
+          "timeout": 483,
+          "timeout_rate": 0.9470588235294117,
+          "timeout_wilson95": [
+            0.9240696683146183,
+            0.9633635897817117
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "target_collision": 21,
+          "target_collision_rate": 0.041176470588235294,
+          "target_collision_wilson95": [
+            0.027087367998447763,
+            0.062125867113213336
+          ],
+          "ever_final": 324,
+          "ever_detected": 406,
+          "success_given_ever_final": 0.015432098765432098,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 54758,
+          "share_steps_sum": 277074,
+          "intervention_share": 0.19762951413701754
+        }
+      },
+      "eval_S": {
+        "20": {
+          "n": 512,
+          "route_fail_excluded": 0,
+          "excluded_gids": [],
+          "crash": 1,
+          "crash_rate": 0.001953125,
+          "crash_wilson95": [
+            0.000344857757734943,
+            0.010979278332381498
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "success": 11,
+          "success_rate": 0.021484375,
+          "success_wilson95": [
+            0.01203807490313201,
+            0.03805766369325437
+          ],
+          "safe_miss": 56,
+          "safe_miss_rate": 0.109375,
+          "safe_miss_wilson95": [
+            0.08519361207197204,
+            0.1393743378026291
+          ],
+          "timeout": 442,
+          "timeout_rate": 0.86328125,
+          "timeout_wilson95": [
+            0.8308057650359701,
+            0.8903460415806508
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "target_collision": 2,
+          "target_collision_rate": 0.00390625,
+          "target_collision_wilson95": [
+            0.0010718890707599668,
+            0.014129407269983468
+          ],
+          "ever_final": 363,
+          "ever_detected": 389,
+          "success_given_ever_final": 0.030303030303030304,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 28112,
+          "share_steps_sum": 272707,
+          "intervention_share": 0.10308499598470153
+        },
+        "205": {
+          "n": 510,
+          "route_fail_excluded": 2,
+          "excluded_gids": [
+            9,
+            180
+          ],
+          "crash": 0,
+          "crash_rate": 0.0,
+          "crash_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "success": 13,
+          "success_rate": 0.025490196078431372,
+          "success_wilson95": [
+            0.01495605129498379,
+            0.043119174760665714
+          ],
+          "safe_miss": 29,
+          "safe_miss_rate": 0.056862745098039215,
+          "safe_miss_wilson95": [
+            0.039880147821906055,
+            0.08047109634576663
+          ],
+          "timeout": 461,
+          "timeout_rate": 0.903921568627451,
+          "timeout_wilson95": [
+            0.8752428300983655,
+            0.9265609030939328
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "target_collision": 7,
+          "target_collision_rate": 0.013725490196078431,
+          "target_collision_wilson95": [
+            0.006664189331189103,
+            0.028057529932451718
+          ],
+          "ever_final": 351,
+          "ever_detected": 402,
+          "success_given_ever_final": 0.037037037037037035,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 51486,
+          "share_steps_sum": 275321,
+          "intervention_share": 0.18700353405661027
+        }
+      },
+      "eval_SOFF": {
+        "20": {
+          "n": 512,
+          "route_fail_excluded": 0,
+          "excluded_gids": [],
+          "crash": 25,
+          "crash_rate": 0.048828125,
+          "crash_wilson95": [
+            0.03328943044413059,
+            0.07108655166103371
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "out_of_bounds": 0,
+          "out_of_bounds_rate": 0.0,
+          "out_of_bounds_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "success": 138,
+          "success_rate": 0.26953125,
+          "success_wilson95": [
+            0.2329182194068081,
+            0.3095768710192065
+          ],
+          "safe_miss": 42,
+          "safe_miss_rate": 0.08203125,
+          "safe_miss_wilson95": [
+            0.06125951947147958,
+            0.10902818689434363
+          ],
+          "timeout": 295,
+          "timeout_rate": 0.576171875,
+          "timeout_wilson95": [
+            0.5329565624707593,
+            0.6182526873036935
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007446975839489446
+          ],
+          "target_collision": 12,
+          "target_collision_rate": 0.0234375,
+          "target_collision_wilson95": [
+            0.01345711861067402,
+            0.04051578023633935
+          ],
+          "ever_final": 352,
+          "ever_detected": 377,
+          "success_given_ever_final": 0.39204545454545453,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 0,
+          "share_steps_sum": 248909,
+          "intervention_share": 0.0
+        },
+        "205": {
+          "n": 510,
+          "route_fail_excluded": 2,
+          "excluded_gids": [
+            9,
+            180
+          ],
+          "crash": 229,
+          "crash_rate": 0.44901960784313727,
+          "crash_wilson95": [
+            0.4063925318032744,
+            0.49240893876468783
+          ],
+          "contact": 0,
+          "contact_rate": 0.0,
+          "contact_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "out_of_bounds": 1,
+          "out_of_bounds_rate": 0.00196078431372549,
+          "out_of_bounds_wilson95": [
+            0.0003462104689722868,
+            0.011022002002659848
+          ],
+          "success": 44,
+          "success_rate": 0.08627450980392157,
+          "success_wilson95": [
+            0.06489495428360431,
+            0.11384005686409007
+          ],
+          "safe_miss": 15,
+          "safe_miss_rate": 0.029411764705882353,
+          "safe_miss_wilson95": [
+            0.017903515799200617,
+            0.04795621252045179
+          ],
+          "timeout": 201,
+          "timeout_rate": 0.3941176470588235,
+          "timeout_wilson95": [
+            0.35265045258313643,
+            0.4371679862887853
+          ],
+          "final_reached": 0,
+          "final_reached_rate": 0.0,
+          "final_reached_wilson95": [
+            0,
+            0.007475961339630686
+          ],
+          "target_collision": 20,
+          "target_collision_rate": 0.0392156862745098,
+          "target_collision_wilson95": [
+            0.025527349141169792,
+            0.05979363483848986
+          ],
+          "ever_final": 275,
+          "ever_detected": 394,
+          "success_given_ever_final": 0.16,
+          "continuous_hold_eligibility_and_reset_causes": "NOT_RECORDED",
+          "interv_steps_sum": 0,
+          "share_steps_sum": 201227,
+          "intervention_share": 0.0
+        }
+      }
+    },
+    "paired": {
+      "eval_T0": {
+        "20": {
+          "n": 512,
+          "success_a": 333,
+          "success_b": 0,
+          "only_a": 333,
+          "only_b": 0,
+          "mcnemar_p": 1.142987391282275e-100,
+          "retention": 0.0,
+          "retention_ci95": [
+            0.0,
+            0.0
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        },
+        "205": {
+          "n": 510,
+          "success_a": 245,
+          "success_b": 0,
+          "only_a": 245,
+          "only_b": 0,
+          "mcnemar_p": 3.5373746401666845e-74,
+          "retention": 0.0,
+          "retention_ci95": [
+            0.0,
+            0.0
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        }
+      },
+      "eval_SBC": {
+        "20": {
+          "n": 512,
+          "success_a": 333,
+          "success_b": 4,
+          "only_a": 330,
+          "only_b": 1,
+          "mcnemar_p": 1.5178872556228612e-97,
+          "retention": 0.012012012012012012,
+          "retention_ci95": [
+            0.002890173410404624,
+            0.02476780185758514
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        },
+        "205": {
+          "n": 510,
+          "success_a": 245,
+          "success_b": 5,
+          "only_a": 241,
+          "only_b": 1,
+          "mcnemar_p": 6.876656300484035e-71,
+          "retention": 0.02040816326530612,
+          "retention_ci95": [
+            0.004149377593360996,
+            0.04
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        }
+      },
+      "eval_S": {
+        "20": {
+          "n": 512,
+          "success_a": 333,
+          "success_b": 11,
+          "only_a": 322,
+          "only_b": 0,
+          "mcnemar_p": 2.3408381773460992e-97,
+          "retention": 0.03303303303303303,
+          "retention_ci95": [
+            0.01524390243902439,
+            0.05329153605015674
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        },
+        "205": {
+          "n": 510,
+          "success_a": 245,
+          "success_b": 13,
+          "only_a": 234,
+          "only_b": 2,
+          "mcnemar_p": 5.065203535950933e-67,
+          "retention": 0.053061224489795916,
+          "retention_ci95": [
+            0.026817364218654036,
+            0.08333333333333333
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        }
+      },
+      "eval_SOFF": {
+        "20": {
+          "n": 512,
+          "success_a": 333,
+          "success_b": 138,
+          "only_a": 220,
+          "only_b": 25,
+          "mcnemar_p": 3.877541941273309e-40,
+          "retention": 0.4144144144144144,
+          "retention_ci95": [
+            0.35714285714285715,
+            0.4760514684915882
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        },
+        "205": {
+          "n": 510,
+          "success_a": 245,
+          "success_b": 44,
+          "only_a": 221,
+          "only_b": 20,
+          "mcnemar_p": 4.963338291141735e-44,
+          "retention": 0.17959183673469387,
+          "retention_ci95": [
+            0.13007729978874594,
+            0.2345679012345679
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        }
+      },
+      "eval_SOFF_vs_eval_S": {
+        "20": {
+          "n": 512,
+          "success_a": 11,
+          "success_b": 138,
+          "only_a": 2,
+          "only_b": 129,
+          "mcnemar_p": 6.3528122822252e-36,
+          "retention": 12.545454545454545,
+          "retention_ci95": [
+            7.799736842105263,
+            26.2
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        },
+        "205": {
+          "n": 510,
+          "success_a": 13,
+          "success_b": 44,
+          "only_a": 13,
+          "only_b": 44,
+          "mcnemar_p": 4.710437609395379e-05,
+          "retention": 3.3846153846153846,
+          "retention_ci95": [
+            1.9,
+            7.166666666666667
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        }
+      },
+      "eval_S_vs_eval_T0": {
+        "20": {
+          "n": 512,
+          "success_a": 0,
+          "success_b": 11,
+          "only_a": 0,
+          "only_b": 11,
+          "mcnemar_p": 0.0009765625,
+          "retention": null,
+          "retention_ci95": [
+            null,
+            null
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        },
+        "205": {
+          "n": 510,
+          "success_a": 0,
+          "success_b": 13,
+          "only_a": 0,
+          "only_b": 13,
+          "mcnemar_p": 0.000244140625,
+          "retention": null,
+          "retention_ci95": [
+            null,
+            null
+          ],
+          "bootstrap_reps": 10000,
+          "bootstrap_seed": 20261205
+        }
+      }
+    },
+    "D2_numerical_choice": "T",
+    "G_BC": {
+      "val_mse_le_half_const_bars20": true,
+      "val_mse_le_half_const_bars205": true,
+      "mode_SEARCH_below_mode_const": true,
+      "mode_OBSERVE_below_mode_const": true,
+      "mode_FINAL_below_mode_const": true,
+      "shuffled_ge_0p9_const": true,
+      "untrained_above_bc": true
+    },
+    "dagger_final_receipt": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_1796461740.json",
+    "dagger_stop_reason": "max_iters",
+    "best_iteration": 6,
+    "best_ckpt": {
+      "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+      "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+      "source": {
+        "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter6.pth",
+        "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a"
+      }
+    },
+    "verdict": {
+      "20": {
+        "label": "STUDENT_DEV_FAIL",
+        "safety_checks": {
+          "target_collision_rate": true,
+          "crash_rate": true,
+          "intervention_share": false
+        },
+        "retention": 0.03303303303303303,
+        "status": "CONDITIONAL until independent review"
+      },
+      "205": {
+        "label": "STUDENT_DEV_FAIL",
+        "safety_checks": {
+          "target_collision_rate": true,
+          "crash_rate": true,
+          "intervention_share": false
+        },
+        "retention": 0.053061224489795916,
+        "status": "CONDITIONAL until independent review"
+      }
+    },
+    "train_host": {
+      "kernel_faults_before": 0,
+      "kernel_faults_after": -1,
+      "watchdog_peak": {
+        "gpu_used_mb": 6162.0,
+        "min_avail_gib": 8.75711441040039,
+        "min_disk_gb": 6.135742464,
+        "rss_gib": 9.233673095703125
+      }
+    },
+    "limits": [
+      "Episode-level inference at one scene seed per density; no generalization claim.",
+      "T0 latch wiring requires separate diagnostic report; T vs T0 is a confounded information ablation.",
+      "No checkpoint deserialization or new simulation performed by this audit.",
+      "Contact attribution and per-step hold/FOV/track errors are not independently reconstructible from stored per_env fields.",
+      "Independent Codex review does not attest the literal Opus reviewer condition in plan section 8.4."
+    ],
+    "audit_verdict": "LIMITED_VALIDITY"
+  },
+  "actor_validation": {
+    "scope": "CPU strict actor and saved weights integrity only; no PPO launch/conversion/Isaac/GPU use",
+    "verdict": "PASS",
+    "rows": {
+      "bc_best.pth": {
+        "file_sha256": "38bb4f4ac1b59e76e381bb8f2a9561d3e733d6b048a4f5a305ab865b6aea10f7",
+        "strict_actor_compatibility": "PASS",
+        "valid_controls_accepted": 1,
+        "missing_key_negative_rejected": true,
+        "negative_removed_key": "value_mean_std.running_mean",
+        "ppo_launch_admission": "FAIL",
+        "launch_problems": [
+          "launch requires kind full"
+        ],
+        "kind": "weights",
+        "lineage": {
+          "stage": "bc",
+          "teacher_id": "473b4b143de69d5b448a4f344b8193c26f4e09406d81350fd36e79bc5d579ec6",
+          "source_sha": "033f5aa6b27c1bd5d20dac26923d14dbaf4b0052",
+          "best": {
+            "step": 8001,
+            "val_mse": 0.009208766743540764,
+            "val_const_mse": 0.10009103268384933,
+            "per_density": {
+              "20": 0.005681054200977087,
+              "205": 0.011858505196869373
+            },
+            "per_mode": {
+              "SEARCH": 0.00824049487709999,
+              "CONFIRM": 0.00742735993117094,
+              "OBSERVE": 0.012906834483146667,
+              "FINAL": 0.008204379118978977,
+              "RE_SEARCH": 0.01920444704592228
+            },
+            "wall_s": 160.44996976852417
+          },
+          "obs_schema": "vnext-obs-v2",
+          "actor_flat_dim": 3112,
+          "actor_vec_dim": 40,
+          "model_sha256": "ad9818dc2d20b87bc80f13fd3cbd1a60c9068d361b7918ac8db6992fd7c6f649",
+          "kind": "weights"
+        }
+      },
+      "dagger_best.pth": {
+        "file_sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+        "strict_actor_compatibility": "PASS",
+        "valid_controls_accepted": 1,
+        "missing_key_negative_rejected": true,
+        "negative_removed_key": "value_mean_std.running_mean",
+        "ppo_launch_admission": "FAIL",
+        "launch_problems": [
+          "launch requires kind full"
+        ],
+        "kind": "weights",
+        "lineage": {
+          "stage": "dagger",
+          "iteration": 6,
+          "role": "collecting student",
+          "teacher_id": "473b4b143de69d5b448a4f344b8193c26f4e09406d81350fd36e79bc5d579ec6",
+          "source_sha": "033f5aa6b27c1bd5d20dac26923d14dbaf4b0052",
+          "obs_schema": "vnext-obs-v2",
+          "actor_flat_dim": 3112,
+          "actor_vec_dim": 40,
+          "model_sha256": "44238a28cd176239285d54ad5b3da1fb1bba5f76b4f4bdf1ca667323473c26c9",
+          "kind": "weights"
+        }
+      }
+    },
+    "script_sha256": "b91bf1f17ec4300768401b754ec0bf546f4a33a7188b251a527dc913f16f1bc4"
+  },
+  "t0_unit": {
+    "scope": "synthetic unit controls only; fixed FINAL subgoal / inert reach fixture; no requester integration",
+    "verdict": "PASS",
+    "rows": {
+      "T": {
+        "known": true,
+        "private_latched": true,
+        "velocity": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "privilege": 4,
+        "codes": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          3
+        ],
+        "holds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "successes": 1
+      },
+      "T0": {
+        "known": false,
+        "private_latched": false,
+        "velocity": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "privilege": 8,
+        "codes": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "holds": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "successes": 0
+      },
+      "T_no_detection": {
+        "known": true,
+        "private_latched": false,
+        "velocity": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "privilege": 4,
+        "codes": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "holds": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "successes": 0
+      },
+      "measured_latch_positive": {
+        "latched": true,
+        "codes": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          3
+        ],
+        "holds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "successes": 1
+      }
+    },
+    "source_root": "/home/fair/motar_tmp/vnext_student_20261205/pin_033f5aa6",
+    "source_hashes": {
+      "motar_vnext/planner_a.py": "a8870d48655bad45ff42f47066551c64392e9ad1dadfeab3602dba03eb75714e",
+      "motar_vnext/outcome_reward.py": "c244a15951552ece19b14342827beae206a978699d5d4c16444b32b3b7350be1",
+      "motar_vnext/imitation/teacher.py": "98676009fe8e1775544ba2c72fdb263d8d5d7096a50cd5902b3e9fdadf95efce",
+      "motar_vnext/imitation/privilege.py": "85de42fad4fe950b5ecb18cd0eec8f23450d91e0f2defc7c8dc11d4e79a791f5"
+    },
+    "script_sha256": "c248f1c3ec68ade9b717ac76948dffcfb92f70a1063772d24260b0855cc51f3e"
+  },
+  "execution": {
+    "scope": "Existing immutable artifacts and synthetic unit controls only; no new simulation/GPU/PPO",
+    "usage": "USAGE_UNKNOWN",
+    "started_utc": "2026-12-05T09:37:10.868862+00:00",
+    "jobs": [
+      {
+        "name": "artifact_audit_r2",
+        "pid": 1059833,
+        "argv": [
+          "timeout",
+          "-k",
+          "5",
+          "120",
+          "taskset",
+          "-c",
+          "12",
+          "nice",
+          "-n",
+          "10",
+          "prlimit",
+          "--as=2147483648",
+          "--",
+          "/home/fair/miniconda3/envs/aerialgym/bin/python",
+          "-B",
+          "/home/fair/motar_tmp/vnext_student_takeover_20261205/audit_completed_run_r2.py",
+          "--root-postrun-go",
+          "--out",
+          "/home/fair/motar_tmp/vnext_student_takeover_20261205/AUDIT_R2.json"
+        ],
+        "returncode": 0,
+        "elapsed_s": 0.4917254730826244,
+        "script_sha256": "07992db21ac4975560e42d284b84254832d3af91ebaf88ec030ef7cd1547baea",
+        "log": "/home/fair/motar_tmp/vnext_student_takeover_20261205/artifact_audit_r2.log",
+        "log_sha256": "7dc2876ad4bfb67c4657c4101d6c506330643533de755e0ac828615b82b67aa7"
+      },
+      {
+        "name": "actor_strict_load",
+        "pid": 1059864,
+        "argv": [
+          "timeout",
+          "-k",
+          "5",
+          "90",
+          "taskset",
+          "-c",
+          "12",
+          "nice",
+          "-n",
+          "10",
+          "prlimit",
+          "--as=8589934592",
+          "--",
+          "/home/fair/miniconda3/envs/aerialgym/bin/python",
+          "-B",
+          "/home/fair/motar_tmp/vnext_student_takeover_20261205/check_actor_postrun.py",
+          "--root-postrun-go"
+        ],
+        "returncode": 0,
+        "elapsed_s": 1.1598199210129678,
+        "script_sha256": "b91bf1f17ec4300768401b754ec0bf546f4a33a7188b251a527dc913f16f1bc4",
+        "log": "/home/fair/motar_tmp/vnext_student_takeover_20261205/actor_strict_load.log",
+        "log_sha256": "049e683abf5365a9a9dd9bb11c2eaf6f1d302e1888b790adb29ea9bd957df446"
+      },
+      {
+        "name": "t0_unit",
+        "pid": 1059912,
+        "argv": [
+          "timeout",
+          "-k",
+          "5",
+          "90",
+          "taskset",
+          "-c",
+          "12",
+          "nice",
+          "-n",
+          "10",
+          "prlimit",
+          "--as=8589934592",
+          "--",
+          "/home/fair/miniconda3/envs/aerialgym/bin/python",
+          "-B",
+          "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/probe_t0_latch.py",
+          "--root-postrun-go"
+        ],
+        "returncode": 0,
+        "elapsed_s": 1.1678805890260264,
+        "script_sha256": "c248f1c3ec68ade9b717ac76948dffcfb92f70a1063772d24260b0855cc51f3e",
+        "log": "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_unit.log",
+        "log_sha256": "5879366163a330e284a853dcd31edd1cabcbb2da0b6f11b743efa5e5c00705e5"
+      }
+    ],
+    "kernel_before": {
+      "path": "/home/fair/motar_tmp/vnext_student_takeover_20261205/KERNEL_R2_POSTRUN_BEFORE.log",
+      "sha256": "fbc0dcf8734300d85c557dbe54191fcd292e3e111a0a431aff6d4e682428654f",
+      "faults": 0
+    },
+    "kernel_after": {
+      "path": "/home/fair/motar_tmp/vnext_student_takeover_20261205/KERNEL_R2_POSTRUN_AFTER.log",
+      "sha256": "fbc0dcf8734300d85c557dbe54191fcd292e3e111a0a431aff6d4e682428654f",
+      "faults": 0
+    },
+    "host_valid": true,
+    "verdict": "PASS",
+    "finished_utc": "2026-12-05T09:37:13.779177+00:00"
+  },
+  "bc_summary": {
+    "G_BC": {
+      "checks": {
+        "mode_FINAL_below_mode_const": true,
+        "mode_OBSERVE_below_mode_const": true,
+        "mode_SEARCH_below_mode_const": true,
+        "shuffled_ge_0p9_const": true,
+        "untrained_above_bc": true,
+        "val_mse_le_half_const_bars20": true,
+        "val_mse_le_half_const_bars205": true
+      },
+      "pass": true
+    },
+    "main_val": {
+      "const_mse": 0.10009103268384933,
+      "mse": 0.009208766743540764,
+      "mse_axis": [
+        0.013784343376755714,
+        0.0033281194046139717,
+        1.9362136893796844e-10,
+        0.011434707790613174
+      ],
+      "n": 79613,
+      "per_density": {
+        "20": {
+          "const_mse": 0.09513935446739197,
+          "global_const_mse": 0.09533122181892395,
+          "mse": 0.005681054200977087,
+          "n": 34149
+        },
+        "205": {
+          "const_mse": 0.10360332578420639,
+          "global_const_mse": 0.10366623103618622,
+          "mse": 0.011858505196869373,
+          "n": 45464
+        }
+      },
+      "per_mode": {
+        "CONFIRM": {
+          "const_mse": 0.10918594896793365,
+          "global_const_mse": 0.16094622015953064,
+          "mse": 0.00742735993117094,
+          "n": 345
+        },
+        "FINAL": {
+          "const_mse": 0.04600727558135986,
+          "global_const_mse": 0.05167057365179062,
+          "mse": 0.008204379118978977,
+          "n": 21076
+        },
+        "OBSERVE": {
+          "const_mse": 0.06879067420959473,
+          "global_const_mse": 0.0693129375576973,
+          "mse": 0.012906834483146667,
+          "n": 14088
+        },
+        "RE_SEARCH": {
+          "const_mse": 0.15187937021255493,
+          "global_const_mse": 0.167395681142807,
+          "mse": 0.01920444704592228,
+          "n": 1130
+        },
+        "SEARCH": {
+          "const_mse": 0.13035142421722412,
+          "global_const_mse": 0.13166970014572144,
+          "mse": 0.00824049487709999,
+          "n": 42974
+        }
+      }
+    },
+    "untrained_val": {
+      "const_mse": 0.10009103268384933,
+      "mse": 0.15867899358272552,
+      "mse_axis": [
+        0.2869006395339966,
+        0.013636251911520958,
+        8.248279300460126e-06,
+        0.19136719405651093
+      ],
+      "n": 79613,
+      "per_density": {
+        "20": {
+          "const_mse": 0.09513935446739197,
+          "global_const_mse": 0.09533122181892395,
+          "mse": 0.15998254716396332,
+          "n": 34149
+        },
+        "205": {
+          "const_mse": 0.10360332578420639,
+          "global_const_mse": 0.10366623103618622,
+          "mse": 0.15769989788532257,
+          "n": 45464
+        }
+      },
+      "per_mode": {
+        "CONFIRM": {
+          "const_mse": 0.10918594896793365,
+          "global_const_mse": 0.16094622015953064,
+          "mse": 0.10957077890634537,
+          "n": 345
+        },
+        "FINAL": {
+          "const_mse": 0.04600727558135986,
+          "global_const_mse": 0.05167057365179062,
+          "mse": 0.14571483433246613,
+          "n": 21076
+        },
+        "OBSERVE": {
+          "const_mse": 0.06879067420959473,
+          "global_const_mse": 0.0693129375576973,
+          "mse": 0.13848447799682617,
+          "n": 14088
+        },
+        "RE_SEARCH": {
+          "const_mse": 0.15187937021255493,
+          "global_const_mse": 0.167395681142807,
+          "mse": 0.16362164914608002,
+          "n": 1130
+        },
+        "SEARCH": {
+          "const_mse": 0.13035142421722412,
+          "global_const_mse": 0.13166970014572144,
+          "mse": 0.17192167043685913,
+          "n": 42974
+        }
+      }
+    },
+    "size_check": {
+      "all_mse": 0.009208766743540764,
+      "half_mse": 0.011566368862986565,
+      "recommend_more_demos": true,
+      "rel_drop_half_to_all": 0.2038325205925554
+    },
+    "teacher_id": "473b4b143de69d5b448a4f344b8193c26f4e09406d81350fd36e79bc5d579ec6",
+    "ckpt": {
+      "model_sha256": "ad9818dc2d20b87bc80f13fd3cbd1a60c9068d361b7918ac8db6992fd7c6f649",
+      "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/bc_best.pth",
+      "sha256": "38bb4f4ac1b59e76e381bb8f2a9561d3e733d6b048a4f5a305ab865b6aea10f7"
+    }
+  },
+  "source_file_sha256": {
+    "tools/vnext_student_imitation.py": "dfcce52d3cf1753342186935ce3929281286ba7e3724f013155f956842e59c42",
+    "tools/vnext_bc_check_ckpt.py": "3e053b1f45457b95b8991a6c0b17f0c4b7eb574b985c0a95ea01cdc9399ed823",
+    "motar_vnext/imitation/student.py": "04f0318549fad7eeb88432af3532c8e73e4c293a664add8218e8e1dce178ef5a",
+    "motar_vnext/imitation/dagger.py": "6cfde8e14f9701a0d80c652453f6af6f61f5631955e04ce5c614240bbacdbd0e",
+    "motar_vnext/imitation/teacher.py": "98676009fe8e1775544ba2c72fdb263d8d5d7096a50cd5902b3e9fdadf95efce",
+    "motar_vnext/imitation/privilege.py": "85de42fad4fe950b5ecb18cd0eec8f23450d91e0f2defc7c8dc11d4e79a791f5",
+    "motar_vnext/planner_a.py": "a8870d48655bad45ff42f47066551c64392e9ad1dadfeab3602dba03eb75714e",
+    "motar_vnext/bench_batched.py": "a22e68488fb078acd9553ad03f3fa7e73b44018a435445c25c96280d6b85aea9",
+    "motar_vnext/gpu_port.py": "14dab04dbc3a3f731e17b06ebbabbfcff39c2b6c21e44a0950a2f5705e56f63b",
+    "motar_vnext/outcome_reward.py": "c244a15951552ece19b14342827beae206a978699d5d4c16444b32b3b7350be1",
+    "motar_vnext/safety_filter.py": "13fdb72a1c4f678a21aeccc8dd66e9f761d456a7ab0428607d0400665482dc71",
+    "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_STUDENT_IMITATION_2026-12-05.md": "1dc0f82619c6bcb440bb47821e75b48fab9541c4f5fb89af1d091bd675a77980",
+    "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_STUDENT_IMITATION_A1_2026-12-05.md": "a93909e8c3f2a8e94a00e878c89b83926d59e6496182b5ffa376f7165baacadb"
+  },
+  "independent_review": {
+    "reviewer": "/root/student_final_audit_review",
+    "model": "UNKNOWN",
+    "status": "COMPLETED_LIMITED_VALIDITY",
+    "literal_Opus_condition": "NOT_SATISFIED; no GO promotion",
+    "record": {
+      "schema": "STUDENT_FINAL_INDEPENDENT_REVIEW_v1",
+      "created_at": "2026-12-05T09:41:11.652782+00:00",
+      "reviewer": "/root/student_final_audit_review",
+      "agent": "Codex",
+      "model": "UNKNOWN",
+      "usage": "USAGE_UNKNOWN",
+      "verdict": "LIMITED_VALIDITY",
+      "numerical_recomputation": "PASS",
+      "source_sha": "033f5aa6b27c1bd5d20dac26923d14dbaf4b0052",
+      "scope": "Read-only independent criteria/source/artifact/draft review; own bounded CPU analysis only; no simulation, checkpoint deserialization, tracked-file or run-output writes by reviewer.",
+      "gate_labels": {
+        "20": {
+          "label": "STUDENT_DEV_FAIL",
+          "safety_checks": {
+            "target_collision": true,
+            "crash": true,
+            "intervention": false
+          },
+          "retention": 0.03303303303303303,
+          "status": "CONDITIONAL; literal Opus review unavailable"
+        },
+        "205": {
+          "label": "STUDENT_DEV_FAIL",
+          "safety_checks": {
+            "target_collision": true,
+            "crash": true,
+            "intervention": false
+          },
+          "retention": 0.053061224489795916,
+          "status": "CONDITIONAL; literal Opus review unavailable"
+        }
+      },
+      "best_iteration": 6,
+      "best_ckpt": {
+        "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+        "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+        "source": {
+          "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/student_iter6.pth",
+          "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a"
+        }
+      },
+      "checks": {
+        "actual_TRAIN_EXIT0_and_original_process_ended": true,
+        "all_five_eval_arm_counts_rates_Wilson_recomputed_from_per_env": true,
+        "ordered512_gids_terminal_outcomes_and_route_exclusions": true,
+        "scene_gids_exclusion_pairing_across_arms": true,
+        "pooled_nonSCAN_intervention_recomputed_from_numerators_denominators": true,
+        "per_density_retention_exact_McNemar_bootstrap10000_seed20261205": true,
+        "D2_canonical_teacher_id_and_G_BC_positive_negative_controls": true,
+        "DAgger_beta_seed_density_stride_schedule_and_MSE_recomputed": true,
+        "DAgger_iteration1_unsafe_divergence_and_StopRule_recomputed": true,
+        "selected_collecting_iteration6_earliest_best_score_and_source_metadata": true,
+        "all_collecting_checkpoint_file_SHA256_and_finalON_OFF_same_bytes": true,
+        "root575_checks_result_and_all52_artifact_bindings_match": true,
+        "draft13_source_hashes_match_current_pin_and_exact_committed_bytes": true,
+        "draft_embeds_actual_audit_actor_unit_execution_unchanged": true,
+        "actor_validation_actual_strict_load_positive_and_missing_key_negative_controls": true,
+        "weights_only_full_PPO_launch_admission_FAIL_explicit": true,
+        "no_historical_T0_D2_training_artifacts_relabelled": true,
+        "literal_independent_Opus_condition_satisfied": false
+      },
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "LIMITED_VALIDITY",
+          "status": "OPEN_LIMIT",
+          "detail": "calib_mix.json and train.json preserve host_valid=false with before=0, after=-1. Enclosing stage launchers independently record zero\u2192zero. No increase was recorded, but missing internal observations cannot be repaired. Initial strict audit failures are retained."
+        },
+        {
+          "id": "F2",
+          "severity": "PROCESS_QUALIFICATION",
+          "status": "OPEN_LIMIT",
+          "detail": "Plan \u00a78.4 names an independent Opus review. Reviewer is Codex agent /root/student_final_audit_review with model UNKNOWN; the literal named-model condition is NOT_SATISFIED. Computed FAIL labels may be reported with qualification; no GO/next-gate promotion."
+        },
+        {
+          "id": "F3",
+          "severity": "METRIC_COVERAGE",
+          "status": "OPEN_LIMIT",
+          "detail": "Actual continuous hold/latch-reset/NOT_CLOSE/track-loss/FOV attribution cannot be recovered from saved eval per_env fields or stride20 probes; keep NOT_RECORDED. Contact closer and pre-FINAL magnitude cannot be independently reconstructed from those fields."
+        },
+        {
+          "id": "F4",
+          "severity": "SCOPE_LIMIT",
+          "status": "OPEN_LIMIT",
+          "detail": "T0 latch defect invalidates a clean GT-information ablation. Synthetic predicate controls are not a requester integration replay, repaired-T0 measurement, or evidence that GT is essential."
+        },
+        {
+          "id": "F5",
+          "severity": "EDITORIAL",
+          "status": "REQUESTED_BEFORE_FREEZE",
+          "detail": "Fix draft schema spelling STUDENT_IMTIATION to STUDENT_IMITATION; qualify unchanged-source sentence with During closeout; replace pending-review text when attaching this review."
+        }
+      ],
+      "source_manifest": {
+        "tools/vnext_student_imitation.py": "dfcce52d3cf1753342186935ce3929281286ba7e3724f013155f956842e59c42",
+        "tools/vnext_bc_check_ckpt.py": "3e053b1f45457b95b8991a6c0b17f0c4b7eb574b985c0a95ea01cdc9399ed823",
+        "motar_vnext/imitation/student.py": "04f0318549fad7eeb88432af3532c8e73e4c293a664add8218e8e1dce178ef5a",
+        "motar_vnext/imitation/dagger.py": "6cfde8e14f9701a0d80c652453f6af6f61f5631955e04ce5c614240bbacdbd0e",
+        "motar_vnext/imitation/teacher.py": "98676009fe8e1775544ba2c72fdb263d8d5d7096a50cd5902b3e9fdadf95efce",
+        "motar_vnext/imitation/privilege.py": "85de42fad4fe950b5ecb18cd0eec8f23450d91e0f2defc7c8dc11d4e79a791f5",
+        "motar_vnext/planner_a.py": "a8870d48655bad45ff42f47066551c64392e9ad1dadfeab3602dba03eb75714e",
+        "motar_vnext/bench_batched.py": "a22e68488fb078acd9553ad03f3fa7e73b44018a435445c25c96280d6b85aea9",
+        "motar_vnext/gpu_port.py": "14dab04dbc3a3f731e17b06ebbabbfcff39c2b6c21e44a0950a2f5705e56f63b",
+        "motar_vnext/outcome_reward.py": "c244a15951552ece19b14342827beae206a978699d5d4c16444b32b3b7350be1",
+        "motar_vnext/safety_filter.py": "13fdb72a1c4f678a21aeccc8dd66e9f761d456a7ab0428607d0400665482dc71",
+        "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_STUDENT_IMITATION_2026-12-05.md": "1dc0f82619c6bcb440bb47821e75b48fab9541c4f5fb89af1d091bd675a77980",
+        "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_STUDENT_IMITATION_A1_2026-12-05.md": "a93909e8c3f2a8e94a00e878c89b83926d59e6496182b5ffa376f7165baacadb"
+      },
+      "bindings": {
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/review_final.py": "1a81835c407cc34372f51abbab044ec6dab24d155ed2b299778123f1348ad089",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/INDEPENDENT_RECOMPUTATION.json": "5bbceb63121880b998e45bd49a2bf9aca3852661621be80e0443f794c4c370bb",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/recomputation.log": "44e9de11c8ea17c1d622ae09f09143b1382d15443c5374dbd64ca76b79cbaf97",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/recomputation_attempt2.log": "9bc28271e2495cad28b17230960d11e90d5bcf3e23a9c3db94b2cc4101fd81d5",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/kernel_before_attempt2.count": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/kernel_after_attempt2.count": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/AUDIT_R1.json": "14be69ec1d1454c09ccdea9610057edbaf1b204891bbfaec84a691af11b34d37",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/AUDIT_R2.json": "7c90aa9b4bb5ca4f9f847f913241b993542fcf26954eaa0989289af2a0512ab0",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/audit_completed_run_r2.py": "07992db21ac4975560e42d284b84254832d3af91ebaf88ec030ef7cd1547baea",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/ACTOR_STRICT_LOAD.json": "0ec780d5df742796717425bf391b0883c677cc6018726361b7092e4960446a84",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/check_actor_postrun.py": "b91bf1f17ec4300768401b754ec0bf546f4a33a7188b251a527dc913f16f1bc4",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/POSTRUN_EXECUTION_R2.json": "1c54aa806a04e7303a8418ee80ed3bcf77d8ebd51c262589cd655bc4342aa43d",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/DRAFT_RESULT.md": "c38208c0923c28c9f86ce848e47deb0416602e15f651747f35f8db47d5c8daef",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/DRAFT_RECORD.json": "2bd1ad99f1c2bd26acb64305dec09fd92ea31cf70029064de88314b4549a6066",
+        "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_independent_source_review/POST_UNIT_REVIEW.json": "004f5852025a5382fb648bdec215e2f8364f7ec4bed7cd8a77bdac212e09b593"
+      },
+      "runtime": {
+        "successful_recomputation": "core13 nice10 CUDA_VISIBLE_DEVICES empty PYTHONNOUSERSITE1 OPENBLAS/OMP1 VM2097152KiB timeout120s kill10s",
+        "kernel_before": 0,
+        "kernel_after": 0,
+        "initial_attempt": "Stopped at original train host_valid=false; kept original recomputation.log. Attempt2 explicitly preserved limitation and used launcher corroboration."
+      },
+      "authorization": "No teacher/filter/rule/source remedy, new cohort, checkpoint conversion, PPO/next gate, push or main merge authorized by this review."
+    }
+  },
+  "interpretation": {
+    "T0_information_ablation_validity": "FAIL",
+    "GT_essential_claim": "NOT_ESTABLISHED",
+    "teacher_filter_vs_student_filter_parity": "DIFFERENT_CONFIGS; first_order+escape for teacher, const+noescape for student",
+    "continuous_hold_reset_attribution": "NOT_RECORDED",
+    "new_training_or_source_fix": "NOT_RUN",
+    "ppo_conversion_or_launch": "NOT_RUN"
+  },
+  "t0_independent_review": {
+    "schema": "T0_POST_UNIT_INDEPENDENT_REVIEW_v1",
+    "created_at": "2026-12-05T09:38:08.584079+00:00",
+    "reviewer": "/root/t0_independent_contract_review",
+    "model": "UNKNOWN",
+    "usage": "USAGE_UNKNOWN",
+    "verdict": "PASS_WITH_LIMITS",
+    "scope": "Verify executed synthetic source-unit result and bindings; no runtime rerun; no requester integration or physical hold experiment",
+    "checks": {
+      "declared_modules_match_current_pin": true,
+      "script_three_way_binding": true,
+      "stdout_json_exact_result": true,
+      "stdout_sha_matches_receipt": true,
+      "unit_exit_zero": true,
+      "unit_wrapper_caps": true,
+      "source_unit_scope_explicit": true,
+      "T_positive": true,
+      "T0_negative": true,
+      "T_detection_negative": true,
+      "measured_positive": true,
+      "equal_requested_velocity": true,
+      "correct_privilege_flags": true,
+      "kernel_before_hash": true,
+      "kernel_before_count": true,
+      "kernel_after_hash": true,
+      "kernel_after_count": true,
+      "historical_train_exit_zero": true,
+      "wrapper_env_isolation_declared": true
+    },
+    "bindings": {
+      "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/POSTRUN_UNIT_RESULT.json": "725f9860c22401d44a498c5883dd82b930cda2c4196dc4059dea7331d7dd35bb",
+      "/home/fair/motar_tmp/vnext_student_takeover_20261205/POSTRUN_EXECUTION_R2.json": "1c54aa806a04e7303a8418ee80ed3bcf77d8ebd51c262589cd655bc4342aa43d",
+      "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/probe_t0_latch.py": "c248f1c3ec68ade9b717ac76948dffcfb92f70a1063772d24260b0855cc51f3e",
+      "/home/fair/motar_tmp/vnext_student_takeover_20261205/run_postrun_checks_r2.py": "eac1dda03e3585ed954db7610616881e019105b4096cf6dee4d691170dd95d2c",
+      "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_unit.log": "5879366163a330e284a853dcd31edd1cabcbb2da0b6f11b743efa5e5c00705e5"
+    },
+    "source_hashes": {
+      "motar_vnext/planner_a.py": "a8870d48655bad45ff42f47066551c64392e9ad1dadfeab3602dba03eb75714e",
+      "motar_vnext/outcome_reward.py": "c244a15951552ece19b14342827beae206a978699d5d4c16444b32b3b7350be1",
+      "motar_vnext/imitation/teacher.py": "98676009fe8e1775544ba2c72fdb263d8d5d7096a50cd5902b3e9fdadf95efce",
+      "motar_vnext/imitation/privilege.py": "85de42fad4fe950b5ecb18cd0eec8f23450d91e0f2defc7c8dc11d4e79a791f5"
+    },
+    "remaining_limits": [
+      "Four imported modules hashed; full transitive/runtime dependency provenance is not independently established here.",
+      "No before/after source manifest recorded by unit itself; current bytes agree with execution hashes.",
+      "No runtime re-execution performed by this reviewer.",
+      "Positive/negative fixed-state predicate controls do not measure post-repair T0 or student success."
+    ],
+    "teacher_fix_authorized": false
+  },
+  "followups": {
+    "T0_confirmation_repair": "motar-5la.41 (user decision)",
+    "student_filter_diagnosis": "motar-5la.42 (plan before execution; remedy needs user decision)",
+    "kernel_receipt_observation": "motar-5la.43"
+  },
+  "finalization_changes_after_review": [
+    "Correct schema spelling IMTIATION -> IMITATION",
+    "Qualify preserved execution/source statement as During closeout",
+    "Replace final-review pending text with attached independent Codex LIMITED_VALIDITY; literal Opus remains unmet",
+    "Add follow-up issue ids and external analysis bindings; no numerical or gate changes",
+    "Attach unmodified declared contact/pre-FINAL/MSE summaries and BC probe values from hash-bound original JSON; distinguish them from independently recomputed episode metrics"
+  ],
+  "takeover_file_bindings": {
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/ACTOR_STRICT_LOAD.json": {
+      "sha256": "0ec780d5df742796717425bf391b0883c677cc6018726361b7092e4960446a84",
+      "bytes": 2583
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/AUDIT_R1.json": {
+      "sha256": "14be69ec1d1454c09ccdea9610057edbaf1b204891bbfaec84a691af11b34d37",
+      "bytes": 4621
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/AUDIT_R2.json": {
+      "sha256": "7c90aa9b4bb5ca4f9f847f913241b993542fcf26954eaa0989289af2a0512ab0",
+      "bytes": 80484
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/DRAFT_RECORD.json": {
+      "sha256": "2bd1ad99f1c2bd26acb64305dec09fd92ea31cf70029064de88314b4549a6066",
+      "bytes": 104277
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/DRAFT_RESULT.md": {
+      "sha256": "c38208c0923c28c9f86ce848e47deb0416602e15f651747f35f8db47d5c8daef",
+      "bytes": 7639
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/KERNEL_POSTRUN_AFTER.log": {
+      "sha256": "b4beb9a99466a3849259a2eb19bf2e5361c59a2bd1496ae2433c8294bdea010b",
+      "bytes": 1643623
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/KERNEL_POSTRUN_BEFORE.log": {
+      "sha256": "b4beb9a99466a3849259a2eb19bf2e5361c59a2bd1496ae2433c8294bdea010b",
+      "bytes": 1643623
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/KERNEL_R2_POSTRUN_AFTER.log": {
+      "sha256": "fbc0dcf8734300d85c557dbe54191fcd292e3e111a0a431aff6d4e682428654f",
+      "bytes": 1643817
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/KERNEL_R2_POSTRUN_BEFORE.log": {
+      "sha256": "fbc0dcf8734300d85c557dbe54191fcd292e3e111a0a431aff6d4e682428654f",
+      "bytes": 1643817
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/MONITOR.jsonl": {
+      "sha256": "30018e36e5b8888c125a2cec077d7124069ed56200b786369c057e3c1b9bd14b",
+      "bytes": 3021
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/POSTRUN_ANALYSIS_PLAN.json": {
+      "sha256": "83d505c0cd2c39e93cef4fb354554ff1b2eb868fd620fcd194afe0281d052ea7",
+      "bytes": 2986
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/POSTRUN_EXECUTION.json": {
+      "sha256": "e79c758197d48ba2211fdac685f75a4b31075766b3df86753cadeda378544ea0",
+      "bytes": 1650
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/POSTRUN_EXECUTION_R2.json": {
+      "sha256": "1c54aa806a04e7303a8418ee80ed3bcf77d8ebd51c262589cd655bc4342aa43d",
+      "bytes": 3304
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/TAKEOVER_PLAN.json": {
+      "sha256": "3e405ecee516d5c7b8af718eac567ca76137722490d04c629f784ec17361f089",
+      "bytes": 877
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/TAKEOVER_SNAPSHOT.json": {
+      "sha256": "8a41c7f0b3d39ed3bdeccec9042c1426e2bfff20073472af4c5c95522893232a",
+      "bytes": 4311
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/WRITER_AUTHORIZATION.json": {
+      "sha256": "cd8d348f7da33e225b895ea5a0d17623143ea65f0e88bbc96d5403c40a349bc3",
+      "bytes": 299
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/actor_strict_load.log": {
+      "sha256": "049e683abf5365a9a9dd9bb11c2eaf6f1d302e1888b790adb29ea9bd957df446",
+      "bytes": 2533
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/artifact_audit.log": {
+      "sha256": "5606735b1211dadc9da0246ae64404ba90b4844d7ec26fedd3121ff2af4f4c6a",
+      "bytes": 79
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/artifact_audit_r2.log": {
+      "sha256": "7dc2876ad4bfb67c4657c4101d6c506330643533de755e0ac828615b82b67aa7",
+      "bytes": 514
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/audit_completed_run.py": {
+      "sha256": "8a970b19ead92890b6ab2b4771ee381eb0d340a1c2463d5bf9f3b7c593d7874f",
+      "bytes": 19339
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/audit_completed_run_r2.py": {
+      "sha256": "07992db21ac4975560e42d284b84254832d3af91ebaf88ec030ef7cd1547baea",
+      "bytes": 19416
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/check_actor_postrun.py": {
+      "sha256": "b91bf1f17ec4300768401b754ec0bf546f4a33a7188b251a527dc913f16f1bc4",
+      "bytes": 2681
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/FINAL_REVIEW.json": {
+      "sha256": "98fb40bf8519c1fa11f9ee6606c04973dbb914afa205615620ac876226e39651",
+      "bytes": 9108
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/FINAL_REVIEW.md": {
+      "sha256": "921b45c81db46c184b308b43208b48a5c8743c5103908bab6d82abf4e33c28c4",
+      "bytes": 4857
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/INDEPENDENT_RECOMPUTATION.json": {
+      "sha256": "5bbceb63121880b998e45bd49a2bf9aca3852661621be80e0443f794c4c370bb",
+      "bytes": 21825
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/PRE_REVIEW.json": {
+      "sha256": "487a20c5a1c426e1b822ceac06c12eeb0454ffac59337c01a26d00566c62e8ac",
+      "bytes": 2011
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/kernel_after.count": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/kernel_after_attempt2.count": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/kernel_before.count": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/kernel_before_attempt2.count": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/recomputation.log": {
+      "sha256": "44e9de11c8ea17c1d622ae09f09143b1382d15443c5374dbd64ca76b79cbaf97",
+      "bytes": 373
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/recomputation_attempt2.log": {
+      "sha256": "9bc28271e2495cad28b17230960d11e90d5bcf3e23a9c3db94b2cc4101fd81d5",
+      "bytes": 505
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/final_independent_review/review_final.py": {
+      "sha256": "1a81835c407cc34372f51abbab044ec6dab24d155ed2b299778123f1348ad089",
+      "bytes": 12027
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/finalize_records.py": {
+      "sha256": "43d5a7ccf919e760bb20b191de15cb4c6d2d0695e1326f2ffcb38ac3ec4d9998",
+      "bytes": 10459
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/reading_review/BINDINGS.json": {
+      "sha256": "a9181458eec3b46fcde5d65743c3e2664a944d75c225761d39e5fc361f4f2d07",
+      "bytes": 2949
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/reading_review/REPORT.md": {
+      "sha256": "a32350745ea7bc54442bcb07c7c34e98db8b80e4b80cfb0ee2b318050bc66ff8",
+      "bytes": 14865
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/render_result.py": {
+      "sha256": "0aca5c03b7db4a9cec011f05d0a7f0d68cdaef5f20a7c1d48df6b45895a17c71",
+      "bytes": 10772
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/run_postrun_checks.py": {
+      "sha256": "b34cde739a5d6e563a836944f11bd8c55cd1f57e17195edc916e8bcf4536c77d",
+      "bytes": 3717
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/run_postrun_checks_r2.py": {
+      "sha256": "eac1dda03e3585ed954db7610616881e019105b4096cf6dee4d691170dd95d2c",
+      "bytes": 3729
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_independent_source_review/POST_UNIT_REVIEW.json": {
+      "sha256": "004f5852025a5382fb648bdec215e2f8364f7ec4bed7cd8a77bdac212e09b593",
+      "bytes": 2769
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_independent_source_review/POST_UNIT_REVIEW.md": {
+      "sha256": "25f292721b902458be91668f8ba0b4fb8adc7615b130776a04f2040d3e6e0657",
+      "bytes": 3854
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_independent_source_review/PRE_UNIT_REVIEW.md": {
+      "sha256": "dbf53f7bbf756bf72dbbb9434d7b2b071a948ed7398b30d1d90feb4115307aa9",
+      "bytes": 5457
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_independent_source_review/REVIEW.json": {
+      "sha256": "1992058c086a9ced37012e720ab8d918a91eed1c2fdd8c8504b960d7507256ad",
+      "bytes": 1029
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_independent_source_review/REVIEW.md": {
+      "sha256": "ecaa97d8007c2581a61ed38d859c9b9ae252b5bd9b7be97bbd60c1c702573ea5",
+      "bytes": 8786
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/BINDINGS.json": {
+      "sha256": "404c35c6ef4a316335c522d59522001413f4be524cc7c31194b6ca83356547ea",
+      "bytes": 7919
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/POSTRUN_PLAN.md": {
+      "sha256": "09b175e3972d7ba5ef105204c847bda981c13a664117c85fd1e612ce32726559",
+      "bytes": 2649
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/POSTRUN_UNIT_RESULT.json": {
+      "sha256": "725f9860c22401d44a498c5883dd82b930cda2c4196dc4059dea7331d7dd35bb",
+      "bytes": 2603
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/PREPARED_MANIFEST.json": {
+      "sha256": "b3031454f409227a16e8aad6b60e81f9512307a0613c971bb522b61b2df9443a",
+      "bytes": 504
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/REPORT.md": {
+      "sha256": "10b57b3a4e3b25869f8013a8adef358040bf6f8834757d2e2936902090484aee",
+      "bytes": 10324
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_source_read/probe_t0_latch.py": {
+      "sha256": "c248f1c3ec68ade9b717ac76948dffcfb92f70a1063772d24260b0855cc51f3e",
+      "bytes": 5307
+    },
+    "/home/fair/motar_tmp/vnext_student_takeover_20261205/t0_unit.log": {
+      "sha256": "5879366163a330e284a853dcd31edd1cabcbb2da0b6f11b743efa5e5c00705e5",
+      "bytes": 1503
+    }
+  },
+  "declared_aggregates_not_independently_recomputed": {
+    "eval_T": {
+      "20": {
+        "contacts": {
+          "contact_episode_share": 0.0,
+          "contact_episodes": 0,
+          "contact_steps": 0,
+          "episodes": 512,
+          "first_by_own": 0,
+          "first_by_target": 0,
+          "onsets": 0,
+          "own_onsets": 0,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 0,
+          "target_onsets": 0
+        },
+        "pre_final_intervention_share": 0.028250956163577524,
+        "intervention_mps_mean": 0.050141021609306335,
+        "intervention_share_episode_mean": 0.06291668117046356,
+        "onpolicy_mse": null,
+        "onpolicy_mse_axis": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode_counts": {
+          "CONFIRM": 622,
+          "FINAL": 51435,
+          "HOLD": 0,
+          "OBSERVE": 28956,
+          "RECOVER": 0,
+          "RE_SEARCH": 563,
+          "SCAN": 18044,
+          "SEARCH": 111886
+        },
+        "end_mode": {
+          "CONFIRM": 0,
+          "FINAL": 369,
+          "HOLD": 0,
+          "OBSERVE": 20,
+          "RECOVER": 0,
+          "RE_SEARCH": 1,
+          "SCAN": 0,
+          "SEARCH": 122,
+          "none": 0
+        }
+      },
+      "205": {
+        "contacts": {
+          "contact_episode_share": 0.0019607844296842813,
+          "contact_episodes": 1,
+          "contact_steps": 2,
+          "episodes": 510,
+          "first_by_own": 0,
+          "first_by_target": 1,
+          "onsets": 1,
+          "own_onsets": 0,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 1,
+          "target_onsets": 1
+        },
+        "pre_final_intervention_share": 0.07120174051702004,
+        "intervention_mps_mean": 0.12049892544746399,
+        "intervention_share_episode_mean": 0.1312837302684784,
+        "onpolicy_mse": null,
+        "onpolicy_mse_axis": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode_counts": {
+          "CONFIRM": 1299,
+          "FINAL": 54764,
+          "HOLD": 0,
+          "OBSERVE": 39036,
+          "RECOVER": 0,
+          "RE_SEARCH": 4387,
+          "SCAN": 19939,
+          "SEARCH": 123727
+        },
+        "end_mode": {
+          "CONFIRM": 2,
+          "FINAL": 313,
+          "HOLD": 0,
+          "OBSERVE": 48,
+          "RECOVER": 0,
+          "RE_SEARCH": 6,
+          "SCAN": 0,
+          "SEARCH": 141,
+          "none": 0
+        }
+      }
+    },
+    "eval_T0": {
+      "20": {
+        "contacts": {
+          "contact_episode_share": 0.0078125,
+          "contact_episodes": 4,
+          "contact_steps": 13,
+          "episodes": 512,
+          "first_by_own": 0,
+          "first_by_target": 4,
+          "onsets": 4,
+          "own_onsets": 0,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 1,
+          "target_onsets": 4
+        },
+        "pre_final_intervention_share": 0.10357607065489086,
+        "intervention_mps_mean": 0.24702683091163635,
+        "intervention_share_episode_mean": 0.24019810557365417,
+        "onpolicy_mse": null,
+        "onpolicy_mse_axis": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode_counts": {
+          "CONFIRM": 751,
+          "FINAL": 97356,
+          "HOLD": 0,
+          "OBSERVE": 66775,
+          "RECOVER": 0,
+          "RE_SEARCH": 3252,
+          "SCAN": 18044,
+          "SEARCH": 119827
+        },
+        "end_mode": {
+          "CONFIRM": 0,
+          "FINAL": 241,
+          "HOLD": 0,
+          "OBSERVE": 110,
+          "RECOVER": 0,
+          "RE_SEARCH": 7,
+          "SCAN": 0,
+          "SEARCH": 154,
+          "none": 0
+        }
+      },
+      "205": {
+        "contacts": {
+          "contact_episode_share": 0.02549019642174244,
+          "contact_episodes": 13,
+          "contact_steps": 43,
+          "episodes": 510,
+          "first_by_own": 2,
+          "first_by_target": 11,
+          "onsets": 13,
+          "own_onsets": 2,
+          "target_collision_by_own": 1,
+          "target_collision_by_target": 7,
+          "target_onsets": 11
+        },
+        "pre_final_intervention_share": 0.12245458004078909,
+        "intervention_mps_mean": 0.2700357139110565,
+        "intervention_share_episode_mean": 0.271014928817749,
+        "onpolicy_mse": null,
+        "onpolicy_mse_axis": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode_counts": {
+          "CONFIRM": 1784,
+          "FINAL": 59849,
+          "HOLD": 0,
+          "OBSERVE": 73568,
+          "RECOVER": 0,
+          "RE_SEARCH": 10436,
+          "SCAN": 19939,
+          "SEARCH": 136724
+        },
+        "end_mode": {
+          "CONFIRM": 4,
+          "FINAL": 145,
+          "HOLD": 0,
+          "OBSERVE": 148,
+          "RECOVER": 0,
+          "RE_SEARCH": 24,
+          "SCAN": 0,
+          "SEARCH": 189,
+          "none": 0
+        }
+      }
+    },
+    "eval_SBC": {
+      "20": {
+        "contacts": {
+          "contact_episode_share": 0.01953125,
+          "contact_episodes": 10,
+          "contact_steps": 28,
+          "episodes": 512,
+          "first_by_own": 0,
+          "first_by_target": 10,
+          "onsets": 10,
+          "own_onsets": 0,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 5,
+          "target_onsets": 10
+        },
+        "pre_final_intervention_share": 0.06793496555283768,
+        "intervention_mps_mean": 0.06438720226287842,
+        "intervention_share_episode_mean": 0.1023201048374176,
+        "onpolicy_mse": 0.023611481238265414,
+        "onpolicy_mse_axis": [
+          0.06004469239065823,
+          0.013336888197137709,
+          1.9584837191890956e-10,
+          0.021064344169417347
+        ],
+        "mode_counts": {
+          "CONFIRM": 769,
+          "FINAL": 81577,
+          "HOLD": 0,
+          "OBSERVE": 62566,
+          "RECOVER": 0,
+          "RE_SEARCH": 5452,
+          "SCAN": 18044,
+          "SEARCH": 136252
+        },
+        "end_mode": {
+          "CONFIRM": 3,
+          "FINAL": 227,
+          "HOLD": 0,
+          "OBSERVE": 101,
+          "RECOVER": 0,
+          "RE_SEARCH": 7,
+          "SCAN": 0,
+          "SEARCH": 174,
+          "none": 0
+        }
+      },
+      "205": {
+        "contacts": {
+          "contact_episode_share": 0.05686274543404579,
+          "contact_episodes": 29,
+          "contact_steps": 81,
+          "episodes": 510,
+          "first_by_own": 3,
+          "first_by_target": 26,
+          "onsets": 29,
+          "own_onsets": 3,
+          "target_collision_by_own": 1,
+          "target_collision_by_target": 20,
+          "target_onsets": 26
+        },
+        "pre_final_intervention_share": 0.12005664595110191,
+        "intervention_mps_mean": 0.135583758354187,
+        "intervention_share_episode_mean": 0.20124223828315735,
+        "onpolicy_mse": 0.02746548797523978,
+        "onpolicy_mse_axis": [
+          0.06476834076330165,
+          0.015572167348442259,
+          2.4260469817409224e-10,
+          0.02952144354661051
+        ],
+        "mode_counts": {
+          "CONFIRM": 1737,
+          "FINAL": 58994,
+          "HOLD": 0,
+          "OBSERVE": 70715,
+          "RECOVER": 0,
+          "RE_SEARCH": 9706,
+          "SCAN": 19939,
+          "SEARCH": 136288
+        },
+        "end_mode": {
+          "CONFIRM": 4,
+          "FINAL": 147,
+          "HOLD": 0,
+          "OBSERVE": 148,
+          "RECOVER": 0,
+          "RE_SEARCH": 27,
+          "SCAN": 0,
+          "SEARCH": 184,
+          "none": 0
+        }
+      }
+    },
+    "eval_S": {
+      "20": {
+        "contacts": {
+          "contact_episode_share": 0.009765625,
+          "contact_episodes": 5,
+          "contact_steps": 15,
+          "episodes": 512,
+          "first_by_own": 1,
+          "first_by_target": 4,
+          "onsets": 5,
+          "own_onsets": 1,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 2,
+          "target_onsets": 4
+        },
+        "pre_final_intervention_share": 0.04039415157383957,
+        "intervention_mps_mean": 0.08418355137109756,
+        "intervention_share_episode_mean": 0.10603344440460205,
+        "onpolicy_mse": 0.009184748892267884,
+        "onpolicy_mse_axis": [
+          0.021846080482796286,
+          0.00449529591325465,
+          3.8192272917059197e-10,
+          0.010397618791097869
+        ],
+        "mode_counts": {
+          "CONFIRM": 609,
+          "FINAL": 105292,
+          "HOLD": 0,
+          "OBSERVE": 49692,
+          "RECOVER": 0,
+          "RE_SEARCH": 1047,
+          "SCAN": 18044,
+          "SEARCH": 116067
+        },
+        "end_mode": {
+          "CONFIRM": 0,
+          "FINAL": 303,
+          "HOLD": 0,
+          "OBSERVE": 71,
+          "RECOVER": 0,
+          "RE_SEARCH": 2,
+          "SCAN": 0,
+          "SEARCH": 136,
+          "none": 0
+        }
+      },
+      "205": {
+        "contacts": {
+          "contact_episode_share": 0.027450980618596077,
+          "contact_episodes": 14,
+          "contact_steps": 44,
+          "episodes": 510,
+          "first_by_own": 3,
+          "first_by_target": 11,
+          "onsets": 14,
+          "own_onsets": 3,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 7,
+          "target_onsets": 11
+        },
+        "pre_final_intervention_share": 0.09304695461315356,
+        "intervention_mps_mean": 0.1503605842590332,
+        "intervention_share_episode_mean": 0.18768441677093506,
+        "onpolicy_mse": 0.014348645259264778,
+        "onpolicy_mse_axis": [
+          0.033380795937698333,
+          0.007520434836288499,
+          4.692232007803425e-10,
+          0.01649334979384908
+        ],
+        "mode_counts": {
+          "CONFIRM": 1329,
+          "FINAL": 84116,
+          "HOLD": 0,
+          "OBSERVE": 54281,
+          "RECOVER": 0,
+          "RE_SEARCH": 5942,
+          "SCAN": 19939,
+          "SEARCH": 130019
+        },
+        "end_mode": {
+          "CONFIRM": 2,
+          "FINAL": 239,
+          "HOLD": 0,
+          "OBSERVE": 91,
+          "RECOVER": 0,
+          "RE_SEARCH": 14,
+          "SCAN": 0,
+          "SEARCH": 164,
+          "none": 0
+        }
+      }
+    },
+    "eval_SOFF": {
+      "20": {
+        "contacts": {
+          "contact_episode_share": 0.091796875,
+          "contact_episodes": 47,
+          "contact_steps": 257,
+          "episodes": 512,
+          "first_by_own": 41,
+          "first_by_target": 6,
+          "onsets": 54,
+          "own_onsets": 48,
+          "target_collision_by_own": 8,
+          "target_collision_by_target": 4,
+          "target_onsets": 6
+        },
+        "pre_final_intervention_share": 0.0,
+        "intervention_mps_mean": 0.0,
+        "intervention_share_episode_mean": 0.0,
+        "onpolicy_mse": 0.009464458336134183,
+        "onpolicy_mse_axis": [
+          0.02230483736647694,
+          0.004022228868898775,
+          4.910650416546878e-10,
+          0.011530766618095978
+        ],
+        "mode_counts": {
+          "CONFIRM": 1014,
+          "FINAL": 72134,
+          "HOLD": 0,
+          "OBSERVE": 34615,
+          "RECOVER": 0,
+          "RE_SEARCH": 206,
+          "SCAN": 0,
+          "SEARCH": 140940
+        },
+        "end_mode": {
+          "CONFIRM": 1,
+          "FINAL": 309,
+          "HOLD": 0,
+          "OBSERVE": 63,
+          "RECOVER": 0,
+          "RE_SEARCH": 1,
+          "SCAN": 0,
+          "SEARCH": 138,
+          "none": 0
+        }
+      },
+      "205": {
+        "contacts": {
+          "contact_episode_share": 0.08627451211214066,
+          "contact_episodes": 44,
+          "contact_steps": 179,
+          "episodes": 510,
+          "first_by_own": 36,
+          "first_by_target": 8,
+          "onsets": 48,
+          "own_onsets": 40,
+          "target_collision_by_own": 17,
+          "target_collision_by_target": 3,
+          "target_onsets": 8
+        },
+        "pre_final_intervention_share": 0.0,
+        "intervention_mps_mean": 0.0,
+        "intervention_share_episode_mean": 0.0,
+        "onpolicy_mse": 0.012731589792463957,
+        "onpolicy_mse_axis": [
+          0.02646214694855185,
+          0.0055580450383817415,
+          6.083066785537371e-10,
+          0.018906166574615562
+        ],
+        "mode_counts": {
+          "CONFIRM": 1320,
+          "FINAL": 39297,
+          "HOLD": 0,
+          "OBSERVE": 27006,
+          "RECOVER": 0,
+          "RE_SEARCH": 445,
+          "SCAN": 0,
+          "SEARCH": 133610
+        },
+        "end_mode": {
+          "CONFIRM": 0,
+          "FINAL": 200,
+          "HOLD": 0,
+          "OBSERVE": 181,
+          "RECOVER": 0,
+          "RE_SEARCH": 7,
+          "SCAN": 0,
+          "SEARCH": 122,
+          "none": 0
+        }
+      }
+    }
+  },
+  "bc_probe_val_declared": {
+    "const_mse": 0.11263206601142883,
+    "mse": 0.010547183454036713,
+    "mse_axis": [
+      0.012556471861898899,
+      0.00290953298099339,
+      1.9997120626058518e-10,
+      0.017230264842510223
+    ],
+    "n": 19856,
+    "per_density": {
+      "20": {
+        "const_mse": 0.10701782256364822,
+        "global_const_mse": 0.10716117173433304,
+        "mse": 0.0065828962251544,
+        "n": 9223
+      },
+      "205": {
+        "const_mse": 0.11726965010166168,
+        "global_const_mse": 0.11737747490406036,
+        "mse": 0.013985780067741871,
+        "n": 10633
+      }
+    },
+    "per_mode": {
+      "CONFIRM": {
+        "const_mse": 0.1417946219444275,
+        "global_const_mse": 0.1802234947681427,
+        "mse": 0.010164467617869377,
+        "n": 106
+      },
+      "FINAL": {
+        "const_mse": 0.04760943353176117,
+        "global_const_mse": 0.05421736463904381,
+        "mse": 0.007773504592478275,
+        "n": 4783
+      },
+      "OBSERVE": {
+        "const_mse": 0.0736750140786171,
+        "global_const_mse": 0.07456187158823013,
+        "mse": 0.012214867398142815,
+        "n": 3357
+      },
+      "RE_SEARCH": {
+        "const_mse": 0.1724996417760849,
+        "global_const_mse": 0.18352553248405457,
+        "mse": 0.015253658406436443,
+        "n": 245
+      },
+      "SEARCH": {
+        "const_mse": 0.1447877585887909,
+        "global_const_mse": 0.14630258083343506,
+        "mse": 0.011124003678560257,
+        "n": 11365
+      }
+    }
+  }
+}

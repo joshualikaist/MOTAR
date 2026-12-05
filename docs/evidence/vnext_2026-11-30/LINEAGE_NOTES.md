@@ -505,3 +505,16 @@ PASS_WITH_FINDINGS. Branch `vnext/safety-confirm` (local). Raw in `~/motar_tmp/v
 `docs/evidence/vnext_2026-11-30/` adds `student_imitation/PLAN_STUDENT_IMITATION_2026-12-05.md` (final run plan,
 committed before any data; draft of 2026-12-04 plus §12 resolved decisions D1–D8). Teacher = canonical teacher with the
 teacher F fixes ON (D-2026-12-05-2). Results will be added to the same folder.
+
+2026-12-05 completed student-imitation GPU DEV and read-only T0 latch diagnosis: family `vnext`, existing member
+`docs/evidence/vnext_2026-11-30/` adds `student_imitation/RESULT_STUDENT_IMITATION_2026-12-05.md` (read first),
+its `.json`, `REVIEW_student_results_2026-12-05.md`, `REVIEW_T0_static_2026-12-05.md`, and
+`REVIEW_T0_unit_2026-12-05.md`. Plan b004cdad, driver d1e40791, pre-data A1 033f5aa6; pinned033f5aa6.
+BC + eight DAgger iterations + same-checkpoint S6 ON/OFF completed; fixed per-density verdict STUDENT_DEV_FAIL.
+Evidence review LIMITED_VALIDITY preserves missing internal host observations; enclosing launchers/full journal
+corroborate0→0. T0 GT-provenance/confirmation coupling disables all expert success latching, so T0 is a confounded
+information ablation. Source proof and non-vacuous actual-class synthetic controls independently reviewed.
+OFF success/collision tradeoff does not authorize disabling F or a default change. No PPO, source fix, push or main merge.
+Raw and frozen pin remain in `~/motar_tmp/vnext_student_20261205/`; bound takeover analyses in
+`~/motar_tmp/vnext_student_takeover_20261205/`. Follow-ups motar-5la.41/.42/.43; no new causal/generalization claim.
+Final-copy review: `student_imitation/REVIEW_student_final_copy_2026-12-05.md`; declared aggregate equality, review copies, source scope and append-only logs PASS.

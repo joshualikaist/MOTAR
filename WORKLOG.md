@@ -2849,3 +2849,15 @@ unchanged); tests 51/51.
   gpu_port.py. The filter_hook still receives each F's own info.
 - Tests: new `tests/test_vnext_teacher_filter_default.py` (5); gpu_port + teacher default + safety fixes + imitation
   + pipeline: 91 OK. The only other failure of the full run is the pre-existing design-page `sitl_*` quote check.
+
+## 2026-12-05 — Student imitation takeover: completed DEV FAIL and T0 latch diagnosis
+
+- User assigned result writing/local commits to Codex. Branch `vnext/dev`, base/pin `033f5aa6`; no tracked edits or CPU-heavy checks during active training. PID592910 ended with TRAIN_EXIT0 at18:35:44KST; TensorBoard6006 retained. Usage USAGE_UNKNOWN.
+- BC → eight DAgger iterations → S6 ON/OFF completed. Selected pre-collection iteration6; both final arms bind the same checkpoint. G-BC and strict actor positive/negative controls PASS; saved weights are not full PPO launch checkpoints. No conversion or launch.
+- 20 bars: ON success11/512, CRASH1, TARGET_COLLISION2, intervention10.30850%; OFF success138/512, CRASH25, TARGET_COLLISION12. Fixed §8.4 STUDENT_DEV_FAIL (intervention>10%; retention<75%).
+- 205 bars: ON success13/510, CRASH0, TARGET_COLLISION7, intervention18.70035%; OFF success44/510, CRASH229, TARGET_COLLISION20. Fixed §8.4 STUDENT_DEV_FAIL (intervention>10%; retention<75%).
+- Independent CPU recomputation agrees with575 root artifact checks, all cohort/pairing/checkpoint bindings; fixed-state T0 controls and19 independent binding/logic checks support the source diagnosis. T0 used_gt is incorrectly reused as confirmation, making its expert latch unreachable; zero T0 success does not demonstrate essential GT. T0 retains GT map privilege. No teacher/filter/rule repair was made.
+- Evidence audit LIMITED_VALIDITY: original calib_mix/train receipts keep host_valid=false and after=-1, while enclosing stage launchers and post-run full journals show0→0. First strict audit stopped and is preserved; explicit-limitation R2 and bounded post-run checks are separate. Literal Opus results review not attested by independent Codex/model UNKNOWN; no GO or next-gate promotion.
+- Post-run analyses only: CPU12/13, nice10, hidden CUDA, PYTHONNOUSERSITE1, memory caps and timeout-k; kernel0→0. No new GPU run. Raw/checkpoint hashes preserved.
+- Record: `docs/evidence/vnext_2026-11-30/student_imitation/RESULT_STUDENT_IMITATION_2026-12-05.md` and `.json`, with results/static/unit independent reviews. Raw `~/motar_tmp/vnext_student_20261205/`, analysis `~/motar_tmp/vnext_student_takeover_20261205/`. Follow-ups motar-5la.41 T0 repair(user decision), .42 student filter diagnosis, .43 kernel receipt robustness. No push/main merge.
+- Final-copy independent review PASS (`REVIEW_student_final_copy_2026-12-05.md`); declared aggregates match original JSON. Required canonical-doc and experiment-index checks:35 tests PASS; staged diff whitespace check PASS. Validation receipts remain in the bound takeover directory.
