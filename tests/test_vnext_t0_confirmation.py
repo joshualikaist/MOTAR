@@ -189,5 +189,73 @@ class T0ConfirmationTest(unittest.TestCase):
                 self.assertEqual(seen, [tuple(modes)])
 
 
+class HoldDiagnosticTest(unittest.TestCase):
+    def test_actual_predicates_positive_resets_and_detection_fraction(self):
+        rows = []
+        tracker = OR.OutcomeTracker(12, diagnostic_hook=rows.append)
+        b = lambda: torch.ones(12, dtype=torch.bool)
+        for step in range(10):
+            final, visible, latch, unclipped, detected = b(), b(), b(), b(), b()
+            distance = torch.full((12,), .57); speed = torch.zeros(12)
+            crash, contact, oob = ~b(), ~b(), ~b()
+            # Row0 positive, rows1..8 break one actual necessary condition at step4.
+            if step == 4:
+                final[1] = False; visible[2] = False; latch[3] = False; unclipped[4] = False
+                speed[5] = .31; distance[6] = .71; contact[7] = True; distance[8] = .40
+            detected[9] = step not in (2, 3, 4)   # completed hold fails80% detection, then restarts
+            detected[10] = step != 4            # one miss still succeeds
+            distance[11] = .65                   # never enters despite otherwise admissible follow
+            out = tracker.step(crash, contact, oob, final, distance, speed, detected, ~b(),
+                               target_visible=visible, stop_latched=latch, box_clipped=~unclipped)
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(out[0].item(), OR.SUCCESS)
+        self.assertEqual(out[10].item(), OR.SUCCESS)
+        self.assertTrue((out[1:10] != OR.SUCCESS).all())
+        self.assertEqual(tracker.hold[11].item(), 0)
+        self.assertTrue(rows[4]['hold_before'][1:9].eq(4).all())
+        self.assertTrue(rows[4]['hold_after'][1:9].eq(0).all())
+        self.assertTrue(rows[-1]['bad_detection'][9])
+        self.assertFalse(rows[4]['holding'][11])
+        self.assertTrue(rows[4]['holding'][10])
+
+    def test_hook_mutation_cannot_change_actual_state_or_success(self):
+        def poison(values):
+            for value in values.values():
+                value.zero_()
+        a, b = OR.OutcomeTracker(1), OR.OutcomeTracker(1, diagnostic_hook=poison)
+        yes, no = torch.tensor([True]), torch.tensor([False])
+        for _ in range(10):
+            args = (no, no, no, yes, torch.tensor([.57]), torch.tensor([0.]), yes, no)
+            kw = dict(target_visible=yes, stop_latched=yes, box_clipped=no)
+            self.assertTrue(torch.equal(a.step(*args, **kw), b.step(*args, **kw)))
+            self.assertTrue(torch.equal(a.hold, b.hold))
+        self.assertEqual(a.hold.item(), 10)
+
+    def test_trace_replays_actual_success_and_rejects_wrong_judgement_time(self):
+        import numpy as np
+        from motar_vnext.imitation.hold_diagnostic import HoldTrace, summarize
+        trace = HoldTrace(10, 1)
+        tracker = OR.OutcomeTracker(1, diagnostic_hook=trace.outcome)
+        yes, no = torch.tensor([True]), torch.tensor([False])
+        p = torch.tensor([[0., 0., 1.5]]); target = p + torch.tensor([[.57, 0., 0.]])
+        v = torch.tensor([[1., 0., 0.]]); drift = torch.tensor([[.2, 0., 0.]])
+        for _ in range(10):
+            trace.command(alive=yes, track_active=yes, confirmed=yes, track=torch.cat([target+drift, v], -1),
+                          target_p=target, target_v=v, p_est=p+drift, p_true=p,
+                          f_in=torch.zeros(1, 4), f_out=torch.zeros(1, 4))
+            outcome = tracker.step(no, no, no, yes, torch.tensor([.57]), torch.tensor([0.]), yes, no,
+                                   target_visible=yes, stop_latched=yes, box_clipped=no)
+            trace.judgement(alive=yes, p_true=p, target_p=target, v_true=v, target_v=v, outcome=outcome)
+        arrays = trace.arrays()
+        report = summarize(arrays, tracker.cfg, outcome.numpy(), np.array([False]))
+        self.assertEqual(report['funnel']['success'], 1)
+        self.assertLess(report['track_error_final']['position_m']['p50'], 1e-6)
+        arrays['judge_target_p'] += 1.
+        with self.assertRaisesRegex(RuntimeError, 'distance_from_post_geometry'):
+            summarize(arrays, tracker.cfg, outcome.numpy(), np.array([False]))
+        with self.assertRaisesRegex(RuntimeError, 'step cap'):
+            trace.command(alive=yes)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,19 @@
+# Independent actual launcher and plan review — 2026-12-06
+
+Findings first: no open launch blocker remains in the reviewed actual files. The initial cross-arm check gap was fixed: the final launcher now requires exactly the two expected seed/density cells and n128, checks all-arm config/scene/gid/route_failed equality against T0OFF, then requires paired native-result/full-observation/label/per-env/table equality for T0ON. Zip cannot silently truncate an unmatched cell list.
+
+Verdict PASS_WITH_LIMITS for the user-approved logging-only DEV plan and actual launcher. Required launch conditions remain: commit approved source, plan and review; clean expected HEAD; root CPU controls complete; no research GPU job and idle host; freeze all tracked files through all stages. No qualification, training, controller/F/outcome change, push or main merge admitted.
+
+Reviewer `/root/hold_diag_review`, model UNKNOWN. Actual external gpu_unit.py, UNIT_PLAN.json and repository plan/source byte bindings are in SOURCE_BINDINGS.json. No GPU run by this reviewer. Static actual Python3.8 AST parse of launcher PASS (LAUNCHER_SYNTAX.log).
+
+Actual checked behavior:
+
+- Exclusive fresh run_r1 and per-stage output creation; three serial stages T0OFF, T0ON, TON; fixed7301:20,7302:205,N128,600step arguments; expected clean committed SHA checked before and after every stage.
+- Tracked manifest covers regular-file bytes, symlink text and available symlink-target bytes; broken historical targets are explicitly UNAVAILABLE rather than omitted. Stage source snapshots bind HEAD, status and full manifest digest. No source runtime files are written.
+- Python3.8 import resolution fail-closes on origins outside the worktree for motar_vnext, aerial_gym and dedicated driver. Child PYTHONPATH is the intended worktree, PYTHONNOUSERSITE1 and no bytecode writes; actual driver additionally audits loaded source modules.
+- Launcher permits RustDesk compute entries only and refuses other research GPU processes at start. It keeps inherited services; no kill/delete commands. VM60,000,000,000bytes is inherited by children; timeout-k30 3600 per stage; nice10, cores0-3,6-11; oneTorch/OMP/MKL/OpenBLAS. Existing watchdog GPU<=7000MiB,RSS<=15GiB, availableRAM>=3GiB,disk>=2GB remains active in the dedicated driver.
+- Full enclosing journals save before/after each measurement stage; strict return-code/empty checks and zero count rise required. Internal full journals independently enforce readable zero rise and agree with legacy receipt counts. Nonzero exit, source drift, bad host validity or unfinished NONE outcome stops the unit. Routefail>2% rejects per cell, and all-arm exclusion arrays must match.
+- T0OFF/ON equality is checked before TON launches; any mismatch aborts diagnostic interpretation. This is exact nonwall native-result/observation/label equality on identical requester instrumentation. T uses the same config/cohort but a separate teacher identity; expected outcome differences do not fail equality.
+- Updated fixed descriptive analysis is preregistered before measurement. It separates commandt and judget+dt, reconstructs actual predicates/counter continuity, masks dead/excluded rows and reports overlapping/joint reset conditions, full and close-range errors and selected near-entry blockers. It makes no success-rate gate or causal/GT-necessity claim.
+
+Limits: launcher syntax/static/source review is not a claim of successful future launch or measured resource stability. Internal output summaries are checked by fixed source analysis, but final independent NPZ results review and old raw/checkpoint integrity verification still follow measurement. Original PUBLIC_CPU FAIL remains open; small-scene native replay covers initial dynamics, while synthetic stateful real-class tests supply nonzero FINAL/latch/SUCCESS controls. No literal Opus identity attestation is available.

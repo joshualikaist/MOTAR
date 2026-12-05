@@ -199,13 +199,14 @@ def summarise_contacts(rec: dict) -> dict:
 class OutcomeTracker:
     """Per-environment stop-and-hold state and the prioritised outcome."""
 
-    def __init__(self, num_envs: int, cfg: OutcomeConfig = OutcomeConfig(), device=None):
+    def __init__(self, num_envs: int, cfg: OutcomeConfig = OutcomeConfig(), device=None, diagnostic_hook=None):
         self.cfg, self.N = cfg, num_envs
         if not (math.isfinite(cfg.dt) and cfg.dt > 0 and math.isfinite(cfg.hold_s) and cfg.hold_s > 0):
             raise ValueError("hold_s and dt must be finite and positive")
         if cfg.hold_entry_r_m is None and not cfg.contact_terminal:
             raise ValueError("the legacy band/majority rule (hold_entry_r_m=None) is a pre-D-2026-12-04-2 replay and "
                              "needs contact_terminal=True")
+        self.diagnostic_hook = diagnostic_hook  # evaluation-only detached records; default OFF
         self.hold_steps_needed = max(1, int(math.ceil(cfg.hold_s / cfg.dt - 1e-9)))
         self.win = max(1, int(round(cfg.zone_window_s / cfg.dt)))
         self.hold = torch.zeros(num_envs, dtype=torch.long, device=device)
@@ -276,6 +277,8 @@ class OutcomeTracker:
         follow = base & latched & unclipped & (target_dist > c.contact_r_m) & (target_dist <= c.success_r_m)
         entry = follow & detected & unclipped & (target_dist <= c.hold_entry_r_m)
         holding = follow & ((self.hold > 0) | entry)
+        if self.diagnostic_hook is not None:
+            hold_before, det_before = self.hold.clone(), self.hold_det.clone()
         self.hold = torch.where(holding, self.hold + 1, torch.zeros_like(self.hold))
         self.hold_det = torch.where(holding, self.hold_det + detected.long(), torch.zeros_like(self.hold_det))
         done = self.hold >= self.hold_steps_needed
@@ -308,6 +311,14 @@ class OutcomeTracker:
         for mask, code in ((timeout, TIMEOUT), (stop_miss, SAFE_MISS), (stop_success, SUCCESS),
                            (out_of_bounds, OUT_OF_BOUNDS), (contact_out, CONTACT), (crash, CRASH)):
             out = torch.where(mask, torch.full_like(out, code), out)
+        if self.diagnostic_hook is not None:
+            values = dict(final=final_mode, visible=visible, safe=safe, latched=latched, unclipped=unclipped,
+                          distance=target_dist, rel_speed=rel_speed, detected=detected, crash=crash, contact=contact,
+                          out_of_bounds=out_of_bounds, timeout=timeout, base=base, follow=follow, entry=entry,
+                          holding=holding, done=done, det_ok=det_ok, bad_detection=bad, stop_success=stop_success,
+                          hold_before=hold_before, det_before=det_before, hold_after=self.hold,
+                          det_after=self.hold_det, stop_miss=stop_miss)
+            self.diagnostic_hook({k: v.detach().clone() for k, v in values.items()})
         return out
 
     def _step_legacy(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,

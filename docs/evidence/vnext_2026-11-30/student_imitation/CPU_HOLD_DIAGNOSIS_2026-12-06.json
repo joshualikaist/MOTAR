@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-06",
+  "base": "8ddc64b8a2fd0697129731a160fa671148de86f8",
+  "scope": "logging-only hold diagnosis preparation; no GPU yet",
+  "root_cpu": {
+    "tests": 114,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "commands": [
+      "CPU_RELEVANT_R2.log:102tests1skip",
+      "CPU_GPU_PORT.log:12tests"
+    ],
+    "native_replays": "6PASS comparisons/nonzeroalive controls; actual frozen-base bench+outcome modules vs current OFF/ON, eachT/T0 on2env16steps; mostly startup phases, separate syntheticFINALsuccess controls",
+    "harness_failure": "CPU_RELEVANT_R1.log has6unittest import errors from installed tests package shadowing repo tests; resolved explicit repo/test import paths, not product failures",
+    "kernel_before": 0,
+    "kernel_after": 0
+  },
+  "global_PUBLIC_CPU": "NOT_RERUN; last full5274/33failures/13errors remainsFAIL; existing test file extended, no newtestfile or stubs",
+  "bindings": {
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/UNIT_PLAN.json": {
+      "sha256": "4bd0fe0b6044cb52fd12ea3184efc3f9d5d859b45e9c8721af1c455c7b41ce92",
+      "bytes": 2953
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/USAGE_OBSERVATION.json": {
+      "sha256": "67c8343de7fe85736acae2955ae17aa745917f2d13707dd8fbdcea755a8458e2",
+      "bytes": 374
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/native_controls.py": {
+      "sha256": "d69a8e4e054498b322295c6aada4acc4b6f5e91d9a4e55926cddb7b44c230ecd",
+      "bytes": 1956
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/baseline_bench_batched.py": {
+      "sha256": "e15ae316048b47d6e881274b5c83a3f2b2546f4381419957699086ba77078920",
+      "bytes": 51154
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/baseline_outcome_reward.py": {
+      "sha256": "c244a15951552ece19b14342827beae206a978699d5d4c16444b32b3b7350be1",
+      "bytes": 31646
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/NATIVE_CONTROLS.json": {
+      "sha256": "db4bc2978fa3a30a04aec155d47d0e6f79b64e5cfb660a72ea86a5da4ce1339e",
+      "bytes": 1955
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/NATIVE_CONTROLS.log": {
+      "sha256": "100c5e74f37891de2e69c093203a47eeed4acea6e05335e239fb42a31617c8fb",
+      "bytes": 1714
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/CPU_RELEVANT_R1.log": {
+      "sha256": "3dc59aeea946344a1bce4c4c4d5e976ead112580b1a94d14fe7ff688b32365a2",
+      "bytes": 3287
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/CPU_RELEVANT_R2.log": {
+      "sha256": "e6fe168ec028e34024440b68e4197076896d3c132124119d0b6cf422fb50d69a",
+      "bytes": 214
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/CPU_GPU_PORT.log": {
+      "sha256": "3832436afd1f92579fe37f4019c1c0175a88d8e06a188bed3aac25727d75e55a",
+      "bytes": 112
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/CPU_BEFORE.kernel.log": {
+      "sha256": "71552c005dd8894da5a3a3f943babd9a08e5c6effde8405814687dab7d06883c",
+      "bytes": 1690492
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/CPU_AFTER.kernel.log": {
+      "sha256": "342d3e38d977fd2d8f3dafc2d5240de59cc30c702a5ebd0d4df54b5bf4cca01c",
+      "bytes": 1690686
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/OLD52_BEFORE.json": {
+      "sha256": "b9aab28947c8de5a8edc069c3ea411d8c70ba714e547d748223350bc26bcce64",
+      "bytes": 7197
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/OLD_T0_BEFORE.json": {
+      "sha256": "35975e9e1a98bdffcdd5c9c910ea13120657dc6282e92ff79a79721c78200271",
+      "bytes": 3504
+    },
+    "/home/fair/motar_tmp/vnext_hold_diagnosis_20261206/gpu_unit.py": {
+      "sha256": "58902963c49054a5a424fb138001c902605e6c9db2df32f47a92df0a17e0da42",
+      "bytes": 5066
+    }
+  }
+}

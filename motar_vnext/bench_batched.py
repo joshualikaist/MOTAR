@@ -340,7 +340,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                        filter_level: str | None = None, max_steps: int | None = None, sync_every: int = 50,
                        record: bool = False, requester_hook=None, teacher_belief=None, scene_hook=None,
                        bad_control: str | None = None, tape_workers: int = 0, route_fail: str = "raise",
-                       prepared: dict | None = None):
+                       prepared: dict | None = None, hold_diagnostic=None):
     if rng not in ("legacy", "counter"):
         raise ValueError("rng must be 'legacy' or 'counter'")
     dev = torch.device(device)
@@ -462,7 +462,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
     else:
         lo, hi = cfg.detector_cfg.range_scale_range
         rscale = torch.exp(math.log(lo) + C.uniform("range_scale", 0) * (math.log(hi) - math.log(lo)))
-    outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev)
+    outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev,
+                            diagnostic_hook=None if hold_diagnostic is None else hold_diagnostic.outcome)
     contact_rec = OR.ContactRecorder(N, device=dev)
     rew = OR.RewardComputer(N, replace(cfg.reward_cfg, k_close=0.0) if cfg.outcome_cfg.contact_terminal
                             else cfg.reward_cfg, device=dev)
@@ -700,6 +701,19 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         cmd_hist[:, 0, 3] = yaw_cmd
         applied = cmd_hist[ar, k_delay]
         applied = torch.where(alive[:, None], applied, torch.zeros_like(applied))
+        if hold_diagnostic is not None:
+            # t: record before dynamics/target tape advance; GT is evaluation-only and never fed back.
+            hold_diagnostic.command(alive=alive, mode=mode, confirmed=pipe.modes.confirmed,
+                                    track_active=pipe.track.active, track=pipe.track.x, p_true=p, p_est=p_est,
+                                    v_true=v, target_p=scene.target_p, target_v=t_vel, yaw=yaw,
+                                    r_box=out.r_box_now, requested=torch.cat([v_des, yaw_rate_des[:, None]], -1),
+                                    filtered=torch.cat([v_cmd, yaw_cmd[:, None]], -1), applied=applied,
+                                    f_in=finfo['u_f_in'], f_out=finfo['u_f_out'], reason=finfo['reason'],
+                                    intervention=finfo['intervention_mps'], delay=k_delay,
+                                    requested_latch=(torch.zeros_like(alive) if request is None
+                                                     or request.teacher_latched is None else request.teacher_latched),
+                                    teacher_known=(torch.zeros_like(alive) if request is None
+                                                   or request.teacher_known is None else request.teacher_known))
         if record:
             rec["mode"].append(mode.to(torch.int8)); rec["reason"].append(finfo["reason"].to(torch.int8))
             rec["cmd"].append(torch.cat([v_cmd[:, :2], yaw_cmd[:, None]], -1)); rec["alive"].append(alive.clone())
@@ -754,6 +768,10 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
                        target_visible=tvis, stop_latched=executed_latch, box_clipped=out.clipped_now,
                        target_collision=tcol)
+        if hold_diagnostic is not None:
+            # t+dt: exact judgement geometry; mode/detection/latch remain from frame t as in the native rule.
+            hold_diagnostic.judgement(alive=alive, p_true=p, v_true=v, target_p=scene.target_p, target_v=t_vel,
+                                     outcome=oc, target_collision=torch.zeros_like(alive) if tcol is None else tcol)
         if cfg.end_at_final:
             oc = BB.final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))
