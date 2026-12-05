@@ -500,3 +500,8 @@ and `PREREG_SAFETY_CONFIRM_A2_2026-12-05.md` (all before any run), and reviews `
 `SAFETY_FIX_AB_2026-12-05` (DEV). Seeds 110/111/112/114, CUDA N=64, 1,024 paired episodes per arm: success OFF 701, AB
 724 (non-inferior, both lower bounds > 0), CRASH 2 → 0, TARGET_COLLISION 6 → 4. Verdict CONFIRMED; results review
 PASS_WITH_FINDINGS. Branch `vnext/safety-confirm` (local). Raw in `~/motar_tmp/vnext_safety_confirm_20261205/`.
+
+2026-12-05 camera-only student by imitation (BC → DAgger, GPU), DEV: family `vnext`, existing evidence member
+`docs/evidence/vnext_2026-11-30/` adds `student_imitation/PLAN_STUDENT_IMITATION_2026-12-05.md` (final run plan,
+committed before any data; draft of 2026-12-04 plus §12 resolved decisions D1–D8). Teacher = canonical teacher with the
+teacher F fixes ON (D-2026-12-05-2). Results will be added to the same folder.
