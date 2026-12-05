@@ -529,3 +529,13 @@ training gate is admitted. Plan: `student_imitation/PLAN_T0_REPAIR_2026-12-06.md
 Fresh paired seeds7201/7202,N128,600steps,T/T0; source committed before any GPU measurement. Existing student FAIL,
 D2, original T0 zero-success records and limited host receipts remain immutable. New T0 outcomes will be DEV;
 GT map privilege remains, so neither full sensor sufficiency nor impossibility follows. No F/rule/checkpoint change.
+
+## 2026-12-06 — T0 repair measured on fresh paired DEV
+
+Implementation4b04e4d6, Python3.8 launcher A1/measured source94421acc. First pre-driver abort retained; new run_r2
+completes at fixed7201/7202,N128,600steps,R6 teacher F fixes ON. T83/128,58/127 versus T03/128,1/127; exact paired
+scene/gid/exclusions (one205 ROUTE_FAIL). No obstacleCRASH; each has one205 TARGET_COLLISION. T0 FINAL91/85,
+executed-latch episodes41/17; the structural latch bug is removed, but final completion remains poor. Per-step hold
+reset causes NOT_RECORDED; no impossibility, fully camera-only or F-only claim. Report student_imitation/RESULT_T0_REPAIR_2026-12-06.md
+with.json and results review. All source frozen during measurement, kernel0→0, no training/qualification. Next decision
+motar-5la.44; .42/.43/.38 remain open. User20%remaining triggers closeout; no new long unit. Old evidence remains fixed.
