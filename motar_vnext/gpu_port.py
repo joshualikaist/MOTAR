@@ -451,7 +451,7 @@ class BatchedPipeline(PL.VNextPipeline):
                           target_sigma=torch.where(known, torch.zeros_like(fx.target_sigma), fx.target_sigma),
                           target_active=known | (self.track.active & trk_mode),
                           final_approach=(mode == PA.FINAL) & (known | self.track.active))
-            tcfg = replace(fcfg, level="R6", r6_target_keepout=True)
+            tcfg = SF.teacher_filter_config(fcfg)     # D-2026-12-05-2: teacher F fixes on by default
             tv_cmd, tinfo = SF.apply(tcfg, tfx)
             if self.filter_hook is not None:
                 self.filter_hook(tfx, tcfg, tv_cmd.clone(), tinfo)
@@ -469,6 +469,10 @@ class BatchedPipeline(PL.VNextPipeline):
                         elif isinstance(a, torch.Tensor) or isinstance(b, torch.Tensor):
                             a = torch.zeros_like(b) if a is None else a
                             b = torch.zeros_like(a) if b is None else b
+                            if a.shape[1:] != b.shape[1:]:
+                                # per-candidate R6 detail (the teacher F's candidate set differs, D-2026-12-05-2): no per-env
+                                # meaning in a mixed batch; left out (the filter_hook still receives each F's own info)
+                                continue
                             mask = teacher_mask.reshape((N,) + (1,) * (a.dim() - 1))
                             merged[key] = torch.where(mask, b, a)
                         else:

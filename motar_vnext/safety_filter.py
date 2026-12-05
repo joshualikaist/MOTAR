@@ -213,6 +213,11 @@ class FilterConfig:
     target_escape_vmax_mps: float = 1.0       # admitted target escapes are limited to this speed (= blind_mps)
     target_escape_speeds: tuple = (0.5, 1.0)  # extra O-frame ring (escape_dirs directions), target escapes only
     target_escape_gain_m: float = 0.05        # admitted only if its minimum predicted separation beats braking by this
+    # D-2026-12-05-2 (confirmatory A/B CONFIRMED, SAFETY_CONFIRM_2026-12-05): the privileged teacher's own expert F
+    # (pipeline / gpu_port: replace(fcfg, level='R6', r6_target_keepout=True)) also sets brake_model='first_order' and
+    # target_escape_priority=True. Teacher only: the deployed (student) F keeps the fields above. False replays the
+    # teacher of every record before 2026-12-05 (and the A/B's OFF arm).
+    teacher_safety_fixes: bool = True
 
 
 def candidate_set(v_des_xy: torch.Tensor, cfg: FilterConfig) -> torch.Tensor:
@@ -981,3 +986,11 @@ def _r6_diag(cfg, x, cand, idx, reason, det, pts_n, pts_h, d_o, d_u, d_occ_n, d_
             tgt=tgt, hold_occ=hold_occ, hold_unk=hold_unk, hold_tgt=hold_tgt, use_hold=bool(use_hold),
             min_occ_n=d_occ_n.amin(-1), min_unk_n=un.amin(-1), target_active=x.target_active,
             final_approach=x.final_approach, target_p=tp, target_sigma=x.target_sigma)
+
+
+def teacher_filter_config(fcfg: FilterConfig) -> FilterConfig:
+    """The privileged teacher's expert F derived from the pipeline's F (R6 with the target keep-out). With
+    fcfg.teacher_safety_fixes (default, D-2026-12-05-2) the expert also uses the first-order brake model and the target
+    escape priority; otherwise it is exactly the pre-2026-12-05 expert."""
+    extra = {"brake_model": "first_order", "target_escape_priority": True} if fcfg.teacher_safety_fixes else {}
+    return replace(fcfg, level="R6", r6_target_keepout=True, **extra)

@@ -2829,3 +2829,23 @@ unchanged); tests 51/51.
   `~/motar_tmp/vnext_safety_confirm_20261205/` (`SHA256SUMS`).
 - **Next:** coordinator — per D-2026-12-05-2, set (a)+(b) as the teacher default for new runs (label new cohorts);
   (b) on the deployable track path remains to be tested. No push, no main merge.
+
+## 2026-12-05 — D-2026-12-05-2 carried out: teacher F uses the confirmed safety-filter fixes by default
+
+- Confirmatory A/B CONFIRMED under its preregistration (`imitation_engineering/SAFETY_CONFIRM_2026-12-05.md`, merged
+  f506e53f): seeds 110/111/112/114, 1,024 pairs per arm; success 701 → 724 (Δ +2.25 pp, Newcombe [+0.10, +4.39]),
+  CRASH 2 → 0, TARGET_COLLISION 6 → 4. Non-inferiority only; the gain was not preregistered.
+- Code: `FilterConfig.teacher_safety_fixes = True` and `safety_filter.teacher_filter_config(fcfg)`; the privileged
+  teacher's expert F in `pipeline.py` and `gpu_port.py` now adds `brake_model="first_order"` and
+  `target_escape_priority=True`. The deployed (student) F defaults are unchanged (`brake_model="const"`,
+  `target_escape_priority=False`): (b) is NOT_TESTED on the track path. `teacher_safety_fixes=False` replays every
+  teacher record before 2026-12-05 and the A/B's OFF arm.
+- Label: teacher cohorts from this commit on are "teacher F fixes ON" and are not compared with earlier teacher
+  cohorts without that label.
+- Found by the full test run (610 tests): with a mixed student/teacher mask (the DAgger β < 1 path) the teacher F has
+  121 candidates and the student F 89, so merging the per-candidate R6 detail arrays (`r6.candidates`, `normal_ok`,
+  `escape_ok`, `gain`, `rollout_min_occ`, `is_brake`) failed. These arrays are diagnostic only (bench reads the per-env
+  `inside_hard` / `inside_soft`); a mixed batch now leaves shape-mismatched arrays out, identically in pipeline.py and
+  gpu_port.py. The filter_hook still receives each F's own info.
+- Tests: new `tests/test_vnext_teacher_filter_default.py` (5); gpu_port + teacher default + safety fixes + imitation
+  + pipeline: 91 OK. The only other failure of the full run is the pre-existing design-page `sitl_*` quote check.
