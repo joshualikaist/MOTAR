@@ -500,7 +500,7 @@ def outcome_table(res: dict) -> dict:
 
 def per_env(res: dict, gids: list) -> dict:
     keys = ("outcome", "t_end", "t_first_det", "t_first_final", "end_mode", "interv_steps", "share_steps",
-            "scan_steps", "alive_steps", "min_clear", "min_tdist", "route_failed")
+            "scan_steps", "alive_steps", "min_clear", "min_tdist", "route_failed", "latched_steps")
     d = {k: res[k].tolist() for k in keys if k in res}
     d["gid"] = gids
     d["scene_digest"] = res.get("scene_digest")

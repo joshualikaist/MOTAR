@@ -24,6 +24,16 @@ def env(outcomes):
 
 
 class HelpersTest(unittest.TestCase):
+    def test_per_env_preserves_executed_latch_counts_and_gid_order(self):
+        import torch
+        res = {"outcome": torch.tensor([1, 0]), "latched_steps": torch.tensor([10, 0]),
+               "scene_digest": "paired-scene"}
+        record = D.per_env(res, [7, 3])
+        self.assertEqual(record["latched_steps"], [10, 0])
+        self.assertEqual(record["gid"], [7, 3])
+        self.assertEqual(record["scene_digest"], "paired-scene")
+        self.assertNotIn("latched_steps", D.per_env({"outcome": res["outcome"]}, [7, 3]))
+
     def test_mcnemar_wilson(self):
         self.assertAlmostEqual(D.mcnemar_exact(0, 0), 1.0)
         self.assertAlmostEqual(D.mcnemar_exact(0, 6), 2 / 64)

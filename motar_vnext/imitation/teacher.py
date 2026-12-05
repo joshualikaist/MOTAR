@@ -7,8 +7,9 @@ Stages (the mode is the pipeline's non-learned D, shared by teacher and student)
   is tested in bounded chunks, with no nearest-K truncation. The GT target is NEVER used: the
   accessor returns the deployable track bit-exactly for these modes.
 - CONFIRM: deployable track (no GT target).
-- OBSERVE / FINAL with a confirmed deployable track: GT target relative state (position in the estimated frame,
-  velocity and acceleration) replaces the track. The original expert's private latch and LocalMotionA are reused.
+- OBSERVE / FINAL with a confirmed deployable track: permitted GT target relative state (position in the estimated
+  frame, velocity and acceleration) replaces the track. With no permitted GT modes (T0), the same private latch and
+  approach law use the measured track. Tracking confirmation and actual GT use are separate signals.
 - SCAN, STOP-HOLD latch, RECOVER / HOLD: the executed command is D's; the label is still the teacher's request but
   the sample carries an override bit (BC weight 0 by default).
 
@@ -57,7 +58,7 @@ class TeacherOutput:
     override: torch.Tensor       # [N] uint8 override bits (D's command executes, not the label)
     window_k_short: torch.Tensor  # [N] compatibility flag, false: all primitives are tested
     latched: torch.Tensor         # expert-only latch; never written to student's D state
-    known: torch.Tensor           # confirmed OBSERVE/FINAL GT target used
+    known: torch.Tensor           # actual GT target use only; F may substitute GT/zero sigma iff this is true
 
 
 def _overlap_1d(c, half, lo, hi):
@@ -209,8 +210,8 @@ class PrivilegedTeacher:
         else:
             blk, short = out.blocked, torch.zeros(N, dtype=torch.bool, device=self.device)
         tp_meas, tv_meas = pipe.track.x[:, :3], pipe.track.x[:, 3:]
-        track_p, track_v, used_gt = gt.target_state_est(mode, tp_meas, tv_meas,
-                                                      confirmed=pipe.modes.confirmed & alive)
+        track_confirmed = pipe.modes.confirmed & alive
+        track_p, track_v, used_gt = gt.target_state_est(mode, tp_meas, tv_meas, confirmed=track_confirmed)
         gt.flags &= ~((~alive).to(torch.uint8) * PV.PRIV_GT_TARGET)     # dead envs: nothing used
         if self.belief_provider is None:
             search_belief = pipe.belief
@@ -223,8 +224,10 @@ class PrivilegedTeacher:
         sg = self.motion.subgoal(out.t, mode, out.p_est, out.yaw, search_belief, pipe.lmap, pipe.cam.hfov_rad,
                                  occluder=pipe.occl, track_p=track_p, blk=blk, entered=pipe.modes.entered,
                                  recover_wp=rec_wp)
-        v_des, yaw_rate, known = self.core.act(
-            mode=mode, confirmed=used_gt, p=out.p_est, v=out.v_est, yaw=out.yaw,
+        # target_p/v are already selected by GTView; for T0 they are exact measured fallbacks.
+        # The private latch/trailing law needs a confirmed track, not permission to use GT.
+        v_des, yaw_rate, _ = self.core.act(
+            mode=mode, confirmed=track_confirmed, p=out.p_est, v=out.v_est, yaw=out.yaw,
             track_p=tp_meas, track_v=tv_meas, subgoal=sg, target_p=track_p, target_v=track_v,
             target_acc=gt.target_acc_est(used_gt), det_now=out.det_valid, clipped=out.clipped_now)
         a = AC.request_to_actions(v_des, yaw_rate, out.yaw, cfg.vmax, cfg.yaw_rate_max, cfg.label_clip)
@@ -235,4 +238,4 @@ class PrivilegedTeacher:
         ovr |= (~alive).to(torch.uint8) * PV.OVR_DEAD
         priv = gt.flags.clone() * alive.to(torch.uint8)
         return TeacherOutput(v_des=v_des, yaw_rate=yaw_rate, actions=a, priv=priv, override=ovr,
-                             window_k_short=short & srch, latched=self.latched.clone(), known=known)
+                             window_k_short=short & srch, latched=self.latched.clone(), known=used_gt)

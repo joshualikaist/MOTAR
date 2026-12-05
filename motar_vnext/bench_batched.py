@@ -609,7 +609,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                 request = None
         elif teacher is not None:
             from motar_vnext.imitation.privilege import GTView
-            tout = teacher.act(out, pipe, GTView(sim, N, device=dev), alive=alive)
+            tout = teacher.act(out, pipe, GTView(sim, N, device=dev,
+                                                gt_target_modes=teacher.cfg.gt_target_modes), alive=alive)
             request = BB.BenchRequest(tout.v_des, tout.yaw_rate, torch.ones_like(alive), tout.latched, tout.known)
             v_des, yaw_rate_des = request.v_des, request.yaw_rate
         elif planner_like:

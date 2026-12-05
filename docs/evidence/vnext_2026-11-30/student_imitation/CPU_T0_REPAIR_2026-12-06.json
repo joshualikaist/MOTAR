@@ -1,0 +1,178 @@
+{
+  "date": "2026-12-06",
+  "scope": "DEV T0 repair CPU checks, not qualification",
+  "base_sha": "5427935dd0be62b5545e51704955021d9f2caa6a",
+  "unit_tests": 7,
+  "final_relevant_tests": 53,
+  "final_relevant_verdict": "PASS",
+  "independent_approach_assertions": 46,
+  "independent_default_T_replay": {
+    "verdict": "PASS",
+    "matrix_cases": 512,
+    "stateful_calls": 48,
+    "output_field_comparisons": 4480,
+    "nonzero_latch_calls": 30,
+    "fields": [
+      "v_des",
+      "yaw_rate",
+      "actions",
+      "priv",
+      "override",
+      "window_k_short",
+      "latched",
+      "known"
+    ],
+    "current": {
+      "run": 7,
+      "failures": [],
+      "errors": [],
+      "success": true
+    },
+    "baseline": {
+      "run": 7,
+      "failures": [
+        "review_t0_tests.T0ConfirmationTest.test_confirmed_measured_track_latches_without_GT_provenance",
+        "review_t0_tests.T0ConfirmationTest.test_fresh_unconfirmed_undetected_clipped_dead_cases_do_not_latch",
+        "review_t0_tests.T0ConfirmationTest.test_measured_trailing_approach_is_enabled_before_latching",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='VNextPipeline', bad={})",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='BatchedPipeline', bad={})"
+      ],
+      "errors": [],
+      "success": false
+    },
+    "known_mutant": {
+      "run": 7,
+      "failures": [
+        "review_t0_tests.T0ConfirmationTest.test_confirmed_measured_track_latches_without_GT_provenance",
+        "review_t0_tests.T0ConfirmationTest.test_filter_GT_replacement_requires_actual_GT_use_in_both_pipelines (pipe='VNextPipeline', modes=())",
+        "review_t0_tests.T0ConfirmationTest.test_filter_GT_replacement_requires_actual_GT_use_in_both_pipelines (pipe='BatchedPipeline', modes=())",
+        "review_t0_tests.T0ConfirmationTest.test_fresh_unconfirmed_undetected_clipped_dead_cases_do_not_latch (bad={'detected': False})",
+        "review_t0_tests.T0ConfirmationTest.test_fresh_unconfirmed_undetected_clipped_dead_cases_do_not_latch (bad={'clipped': True})",
+        "review_t0_tests.T0ConfirmationTest.test_measured_trailing_approach_is_enabled_before_latching",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='VNextPipeline', bad={})",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='VNextPipeline', bad={'detected': False})",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='VNextPipeline', bad={'clipped': True})",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='BatchedPipeline', bad={})",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='BatchedPipeline', bad={'detected': False})",
+        "review_t0_tests.T0ConfirmationTest.test_requester_command_executed_latch_reaches_hold_success (pipe='BatchedPipeline', bad={'clipped': True})"
+      ],
+      "errors": [],
+      "success": false
+    }
+  },
+  "full_public_cpu": {
+    "profile": "PUBLIC_CPU",
+    "status": "FAIL",
+    "ran": 5274,
+    "failures": 33,
+    "errors": 13,
+    "skipped": 48,
+    "excluded": 11,
+    "excluded_reasons": {
+      "test_camera_runtime_cams2.CudaV2Equivalence": "compares the CUDA (torch float64) CAM-S2 projection with the CPU one; needs a CUDA device",
+      "test_navrl_nonoverlap_placement.TestFootprintClearancePlacement": "setUpClass starts a worker that imports aerial_gym (Isaac Gym and Warp need a CUDA device)",
+      "test_navrl_physical_target_lower_contract.LowerContractTest.test_fresh_child_imports_isaacgym_before_packed_torch": "the child process imports isaacgym, which needs a CUDA device",
+      "test_vnext_student_batched_isolation.BatchedIsolationTest": "N1 of the student run plan (2026-12-05): batched perturbation twin of the imitation collector on CUDA"
+    }
+  },
+  "full_public_cpu_claim": "FAIL; no whole-suite PASS",
+  "full_failure_trace_source_files": 27,
+  "full_failure_trace_source_identical_to_base": true,
+  "frozen_baseline": {
+    "root": "/home/fair/motar_tmp/vnext_student_20261205/pin_033f5aa6",
+    "tests": 46,
+    "failures": 31,
+    "errors": 13,
+    "skipped": [
+      [
+        "test_navrl_ref5in_run_contract.Ref5inSmokeLauncherContract.test_d1_is_a_closed_q3_continuation_not_p3",
+        "evidence not present in this checkout (/home/fair/motar_tmp/vnext_student_20261205/pin_033f5aa6/aerial_gym/rl_training/rl_games/runs); it is a local bundle or an untracked artifact, not part of the repository"
+      ]
+    ],
+    "matching_failing_ids": 43,
+    "positive_teacher_identity": "PASS"
+  },
+  "exceptions": [
+    {
+      "test": "test_experiment_index.ExperimentIndexTest.test_read_first_and_lineage_paths_exist",
+      "classification": "ROOT_INTRODUCED_BOOKKEEPING: plan linked while new file not staged; resolved by named staging, final53 includes index PASS; original full FAIL retained"
+    },
+    {
+      "test": "test_navrl_ref5in_run_contract.Ref5inSmokeLauncherContract.test_d1_is_a_closed_q3_continuation_not_p3",
+      "classification": "Missing historical P1c checkpoint in current checkout; frozen selection skips due absent untracked run tree; not an executed matching failure. Same failure in previous full suite, unresolved under motar-5la.38"
+    }
+  ],
+  "kernel_fault_counts": {
+    "KERNEL_CPU_FINAL.log": 0,
+    "KERNEL_CPU_MID.log": 0,
+    "KERNEL_CPU_BEFORE.log": 0,
+    "KERNEL_CPU_AFTER.log": 0
+  },
+  "resource_note": "Full ordinary CPU suite VM24000000KiB,timeout-k10/2400,nice10,CUDAsuppressed,oneBLASthread; affinity12 expanded12-15 at recordedpoint. No runtime/performance claim. Independent controls core13 own caps. Final53 VM12000000KiB/core12/timeout-k5/180.",
+  "harness_attempts": "Original wrong-module/cwd/fixture/import-root commands retained; final53 R1 missed PYTHONPATH, R2 supplied actual root and PASS. Frozen reviewer suffix selector corrected externally. No source failure hidden.",
+  "limitations": [
+    "Full selected-failure baseline only, not a full baseline suite; shared-state interactions not universally excluded",
+    "Global fixture/contract restoration remains motar-5la.38",
+    "DEV source/plan GO is scoped; no training/qualification/nextgate"
+  ],
+  "raw_root": "/home/fair/motar_tmp/vnext_t0_repair_20261206",
+  "artifacts": {
+    "BASELINE.log": "326c0f41df899909904aea411fff85f3de78c3c6b31b1cb54ac06a28a9dae3dc",
+    "BASELINE_RESULT.json": "cdb965be3b0cbc0b615b8c1b8f44e88b017f2a6822f5361b6b4b197f94d6f3ed",
+    "BEADS38.json": "e56623ec08a86c59ddc0551c6cca5fe7b88b3ce8950f588585465ac52c8e1481",
+    "CPU_AFFINITY_ADJUSTMENT.json": "62212c6d8316a1265b11c99715c673af2a369892074094dd6d8c9a4082e5ed8a",
+    "CPU_CLASSIFICATION.json": "0e8e425f1f3d3c32619b2aeea04ff72dbb13c29cc47e192d7bb68c8f7c621725",
+    "KERNEL_CPU_AFTER.log": "8248f7047a5aa013e971dd4f6d981d66b88aafb19cc4557af90ae7f07b90400a",
+    "KERNEL_CPU_BEFORE.log": "ccf96bbfb5ce8967a81f4b5c62defa015483e1b3d1f8d82d412297703a6fb21e",
+    "KERNEL_CPU_FINAL.log": "2e7afc7f28b55e96b48be15a7dbad55e60396f829bdcc13a0ecb0da3a4f4a260",
+    "KERNEL_CPU_MID.log": "969a2a8b3f6b90bd5d9bec85094a637b90b69b51dbb9a50d5a8f3ab26936d5f4",
+    "OLD_ARTIFACT_INTEGRITY_BEFORE.json": "6cac45546659b44fc3a2856f9b5ea49a364ffc063af53021e4a4cc9563b66826",
+    "PUBLIC_CPU.log": "03bd1956fcbe4e82b09c38351c747b93f9a539bbddfda140225290c138be59dd",
+    "RELEVANT_FINAL.log": "0e69d01fa7bd30356bf5062ba3cc8b2ebf747ac7b0f266d3ff6a4cd7795c3033",
+    "RELEVANT_FINAL_R2.log": "a020c57008d330d7516cf5366de00fc404ca04d3beca2b0356e3e0f86ec3730a",
+    "UNIT_PLAN.json": "9ed193704c47dbe0463c57ead50524c86c6390abf844144cd1ae9106313672dd",
+    "analyze.py": "06ecf00189b3cc5fabd314a201cd2f65af1cc8097ba878887f4fd5cfc5647bc8",
+    "baseline_runner.py": "4bca5ede6a4ba8bcf0f5caab6090fb80d2e36d891593e009951bdeddb6eee136",
+    "classify_cpu.py": "c1517d1130d544d9e4b768cf2591a32606f955818ea030a8a145884ea5374629",
+    "gpu_unit.py": "5d52e7a5d996846a4ad3cfad652d2dc83ad3e14e152880b17f73e85670c04f36",
+    "independent_review/APPROACH_RESULT.json": "5ac74b1b48d3bf4c4d89b55662a5341acea07a66521592e49922e6f85c8affb9",
+    "independent_review/EQUIVALENCE_BASELINE_RESULT.json": "eaa590068e7d6a09845670c32d3cdc687ab33be709a59f99a7bd16b042ccc09b",
+    "independent_review/FINAL_RECEIPT.json": "bbde48f363134c970ac86dbcc4903bb2bca9a34e67e6d67660a939c7a93df74d",
+    "independent_review/KERNEL_AFTER.log": "ccf96bbfb5ce8967a81f4b5c62defa015483e1b3d1f8d82d412297703a6fb21e",
+    "independent_review/KERNEL_BEFORE.log": "ccf96bbfb5ce8967a81f4b5c62defa015483e1b3d1f8d82d412297703a6fb21e",
+    "independent_review/KERNEL_EQ_AFTER.log": "941de0a1cc64a76af7338d0986edbabb638587e6fb89bb1e1acefc4526bf274e",
+    "independent_review/KERNEL_EQ_BEFORE.log": "941de0a1cc64a76af7338d0986edbabb638587e6fb89bb1e1acefc4526bf274e",
+    "independent_review/KERNEL_EQ_R2_AFTER.log": "941de0a1cc64a76af7338d0986edbabb638587e6fb89bb1e1acefc4526bf274e",
+    "independent_review/KERNEL_EQ_R2_BEFORE.log": "941de0a1cc64a76af7338d0986edbabb638587e6fb89bb1e1acefc4526bf274e",
+    "independent_review/PLAN_BINDINGS.json": "0d5cb43c836af4859840e9f20aff9779d53cf9f4be2e0192d4265a0e70b3db6d",
+    "independent_review/PLAN_REVIEW.md": "0bcc0cbc1314c998aa227b3f0bcd4df443a68c5c491c9b9b3ea6cf7ff1f6800d",
+    "independent_review/RECEIPT.json": "c39f36135d25adf70e8eb9571290652083f365cfeeaafd9885668a5044a095e4",
+    "independent_review/REVIEW_DRAFT.md": "c97ccd079a8dcbf0073cd99185d859fd51eeed9681d228fc12a7f7fef917d280",
+    "independent_review/REVIEW_FINAL.md": "d22a778a06914e7a9935a81747cacc0cf06697a615b5d638d932c8fb7206a65b",
+    "independent_review/UNIT_TEST.log": "185143221af0287d16ad5e7550fd67e5b82586693a0c67c8074113c29275f801",
+    "independent_review/approach_review.py": "7aa7793366481fd9cf915f3581a69683fc363e4ef315ae21390af6aa89aae27f",
+    "independent_review/approach_stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent_review/baseline_regression.log": "c57f67cf91a776c0ea404d379ae1793b715a3d634ff1b29088ab544441b628cf",
+    "independent_review/current_regression.log": "fedf37778a931caafc228664ad1e4ad5455f1f5532b8aa3f3e2dfca437fd719c",
+    "independent_review/equivalence_attempt1_stderr.log": "7704499f818a58e9b44ef651c6da5a776d8a06608f8b0def0a1af90f1a43e3ed",
+    "independent_review/equivalence_baseline_review.py": "d4a5ec3bf72c84a86fedebdc4584c5eacb1a9326880a112f794887c410117e81",
+    "independent_review/equivalence_stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent_review/known_mutant_regression.log": "51038a17c00e0d4ba1fadce13980f60e7ff5aabe1357ab10761e0b616966657b",
+    "unit_r1.log": "ece7f57644cfc9c405240eb93b6bb7ad50ffe18bb9ea9682947e7c396d946e10",
+    "unit_r2.log": "3ff9333205249709eaa649e2fba62a22ed1a51c7ead57b11908b52f9e8e4ea1a",
+    "unit_r3.log": "bc91d4e75bd37bf649c5475598bd9cdd8f37c6b253a22faf5797c95d00c92d7b"
+  },
+  "independent_cpu_review": {
+    "/home/fair/motar_tmp/vnext_t0_repair_20261206/independent_review/CPU_FINAL_REVIEW.md": "9b4ebb61f09d94c2984df078155ca8193675b9a35ec4fdf95cbb1d12b18f182c",
+    "/home/fair/motar_tmp/vnext_t0_repair_20261206/independent_review/CPU_FINAL_BINDINGS.json": "46ff6345a3238c77208a960fd7ff690bbea1e694ff7396674c870057f1230c0e",
+    "/home/fair/motar_tmp/vnext_t0_repair_20261206/EXECUTION_COMMANDS.json": "dbdc953d2b0eec3da03268cb9c411a0385cd7b4ed619d2acd9aa982276112297"
+  },
+  "record_preparation_correction": "R3 command used tests cwd for relative record copy/staging: preparatory copy/stage failed; R3 test run passed53 independently. Correct root copy/staging precedes final R4; no source/test failure or raw overwrite.",
+  "final_relevant_log": {
+    "path": "/home/fair/motar_tmp/vnext_t0_repair_20261206/RELEVANT_FINAL_R4.log",
+    "sha256": "d4a6171d1bd0fea2d308c9b816f9a388f39a6702cd276aa2a60f4432b4578b62",
+    "tests": 53,
+    "verdict": "PASS",
+    "same_command_as": "EXECUTION_COMMANDS.json relevant_R2, after named record staging and docs-only test header correction"
+  }
+}

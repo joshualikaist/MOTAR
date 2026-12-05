@@ -518,3 +518,14 @@ OFF success/collision tradeoff does not authorize disabling F or a default chang
 Raw and frozen pin remain in `~/motar_tmp/vnext_student_20261205/`; bound takeover analyses in
 `~/motar_tmp/vnext_student_takeover_20261205/`. Follow-ups motar-5la.41/.42/.43; no new causal/generalization claim.
 Final-copy review: `student_imitation/REVIEW_student_final_copy_2026-12-05.md`; declared aggregate equality, review copies, source scope and append-only logs PASS.
+
+## 2026-12-06 — T0 repair unit after the student DEV failure
+
+User approved motar-5la.41 (“고쳐”). New teacher source separates track confirmation from actual target-GT provenance,
+retains measured F covariance for T0, forwards configured GT modes at direct entry points and retains existing executed
+latch counts in evaluation JSON. Canonical T old/current wrapper replay is bit-identical across512 fixed conditions
+and48 stateful calls. Independent source and DEV plan reviews GO within their limited scopes; no qualification or
+training gate is admitted. Plan: `student_imitation/PLAN_T0_REPAIR_2026-12-06.md`, with the dated source/plan reviews.
+Fresh paired seeds7201/7202,N128,600steps,T/T0; source committed before any GPU measurement. Existing student FAIL,
+D2, original T0 zero-success records and limited host receipts remain immutable. New T0 outcomes will be DEV;
+GT map privilege remains, so neither full sensor sufficiency nor impossibility follows. No F/rule/checkpoint change.
