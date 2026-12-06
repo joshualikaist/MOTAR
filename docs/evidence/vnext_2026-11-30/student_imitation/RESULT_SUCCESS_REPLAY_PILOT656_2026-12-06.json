@@ -1,0 +1,402 @@
+{
+  "verdict": "PILOT656_DEV_COMPLETE",
+  "source_sha": "3ed0e6ecd2aa0322cbaac593a20b495649034c64",
+  "scope": "two startup-only native50step656env actualPPOminibatch2624, not fulltraining/efficacy",
+  "main_training": "NOT_RUN",
+  "memory_target_reached": true,
+  "cells": [
+    {
+      "bars": 205,
+      "num_envs": 656,
+      "steps": 50,
+      "samples": 32800,
+      "minibatch": 2624,
+      "ppo_epochs": 4,
+      "optimizer_steps": {
+        "ppo_actor": {
+          "accepted": 52,
+          "attempted": 52,
+          "executed": 52,
+          "rejected": 0
+        },
+        "ppo_critic": {
+          "accepted": 52,
+          "attempted": 52,
+          "executed": 52,
+          "rejected": 0
+        },
+        "replay_actor": {
+          "accepted": 0,
+          "attempted": 0,
+          "executed": 0,
+          "rejected": 0
+        }
+      },
+      "rollback": false,
+      "cutoff": null,
+      "collection_s": 169.15485212299973,
+      "update_s": 4.960990080959164,
+      "whole_gpu_peak_mib": 7470.0,
+      "whole_gpu_peak_percent": 91.1865234375,
+      "torch_peak_allocated_mib": 4852.75830078125,
+      "torch_peak_reserved_mib": 6638.0,
+      "watchdog": {
+        "gpu_used_mb": 7470.0,
+        "min_avail_gib": 17.13477325439453,
+        "min_disk_gb": 5.528174592,
+        "rss_gib": 2.7865676879882812
+      },
+      "enclosing": {
+        "rc": 0,
+        "kernel_before": 0,
+        "kernel_after": 0,
+        "source_before": {
+          "sha": "3ed0e6ecd2aa0322cbaac593a20b495649034c64",
+          "status": "",
+          "digest": "77af1b834fe2f713c28406c3aaafd4ca369fbff1d68d7d9651f4f87dff68eca1"
+        },
+        "source_after": {
+          "sha": "3ed0e6ecd2aa0322cbaac593a20b495649034c64",
+          "status": "",
+          "digest": "77af1b834fe2f713c28406c3aaafd4ca369fbff1d68d7d9651f4f87dff68eca1"
+        },
+        "source_unchanged": true,
+        "wall_s": 177.59080410003662,
+        "closure_errors": []
+      },
+      "internal_kernel": [
+        0,
+        0
+      ],
+      "native_table": {
+        "admissible_hold_entry": 0,
+        "alive_step_f_command_changed": 0.03689024390243902,
+        "alive_step_intervention": 0.03698170731707317,
+        "contact": 0,
+        "contact_rate": 0.0,
+        "contact_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "contacts": {
+          "contact_episode_share": 0.0,
+          "contact_episodes": 0,
+          "contact_steps": 0,
+          "episodes": 656,
+          "first_by_own": 0,
+          "first_by_target": 0,
+          "onsets": 0,
+          "own_onsets": 0,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 0,
+          "target_onsets": 0
+        },
+        "crash": 0,
+        "crash_rate": 0.0,
+        "crash_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "end_mode": {
+          "CONFIRM": 4,
+          "FINAL": 6,
+          "HOLD": 0,
+          "OBSERVE": 155,
+          "RECOVER": 0,
+          "RE_SEARCH": 4,
+          "SCAN": 0,
+          "SEARCH": 487,
+          "none": 0
+        },
+        "ever_detected": 198,
+        "ever_final": 6,
+        "final_reached": 0,
+        "final_reached_rate": 0.0,
+        "final_reached_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "interv_steps_sum": 1213,
+        "intervention_mps_mean": 0.03642597422003746,
+        "intervention_share": 0.16712593000826673,
+        "intervention_share_episode_mean": 0.07370032370090485,
+        "n": 656,
+        "out_of_bounds": 0,
+        "out_of_bounds_rate": 0.0,
+        "out_of_bounds_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "pre_final_intervention_share": 0.1673576561636263,
+        "route_fail_excluded": 0,
+        "running": 0,
+        "safe_miss": 0,
+        "safe_miss_rate": 0.0,
+        "safe_miss_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "share_steps_sum": 7258,
+        "success": 0,
+        "success_conditional_entry": 0.0,
+        "success_rate": 0.0,
+        "success_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "target_collision": 0,
+        "target_collision_rate": 0.0,
+        "target_collision_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "timeout": 656,
+        "timeout_rate": 1.0,
+        "timeout_wilson95": [
+          0.9941782092810464,
+          1.0
+        ]
+      },
+      "raw": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1"
+    },
+    {
+      "bars": 20,
+      "num_envs": 656,
+      "steps": 50,
+      "samples": 32800,
+      "minibatch": 2624,
+      "ppo_epochs": 4,
+      "optimizer_steps": {
+        "ppo_actor": {
+          "accepted": 52,
+          "attempted": 52,
+          "executed": 52,
+          "rejected": 0
+        },
+        "ppo_critic": {
+          "accepted": 52,
+          "attempted": 52,
+          "executed": 52,
+          "rejected": 0
+        },
+        "replay_actor": {
+          "accepted": 0,
+          "attempted": 0,
+          "executed": 0,
+          "rejected": 0
+        }
+      },
+      "rollback": false,
+      "cutoff": null,
+      "collection_s": 63.43375882797409,
+      "update_s": 4.851167656015605,
+      "whole_gpu_peak_mib": 7549.0,
+      "whole_gpu_peak_percent": 92.15087890625,
+      "torch_peak_allocated_mib": 4863.45751953125,
+      "torch_peak_reserved_mib": 6702.0,
+      "watchdog": {
+        "gpu_used_mb": 7549.0,
+        "min_avail_gib": 16.570415496826172,
+        "min_disk_gb": 5.508857856,
+        "rss_gib": 3.067424774169922
+      },
+      "enclosing": {
+        "rc": 0,
+        "kernel_before": 0,
+        "kernel_after": 0,
+        "source_before": {
+          "sha": "3ed0e6ecd2aa0322cbaac593a20b495649034c64",
+          "status": "",
+          "digest": "77af1b834fe2f713c28406c3aaafd4ca369fbff1d68d7d9651f4f87dff68eca1"
+        },
+        "source_after": {
+          "sha": "3ed0e6ecd2aa0322cbaac593a20b495649034c64",
+          "status": "",
+          "digest": "77af1b834fe2f713c28406c3aaafd4ca369fbff1d68d7d9651f4f87dff68eca1"
+        },
+        "source_unchanged": true,
+        "wall_s": 71.80760884284973,
+        "closure_errors": []
+      },
+      "internal_kernel": [
+        0,
+        0
+      ],
+      "native_table": {
+        "admissible_hold_entry": 0,
+        "alive_step_f_command_changed": 0.06265243902439024,
+        "alive_step_intervention": 0.06265243902439024,
+        "contact": 0,
+        "contact_rate": 0.0,
+        "contact_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "contacts": {
+          "contact_episode_share": 0.0,
+          "contact_episodes": 0,
+          "contact_steps": 0,
+          "episodes": 656,
+          "first_by_own": 0,
+          "first_by_target": 0,
+          "onsets": 0,
+          "own_onsets": 0,
+          "target_collision_by_own": 0,
+          "target_collision_by_target": 0,
+          "target_onsets": 0
+        },
+        "crash": 0,
+        "crash_rate": 0.0,
+        "crash_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "end_mode": {
+          "CONFIRM": 5,
+          "FINAL": 24,
+          "HOLD": 0,
+          "OBSERVE": 245,
+          "RECOVER": 0,
+          "RE_SEARCH": 2,
+          "SCAN": 0,
+          "SEARCH": 380,
+          "none": 0
+        },
+        "ever_detected": 298,
+        "ever_final": 26,
+        "final_reached": 0,
+        "final_reached_rate": 0.0,
+        "final_reached_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "interv_steps_sum": 2055,
+        "intervention_mps_mean": 0.052414342761039734,
+        "intervention_share": 0.20603569280128334,
+        "intervention_share_episode_mean": 0.10933227092027664,
+        "n": 656,
+        "out_of_bounds": 0,
+        "out_of_bounds_rate": 0.0,
+        "out_of_bounds_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "pre_final_intervention_share": 0.20028568513416997,
+        "route_fail_excluded": 0,
+        "running": 0,
+        "safe_miss": 0,
+        "safe_miss_rate": 0.0,
+        "safe_miss_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "share_steps_sum": 9974,
+        "success": 0,
+        "success_conditional_entry": 0.0,
+        "success_rate": 0.0,
+        "success_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "target_collision": 0,
+        "target_collision_rate": 0.0,
+        "target_collision_wilson95": [
+          0.0,
+          0.005821790718953702
+        ],
+        "timeout": 656,
+        "timeout_rate": 1.0,
+        "timeout_wilson95": [
+          0.9941782092810464,
+          1.0
+        ]
+      },
+      "raw": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1"
+    }
+  ],
+  "bindings": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1/PREFLIGHT.json",
+      "sha256": "590ea9b1469ec62a7b213dd59112a3aac542009dfcfecc1ac40c7a6b1b5c3ccf"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1/UNIT_DONE.json",
+      "sha256": "c0c498150162cef141157f5efd637e354305358b536e34aa5c03237bf012b8c3"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1/preflight/RESULT.json",
+      "sha256": "4123ca68e489d6961d47d3b3dc6268a26102c781f56cbf76b522b0ec6f475127"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1/preflight/telemetry.npz",
+      "sha256": "f9d1f748a638d3038d65a534a8fac338d135d3f2fa7ca14158b374191d3b4590"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_unit_r1/pilot205.RECEIPT.json",
+      "sha256": "a91d9a3a4606a1c1630f21339d3141c89b7d20d7fc4548c01408c6d36b847f3f"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1/PREFLIGHT.json",
+      "sha256": "52a5e5297e7307f352a678d6269813d3ff31eec8e399dfbfe4aef19c11a76184"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1/UNIT_DONE.json",
+      "sha256": "b2d03c592bab661f1f0478c423c0140beedce4647c9b35713fb4b5ba417d82bc"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1/preflight/RESULT.json",
+      "sha256": "8026f91b3ca94771a2f061f4a53e988ee5e16e9e9ce8627036710f3f487a8185"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1/preflight/telemetry.npz",
+      "sha256": "c80b3a1e117b1234843aeac744b22ab7b6de9678313e3181630bab8b6b34a530"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_unit_r1/pilot20.RECEIPT.json",
+      "sha256": "cf23f49421c7f8bc1f3cf2efdcddd51d2d0d5fff8465c859962ac05e605cd382"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_unit_r1/UNIT_DONE.json",
+      "sha256": "85ffb980961a69366558df86ad3687c39605fcde79441b38d3503144edabdd0e"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_unit_r1/PILOT_GATE.json",
+      "sha256": "dd13c757823c4e3a694228839d5e8476b54a51c2e65ef1d8db93043a33863c58"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/PILOT656_BINDINGS_VERIFIED.json",
+      "sha256": "3eaa5bb80cd2bb3a2bae62e6ce17a9509b42f899226bffd775b9261d25576d96"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_cpu/RECEIPT.json",
+      "sha256": "f416484c081e462711e8f397b44faea52bdeea32ea9cd93ec1bd81a42b889c56"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/PILOT656_DOCS_RECEIPT.json",
+      "sha256": "60ce67afe9c2a80315fa41d8c61f29343e918924602cf9a6bcda0340891f611d"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_review/results/REVIEW.md",
+      "sha256": "80da8708478eadb309eba7324fc09d1a1bdbbfe9220c7dbc6b6fdf9fb2c6aeaa"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_review/results/RAW_CHECKS.json",
+      "sha256": "40008f2a1a7d05a416416840b2e488847af1becdf75c9724e8b2fc28f63297eb"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_review/results/BINDINGS.json",
+      "sha256": "74b0a32f7498789845d46f519f777d289a1e818c03d734bfa718262b69056086"
+    }
+  ],
+  "limits": [
+    "SampledwholeGPU memory includes normalallocatorreservation,context,desktop; not90%active tensors/sustainedcompute.",
+    "Short50step artificialfinite horizon doesnotprove600stepRAMcapacity, long-run safety/success or learnability.",
+    "Pilotdata/weights discarded, no successreplayupdates in this allocationpilot.",
+    "Historical failures and originalcheckpoint unchanged; no push/mainmerge."
+  ],
+  "harness_notes": [
+    "InitialrootCPUrerunexclusivejournalpathfailure preserved then newdir42PASS.",
+    "Initialrootbindingchecker expecteddict insteadreviewerlist; correctedverificationall15bindings exact immediatelyafterlaunch, no sourcechange."
+  ],
+  "independent_results_review": "PASS_WITH_LIMITS, modelUNKNOWN; rawmasks/finite/distributions/NumPyGAE/counts/journals/source/hashes independently reconstructed"
+}

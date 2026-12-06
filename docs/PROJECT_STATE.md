@@ -38,7 +38,9 @@ Larger GPU batches and four CPU route workers are prepared under the
 [capacity plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_CAPACITY_2026-12-06.md),
 Capacity probes completed atN640 (sampledwholeGPUpeak89.7%); no current learning job.
 The [656startup-only plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_PILOT656_2026-12-06.md)
-is prepared, **NOT_RUN at this pilot prelaunch commit**. Full A2 learning remains NOT_RUN; the pilot will not launch it.
+is prepared, **completed**: both656env50steppilots acceptedPPO, wholeGPUpeaks91.2%/92.2%, kernel0→0.
+[Result](evidence/vnext_2026-11-30/student_imitation/RESULT_SUCCESS_REPLAY_PILOT656_2026-12-06.md).
+Full A2 learning remains NOT_RUN; no automaticmainlaunch. Shortpilot doesnotprove full600stepRAM or efficacy.
 During any source freeze, live status is external at `~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json`.
 Global PUBLIC_CPU remains FAIL and expert qualification is not passed. GPU DEV needs a written plan,
 not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
