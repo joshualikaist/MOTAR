@@ -1,0 +1,9 @@
+# Dense A4: first update accepted, second collection aborted
+
+**INCOMPLETE_DEV.** Source c658876c. One of24planned training updates completed; the second batch did not finish. On2026-12-06 22:50:52KST, the strict watchdog sampled7813MiB wholeGPU, above the fixed7800MiB cap, and exited86. At that instant torch allocated1793.077MiB and reserved6916MiB; this is an execution/allocator-memory failure, not a completed second update or an efficacy result. All original outputs remain preserved.
+
+CPU preparation of656×600 target inputs completed in502.530s. Initial validation at170/205bars reproduced4/5successes outof128each,0/0obstaclecrashes and2/0targetcollisions. FirstAtraining collected388187valid rows from655environments; one predeclared full-horizon route-failure environment was excluded. Four PPOepochs produced592accepted actor and592accepted critic optimizersteps, zero rejected, no rollback/cutoff. Endtoend firstcell679.588s, compute678.561s. Checkpoint SHA1ed992d115c9aaa0375f90e8faa6ce70a54d2287614b21f4adaa796b06cd7018 is preserved. This collection's10successes occurred before the update and cannot show improvement.
+
+The outer closure records rc86, fullkernel0→0, unchanged clean source and no closure errors. All owned CPUgroups/guardians ended and no owned CUDA job remains. The stale innerRUNNING label is superseded by the outerabort. Initial validation and firstupdate are independently audited; abort metadata/hash audit30checks PASS_WITH_LIMITS. No whole-unit completion, finaltest, A/B efficacy or expert qualification claim.
+
+The companion JSON binds actual receipts, checkpoint and review hashes. Proposed nextstep is the separately reviewed A5 execution-only continuation: release unusedGPUcache at safe boundaries, restore full firstacceptedstate/bank/RNG, recollect unfinishedsecondcell and preserve matched budget/originalBinitial. OldA4raw/checkpoints/plan are never edited. No push/mainmerge.

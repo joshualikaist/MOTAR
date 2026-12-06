@@ -48,7 +48,13 @@ train165–205 batchrandom, evaluate170/205, N656. First attempt **INCOMPLETE_DE
 The CPU-only diagnosis isolated repeated route replanning and segment/grid checks, with static-chunk stragglers.
 The execution-only [dense A4 amendment](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_DENSE_A4_2026-12-06.md)
 adds deterministic native computation, dynamic route tasks, exact prepared-scene reuse and separately bounded CPU/GPU stages.
-Independent source review and scoped CPU evidence precede a fresh run. Full600step memory/efficacy remain NOT_TESTED until actual admission.
+A4 completed one accepted full656×600 PPOupdate (388187validrows/fourepochs) then stopped during the second collection:
+wholeGPU7813MiB exceeded the fixed7800MiB cap, while allocated tensors were1793MiB and allocator reserved6916MiB.
+[Result](evidence/vnext_2026-11-30/student_imitation/RESULT_SUCCESS_REPLAY_DENSE_A4_2026-12-06.md): **INCOMPLETE_DEV**,
+sourceexact/kernel0→0/allownedgroupsended. First checkpoint preserved; no post-update efficacy measurement.
+The [A5 execution continuation](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_DENSE_A5_2026-12-06.md)
+releases unusedGPUcache and restores firstaccepted optimizer/bank/RNG state to recollect the unfinished second cell.
+Same24totalcells/threepairedrounds; baseline/originalBinitial and safety limits unchanged. Reviewed cleancommit precedes GPU.
 During any source freeze, live status is external at `~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json`.
 Global PUBLIC_CPU remains FAIL and expert qualification is not passed. GPU DEV needs a written plan,
 not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.

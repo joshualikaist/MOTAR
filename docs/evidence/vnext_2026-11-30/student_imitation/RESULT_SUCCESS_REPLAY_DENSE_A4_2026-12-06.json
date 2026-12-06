@@ -1,0 +1,148 @@
+{
+  "schema": "motar_dense_a4_result_v1",
+  "verdict": "INCOMPLETE_DEV",
+  "source_sha": "c658876c261cb1170fce800d1e70efa8f5185490",
+  "completed_training_cells": 1,
+  "planned_training_cells": 24,
+  "initial_validation": {
+    "n_each": 128,
+    "bars": [
+      170,
+      205
+    ],
+    "success": [
+      4,
+      5
+    ],
+    "crash": [
+      0,
+      0
+    ],
+    "target_collision": [
+      2,
+      0
+    ]
+  },
+  "first_accepted_update": {
+    "samples": 388187,
+    "epochs": 4,
+    "optimizer_steps": {
+      "ppo_actor": {
+        "accepted": 592,
+        "attempted": 592,
+        "executed": 592,
+        "rejected": 0
+      },
+      "ppo_critic": {
+        "accepted": 592,
+        "attempted": 592,
+        "executed": 592,
+        "rejected": 0
+      },
+      "replay_actor": {
+        "accepted": 0,
+        "attempted": 0,
+        "executed": 0,
+        "rejected": 0
+      }
+    },
+    "compute_s": 678.5610465990612,
+    "cell_s": 679.5879712280584,
+    "post": {
+      "bytes": 9176594,
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/A/r1_train_00_post.pth",
+      "sha256": "1ed992d115c9aaa0375f90e8faa6ce70a54d2287614b21f4adaa796b06cd7018"
+    }
+  },
+  "abort": {
+    "peak": {
+      "gpu_used_mb": 7813.0,
+      "min_avail_gib": 10.736125946044922,
+      "min_disk_gb": 5.150695424,
+      "rss_gib": 9.229881286621094
+    },
+    "reason": "whole-GPU memory 7813 MB > 7800",
+    "sample": {
+      "avail_gib": 14.463825225830078,
+      "disk_free_gb": 5.150695424,
+      "gpu_used_mb": 7813.0,
+      "rss_gib": 5.350582122802734,
+      "torch_alloc_mb": 1793.0771484375,
+      "torch_reserved_mb": 6916.0
+    },
+    "tag": "run_A4_r1",
+    "verdict": "INCOMPLETE_DEV"
+  },
+  "outer_closure": {
+    "rc": 86,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "source_before": {
+      "sha": "c658876c261cb1170fce800d1e70efa8f5185490",
+      "status": "",
+      "digest": "fec649fe00dae0d24e6bed5890a544b0b358885d368754506ec363fd733f2183"
+    },
+    "source_after": {
+      "sha": "c658876c261cb1170fce800d1e70efa8f5185490",
+      "status": "",
+      "digest": "fec649fe00dae0d24e6bed5890a544b0b358885d368754506ec363fd733f2183"
+    },
+    "source_unchanged": true,
+    "wall_s": 1921.92520070076,
+    "closure_errors": []
+  },
+  "owned_cpu_closure": {
+    "active": [],
+    "ended": true,
+    "checked": 1796565052.806176
+  },
+  "records": {
+    "outer_abort": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a4_unit_r1/UNIT_ABORT.json",
+      "sha256": "b252d24cc864f4410b6cc634d52bc3e7b001a0ebc00ecd38edaf754c284cf837"
+    },
+    "outer_closure": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a4_unit_r1/training.RECEIPT.json",
+      "sha256": "cd8874c0191215c283ab5dcc264395002194cb203467097014c08432b2de4740"
+    },
+    "owned_cpu_closure": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a4_unit_r1/CPU_GROUP_CLOSURE.json",
+      "sha256": "7cf74742c522b9722ffd6f1f37ddbb910d72dff27f4d3481b5597ac54c3422a0"
+    },
+    "watchdog": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/ABORT_watchdog_3966570_1796565052362011476.json",
+      "sha256": "3e3023d0bf1c4a03b27ba514bfd61abecad57dbc51f88349626b158b62dead60"
+    },
+    "initial_validation": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/INITIAL_VALIDATION.json",
+      "sha256": "69d95b76836cca95e063ce842ede10b186bddaca6a6fa9c63c1b735b3c567033"
+    },
+    "accepted_gate": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/FIRST_FULL_BATCH_GATE.json",
+      "sha256": "deffc18bd107e1b41b59a2fa95e88d685fd6edc771708da7a855f4a0d6566151"
+    },
+    "accepted_update": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/A/r1_train_00_UPDATE.json",
+      "sha256": "5476fb3775a6a83420613f14e32684745a5d73f41b0a6d30081a74f96f357543"
+    },
+    "checkpoint": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/A/r1_train_00_post.pth",
+      "sha256": "1ed992d115c9aaa0375f90e8faa6ce70a54d2287614b21f4adaa796b06cd7018"
+    },
+    "independent_startup": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a4_execution_review/STARTUP_AUDIT_R1.json",
+      "sha256": "89769fd9e993813d21359ea948f7d9443c83194d2d4e3b41927c02093fdd07b6"
+    },
+    "independent_abort": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_review/A4_ABORT_AUDIT_R1.json",
+      "sha256": "c2697b8cd1166ed4bb1092eab58f00d4613932abf94ce44c9929091c36061cbd"
+    }
+  },
+  "limits": [
+    "Secondcell hasPREPAREDonly,noRESULT/noUPDATE; never completedtwolearningbatches",
+    "Firststochasticrolloutsuccess10/655preupdate, notvalidatedpolicygain",
+    "OriginalA4ETA invalidafterabort; no activelearningatrecordcreation",
+    "FullA/B comparison/selection/finaltest stillincomplete",
+    "No source/checkpoint/raw rewrite; A5newexplicitcontinuation planneeded"
+  ]
+}

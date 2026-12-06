@@ -11,6 +11,7 @@ import argparse
 from contextlib import contextmanager
 import copy
 import dataclasses
+import gc
 import hashlib
 import io
 import json
@@ -117,6 +118,21 @@ ACTIVE_PREPARATION = None
 ACTIVE_PREFETCH_STORE = None
 ACTIVE_PREPARATION_TIMEOUT_S = 1800
 ACTIVE_COMPUTE_TIMEOUT_S = 1800
+ACTIVE_EMPTY_CACHE_ON_FLUSH = False
+ACTIVE_RELEASE_CELL_MEMORY = False
+
+
+def release_execution_memory(device, *, collect_cycles=False):
+    """Release unreachable objects/unused allocator blocks, never live tensors."""
+    started = time.monotonic()
+    if collect_cycles:
+        gc.collect()
+    if torch.device(device).type != 'cuda' or not torch.cuda.is_available():
+        return dict(cuda=False, wall_s=time.monotonic() - started)
+    before = dict(allocated=torch.cuda.memory_allocated(device), reserved=torch.cuda.memory_reserved(device))
+    torch.cuda.empty_cache()
+    after = dict(allocated=torch.cuda.memory_allocated(device), reserved=torch.cuda.memory_reserved(device))
+    return dict(cuda=True, before=before, after=after, wall_s=time.monotonic() - started)
 
 
 def validate_prepared(prepared, cfg, offset, steps):
@@ -286,14 +302,19 @@ def row_digests(tensor):
 
 
 class PPORequester:
-    def __init__(self, updater, stochastic=True, retain=True):
+    def __init__(self, updater, stochastic=True, retain=True, empty_cache_on_flush=False):
         self.updater, self.stochastic, self.retain = updater, stochastic, retain
         self.pending, self.chunks, self.small = [], [], []
         self.obs_digest, self.critic_digest = hashlib.sha256(), hashlib.sha256()
         self.frames = 0
+        self.current = None
+        self.empty_cache_on_flush = empty_cache_on_flush
+        self.cache_release_calls, self.cache_release_s = 0, 0.0
+        self.request_host_wall_s, self.flush_host_wall_s, self.flush_count = 0.0, 0.0, 0
 
     @torch.no_grad()
     def __call__(self, step, out, pipe, sim):
+        started = time.monotonic()
         obs = OB.pack_actor(out.actor).detach().clone()
         if self.stochastic:
             selected = SR.sample_action(self.updater.actor, obs, validate=False)
@@ -304,7 +325,9 @@ class PPORequester:
                             neglogpacs=torch.zeros(obs.shape[0], device=obs.device))
         self.current = dict(obs=obs, actions=selected['actions'], old_neglogp=selected['neglogpacs'],
                             old_mu=selected['mus'], old_sigma=selected['sigmas'])
-        return AC.actions_to_request(selected['actions'], out.yaw)
+        request = AC.actions_to_request(selected['actions'], out.yaw)
+        self.request_host_wall_s += time.monotonic() - started
+        return request
 
     @torch.no_grad()
     def transition(self, step, event):
@@ -327,6 +350,7 @@ class PPORequester:
     def flush(self):
         if not self.pending:
             return
+        started = time.monotonic()
         data = {k: torch.stack([row[k] for row in self.pending]).detach().cpu() for k in self.pending[0]}
         self.pending.clear()
         for name, tensor in data.items():
@@ -343,6 +367,12 @@ class PPORequester:
         self.small.append(small)
         if self.retain:
             self.chunks.append(data)
+        if self.empty_cache_on_flush:
+            released = release_execution_memory(self.updater.device)
+            self.cache_release_calls += int(released['cuda'])
+            self.cache_release_s += released['wall_s']
+        self.flush_host_wall_s += time.monotonic() - started
+        self.flush_count += 1
 
     def finish(self, prior_excluded):
         self.flush()
@@ -371,6 +401,8 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
          prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=None):
     if ACTIVE_WATCHDOG is not None:
         ACTIVE_WATCHDOG.assert_healthy()
+    if ACTIVE_RELEASE_CELL_MEMORY:
+        release_execution_memory(device, collect_cycles=True)
     n = int(spec['n'] if n is None else n)
     offset = int(spec['offset'])
     cfg = dataclasses.replace(SI.bench_cfg(int(spec['seed']), int(spec['bars']), n), compute_critic=True)
@@ -382,7 +414,8 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(int(action_seed))
     rng_before = rng_state()
-    req = PPORequester(updater, stochastic=stochastic, retain=stochastic)
+    req = PPORequester(updater, stochastic=stochastic, retain=stochastic,
+                       empty_cache_on_flush=ACTIVE_EMPTY_CACHE_ON_FLUSH)
     if prepared is None:
         prepared, preparation_wait, preparation_info = prepare_input(cfg, offset, steps)
     else:
@@ -431,6 +464,12 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
                   critic_digest=req.critic_digest.hexdigest(), kernel_before=before, kernel_after=after,
                   runtime=runtime_fingerprint(),
                   preparation_wait_s=preparation_wait, preparation=preparation_info,
+                  execution_memory=dict(flush_cache_releases=req.cache_release_calls,
+                                        flush_cache_release_s=req.cache_release_s),
+                  requester_host_timing=dict(request_host_wall_s=req.request_host_wall_s,
+                                             flush_host_wall_s=req.flush_host_wall_s,
+                                             flush_count=req.flush_count,
+                                             scope='host dispatch/copy/hash time; not CUDA kernel timing'),
                   compute_wall_s=time.monotonic()-compute_started,
                   attempted_env_steps=n * int(native['steps']), valid_env_steps=int(
                       (small['alive'] & valid[None, :]).sum()), native_wall_s=native['wall_s'])
@@ -462,7 +501,7 @@ def bank_state_external(bank, out):
 
 def checkpoint(updater, bank, out, name, **meta):
     path = out / (name + '.pth')
-    meta['continuation_scope'] = 'numericalcontinuationonly; orchestrationresumeNOT_IMPLEMENTED'
+    meta['continuation_scope'] = 'numerical state; orchestration requires explicit hash-bound continuation plan'
     state = dict(ppo=updater.state_dict(), bank=bank_state_external(bank, out),
                  rng=rng_state(), metadata=meta, format='vnext-success-replay-full-dev-v1')
     buffer = io.BytesIO()
@@ -482,8 +521,8 @@ def load_dev_checkpoint(path, updater, bank, *, restore_rng=True):
 
     Selection during an arm calls restore_policy instead, preserving monotonically
     advancing replay/shuffle/update RNG and accumulated legitimate success bank.
-    Orchestration resume is NOT_IMPLEMENTED: never automatically rerun consumed
-    train cells or claim a full-unit resume from this numerical state helper.
+    This helper alone never changes orchestration. A resumed run must separately
+    validate its explicit prefix/receipts through validate_continuation.
     """
     state = torch.load(str(path), map_location='cpu')
     if state.get('format') != 'vnext-success-replay-full-dev-v1':
@@ -507,6 +546,127 @@ def load_dev_checkpoint(path, updater, bank, *, restore_rng=True):
         if state['rng']['torch_cuda']:
             torch.cuda.set_rng_state_all(state['rng']['torch_cuda'])
     return state['metadata']
+
+
+def bound_json(binding):
+    if SI.sha_file(binding['path']) != binding['sha256']:
+        raise RuntimeError('continuation input hash mismatch: ' + str(binding['path']))
+    return json.loads(Path(binding['path']).read_text())
+
+
+def validate_continuation(plan):
+    """Only resume a completed prefix of A's first, unselected round.
+
+    Old rollout rows never enter PPO again. Historical results stay in their
+    original directory and are referenced as consumed work in the new result.
+    """
+    resume = plan.get('continuation')
+    if resume is None:
+        return None
+    if resume.get('version') != 1 or resume.get('arm') != 'A':
+        raise ValueError('unsupported continuation version or arm')
+    completed = resume['completed_training_cells']
+    if (not isinstance(completed, list) or not completed or any(type(i) is not int for i in completed)
+            or completed != list(range(len(completed)))
+            or len(completed) >= len([s for s in plan['population']['train_cells'] if s['round'] == 1])):
+        raise ValueError('continuation must be a nonempty strict prefix of A round1')
+    source_plan = bound_json(resume['source_plan'])
+    for key in ('initial_checkpoint', 'arms', 'backend', 'ppo', 'replay', 'population', 'selection', 'analysis'):
+        if source_plan[key] != plan[key]:
+            raise ValueError('continuation changes frozen experiment field: ' + key)
+    closure = bound_json(resume['closure'])
+    counts = [closure[k] for k in ('kernel_before', 'kernel_after')]
+    if (closure.get('rc') != 86 or closure.get('source_unchanged') is not True or closure.get('closure_errors')
+            or any(type(c) is not int or c < 0 for c in counts) or counts[0] != counts[1]
+            or any(closure[k]['sha'] != resume['source_sha'] or closure[k]['status'] for k in ('source_before', 'source_after'))
+            or closure['source_before']['digest'] != closure['source_after']['digest']):
+        raise RuntimeError('continuation source/host/resource-stop closure invalid')
+    cpu_closure = bound_json(resume['cpu_group_closure'])
+    if cpu_closure.get('ended') is not True or cpu_closure.get('active') != []:
+        raise RuntimeError('continuation CPU descendants not closed')
+    initial = bound_json(resume['initial_validation'])
+    if len(initial['cells']) != len(plan['population']['validation']):
+        raise ValueError('continuation initial validation population mismatch')
+    for record, spec in zip(initial['cells'], plan['population']['validation']):
+        _check_continuation_cell(record, spec)
+    computed = validation_summary(initial['cells'])
+    if (not computed['admissible'] or initial['admissible'] != computed['admissible']
+            or list(initial['selection_key']) != list(computed['selection_key'])):
+        raise ValueError('continuation initial validation summary invalid')
+    gate = bound_json(resume['first_full_batch_gate'])
+    if gate.get('accepted') is not True or gate.get('cell') != 'r1_train_00':
+        raise ValueError('continuation first accepted-update gate missing')
+    if len(resume['update_receipts']) != len(completed):
+        raise ValueError('continuation prefix receipt count mismatch')
+    receipts, previous = [], None
+    for index, binding in zip(completed, resume['update_receipts']):
+        receipt = bound_json(binding)
+        spec = plan['population']['train_cells'][index]
+        _check_continuation_cell(receipt['cell'], spec)
+        if receipt['cell']['tag'] != 'r1_train_%02d' % index:
+            raise ValueError('continuation training tag mismatch')
+        update = receipt['update']
+        if (any(update.get(k) for k in ('rollback', 'cutoff', 'requires_abort')) or not SR.finite_tree(update)
+                or len(update.get('ppo_epochs', [])) != 4
+                or any(update['optimizer_steps'][k]['accepted'] <= 0 for k in ('ppo_actor', 'ppo_critic'))):
+            raise ValueError('continuation requires fully accepted completed PPO cells')
+        if previous is not None and receipt['behavior']['sha256'] != previous['sha256']:
+            raise ValueError('continuation checkpoint chain is discontinuous')
+        for artifact in (receipt['behavior'], receipt['post']):
+            if SI.sha_file(artifact['path']) != artifact['sha256']:
+                raise RuntimeError('continuation training checkpoint hash mismatch')
+        previous = receipt['post']
+        receipts.append(receipt)
+    if str(Path(gate['update_receipt']).resolve()) != str(Path(resume['update_receipts'][0]['path']).resolve()):
+        raise ValueError('continuation first gate receipt mismatch')
+    checkpoint_ref = resume['checkpoint']
+    if checkpoint_ref['sha256'] != previous['sha256'] or str(Path(checkpoint_ref['path']).resolve()) != str(Path(previous['path']).resolve()):
+        raise ValueError('continuation final checkpoint differs from completed prefix')
+    if SI.sha_file(checkpoint_ref['path']) != checkpoint_ref['sha256']:
+        raise RuntimeError('continuation checkpoint bytes changed')
+    state = torch.load(checkpoint_ref['path'], map_location='cpu')
+    meta = state.get('metadata', {})
+    if (state.get('format') != 'vnext-success-replay-full-dev-v1' or meta.get('arm') != 'A'
+            or meta.get('round') != 1 or meta.get('cell') != completed[-1]
+            or meta.get('behavior') != receipts[-1]['behavior'] or not SR.finite_tree(state['ppo'])):
+        raise ValueError('continuation checkpoint metadata/numerical state mismatch')
+    for ref in state['bank']['episode_references']:
+        if SI.sha_file(ref['path']) != ref['sha256']:
+            raise RuntimeError('continuation success episode bytes changed')
+    return dict(config=resume, initial=computed, receipts=receipts, next_index=len(completed))
+
+
+def _check_continuation_cell(record, spec):
+    if any(record[k] != spec[k] for k in ('seed', 'bars', 'n', 'offset')) or record['steps'] != 600:
+        raise ValueError('continuation cell population mismatch')
+    expected = dataclasses.asdict(dataclasses.replace(SI.bench_cfg(spec['seed'], spec['bars'], spec['n']), compute_critic=True))
+    if SI.jdump(SI.clean_nan(record['config'])) != SI.jdump(SI.clean_nan(expected)):
+        raise ValueError('continuation cell native configuration mismatch')
+    counts = [record[k] for k in ('kernel_before', 'kernel_after')]
+    if any(type(c) is not int or c < 0 for c in counts) or counts[0] != counts[1]:
+        raise ValueError('continuation cell host closure invalid')
+    telemetry = record['telemetry']
+    if SI.sha_file(telemetry['path']) != telemetry['sha256']:
+        raise RuntimeError('continuation native telemetry hash mismatch')
+
+
+def continuation_storage_forecast(plan, continuation, out):
+    first = continuation['receipts'][0]
+    result_path = Path(first['cell']['telemetry']['path']).parent / 'RESULT.json'
+    if json.loads(result_path.read_text()) != first['cell']:
+        raise RuntimeError('continuation original native result differs from bound receipt')
+    measured = (first['cell']['telemetry']['bytes'] + Path(first['post']['path']).stat().st_size
+                + result_path.stat().st_size)
+    remaining = 2 * len(plan['population']['train_cells']) - continuation['next_index']
+    forecast = int(measured * remaining + 350_000_000)
+    record = dict(first_cell_bytes=measured, remaining_training_cells=remaining,
+            future_fixed_archive_eval_reserve=350_000_000, prospective_bytes=forecast,
+            free_bytes=shutil.disk_usage(out).free,
+            status='HEURISTIC_FORECAST_NOT_CAPACITY_PROOF; firstAcell neednot predictB/futuresuccesses',
+            original_completed_receipt=continuation['config']['update_receipts'][0])
+    write_x(out / 'A5STORAGE_FORECAST.json', record)
+    disk_guard(out, forecast)
+    return record
 
 
 def policy_snapshot(updater):
@@ -583,6 +743,9 @@ def run(args, plan, out, tb):
     capacity_n = getattr(args, 'capacity_envs', None)
     if capacity_n is not None and (not args.preflight or capacity_n not in plan.get('capacity_probe', {}).get('candidates', [])):
         raise ValueError('capacity candidate not declared for this preflight')
+    continuation = validate_continuation(plan)
+    if continuation is not None and args.preflight:
+        raise ValueError('continuation is a training run, not a preflight')
     updater = new_updater(plan, args.device, minibatch=4 * capacity_n) if capacity_n else new_updater(plan, args.device)
     if args.preflight:
         preflight_started = time.monotonic()
@@ -614,7 +777,16 @@ def run(args, plan, out, tb):
         return dict(verdict='PREFLIGHT_DEV', rounds_completed=0)
     initial_snapshot = policy_snapshot(updater)
     reuse = plan.get('initial_validation_reuse')
-    if reuse:
+    if continuation is not None:
+        if reuse:
+            raise ValueError('continuation supplies its own checked initial validation')
+        initial = continuation['initial']
+        write_x(out / 'CONTINUATION_IMPORT.json', dict(config=continuation['config'],
+                consumed_training_cells=continuation['config']['completed_training_cells'],
+                next_fresh_training_index=continuation['next_index'],
+                old_rollout_rows_reused_for_ppo=0, incumbent='unchanged original initial'))
+        write_x(out / 'FIRST_FULL_BATCH_GATE_IMPORTED.json', continuation['config']['first_full_batch_gate'])
+    elif reuse:
         covered = {str(Path(b['path']).resolve()) for b in reuse['bindings']}
         if not {str(Path(reuse[k]).resolve()) for k in ('path', 'closure_path')} <= covered:
             raise RuntimeError('initial validation reuse requires both input hashes')
@@ -650,6 +822,9 @@ def run(args, plan, out, tb):
         return dict(verdict='BASELINE_UNSAFE_DEV', initial=initial, rounds_completed=0)
     arms = {}
     for arm in ('A', 'B'):
+        if ACTIVE_RELEASE_CELL_MEMORY:
+            del updater
+            release_execution_memory(args.device, collect_cycles=True)
         updater = new_updater(plan, args.device)
         restore_policy(updater, initial_snapshot)
         armout = out / arm
@@ -660,10 +835,19 @@ def run(args, plan, out, tb):
         incumbent = policy_snapshot(updater)
         incumbent_validation = initial
         previous = checkpoint(updater, bank, armout, 'initial', arm=arm)
+        completed_cells = []
+        if arm == 'A' and continuation is not None:
+            load_dev_checkpoint(continuation['config']['checkpoint']['path'], updater, bank)
+            previous = dict(continuation['config']['checkpoint'])
+            completed_cells = continuation['config']['completed_training_cells']
+            write_x(armout / 'CONTINUATION_RESTORED.json', dict(checkpoint=previous,
+                    completed_training_cells=completed_cells, replay_rows=len(bank),
+                    replay_episodes=len(bank.episodes), old_rollout_rows_reused_for_ppo=0))
         rounds, stopped = [], None
         for round_no in range(1, 4):
             train_specs = [(i, c) for i, c in enumerate(plan['population']['train_cells']) if c['round'] == round_no]
-            train_receipts = []
+            train_receipts = list(continuation['receipts']) if arm == 'A' and round_no == 1 and continuation else []
+            train_specs = [(i, c) for i, c in train_specs if i not in completed_cells]
             with RoundScenePrefetch(train_specs,
                     enabled=plan['resources'].get('train_scene_prefetch', False),
                     tape_workers=ACTIVE_TAPE_WORKERS, store=ACTIVE_PREFETCH_STORE) as prefetch:
@@ -736,7 +920,9 @@ def run(args, plan, out, tb):
                         disk_guard(out, forecast)
                     tb.scalars(arm, global_index, dict(success=record['table']['success_rate'],
                                                      crash=record['table']['crash_rate'], replay_rows=len(bank)))
-                    del rollout, small
+                    del rollout, small, prepared_next, before_rng
+                    if ACTIVE_RELEASE_CELL_MEMORY:
+                        release_execution_memory(args.device, collect_cycles=True)
                     if stopped:
                         break
             candidate_state = policy_snapshot(updater)
@@ -772,6 +958,7 @@ def run(args, plan, out, tb):
 def main(argv=None):
     global ACTIVE_WATCHDOG, ACTIVE_TAPE_WORKERS, ACTIVE_PREPARATION, ACTIVE_PREFETCH_STORE
     global ACTIVE_PREPARATION_TIMEOUT_S, ACTIVE_COMPUTE_TIMEOUT_S
+    global ACTIVE_EMPTY_CACHE_ON_FLUSH, ACTIVE_RELEASE_CELL_MEMORY
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--out', required=True)
     parser.add_argument('--expected-sha', required=True)
@@ -801,6 +988,12 @@ def main(argv=None):
     if not 0 <= ACTIVE_TAPE_WORKERS <= 4:
         raise ValueError('tape_workers must be between0and4')
     resources = plan['resources']
+    for name in ('cuda_empty_cache_on_flush', 'release_cell_memory'):
+        if type(resources.get(name, False)) is not bool:
+            raise ValueError(name + ' must be boolean')
+    ACTIVE_EMPTY_CACHE_ON_FLUSH = resources.get('cuda_empty_cache_on_flush', False)
+    ACTIVE_RELEASE_CELL_MEMORY = resources.get('release_cell_memory', False)
+    continuation = validate_continuation(plan)
     ACTIVE_PREPARATION_TIMEOUT_S = float(resources.get('preparation_timeout_s', 1800))
     ACTIVE_COMPUTE_TIMEOUT_S = float(resources.get('compute_timeout_s', 1800))
     if any(not math.isfinite(v) or v <= 0 for v in (ACTIVE_PREPARATION_TIMEOUT_S, ACTIVE_COMPUTE_TIMEOUT_S)):
@@ -812,6 +1005,8 @@ def main(argv=None):
     tb_root = outside_git_worktrees(args.tb_root)
     out.mkdir(exist_ok=False)
     disk_guard(out, 100_000_000)
+    if continuation is not None:
+        continuation_storage_forecast(plan, continuation, out)
     if preparation_mode == 'owned_cache' or resources.get('train_scene_prefetch', False):
         ACTIVE_PREFETCH_STORE = PREP.PreparedSceneStore(ROOT, out, timeout_s=ACTIVE_PREPARATION_TIMEOUT_S,
                 tape_workers=ACTIVE_TAPE_WORKERS, tape_chunk_size=resources.get('tape_chunk_size'),
@@ -837,7 +1032,8 @@ def main(argv=None):
         if resources.get('prepare_first_training_before_gpu', False) and not args.preflight:
             if preparation_mode != 'owned_cache':
                 raise ValueError('prepare_first_training_before_gpu requires owned_cache')
-            first_spec = plan['population']['train_cells'][0]
+            first_index = continuation['next_index'] if continuation else 0
+            first_spec = plan['population']['train_cells'][first_index]
             first_cfg = dataclasses.replace(SI.bench_cfg(first_spec['seed'], first_spec['bars'], first_spec['n']),
                                             compute_critic=True)
             status(out, verdict='CPU_PREPARING_FIRST_TRAIN', pid=os.getpid(), spec=first_spec)

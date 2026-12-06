@@ -1,0 +1,222 @@
+{
+  "schema": "motar_dense_a5_execution_cpu_v1",
+  "source_base": "c658876c261cb1170fce800d1e70efa8f5185490",
+  "scope": "DEV execution continuation, metadata dashboard and exactauthorized transientcleanup",
+  "verdict": "PASS_WITH_LIMITS",
+  "source_sha256": {
+    "tools/vnext_success_replay.py": "83febbe7b9d0a0c162cc325fc1da77abbf512e3bcc3224e4c85794db712c2588",
+    "tools/vnext_training_dashboard.py": "da20d73e14900abe3a83dec05559c4be897127b85cb6e6f2bc1fc586d55fad8a"
+  },
+  "records": {
+    "a5_driver_repair/controls_r1/CONTROLS.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_driver_repair/controls_r1/CONTROLS.json",
+      "sha256": "99ce2a1c57b3cc6be9de705809534263f74215becb2c09797fe3d07757b481f2"
+    },
+    "a5_driver_repair/storage_controls_r1/CONTROLS.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_driver_repair/storage_controls_r1/CONTROLS.json",
+      "sha256": "fea47722ee5050b29ef2abf30105d14e841119f4d02a16c823bc798b93eae6f2"
+    },
+    "a5_final_cpu/RECEIPT.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_final_cpu/RECEIPT.json",
+      "sha256": "dc5d0545e88f5714557f216b100c0c8e660e9457591bbe570028cc5b3ef8a81a"
+    },
+    "tb_status_tools/controls_r2/RECEIPT.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/tb_status_tools/controls_r2/RECEIPT.json",
+      "sha256": "e858559d2988168df43ee26108a7f6fae14367f96f825df2d4d8455bf2019a37"
+    },
+    "tb_status_tools/CONTROL_BOUNDARY_R2.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/tb_status_tools/CONTROL_BOUNDARY_R2.json",
+      "sha256": "bc2499f94ab05866638d63ac0f7f033af41bda0802afd0e73777d724e1881dcd"
+    },
+    "tb_status_tools/TB_CLEANUP_PLAN_R1.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/tb_status_tools/TB_CLEANUP_PLAN_R1.json",
+      "sha256": "10945bb067792180a3e33619806bf5a1e3441ea07cf0efdb3285239c997acb3d"
+    },
+    "tb_status_tools/TB_CLEANUP_DONE_R1.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/tb_status_tools/TB_CLEANUP_DONE_R1.json",
+      "sha256": "19e24c8cb858566d272aa883478400384691de2e74175b3c8eeb48692309ae5c"
+    },
+    "a5_review/cleanup_controls_r1/CONTROLS.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_review/cleanup_controls_r1/CONTROLS.json",
+      "sha256": "e4c7fc615a4dd5750dc8a7bd7a83c0d6f260e13a03622a31836886cdb6a18f69"
+    },
+    "a5_review/eta_controls_r1/CONTROLS.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_review/eta_controls_r1/CONTROLS.json",
+      "sha256": "d68cf027c38711110dc5993a72992b409c17e85445ad18a1df95f6c767a0fd19"
+    },
+    "a5_review/A4_ABORT_AUDIT_R1.json": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_review/A4_ABORT_AUDIT_R1.json",
+      "sha256": "c2697b8cd1166ed4bb1092eab58f00d4613932abf94ce44c9929091c36061cbd"
+    }
+  },
+  "driver_controls": {
+    "verdict": "PASS",
+    "checks": [
+      "actual A4 valid prefix accepted",
+      "default no continuation accepted",
+      "invalid arm B",
+      "invalid version 2",
+      "invalid completed_training_cells []",
+      "invalid completed_training_cells [1]",
+      "invalid completed_training_cells [0, 1, 2, 3]",
+      "frozen initial_checkpoint alteration",
+      "frozen arms alteration",
+      "frozen backend alteration",
+      "frozen ppo alteration",
+      "frozen replay alteration",
+      "frozen population alteration",
+      "frozen selection alteration",
+      "frozen analysis alteration",
+      "bad source_plan hash",
+      "bad initial_validation hash",
+      "bad closure hash",
+      "bad cpu_group_closure hash",
+      "bad first_full_batch_gate hash",
+      "bad checkpoint hash",
+      "bad update receipt hash",
+      "wrong source identity",
+      "invalid checked closure/kernel_after",
+      "invalid checked closure/source_unchanged",
+      "invalid checked closure/rc",
+      "invalid checked cpu_group_closure/ended",
+      "invalid checked first_full_batch_gate/accepted",
+      "all PPO tensors Adam and RNG state restored exactly",
+      "global Python RNG restored",
+      "global NumPy RNG restored",
+      "global torch CPU RNG restored",
+      "CUDA RNG states dispatched without CUDA execution",
+      "success bank metadata arrays counters and RNG restored exactly",
+      "actual nonempty bank positive control",
+      "corrupt referenced success episode rejected",
+      "default OFF makes no allocator release",
+      "ON releases once after pending GPU references cleared",
+      "flush values exactly preserved",
+      "flush digest preserved",
+      "flush allocator release leaves all RNG unchanged",
+      "observation timing nonnegative actual flushes",
+      "CPU boundary has no CUDA use",
+      "first resumed updater equals accepted checkpoint",
+      "B starts original initial policy and Adam",
+      "complete resumed scheduling returns full comparison",
+      "only 23 new training cells scheduled",
+      "A first incomplete cell index1 collects fresh original action seed",
+      "completed A cell0 never recollected",
+      "B retains all12 matched fresh cells",
+      "round1 count includes original immutable consumed receipt",
+      "import record explicitly reports zero reused PPO rows",
+      "kernel crash counts unchanged"
+    ],
+    "count": 53,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "source_sha256": "83febbe7b9d0a0c162cc325fc1da77abbf512e3bcc3224e4c85794db712c2588",
+    "limitations": [
+      "CUDA allocator calls mocked, no live GPU capacity claim",
+      "Scheduling cell/update computation mocked; real CPU checkpoint and bank restoration exact"
+    ]
+  },
+  "storage_controls": {
+    "verdict": "PASS",
+    "checks": [
+      "actual root A5 plan accepts immutable A4 continuation",
+      "actual remaining23cells forecast nonzero and disk reserve accepted",
+      "insufficient disk rejected before preparation",
+      "original native result must equal bound receipt"
+    ],
+    "count": 4,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "prospective_bytes": 2025317424,
+    "free_bytes": 5083840512,
+    "source_sha256": "83febbe7b9d0a0c162cc325fc1da77abbf512e3bcc3224e4c85794db712c2588",
+    "plan_path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/docs/evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_DENSE_A5_2026-12-06.json",
+    "plan_sha256": "e8c0a81a4add4110b43939eeaea46526aa4fbf6bca42f9420116d628b1b55a8f"
+  },
+  "final_regressions": {
+    "tests": 42,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "native_workers4_vs0": "PASS exactscene+alltargettapes+records exceptexplicitplan_wall_s timing",
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "wall_s": 55.65483467106242
+  },
+  "dashboard_controls": {
+    "verdict": "PASS",
+    "checks_passed": 32,
+    "checks": [
+      "actual outer abort overrides stale RUNNING",
+      "watchdog memory stop reason disclosed",
+      "actual completed one of24 and1accepted",
+      "original KST/UTC normal date",
+      "historical update timestamp22:44:22KST",
+      "no post-training efficacy claim",
+      "no ETA reused after abort",
+      "original measured GPU peak retained",
+      "no CUDA or torch imports",
+      "scalarwalltime retains original",
+      "actual sample value388187",
+      "actual running flag0",
+      "customscalar Overview top",
+      "text plugin card exists",
+      "textdate provenance explicit",
+      "restart does not duplicate historical updates",
+      "new run without PID UNKNOWN not RUNNING",
+      "dead PID cannot claim RUNNING",
+      "outer actualdone state",
+      "watchdog noouter hardexit STOPPED",
+      "actual owned livePID RUNNING",
+      "stale ETA hidden",
+      "invalid incomplete update not counted",
+      "badJSON andbadmetadata warning",
+      "round selection separate from finalchunks",
+      "eachfinalchunk actual128 denominator",
+      "no fabricated256 aggregate",
+      "nonfinite missingmetric not drawnzero",
+      "continued samepost receipt countedonce",
+      "continued fresh nextpost countstwo",
+      "unsafe rawdestination refused withoutmutation",
+      "unsafe checkout destination refused beforemkdir"
+    ],
+    "source": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/tools/vnext_training_dashboard.py",
+    "sha256": "da20d73e14900abe3a83dec05559c4be897127b85cb6e6f2bc1fc586d55fad8a",
+    "actual_run": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1",
+    "real_gpu_used": false,
+    "torch_imported": false,
+    "actual_first_completion_KST": "2026-12-06 22:44:22 KST"
+  },
+  "cleanup": {
+    "verdict": "EXACT_EVENT_CLEANUP_COMPLETE",
+    "plan_sha256": "10945bb067792180a3e33619806bf5a1e3441ea07cf0efdb3285239c997acb3d",
+    "archive_path": "/home/fair/motar_tmp/vnext_success_replay_20261206/tb_status_tools/transient_tb_events_r1.tar.gz",
+    "archive_sha256": "e5417a945761c18a55dcad76fd76fb5e9fcaac0d66591141a668f7afb09000ce",
+    "archive_bytes": 130308,
+    "removed_event_files": 10,
+    "removed_bytes": 572010,
+    "net_file_bytes_reclaimed": 441702,
+    "preserved_event_files": 24,
+    "preserved_hashes_exact": true,
+    "checkpoints_raw_repositories_touched": false,
+    "finished_utc": "2026-12-06T14:08:29.560708+00:00"
+  },
+  "runtime": {
+    "plan": "PLAN_SUCCESS_REPLAY_DENSE_A5_2026-12-06.json",
+    "launchspec": "/home/fair/motar_tmp/vnext_success_replay_20261206/A5_LAUNCH_SPEC.json",
+    "launcher": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_unit_r1.py",
+    "eta": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_eta_monitor.py",
+    "dashboard_config": "/home/fair/motar_tmp/vnext_success_replay_20261206/DASHBOARD_CHAIN_CONFIG.json"
+  },
+  "limits": [
+    "GPUallocatorcalls mocked in CPUcontrols; actualA5memorylimit andthroughput NOT_PROVEN beforeliveunfinishedbatch",
+    "OnlyoneacceptedA4update, no postupdatevalidatedsuccess/efficacy/qualification; same24totalpairedbudgetincl1carried",
+    "Scheduling fakecells provesindices/stateplumbing, notfullpipelineefficacy",
+    "TensorBoardtimestamps realoriginalwalltime; sourceOSmtime disclosedwhereexplicitfinishedtimestampmissing; UIWallaxisclientpreference",
+    "Cleanup net441702bytesonly; noGBdiskspaceclaim; preserved24events/raw/checkpoints/verifiedcompressedarchive",
+    "Scoped42testsPASS, historicalfullPUBLICCPUFAILunchanged",
+    "No push/mainmerge; oldattempts immutable; independentreviewrequired beforeGPU"
+  ],
+  "independent_reviewer": "/root/a5_review",
+  "model": "UNKNOWN",
+  "gpu_started_at_record": false
+}
