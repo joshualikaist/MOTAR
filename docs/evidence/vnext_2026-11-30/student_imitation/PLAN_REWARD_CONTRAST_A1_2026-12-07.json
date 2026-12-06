@@ -1,0 +1,43 @@
+{
+ "id": "PLAN_REWARD_CONTRAST_A1_2026-12-07",
+ "date": "2026-12-07",
+ "status": "PRE_DATA_AMENDMENT",
+ "label": "DEV",
+ "human": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_REWARD_CONTRAST_A1_2026-12-07.md",
+ "amends": {
+  "path": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_REWARD_CONTRAST_2026-12-07.json",
+  "sha256": "c12d161acda260bc98579d93e3f4fae3df635977d7ffe045fa8fc389aba1351f",
+  "note": "plan bytes unchanged; the driver merges these decision fields at load and binds both hashes in STATE.json"
+ },
+ "reason": {
+  "review": "docs/evidence/vnext_2026-11-30/student_imitation/REVIEW_REWARD_CONTRAST_PRELAUNCH_2026-12-07.md",
+  "review_source": "/home/fair/motar_tmp/vnext_reward_contrast_20261207/review_prelaunch/REVIEW.md",
+  "review_sha256": "ed16338709b5b5f4f397ef4da7c2d46510bb57c43d40bf2a62bfe688f93582fe",
+  "finding": "P2-1: absolute 2 % TC cap sits at the initial policy's own TC rate (A8 training 8-15/656 = 1.2-2.3 %, validation 205 bars 0-4/128 up to 3.1 %) and only P had to meet it"
+ },
+ "decision": {
+  "relative_safety_margin": 0.01,
+  "selection_abs_max": 0.02,
+  "selection_relative_margin": 0.01,
+  "contrast_label": "P_PROMISING_DEV if macro(P_final) - macro(L_final) >= +3 pp AND at each density CRASH_P <= CRASH_L + 1 pp AND TC_P <= TC_L + 1 pp on the paired final test; otherwise NO_CLEAR_GAIN_DEV",
+  "safety_label": "per policy SAFETY_OK if CRASH <= 2 % and TC <= 2 % at each density, else SAFETY_ABOVE_2PCT; reported separately, not a condition of the contrast label",
+  "best_selection": "admissible per density CRASH <= max(2 %, initial k=0 validation rate + 1 pp) and TC likewise; then macro success, lower collisions, lower intervention, earlier k; best = k=0 is recorded as INITIAL_SELECTED, no admissible checkpoint as NO_ADMISSIBLE_CHECKPOINT (initial evaluated)"
+ },
+ "unchanged": [
+  "learning label (pooled exact McNemar p < 0.05, L_final vs initial)",
+  "arms, seeds, schedule, budget, stop rules, resources, smoke block"
+ ],
+ "limits": [
+  "Measured baseline collision rate with the same initial student is about 1.5-3 % TARGET_COLLISION (A8), so the absolute 2 % cap does not discriminate",
+  "Power: at a ~2-3 % success base rate the McNemar learning label needs roughly 15 vs 5 discordant pairs (about +1 pp net of 1,024) to reach p < 0.05; the +3 pp contrast is a single training-seed point estimate with no interval for seed variance",
+  "P differs from L by the band_v1 overshoot boundary (0.60 -> 0.40 m, an objective change) as well as by PBRS; a P effect cannot be attributed to shaping alone (no band_v1-only arm)",
+  "Review notes kept: masked KL ignores drift on overridden rows (full-row KL now logged); logged actor_loss is diluted by minibatches without actor rows; TensorBoard scalars duplicate when an event reruns after resume; prefetch runs only during P collection so per-arm wall times are not comparable; P's critic must also learn -Phi_prev, part of the reward treatment"
+ ],
+ "code_changes": [
+  "P3-3 fail-closed L/P pairing check per k (scene digest, step-0 observation digest; whole-episode observation digest at k=1)",
+  "P3-4 assert PPOUpdate GAE gamma/lambda defaults equal the plan",
+  "P3-5 full-row final KL logged (monitoring only)",
+  "P3-9 SIGTERM writes LAUNCH_xx_ABORT.json and status; STATE.json remains authoritative",
+  "P3-7 explicit best fallback labels"
+ ]
+}

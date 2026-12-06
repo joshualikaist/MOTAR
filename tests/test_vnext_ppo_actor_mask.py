@@ -74,6 +74,7 @@ class ActorMaskTest(unittest.TestCase):
         self.assertTrue(same(plain.actor.state_dict(), off.actor.state_dict()))
         self.assertTrue(same(plain.critic.state_dict(), off.critic.state_dict()))
         self.assertNotIn('actor_mask_overridden', r_off)
+        self.assertNotIn('final_mean_kl_all_rows', r_off)
 
     def test_no_overridden_rows_equals_unmasked(self):
         rollout = self.rollout([])
@@ -95,6 +96,7 @@ class ActorMaskTest(unittest.TestCase):
             self.assertTrue(same(on_a.actor.state_dict(), on_b.actor.state_dict()), kind)
             self.assertTrue(same(on_a.critic.state_dict(), on_b.critic.state_dict()), kind)
             self.assertEqual(ra['actor_mask_overridden']['masked_rows'], len(rows))
+            self.assertIn('final_mean_kl_all_rows', ra)
             self.assertEqual(ra['actor_mask_overridden']['actor_rows'], int(a['alive'].sum()) - len(rows))
             # positive control: without the mask the same difference changes the actor
             off_a, _ = self.run_update(False, a)

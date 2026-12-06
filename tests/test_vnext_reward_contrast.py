@@ -48,8 +48,9 @@ class FakeBackend:
     """Deterministic synthetic batches on the real actor/PPO update; no simulator."""
     T = 6
 
-    def __init__(self, unsafe=None):
+    def __init__(self, unsafe=None, perturb=None):
         self.unsafe = unsafe or set()
+        self.perturb = perturb or set()
         self.collected = []
 
     def obs(self, seed, n):
@@ -79,9 +80,11 @@ class FakeBackend:
         rollout.update(d_latch=latch, d_scan=torch.zeros_like(latch), d_enforced=torch.zeros_like(latch))
         crash = n if (tag in self.unsafe) else 0
         self.collected.append((tag, spec['seed'], spec['bars'], action_seed))
-        record = dict(tag=tag, table=table(n, crash=crash), scene_digest='scene-%d' % spec['seed'], compute_wall_s=0.0,
+        scene = 'scene-%d' % spec['seed'] + ('-x' if tag in self.perturb else '')
+        record = dict(tag=tag, table=table(n, crash=crash), scene_digest=scene, compute_wall_s=0.0,
+                      observation_digest='obs-%d' % spec['seed'] if spec['seed'] == 501 else tag,
                       reward_diagnostics=dict(means=dict(episode_return=float(rollout['rewards'].sum()))))
-        return record, rollout, None
+        return record, rollout, None, 'obs0-%d' % spec['seed']
 
     def evaluate(self, updater, spec, directory, tag, reward_cfg):
         n = spec['n']
@@ -202,6 +205,57 @@ class RewardContrastTest(unittest.TestCase):
             self.assertTrue(RC.unsafe_batch(table(656, crash=66), 656))
             self.assertTrue(RC.unsafe_batch(table(656, tc=66), 656))
 
+    def test_pairing_mismatch_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, 'INVALID_PAIRING'):
+                self.runner(tmp, FakeBackend(perturb={'update_k02_P'})).run()
+            state = json.loads((Path(tmp) / 'STATE.json').read_text())
+            self.assertIn('update_k02_L', state['completed'])
+            self.assertNotIn('update_k02_P', state['completed'])
+        with tempfile.TemporaryDirectory() as tmp:                      # positive control
+            self.runner(tmp, FakeBackend()).run(max_events=3)
+            receipt = json.loads((Path(tmp) / 'P' / 'update_k01_P_UPDATE.json').read_text())
+            self.assertEqual(receipt['pairing'], dict(checked=True, scene=True, obs0=True, k1_whole_episode=True))
+
+    def test_amended_rule_and_best_fallback(self):
+        def entry(k, s, crash=0.0, tc=0.0):
+            mk = dict(success_rate=s, crash_rate=crash, target_collision_rate=tc, intervention_share=0.1)
+            return dict(k=k, summary={'170': dict(mk), '205': dict(mk)}, weights='w%d' % k)
+        rule = dict(selection_abs_max=.02, selection_relative_margin=.01)
+        history = [entry(0, .03, tc=.03), entry(6, .06, tc=.035), entry(12, .09, tc=.05)]
+        self.assertIsNone(RC.best_entry(history))                       # original rule: nothing admissible
+        best = RC.best_entry(history, rule)
+        self.assertEqual((best['k'], best['initial_fallback']), (6, False))
+        self.assertTrue(RC.best_entry([entry(0, .03, tc=.03), entry(6, .01, tc=.03)], rule)['initial_fallback'])
+
+        def pol(s, crash=0.0, tc=0.0):
+            n = 100
+            succ = [True] * int(s * n) + [False] * (n - int(s * n))
+            summary = {b: dict(success_rate=s, crash_rate=crash, target_collision_rate=tc) for b in ('170', '205')}
+            return dict(summary=summary, success_by_density={'170': succ, '205': succ})
+        a1 = dict(crash_max=.02, tc_max=.02, p_minus_l_min=.03, mcnemar_alpha=.05, relative_safety_margin=.01)
+        d = RC.decide(dict(initial=pol(.03, tc=.03), L_final=pol(.03, tc=.03), P_final=pol(.07, tc=.035)), a1)
+        self.assertEqual(d['contrast_label'], 'P_PROMISING_DEV')        # old rule would reject (TC 3.5 % > 2 %)
+        self.assertEqual(d['safety_labels']['P_final'], 'SAFETY_ABOVE_2PCT')
+        d = RC.decide(dict(initial=pol(.03), L_final=pol(.03, tc=.01), P_final=pol(.07, tc=.03)), a1)
+        self.assertEqual(d['contrast_label'], 'NO_CLEAR_GAIN_DEV')       # TC 2 pp above L
+        self.assertFalse(d['p_relative_safety_met'])
+        d = RC.decide(dict(initial=pol(.03), L_final=pol(.03), P_final=pol(.07, tc=.01)), a1)
+        self.assertEqual((d['contrast_label'], d['safety_labels']['P_final']), ('P_PROMISING_DEV', 'SAFETY_OK'))
+
+    def test_committed_amendment_binds_plan(self):
+        amend = PLAN_PATH.with_name('PLAN_REWARD_CONTRAST_A1_2026-12-07.json')
+        if not amend.exists():
+            self.skipTest('amendment not written yet')
+        import hashlib
+        sha = hashlib.sha256(PLAN_PATH.read_bytes()).hexdigest()
+        plan = RC.apply_amendment(json.loads(PLAN_PATH.read_text()), json.loads(amend.read_text()), sha)
+        RC.check_plan(plan)
+        self.assertEqual(plan['decision']['relative_safety_margin'], 0.01)
+        self.assertEqual(plan['decision']['p_minus_l_min'], 0.03)
+        with self.assertRaises(ValueError):
+            RC.apply_amendment(json.loads(PLAN_PATH.read_text()), json.loads(amend.read_text()), '0' * 64)
+
     def test_best_selection(self):
         def entry(k, s170, s205, crash=0.0, tc=0.0):
             mk = lambda s: dict(success_rate=s, crash_rate=crash, target_collision_rate=tc, intervention_share=0.1)
@@ -218,6 +272,11 @@ class RewardContrastTest(unittest.TestCase):
         bad = copy.deepcopy(plan)
         bad['arms']['P']['shaping_gamma'] = 0.98
         with self.assertRaises(ValueError):
+            RC.check_plan(bad)
+        bad = copy.deepcopy(plan)
+        bad['ppo']['gamma'] = 0.98
+        bad['arms']['P']['shaping_gamma'] = 0.98
+        with self.assertRaisesRegex(ValueError, 'GAE'):
             RC.check_plan(bad)
         bad = copy.deepcopy(plan)
         bad['ppo']['actor_mask_overridden'] = False

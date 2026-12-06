@@ -543,6 +543,10 @@ class PPOUpdate:
                         receipt["replay_steps_done"] += 1
                 mean_kl, max_kl = self._full_kl(data["obs"], data["old_mu"], data["old_sigma"], mask=kl_mask)
                 receipt["final_mean_kl"], receipt["final_max_row_kl"] = mean_kl, max_kl
+                if kl_mask is not None:
+                    # Monitoring only (drift on overridden rows); the rollback rule uses the actor-row KL above.
+                    receipt["final_mean_kl_all_rows"], receipt["final_max_row_kl_all_rows"] = self._full_kl(
+                        data["obs"], data["old_mu"], data["old_sigma"])
                 if not np.isfinite(mean_kl) or mean_kl > .04:
                     receipt["cutoff"] = receipt["cutoff"] or "combined_ppo_replay_whole_rollout_kl"
                 all_finite = finite_tree((self.actor.state_dict(), self.critic.state_dict(),

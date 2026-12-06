@@ -15,6 +15,7 @@ import argparse
 import copy
 import dataclasses
 import hashlib
+import inspect
 import io
 import json
 import math
@@ -23,6 +24,7 @@ from pathlib import Path
 import random
 import re
 import shutil
+import signal
 import subprocess
 import time
 
@@ -39,6 +41,7 @@ from motar_vnext.imitation import success_replay as SR
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / 'docs/evidence/vnext_2026-11-30/student_imitation/PLAN_REWARD_CONTRAST_2026-12-07.json'
+AMENDMENT = ROOT / 'docs/evidence/vnext_2026-11-30/student_imitation/PLAN_REWARD_CONTRAST_A1_2026-12-07.json'
 ARMS = ('L', 'P')
 STATE_FORMAT = 'vnext-reward-contrast-state-v1'
 CKPT_FORMAT = 'vnext-reward-contrast-ckpt-v1'
@@ -78,6 +81,9 @@ def check_plan(plan):
         raise ValueError('L must be legacy and P potential_v1')
     for arm in ARMS:
         reward_config(arm, plan)
+    gae = inspect.signature(SR.finite_horizon_gae).parameters
+    if gae['gamma'].default != plan['ppo']['gamma'] or gae['lam'].default != plan['ppo'].get('gae_lambda', 0.95):
+        raise ValueError('PPOUpdate GAE discount/lambda differ from the plan')
     if plan['ppo'].get('actor_mask_overridden') is not True or plan['ppo'].get('success_replay') is not False:
         raise ValueError('both arms use actor_mask_overridden=True and no success replay')
     train = plan['population']['train']
@@ -185,14 +191,29 @@ def selection_key(summary, k, crash_max=0.02, tc_max=0.02):
     return admissible, (macro(summary, 'success_rate'), -collisions, -(interventions or 0.0), -k)
 
 
-def best_entry(history):
-    """history: list of dict(k, summary, ...). Best admissible entry, or None."""
+def best_entry(history, rule=None):
+    """history: list of dict(k, summary, ...). Best admissible entry, or None.
+
+    Original plan: admissible = CRASH and TC <= 2 % at every density. Amendment A1 (rule with
+    'selection_relative_margin'): per density CRASH/TC <= max(2 %, initial k=0 rate + margin), so a
+    baseline at 1.5-3 % TC does not make every checkpoint inadmissible. The result records whether the
+    best is the initial policy (initial_fallback)."""
     best = None
+    initial = next((h['summary'] for h in history if h['k'] == 0), None)
     for entry in history:
-        admissible, key = selection_key(entry['summary'], entry['k'])
+        if rule is not None and 'selection_relative_margin' in rule and initial is not None:
+            m, cap = rule['selection_relative_margin'], rule['selection_abs_max']
+            admissible = all(d['crash_rate'] <= max(cap, initial[b]['crash_rate'] + m) + 1e-12 and
+                             d['target_collision_rate'] <= max(cap, initial[b]['target_collision_rate'] + m) + 1e-12
+                             for b, d in entry['summary'].items())
+            key = selection_key(entry['summary'], entry['k'])[1]
+        else:
+            admissible, key = selection_key(entry['summary'], entry['k'])
         if admissible and (best is None or tuple(key) > tuple(best[1])):
             best = (entry, key)
-    return None if best is None else dict(k=best[0]['k'], key=list(best[1]), weights=best[0]['weights'])
+    if best is None:
+        return None
+    return dict(k=best[0]['k'], key=list(best[1]), weights=best[0]['weights'], initial_fallback=best[0]['k'] == 0)
 
 
 def entry_funnel(cells, outcome_cfg=None):
@@ -307,14 +328,25 @@ def paired(a, b):
 
 def decide(final, rule):
     """Descriptive DEV labels fixed by the plan before any data. final[policy]['summary'] per density;
-    final[policy]['success_by_density'][bars] = per-episode success lists in a fixed episode order."""
+    final[policy]['success_by_density'][bars] = per-episode success lists in a fixed episode order.
+
+    Amendment A1 (rule with 'relative_safety_margin'): P_PROMISING_DEV needs P-L macro >= p_minus_l_min and,
+    per density, P's CRASH and TC rates <= L's + margin; absolute <= 2 % safety is a separate per-policy label."""
     def safe(summary):
         return all(d['crash_rate'] <= rule['crash_max'] and d['target_collision_rate'] <= rule['tc_max']
                    for d in summary.values())
     L, P, I = final['L_final'], final['P_final'], final['initial']
     diff = macro(P['summary'], 'success_rate') - macro(L['summary'], 'success_rate')
     p_safe, l_safe = safe(P['summary']), safe(L['summary'])
-    contrast = 'P_PROMISING_DEV' if diff >= rule['p_minus_l_min'] and p_safe else 'NO_CLEAR_GAIN_DEV'
+    relative = None
+    if 'relative_safety_margin' in rule:
+        m = rule['relative_safety_margin']
+        relative = all(P['summary'][b]['crash_rate'] <= L['summary'][b]['crash_rate'] + m + 1e-12 and
+                       P['summary'][b]['target_collision_rate'] <= L['summary'][b]['target_collision_rate'] + m + 1e-12
+                       for b in L['summary'])
+        contrast = 'P_PROMISING_DEV' if diff >= rule['p_minus_l_min'] - 1e-12 and relative else 'NO_CLEAR_GAIN_DEV'
+    else:
+        contrast = 'P_PROMISING_DEV' if diff >= rule['p_minus_l_min'] and p_safe else 'NO_CLEAR_GAIN_DEV'
     pooled_l = sum((L['success_by_density'][d] for d in sorted(L['success_by_density'])), [])
     pooled_i = sum((I['success_by_density'][d] for d in sorted(I['success_by_density'])), [])
     learn = paired(pooled_l, pooled_i)
@@ -323,7 +355,10 @@ def decide(final, rule):
     learns = learn['only_a'] > learn['only_b'] and learn['mcnemar_exact_p'] < rule['mcnemar_alpha']
     learning = 'L_PPO_LEARNS_DEV' if learns else 'NO_LEARNING_DEV'
     p_vs_l = {d: paired(P['success_by_density'][d], L['success_by_density'][d]) for d in sorted(P['success_by_density'])}
+    safety_labels = {name: ('SAFETY_OK' if safe(pol['summary']) else 'SAFETY_ABOVE_2PCT')
+                     for name, pol in final.items()}
     return dict(contrast_label=contrast, learning_label=learning, p_minus_l_macro_success=diff,
+                p_relative_safety_met=relative, safety_labels=safety_labels, rule=dict(rule),
                 p_safety_met=p_safe, l_safety_met=l_safe, l_final_vs_initial_pooled=learn,
                 l_final_vs_initial_per_density=per_density, p_final_vs_l_final_per_density=p_vs_l,
                 scope='DEV, one seed pair, one training scene sequence; descriptive labels fixed in the plan')
@@ -459,12 +494,14 @@ class NativeBackend:
         prepared, wait, info = self.scene(spec)
         if next_spec is not None:
             self.prefetch(next_spec)
-        record, rollout, _, _ = SRD.cell(updater, spec, self.device, directory, tag, stochastic=True,
+        record, rollout, small, _ = SRD.cell(updater, spec, self.device, directory, tag, stochastic=True,
                                          action_seed=action_seed, steps=self.steps, prepared=prepared,
                                          preparation_wait=wait, preparation_info=info,
                                          timeout_s=SRD.ACTIVE_COMPUTE_TIMEOUT_S, reward_cfg=reward_cfg,
                                          telemetry_keys=(), kernel_log=compact_kernel_log)
-        return record, rollout, info
+        # Step-0 observation rows precede any action, so they must be identical for L and P at the same k.
+        obs0 = hashlib.sha256(np.ascontiguousarray(small['obs_sha256'][0]).tobytes()).hexdigest()
+        return record, rollout, info, obs0
 
     def evaluate(self, updater, spec, directory, tag, reward_cfg):
         prepared, wait, info = self.scene(spec)
@@ -608,9 +645,10 @@ class Runner:
         next_spec = (train_spec(self.plan, k + 1) if last_active and k < self.plan['schedule']['updates_per_arm']
                      else None)
         started = time.monotonic()
-        record, rollout, info = self.backend.collect(updater, spec, directory, tag, reward_config(arm, self.plan),
-                                                     self.plan['seeds']['collection_seed_base'] + k, next_spec)
+        record, rollout, info, obs0 = self.backend.collect(updater, spec, directory, tag, reward_config(arm, self.plan),
+                                                           self.plan['seeds']['collection_seed_base'] + k, next_spec)
         collected = time.monotonic()
+        pairing = self.check_pairing(k, arm, record, obs0)
         stop = unsafe_batch(record['table'], spec['n'], self.plan['safety_stop']['training_batch_fraction'])
         if stop:
             update = dict(verdict='SAFETY_STOP_DEV_' + arm, optimizer_steps=0)
@@ -637,11 +675,13 @@ class Runner:
         receipt = dict(event=tag, arm=arm, k=k, spec=spec, reward_version=self.plan['arms'][arm]['reward_version'],
                        cell=record, update=update, checkpoint=ref, scene_digest=record.get('scene_digest'),
                        collection_s=collected - started, update_s=updated - collected,
-                       wall_s=time.monotonic() - started, pruned_scene_manifest=pruned)
+                       wall_s=time.monotonic() - started, pruned_scene_manifest=pruned, obs0_digest=obs0,
+                       observation_digest=record.get('observation_digest'), pairing=pairing)
         receipt_ref = write_x(directory / (tag + '_UPDATE.json'), receipt)
         arm_state['k'], arm_state['checkpoint'] = k, ref
         arm_state['updates'].append(dict(k=k, checkpoint=ref, receipt=receipt_ref,
-                                         scene_digest=record.get('scene_digest'),
+                                         scene_digest=record.get('scene_digest'), obs0_digest=obs0,
+                                         observation_digest=record.get('observation_digest'),
                                          rollback=bool(update.get('rollback')), safety_stop=stop))
         table = record['table']
         self.scalars(arm, 'train', k, dict(success=table['success_rate'], crash=table['crash_rate'],
@@ -656,10 +696,28 @@ class Runner:
                          {name: epoch[name] for name in ('actor_loss', 'critic_loss', 'mean_kl')})
         masked = update.get('actor_mask_overridden', {})
         self.scalars(arm, 'optimizer', k, dict(final_mean_kl=update.get('final_mean_kl'),
+                                               final_mean_kl_all_rows=update.get('final_mean_kl_all_rows'),
                                                rollback=float(bool(update.get('rollback'))),
                                                actor_rows=masked.get('actor_rows'), masked_rows=masked.get('masked_rows')))
         self.scalars(arm, 'timing', k, dict(update_wall_s=receipt['wall_s'], collection_s=receipt['collection_s'],
                                             ppo_update_s=receipt['update_s']))
+
+    def check_pairing(self, k, arm, record, obs0):
+        """Fail closed unless the other arm's completed update k used the same scene and step-0 observations
+        (and, at k=1 where both policies are identical, the same whole-episode observation digest)."""
+        other = [u for a in ARMS if a != arm for u in self.state['arms'][a]['updates']
+                 if u['k'] == k and 'skipped' not in u]
+        if not other:
+            return dict(checked=False, reason='first arm for this k or other arm stopped')
+        o = other[0]
+        if o['scene_digest'] != record.get('scene_digest') or o['obs0_digest'] != obs0:
+            raise RuntimeError('INVALID_PAIRING: L/P scene or step-0 observation digest differs at k=%d' % k)
+        whole = None
+        if k == 1:
+            whole = o['observation_digest'] == record.get('observation_digest')
+            if not whole:
+                raise RuntimeError('INVALID_PAIRING: k=1 observation digests differ for identical initial policies')
+        return dict(checked=True, scene=True, obs0=True, k1_whole_episode=whole)
 
     def evaluate_cells(self, updater, directory, prefix, reward_cfg, specs):
         records, smalls = [], []
@@ -699,7 +757,7 @@ class Runner:
         for arm in arms:
             history = self.state['arms'][arm]['history']
             history.append(entry)
-            self.state['arms'][arm]['best'] = best_entry([h for h in history if 'summary' in h])
+            self.state['arms'][arm]['best'] = best_entry([h for h in history if 'summary' in h], self.plan['decision'])
             for bars, d in summary.items():
                 self.scalars(arm, 'validation', k, {
                     'success_bars' + bars: d['success_rate'], 'entry_bars' + bars: d['entry_rate'],
@@ -715,11 +773,14 @@ class Runner:
             self.backend.join()
         directory = self.out / 'final'
         directory.mkdir(exist_ok=True)
-        policies = {'initial': self.state['initial']['weights']}
+        policies, fallback = {'initial': self.state['initial']['weights']}, {}
         for arm in ARMS:
             policies[arm + '_final'] = self.weights(self.updaters[arm], directory / ('final_test_%s_final_weights.pth' % arm),
                                                     k=self.state['arms'][arm]['k'], arm=arm, role='final')
             best = self.state['arms'][arm].get('best')
+            # P3-7: say explicitly when "best" is the initial policy (selected k=0 or nothing admissible).
+            fallback[arm + '_best'] = ('NO_ADMISSIBLE_CHECKPOINT' if best is None else
+                                       'INITIAL_SELECTED' if best.get('initial_fallback') else None)
             policies[arm + '_best'] = best['weights'] if best else policies['initial']
         reward_cfg = reward_config('L', self.plan)
         evaluated, final = {}, {}
@@ -752,7 +813,8 @@ class Runner:
         result = dict(policies={k: {x: v[x] for x in ('weights', 'evaluated_as', 'summary', 'cells')}
                                 for k, v in final.items()},
                       macro_success={k: macro(v['summary'], 'success_rate') for k, v in final.items()},
-                      decision=decision, stopped={arm: self.state['arms'][arm]['stopped'] for arm in ARMS},
+                      decision=decision, best_fallback=fallback,
+                      best={arm: self.state['arms'][arm].get('best') for arm in ARMS}, stopped={arm: self.state['arms'][arm]['stopped'] for arm in ARMS},
                       verdict='COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW')
         result['final_test'] = write_x(directory / 'final_test_RESULT.json', dict(result, paired_success=
                                        {k: v['success_by_density'] for k, v in final.items()}))
@@ -782,6 +844,16 @@ def configure_resources(resources):
         raise ValueError('cores 4/5 are prohibited')
 
 
+def apply_amendment(plan, amendment, plan_sha256):
+    """Pre-data amendment: replaces only the decision/selection rule fields it names; plan bytes stay unchanged."""
+    if amendment.get('amends', {}).get('sha256') != plan_sha256:
+        raise ValueError('amendment does not bind this plan')
+    merged = copy.deepcopy(plan)
+    merged['decision'].update(amendment['decision'])
+    merged['amendment'] = dict(id=amendment['id'], fields=sorted(amendment['decision']))
+    return merged
+
+
 def plan_for_mode(plan, smoke):
     if not smoke:
         return plan
@@ -799,6 +871,7 @@ def main(argv=None):
     parser.add_argument('--expected-sha', required=True)
     parser.add_argument('--device', default='cuda:0')
     parser.add_argument('--plan', default=str(PLAN))
+    parser.add_argument('--amendment', default=str(AMENDMENT))
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--max-events', type=int)
@@ -815,8 +888,15 @@ def main(argv=None):
         raise ValueError('plan must be a committed file inside this source worktree')
     subprocess.run(['git', 'ls-files', '--error-unmatch', str(plan_path.relative_to(ROOT))],
                    cwd=ROOT, check=True, capture_output=True, timeout=30)
-    plan_sha = SI.sha_file(plan_path)
-    plan = check_plan(plan_for_mode(json.loads(plan_path.read_text()), args.smoke))
+    amendment_path = Path(args.amendment).resolve()
+    subprocess.run(['git', 'ls-files', '--error-unmatch', str(amendment_path.relative_to(ROOT))],
+                   cwd=ROOT, check=True, capture_output=True, timeout=30)
+    base_sha = SI.sha_file(plan_path)
+    amendment_sha = SI.sha_file(amendment_path)
+    # State binds plan and amendment bytes together; resume needs both unchanged.
+    plan_sha = hashlib.sha256((base_sha + ':' + amendment_sha).encode()).hexdigest()
+    plan = apply_amendment(json.loads(plan_path.read_text()), json.loads(amendment_path.read_text()), base_sha)
+    plan = check_plan(plan_for_mode(plan, args.smoke))
     resources = plan['resources']
     configure_resources(resources)
     out = SRD.outside_git_worktrees(args.out)
@@ -830,6 +910,8 @@ def main(argv=None):
     launches = sorted(out.glob('LAUNCH_[0-9][0-9].json'))
     launch_no = len(launches)
     write_x(out / ('LAUNCH_%02d.json' % launch_no), dict(plan=str(plan_path), plan_sha256=plan_sha, smoke=args.smoke,
+            plan_file_sha256=base_sha, amendment=str(amendment_path), amendment_sha256=amendment_sha,
+            decision_rule=plan['decision'],
             args=vars(args), source=state, runtime=runtime_fingerprint(), pid=os.getpid(), started=time.time()))
     manifest = SRD.source_manifest()
     before = SRD.kernel_snapshot(out / ('launch_%02d.before.kernel.log' % launch_no))
@@ -847,6 +929,10 @@ def main(argv=None):
                                   min_avail_gib=resources['min_available_RAM_GiB'])
     steps = plan['schedule']['steps']
     backend = NativeBackend(plan, out, args.device, steps)
+    def terminated(signum, frame):
+        # P3-9: `timeout` sends SIGTERM; raise so the handler below writes LAUNCH_xx_ABORT.json and the status.
+        raise SystemExit('INCOMPLETE_DEV: SIGTERM received (outer timeout or operator); STATE.json is authoritative')
+    signal.signal(signal.SIGTERM, terminated)
     try:
         watchdog.startup_check()
         watchdog.start()
