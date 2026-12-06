@@ -1,0 +1,148 @@
+{
+  "schema": "motar_dense_a4_cpu_v1",
+  "scope": "DEV execution-only repair; no policy efficacy or full656 preparation claim",
+  "base_sha": "ef9880332c1270261a03acbd2fb7bb6b5529af96",
+  "verdict": "PASS_WITH_LIMITS",
+  "records": {
+    "exact_failed_seed_diagnostic": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/latency_cpu_r2/RECEIPT.json",
+      "sha256": "3eea0f23f12d008af6ae9fe5db15eae6061e5cdc1eeb76add3c7bf213457dbed"
+    },
+    "final_regressions": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a4_final_cpu/RECEIPT.json",
+      "sha256": "6b1ba5c84ab819e28bf50284423fe7fb4f679ce20d11c9d6426bc3d29f6a5218",
+      "receipt": {
+        "tests": 42,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "native_workers4_vs0": "PASS exactscene+alltargettapes+records exceptexplicitplan_wall_s timing",
+        "kernel_before": 0,
+        "kernel_after": 0,
+        "wall_s": 56.08263783203438
+      }
+    },
+    "integrated_native_equivalence_and_bounded_hard_case": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/geometry_native_final_r5/RECEIPT.json",
+      "sha256": "1a5031e3bc9e677735b33ab92beab0c5da820530947c65d487e1f331b18cf555",
+      "receipt": {
+        "checks": [
+          "8env40step serialOFF/dynamic2workers cacheON exact tapes/records/scene",
+          "cache hit positive, private copy, LRU bound, changed geometry invalidates",
+          "4 invalid cachelimits rejected with validpositive above",
+          "exact cached certificate randomparallelzerolengthNaNextra 5050segments",
+          "ULP-rounded endpoint closed-collision reference retained exactly",
+          "typed exit geometry keys preserve float32/float64 reference"
+        ],
+        "checks_pass": true,
+        "hard128": {
+          "complete": false,
+          "wall_s": 180.00004076957703,
+          "error": "focused fulltape180s diagnosis bound"
+        },
+        "wall_s": 183.5773184299469,
+        "kernel_before": 0,
+        "kernel_after": 0
+      }
+    },
+    "native_slab_artifact_controls": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/route_latency_diagnosis/native_controls_r2/RECEIPT.json",
+      "sha256": "bfbad8e47a65c5f78a43a3583ecf5f4a0f6d9ea583379b392658835d5604c27a"
+    },
+    "native_heap_complete_paths": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/route_latency_diagnosis/native_astar_controls_r1/RECEIPT.json",
+      "sha256": "7ed06f2000e901a2961f6bc9d1bec99ef46449a1478e7ae1099f4ef8427dc512",
+      "receipt": {
+        "verdict": "PASS",
+        "positive_comparisons": 2527,
+        "statuses": {
+          "ok": 635,
+          "no_path": 283,
+          "expansion_limit": 1609
+        },
+        "path_cells": 4079,
+        "negative_controls": 9,
+        "kernel_before": 0,
+        "kernel_after": 0,
+        "elapsed_s": 0.7043567220680416,
+        "performance_dev": {
+          "python_10_calls_s": 0.19834806898143142,
+          "native_10_calls_s": 0.010960287065245211,
+          "speedup": 18.096977551836947
+        },
+        "artifact": {
+          "source_key": "64833972eae03c5ac7839ce1a15bf2610678634d69b596c9e84ca298c65c4f01",
+          "flags": [
+            "-shared",
+            "-fPIC",
+            "-O3",
+            "-ffp-contract=off",
+            "-fno-fast-math",
+            "-std=c++11"
+          ],
+          "compiler": {
+            "path": "/usr/bin/x86_64-linux-gnu-g++-9",
+            "version": "x86_64-linux-gnu-g++-9 (Ubuntu 9.4.0-1ubuntu1~20.04.2) 9.4.0\nCopyright (C) 2019 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE."
+          },
+          "sha256": "2c1243a8be10aa8b45205b676ea028e33e0a992dc133697d2fb97155a9a70dad",
+          "manifest_path": "/home/fair/motar_tmp/vnext_success_replay_20261206/route_latency_diagnosis/native_astar_controls_r1/cache/segment_certificate_64833972eae03c5ac7839ce1a15bf2610678634d69b596c9e84ca298c65c4f01.manifest.json",
+          "shared_path": "/home/fair/motar_tmp/vnext_success_replay_20261206/route_latency_diagnosis/native_astar_controls_r1/cache/segment_certificate_64833972eae03c5ac7839ce1a15bf2610678634d69b596c9e84ca298c65c4f01.so"
+        },
+        "module_sha256": "5b0c6d8166ff016f7431d67e076f6bab1fde0818e59195061b3d0d1c96317b58",
+        "script_sha256": "5daf7938b8157308447ab2da725e87f019583620985a653ff6d456881e258206"
+      }
+    },
+    "owned_preparation_cache_and_cleanup": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/prepare_execution_repair/controls_r3/CONTROLS.json",
+      "sha256": "360f5d61df9c204374d76c7252969d82b0373ddb659b61cb441e7d67e9dd6f78"
+    },
+    "individual_identity_fields": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/prepare_execution_repair/IDENTITY_R3_CONTROLS.json",
+      "sha256": "9d79d33bca678fe05439a56842a748df5ed8c807a4ab0b31c7d8673232cef941"
+    },
+    "binary_artifact_tamper": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/prepare_execution_repair/artifact_r4/CONTROLS.json",
+      "sha256": "8c108dee8af4f275705659fb1ff01743c210081776e546a23fb898113d87f554"
+    },
+    "phase_aware_eta": {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a4_execution_review/eta_controls/CONTROLS.json",
+      "sha256": "b074a4db8775823d7ac26d0fc15a7924d87fbd5c65f9214d30165a48c34b34ff"
+    }
+  },
+  "source_sha256": {
+    "motar_vnext/moving_target.py": "05062766d4c4a6adc0327773d913950a2c69601a5b082f34ff82ea4bdca4b85d",
+    "motar_vnext/bench_batched.py": "65d3db73d932c7c216f6d28cd435f6158559fe592e4d9035b11c2bb9e82af06a",
+    "motar_vnext/segment_certificate.py": "5b0c6d8166ff016f7431d67e076f6bab1fde0818e59195061b3d0d1c96317b58",
+    "tools/vnext_scene_preparation.py": "fa721a6b0c21bd888f68c701bb174e61f329a39f152eec02d480909edcac17bc",
+    "tools/vnext_success_replay.py": "dc440d3303ddded9380c98c51fd1c3f6d95d2077f6fa8021abf849f6e761c9af"
+  },
+  "diagnosis": {
+    "exact_first_seed": 101020,
+    "bars": 203,
+    "n": 656,
+    "horizon": 600,
+    "exact_static_diagnostic": "600s bound; 550/656 environments complete, kernel0->0; slow gids128/419/422 nested finite replan work; no infinite loop established",
+    "mistaken_seed": "101000 initialdiagnostic retained+corrected latency_cpu_r1/CORRECTION.json",
+    "slowcase_native_final": "gid128 full600 remains INCOMPLETE at180s; full656 A4 preparation must pass actual1200s gate, not proved by component microbenchmarks",
+    "initial_profile": "actualgid128 30s sample22.546s _seg_ok; after compiledslab PythonAStar search remains substantial; interrupted DEV profiles only"
+  },
+  "limits": [
+    "Final42 scoped tests PASS, not full PUBLIC_CPU; historical globalFAIL unchanged",
+    "Prior slab controls used earlier module version; final review must confirm slab implementation unchanged, final8env40 integrated OFF/ON equality and final heap fullpath controls apply to newversion",
+    "No completed656x600 route cache/preparation or accepted learning update yet",
+    "Microbenchmarks do not estimate full preparation or learning duration",
+    "Old A3 outputs/checkpoints/failure evidence immutable; no source freeze/GPU launch until reviewed clean commit"
+  ],
+  "execution": {
+    "first_scene_before_gpu": true,
+    "preparation_timeout_s": 1200,
+    "compute_timeout_s": 1800,
+    "whole_unit_timeout_s": 43200,
+    "new_output": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1",
+    "native_optional_default": "OFF",
+    "unchanged": "task/RNG/counters/checkpoint/F/controller/reward/observations/budget/safety/exclusion/first4epoch acceptance gate"
+  },
+  "reviewer": "/root/a4_execution_review",
+  "review_model": "UNKNOWN",
+  "gpu_started_before_record": false
+}

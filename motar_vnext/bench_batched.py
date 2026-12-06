@@ -112,14 +112,21 @@ def _place_target_u(cfg, scene, start_p, yaw0, cam, ang_u, dist_u, dev, raycast_
     return cand[ar, idx], occl[ar, idx], outfov[ar, idx]
 
 
-def _tape_one(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, gid):
+def _tape_one(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, gid, progress=None, geometry_cache_entries=0,
+              native_certificate_dir=None):
     """Target tape of ONE env (its own GTRouteTarget and generator): nothing another env does can change it."""
     mt = GP.BatchedRouteTarget(1, cfg.moving_target_cfg, seed=int(seed) + BB.STREAM_TARGET, env_gids=[gid])
+    if geometry_cache_entries:
+        mt.enable_geometry_cache(geometry_cache_entries)
+    if native_certificate_dir is not None:
+        mt.enable_native_certificate(native_certificate_dir)
     ah = torch.full((1, 2), cfg.arena_half_m)
     P = torch.zeros(steps + 1, 1, 3)
     V = torch.zeros(steps + 1, 1, 3)
     P[:] = target_p.reshape(1, 1, 3)
     fail = steps + 1
+    if progress is not None:
+        progress("reset", gid=int(gid))
     try:
         mt.reset_with_speed_u(torch.arange(1), target_p.reshape(1, 3), bar_xy[None], bar_r[None, :, None].expand(-1, -1, 2),
                               -ah, ah, t_sup, speed_u.reshape(1))
@@ -128,6 +135,8 @@ def _tape_one(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, gid):
     P[0] = mt.p
     alive = torch.ones(1, dtype=torch.bool)
     for k in range(steps):
+        if progress is not None and k % 50 == 0:
+            progress("step", gid=int(gid), step=k)
         try:
             p, v = mt.step(cfg.dt, alive)
         except RuntimeError:
@@ -138,7 +147,8 @@ def _tape_one(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, gid):
     return P, V, fail, mt.records()
 
 
-def _tape_chunk(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, env_gids):
+def _tape_chunk(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, env_gids, progress_dir=None,
+                geometry_cache_entries=0, native_certificate_dir=None):
     """Target tapes of a subset of envs, one independent target per env (CPU)."""
     cfg.moving_target_cfg.validate(cfg.dt)
     n = bar_xy.shape[0]
@@ -148,17 +158,51 @@ def _tape_chunk(cfg, bar_xy, bar_r, target_p, t_sup, speed_u, steps, seed, env_g
     keys = ("speed", "plan_fail", "routes", "start_fallback", "floor_relaxed", "lookahead_growths", "tail_backtracks")
     rec = {k: [] for k in keys}
     calls, wall = 0, 0.0
+    # Optional execution telemetry never changes route draws, failures or tape values.
+    stream = stack_stream = None
+    if progress_dir is not None:
+        import faulthandler
+        import json
+        import os
+        from pathlib import Path
+        directory = Path(progress_dir)
+        directory.mkdir(parents=True, exist_ok=True)
+        stream = (directory / ("worker_%d.jsonl" % os.getpid())).open("a", buffering=1)
+        stack_stream = (directory / ("stack_%d.log" % os.getpid())).open("a")
+
+    def progress(event, **fields):
+        stream.write(json.dumps(dict(event=event, time=time.time(), **fields)) + "\n")
+
     for e in range(n):
-        Pe, Ve, fe, r = _tape_one(cfg, bar_xy[e], bar_r[e], target_p[e], t_sup, speed_u[e], steps, seed, env_gids[e])
+        started = time.monotonic()
+        if stream is not None:
+            progress("env_start", gid=int(env_gids[e]))
+            faulthandler.dump_traceback_later(30, repeat=True, file=stack_stream)
+        try:
+            Pe, Ve, fe, r = _tape_one(cfg, bar_xy[e], bar_r[e], target_p[e], t_sup, speed_u[e], steps, seed, env_gids[e],
+                                     progress=progress if stream is not None else None,
+                                     geometry_cache_entries=geometry_cache_entries,
+                                     native_certificate_dir=native_certificate_dir)
+        finally:
+            if stream is not None:
+                faulthandler.cancel_dump_traceback_later()
+        if stream is not None:
+            progress("env_end", gid=int(env_gids[e]), wall_s=time.monotonic()-started,
+                     fail_step=int(fe), plan_calls=r["plan_calls"], plan_wall_s=r["plan_wall_s"])
         P[:, e], V[:, e], fail[e] = Pe[:, 0], Ve[:, 0], fe
         for k in keys:
             rec[k].append(r[k][0])
         calls += r["plan_calls"]
         wall += r["plan_wall_s"]
+    if stream is not None:
+        stream.close()
+        stack_stream.close()
     return P, V, fail, {k: torch.stack(v) for k, v in rec.items()}, calls, wall
 
 
-def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int = 0):
+def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int = 0,
+                chunk_size: int | None = None, progress_dir=None, geometry_cache_entries=0,
+                native_certificate_dir=None):
     """Precompute the moving target (CPU, per-env generators): p [T+1, N, 3], v [T+1, N, 3] (index k = after k steps)
     and fail_step [N] (first step whose route failed; T+1 = none). The target never depends on our vehicle.
     workers > 0: env chunks in a ProcessPoolExecutor (a dead worker raises BrokenProcessPool, never hangs); the result
@@ -167,16 +211,21 @@ def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int 
     bxy, br = scene.bar_xy.detach().cpu(), scene.bar_r.detach().cpu()
     tp, su = scene.target_p.detach().cpu(), torch.as_tensor(speed_u).detach().cpu()
     gids = [int(g) for g in env_gids]
+    if chunk_size is not None and (isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1):
+        raise ValueError("target tape chunk_size must be a positive integer")
     if workers <= 0 or N < 2 * max(1, workers):
-        P, V, fail, rec, calls, wall = _tape_chunk(cfg, bxy, br, tp, t_sup, su, steps, seed, gids)
+        P, V, fail, rec, calls, wall = _tape_chunk(cfg, bxy, br, tp, t_sup, su, steps, seed, gids, progress_dir,
+                                                geometry_cache_entries, native_certificate_dir)
         rec.update(plan_calls=calls, plan_wall_s=wall)
         return P, V, fail, rec
     import concurrent.futures as cf
     import multiprocessing as mp
-    bounds = [round(i * N / workers) for i in range(workers + 1)]
-    parts = [None] * workers
+    bounds = ([round(i * N / workers) for i in range(workers + 1)] if chunk_size is None
+              else list(range(0, N, chunk_size)) + [N])
+    parts = [None] * (len(bounds)-1)
     with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
-        futs = {ex.submit(_tape_chunk, cfg, bxy[a:b], br[a:b], tp[a:b], t_sup, su[a:b], steps, seed, gids[a:b]): i
+        futs = {ex.submit(_tape_chunk, cfg, bxy[a:b], br[a:b], tp[a:b], t_sup, su[a:b], steps, seed, gids[a:b], progress_dir,
+                          geometry_cache_entries, native_certificate_dir): i
                 for i, (a, b) in enumerate(zip(bounds[:-1], bounds[1:]))}
         for f in cf.as_completed(futs):
             parts[futs[f]] = f.result()
@@ -281,7 +330,8 @@ def scene_digest(prep: dict) -> list:
 
 
 def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int | None = None, tape_workers: int = 0,
-                          scene_hook=None) -> dict:
+                          scene_hook=None, tape_chunk_size: int | None = None, tape_progress_dir=None,
+                          geometry_cache_entries=0, native_certificate_dir=None) -> dict:
     """Everything simulation-side that precedes the step loop, for rng='counter', computed on the CPU whatever the run
     device (scenes are then identical on every device by construction, and the next batch can be prepared in the
     background while the GPU runs). Returns CPU tensors."""
@@ -320,7 +370,10 @@ def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int |
     tape = records = None
     if moving:
         P, V, fail, records = target_tape(cfg, scene, t_sup, C.uniform("target_speed", 0), steps, cfg.seed,
-                                          list(range(env_offset, env_offset + N)), workers=tape_workers)
+                                          list(range(env_offset, env_offset + N)), workers=tape_workers,
+                                          chunk_size=tape_chunk_size, progress_dir=tape_progress_dir,
+                                          geometry_cache_entries=geometry_cache_entries,
+                                          native_certificate_dir=native_certificate_dir)
         tape = (P, V, fail)
     return {"num_envs": N, "env_offset": int(env_offset), "steps": steps, "seed": int(cfg.seed), "scene": scene,
             "phase": phase, "yaw0": yaw0, "start_occluded": occl, "start_outfov": outfov, "t_sup": t_sup,

@@ -8,7 +8,6 @@ All raw outputs are exclusive. Only CURRENT_STATUS.json is replaceable status.
 from __future__ import annotations
 
 import argparse
-import concurrent.futures as cf
 from contextlib import contextmanager
 import copy
 import dataclasses
@@ -16,7 +15,6 @@ import hashlib
 import io
 import json
 import math
-import multiprocessing as mp
 import os
 from pathlib import Path
 import random
@@ -31,6 +29,7 @@ import numpy as np
 import torch
 
 from tools import vnext_student_imitation as SI
+from tools import vnext_scene_preparation as PREP
 from tools.runtime_fingerprint import runtime_fingerprint
 from motar_vnext import bench_batched as BBB
 from motar_vnext import obs_builder as OB
@@ -114,93 +113,65 @@ class StrictWatchdog(SI.Watchdog):
 
 ACTIVE_WATCHDOG = None
 ACTIVE_TAPE_WORKERS = 0
-
-
-def _prepare_worker_init(cpu_cores):
-    # Spawned coordinator and its spawned tape workers inherit CPU-only scope.
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''
-    os.environ['OMP_NUM_THREADS'] = '1'
-    os.environ['MKL_NUM_THREADS'] = '1'
-    os.environ['OPENBLAS_NUM_THREADS'] = '1'
-    os.sched_setaffinity(0, set(cpu_cores))
-    torch.set_num_threads(1)
-
-
-def _prepare_prefetched(spec, steps, tape_workers):
-    cfg = dataclasses.replace(SI.bench_cfg(spec['seed'], spec['bars'], spec['n']), compute_critic=True)
-    started = time.monotonic()
-    prep = BBB.prepare_counter_scene(cfg, spec['offset'], steps, tape_workers=tape_workers)
-    return prep, dict(prepare_s=time.monotonic() - started, worker_pid=os.getpid(),
-                      worker_affinity=sorted(os.sched_getaffinity(0)), cuda_visible_devices=os.environ['CUDA_VISIBLE_DEVICES'])
+ACTIVE_PREPARATION = None
+ACTIVE_PREFETCH_STORE = None
+ACTIVE_PREPARATION_TIMEOUT_S = 1800
+ACTIVE_COMPUTE_TIMEOUT_S = 1800
 
 
 def validate_prepared(prepared, cfg, offset, steps):
-    if (prepared['num_envs'] != cfg.num_envs or prepared['seed'] != cfg.seed
-            or prepared['env_offset'] != offset or prepared['steps'] != steps
-            or tuple(prepared['scene'].bar_xy.shape) != (cfg.num_envs, cfg.num_bars + cfg.moving_obstacles, 2)
-            or tuple(prepared['scene'].bar_r.shape) != (cfg.num_envs, cfg.num_bars + cfg.moving_obstacles)):
-        raise ValueError('prefetched scene does not match exact cell spec')
-    if prepared['tape'] is None or tuple(prepared['tape'][0].shape) != (steps + 1, cfg.num_envs, 3) \
-            or tuple(prepared['tape'][1].shape) != (steps + 1, cfg.num_envs, 3) \
-            or tuple(prepared['tape'][2].shape) != (cfg.num_envs,):
-        raise ValueError('prefetched target tape does not match exact cell horizon')
+    PREP.validate_prepared(prepared, cfg, offset, steps)
 
 
 class RoundScenePrefetch:
-    """One CPU coordinator, at most one next scene; no cross-round cache.
+    """One owned CPU coordinator, at most one next scene, exact A/B cache.
 
     Always joins before validation, including safety-stop and exception paths.
     GPU main stays0-3,6-11; defaults coordinator/tapes12-15, never4/5.
-    Outer process-group timeout remains the final bound for failed workers.
+    Cancellation kills only this coordinator's process group with a hard bound;
+    it never waits for ProcessPoolExecutor.shutdown() on a stuck native route.
     """
-    def __init__(self, indexed_specs, enabled=False, steps=600, tape_workers=4, cpu_cores=(12, 13, 14, 15)):
+    def __init__(self, indexed_specs, enabled=False, steps=600, tape_workers=4, cpu_cores=(12, 13, 14, 15),
+                 store=None):
         if not isinstance(enabled, bool):
             raise ValueError('train_scene_prefetch must be boolean')
         if not cpu_cores or any(core in (4, 5) for core in cpu_cores):
             raise ValueError('prefetch CPU affinity cannot use prohibited cores4/5')
         self.specs, self.enabled = list(indexed_specs), enabled
         self.steps, self.tape_workers, self.cpu_cores = steps, tape_workers, cpu_cores
-        self.executor, self.future, self.next_index = None, None, 0
+        self.store = store
+        if enabled and store is None:
+            raise ValueError('owned prefetch requires an explicit prepared scene store')
+        self.request, self.next_index = None, 0
 
     def __enter__(self):
         if self.enabled:
-            self.executor = cf.ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context('spawn'),
-                initializer=_prepare_worker_init, initargs=(self.cpu_cores,))
             self._submit()
         return self
 
     def _submit(self):
-        if self.future is not None:
+        if self.request is not None:
             raise RuntimeError('prefetch depth would exceed one')
         if self.next_index < len(self.specs):
             _, spec = self.specs[self.next_index]
-            self.future = self.executor.submit(_prepare_prefetched, spec, self.steps, self.tape_workers)
+            cfg = dataclasses.replace(SI.bench_cfg(spec['seed'], spec['bars'], spec['n']), compute_critic=True)
+            self.request = self.store.request(cfg, spec['offset'], self.steps)
 
     def take(self, index, spec):
         if not self.enabled:
             return None, 0.0, None
         if self.next_index >= len(self.specs) or self.specs[self.next_index] != (index, spec):
             raise ValueError('prefetch cells requested out of planned order')
-        started = time.monotonic()
-        prepared, info = self.future.result(timeout=1800)
-        wait = time.monotonic() - started
-        self.future = None
+        prepared, wait, info = self.request.take()
+        self.request = None
         self.next_index += 1
         self._submit()
         return prepared, wait, info
 
     def __exit__(self, exc_type, exc, traceback):
-        try:
-            if self.future is not None:
-                # Cancel only a not-yet-started next scene. Running coordinators
-                # finish and join their own tape workers before we close.
-                if not self.future.cancel():
-                    self.future.result(timeout=1800)
-                self.future = None
-        finally:
-            if self.executor is not None:
-                self.executor.shutdown(wait=True)
-                self.executor = None
+        if self.request is not None:
+            self.request.close()
+            self.request = None
 
 
 def outside_git_worktrees(path):
@@ -283,19 +254,30 @@ def source_manifest():
 
 @contextmanager
 def batch_timeout(seconds=1800):
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError('batch timeout must be positive and finite')
     def handler(signum, frame):
-        raise TimeoutError('INCOMPLETE_DEV: perbatch timeout')
-    old_handler = signal.signal(signal.SIGALRM, handler)
-    previous = signal.alarm(int(seconds))
-    if previous:
-        signal.alarm(previous)
-        signal.signal(signal.SIGALRM, old_handler)
+        raise TimeoutError('INCOMPLETE_DEV: bounded stage timeout')
+    if signal.getitimer(signal.ITIMER_REAL)[0] > 0:
         raise RuntimeError('nested batch alarm')
+    old_handler = signal.signal(signal.SIGALRM, handler)
+    signal.setitimer(signal.ITIMER_REAL, float(seconds))
     try:
         yield
     finally:
-        signal.alarm(0)
+        signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, old_handler)
+
+
+def prepare_input(cfg, offset, steps):
+    if ACTIVE_PREPARATION is not None:
+        return ACTIVE_PREPARATION.prepare(cfg, offset, steps)
+    started = time.monotonic()
+    with batch_timeout(ACTIVE_PREPARATION_TIMEOUT_S):
+        prepared = BBB.prepare_counter_scene(cfg, offset, steps, tape_workers=ACTIVE_TAPE_WORKERS)
+        validate_prepared(prepared, cfg, offset, steps)
+    elapsed = time.monotonic() - started
+    return prepared, elapsed, dict(prepare_s=elapsed, prefetch=False, cache_hit=False)
 
 
 def row_digests(tensor):
@@ -386,7 +368,7 @@ class PPORequester:
 
 
 def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps=600, n=None,
-         prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=1800):
+         prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=None):
     if ACTIVE_WATCHDOG is not None:
         ACTIVE_WATCHDOG.assert_healthy()
     n = int(spec['n'] if n is None else n)
@@ -401,14 +383,15 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
             torch.cuda.manual_seed_all(int(action_seed))
     rng_before = rng_state()
     req = PPORequester(updater, stochastic=stochastic, retain=stochastic)
+    if prepared is None:
+        prepared, preparation_wait, preparation_info = prepare_input(cfg, offset, steps)
+    else:
+        validate_prepared(prepared, cfg, offset, steps)
+    # CPU preparation has its own deadline; none of it consumes collection or
+    # update time. The prepared scene remains the exact same native input.
+    timeout_s = ACTIVE_COMPUTE_TIMEOUT_S if timeout_s is None else timeout_s
+    compute_started = time.monotonic()
     with batch_timeout(timeout_s):
-        if prepared is None:
-            started_prepare = time.monotonic()
-            prepared = BBB.prepare_counter_scene(cfg, offset, steps, tape_workers=ACTIVE_TAPE_WORKERS)
-            preparation_wait = time.monotonic() - started_prepare
-            preparation_info = dict(prepare_s=preparation_wait, prefetch=False)
-        else:
-            validate_prepared(prepared, cfg, offset, steps)
         prior_excluded = (prepared['tape'][2] <= steps).detach().cpu().numpy().astype(bool)
         write_x(directory / 'PREPARED.json', dict(config=dataclasses.asdict(cfg), spec=spec,
                                                  scene_digest=BBB.scene_digest(prepared),
@@ -448,6 +431,7 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
                   critic_digest=req.critic_digest.hexdigest(), kernel_before=before, kernel_after=after,
                   runtime=runtime_fingerprint(),
                   preparation_wait_s=preparation_wait, preparation=preparation_info,
+                  compute_wall_s=time.monotonic()-compute_started,
                   attempted_env_steps=n * int(native['steps']), valid_env_steps=int(
                       (small['alive'] & valid[None, :]).sum()), native_wall_s=native['wall_s'])
     write_x(directory / 'RESULT.json', record)
@@ -682,18 +666,21 @@ def run(args, plan, out, tb):
             train_receipts = []
             with RoundScenePrefetch(train_specs,
                     enabled=plan['resources'].get('train_scene_prefetch', False),
-                    tape_workers=ACTIVE_TAPE_WORKERS) as prefetch:
+                    tape_workers=ACTIVE_TAPE_WORKERS, store=ACTIVE_PREFETCH_STORE) as prefetch:
                 for global_index, spec in train_specs:
-                    batch_deadline = time.monotonic() + 1800
+                    batch_started = time.monotonic()
                     tag = 'r%d_train_%02d' % (round_no, global_index)
                     status(out, verdict='RUNNING_DEV', arm=arm, round=round_no, cell=tag, behavior=previous)
                     prepared_next, prepare_wait, prepare_info = prefetch.take(global_index, spec)
-                    collection_budget = int(batch_deadline - time.monotonic())
-                    if collection_budget <= 0:
-                        raise TimeoutError('INCOMPLETE_DEV: prefetch consumed whole batch timeout')
+                    if prepared_next is None:
+                        cfg = dataclasses.replace(SI.bench_cfg(spec['seed'], spec['bars'], spec['n']), compute_critic=True)
+                        prepared_next, prepare_wait, prepare_info = prepare_input(cfg, spec['offset'], 600)
+                    compute_started = time.monotonic()
+                    batch_deadline = compute_started + ACTIVE_COMPUTE_TIMEOUT_S
                     record, rollout, small, before_rng = cell(updater, spec, args.device, armout, tag, stochastic=True,
                             action_seed=plan['selection']['collection_seed_base'] + global_index,
-                            prepared=prepared_next, preparation_wait=prepare_wait, preparation_info=prepare_info, timeout_s=collection_budget)
+                            prepared=prepared_next, preparation_wait=prepare_wait, preparation_info=prepare_info,
+                            timeout_s=ACTIVE_COMPUTE_TIMEOUT_S)
                     admissions = add_successes(bank, rollout, small, record, previous['sha256'])
                     unsafe = (record['table']['crash'] >= math.ceil(.10 * spec['n']) or
                               record['table']['target_collision'] >= math.ceil(.10 * spec['n']))
@@ -701,7 +688,7 @@ def run(args, plan, out, tb):
                         update = dict(verdict='SAFETY_STOP_DEV_' + arm, optimizer_steps=0)
                         stopped = update['verdict']
                     else:
-                        seconds_left = int(batch_deadline - time.monotonic())
+                        seconds_left = batch_deadline - time.monotonic()
                         if seconds_left <= 0:
                             raise TimeoutError('INCOMPLETE_DEV: collection consumed whole batch timeout')
                         with batch_timeout(seconds_left):
@@ -715,7 +702,11 @@ def run(args, plan, out, tb):
                     previous_after = checkpoint(updater, bank, armout, tag + '_post', arm=arm, round=round_no,
                                                 cell=global_index, behavior=previous, collection_rng_before=before_rng)
                     receipt = dict(cell=record, behavior=previous, post=previous_after, update=update,
-                                   measured_cell_wall_s=time.monotonic()-(batch_deadline-1800),
+                                   measured_cell_wall_s=time.monotonic()-batch_started,
+                                   measured_compute_wall_s=time.monotonic()-compute_started,
+                                   preparation_wait_s=prepare_wait,
+                                   preparation_timeout_s=ACTIVE_PREPARATION_TIMEOUT_S,
+                                   compute_timeout_s=ACTIVE_COMPUTE_TIMEOUT_S,
                                    admissions=admissions, replay_rows=len(bank), replay_episodes=len(bank.episodes),
                                    unique_eligible_episodes=bank.eligible_episodes_seen, repeated_draws=bank.draws)
                     write_x(armout / (tag + '_UPDATE.json'), receipt)
@@ -779,7 +770,8 @@ def run(args, plan, out, tb):
 
 
 def main(argv=None):
-    global ACTIVE_WATCHDOG, ACTIVE_TAPE_WORKERS
+    global ACTIVE_WATCHDOG, ACTIVE_TAPE_WORKERS, ACTIVE_PREPARATION, ACTIVE_PREFETCH_STORE
+    global ACTIVE_PREPARATION_TIMEOUT_S, ACTIVE_COMPUTE_TIMEOUT_S
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--out', required=True)
     parser.add_argument('--expected-sha', required=True)
@@ -808,10 +800,28 @@ def main(argv=None):
     ACTIVE_TAPE_WORKERS = int(plan['resources'].get('tape_workers', 0))
     if not 0 <= ACTIVE_TAPE_WORKERS <= 4:
         raise ValueError('tape_workers must be between0and4')
+    resources = plan['resources']
+    ACTIVE_PREPARATION_TIMEOUT_S = float(resources.get('preparation_timeout_s', 1800))
+    ACTIVE_COMPUTE_TIMEOUT_S = float(resources.get('compute_timeout_s', 1800))
+    if any(not math.isfinite(v) or v <= 0 for v in (ACTIVE_PREPARATION_TIMEOUT_S, ACTIVE_COMPUTE_TIMEOUT_S)):
+        raise ValueError('preparation/compute timeouts must be positive finite seconds')
+    preparation_mode = resources.get('preparation_mode', 'native')
+    if preparation_mode not in ('native', 'owned_cache'):
+        raise ValueError('unknown preparation_mode')
     out = outside_git_worktrees(args.out)
     tb_root = outside_git_worktrees(args.tb_root)
     out.mkdir(exist_ok=False)
     disk_guard(out, 100_000_000)
+    if preparation_mode == 'owned_cache' or resources.get('train_scene_prefetch', False):
+        ACTIVE_PREFETCH_STORE = PREP.PreparedSceneStore(ROOT, out, timeout_s=ACTIVE_PREPARATION_TIMEOUT_S,
+                tape_workers=ACTIVE_TAPE_WORKERS, tape_chunk_size=resources.get('tape_chunk_size'),
+                cpu_cores=tuple(resources.get('preparation_cpu_cores', (12, 13, 14, 15))),
+                progress=resources.get('prepare_progress', False),
+                vm_limit_gib=resources.get('preparation_vm_gib', 8),
+                geometry_cache_entries=resources.get('geometry_cache_entries', 0),
+                native_segment_certificate=resources.get('native_segment_certificate', False))
+        if preparation_mode == 'owned_cache':
+            ACTIVE_PREPARATION = ACTIVE_PREFETCH_STORE
     write_x(out / 'PLAN_BINDING.json', dict(path=str(plan_path), sha256=SI.sha_file(plan_path), args=vars(args), source=state,
                                           runtime=runtime_fingerprint()))
     manifest = source_manifest()
@@ -824,6 +834,19 @@ def main(argv=None):
         watchdog.start()
         ACTIVE_WATCHDOG = watchdog
         watchdog.assert_healthy()
+        if resources.get('prepare_first_training_before_gpu', False) and not args.preflight:
+            if preparation_mode != 'owned_cache':
+                raise ValueError('prepare_first_training_before_gpu requires owned_cache')
+            first_spec = plan['population']['train_cells'][0]
+            first_cfg = dataclasses.replace(SI.bench_cfg(first_spec['seed'], first_spec['bars'], first_spec['n']),
+                                            compute_critic=True)
+            status(out, verdict='CPU_PREPARING_FIRST_TRAIN', pid=os.getpid(), spec=first_spec)
+            first_prepared, first_wait, first_info = prepare_input(first_cfg, first_spec['offset'], 600)
+            write_x(out / 'PREPARATION_PREFLIGHT.json', dict(spec=first_spec, steps=600,
+                    scene_digest=BBB.scene_digest(first_prepared), preparation=first_info,
+                    preparation_wait_s=first_wait, actor_loaded=False, optimizer_updates=0))
+            del first_prepared
+            watchdog.assert_healthy()
         status(out, verdict='STARTING_DEV', pid=os.getpid(), mode='preflight' if args.preflight else 'training')
         result = run(args, plan, out, tb)
         watchdog.assert_healthy()
@@ -873,6 +896,8 @@ def main(argv=None):
         if watchdog.sentinel is not None:
             watchdog.sentinel.join(timeout=5)
         ACTIVE_WATCHDOG = None
+        ACTIVE_PREPARATION = None
+        ACTIVE_PREFETCH_STORE = None
         tb.close()
 
 

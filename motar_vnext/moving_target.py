@@ -38,6 +38,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+from collections import OrderedDict
 import importlib.util
 import math
 import pathlib
@@ -161,6 +162,10 @@ class GTRouteTarget:
         self.plan_calls = 0
         self._rng = np.random.default_rng(int(seed))
         self._geo = [None] * self.N    # per env: (bars_xy, inflated_half, adm_lo, adm_hi, arena_lo, arena_hi)
+        self._geometry_cache_limit = 0  # execution-only opt-in; never memoise stochastic planning
+        self._geometry_cache = [OrderedDict() for _ in range(self.N)]
+        self.geometry_cache_hits = self.geometry_cache_misses = 0
+        self._native_certificate = None
         self._grids = [None] * self.N  # per env: cached planner raster (axes, free, 4-connected component labels)
         self._room_goals = [None] * self.N  # per env: goal-cell coordinates indexed by connected component
         rp = route_planner_module()
@@ -171,6 +176,7 @@ class GTRouteTarget:
 
     # ---- geometry --------------------------------------------------------------------------------------------------
     def _set_geo(self, e, bars_xy, bars_half, arena_lo, arena_hi, support):
+        self._geometry_cache[e].clear()
         bars_xy = np.asarray(bars_xy, dtype=np.float64).reshape(-1, 2)
         bars_half = np.asarray(bars_half, dtype=np.float64).reshape(-1, 2)
         keep = (bars_half > 0).all(-1)                       # inactive obstacles (zero size) are not obstacles
@@ -240,7 +246,60 @@ class GTRouteTarget:
         return bool(len(goals) and (((goals - xy)**2).sum(-1) >= minimum**2).any())
 
     # ---- route-planning helpers (2026-12-02 dense-scene repair) ------------------------------------------------------
+    def enable_geometry_cache(self, entries=512):
+        """Bounded exact memo of pure certificates; no route/RNG/physics changes."""
+        if isinstance(entries, bool) or not isinstance(entries, int) or not 0 <= entries <= 2048:
+            raise ValueError("geometry cache entries must be an integer in0..2048")
+        self._geometry_cache_limit = entries
+        for cache in self._geometry_cache:
+            cache.clear()
+
+    def enable_native_certificate(self, cache_dir):
+        """Opt-in compiled equivalent of the finite bounded slab predicate."""
+        from motar_vnext.segment_certificate import load
+        self._native_certificate = load(cache_dir)
+
+    @staticmethod
+    def _geometry_key(value, dtype=np.float64):
+        if value is None:
+            return None
+        a = np.asarray(value, dtype=dtype)
+        return a.shape, a.dtype.str, a.tobytes()
+
+    def _geometry_remember(self, e, key, value):
+        cache = self._geometry_cache[e]
+        cache[key] = value
+        cache.move_to_end(key)
+        while len(cache) > self._geometry_cache_limit:
+            cache.popitem(last=False)
+
+    @staticmethod
+    def _geometry_copy(value):
+        if isinstance(value, np.ndarray):
+            return value.copy()
+        if isinstance(value, tuple):
+            return tuple(GTRouteTarget._geometry_copy(x) for x in value)
+        return value
+
     def _seg_ok(self, e, p0, p1, extra=None):
+        # Limit keys to small connector batches; large certificates run normally.
+        use = self._geometry_cache_limit and np.asarray(p0).size <= 128 and np.asarray(p1).size <= 128
+        if not use:
+            return self._seg_ok_uncached(e, p0, p1, extra)
+        key = ("segment", self._geometry_key(np.asarray(p0).reshape(-1, 2)),
+               self._geometry_key(np.asarray(p1).reshape(-1, 2)),
+               None if extra is None else tuple(self._geometry_key(x) for x in extra))
+        cache = self._geometry_cache[e]
+        if key in cache:
+            self.geometry_cache_hits += 1
+            cache.move_to_end(key)
+            return cache[key].copy()
+        self.geometry_cache_misses += 1
+        value = self._seg_ok_uncached(e, p0, p1, extra)
+        self._geometry_remember(e, key, value.copy())
+        return value
+
+    def _seg_ok_uncached(self, e, p0, p1, extra=None):
         """Vectorised segment_is_safe: [M, 2] x [M, 2] -> bool [M]. Same contract (strict admissible endpoints, closed
         inflated AABBs, exact slab test with the planner's 1e-12 parallel threshold). extra: (centres, inflated half
         extents) of additional planning-only boxes."""
@@ -254,6 +313,13 @@ class GTRouteTarget:
         if len(bars) == 0 or not ok.any():
             return ok
         lo_b, hi_b = bars - infl, bars + infl
+        if self._native_certificate is not None:
+            try:
+                return self._native_certificate.classify(p0, p1, lo_b, hi_b, adm_lo, adm_hi)
+            except ValueError:
+                # Unsupported nonfinite/extreme inputs retain the full native
+                # NumPy classification rather than assuming a safe result.
+                pass
         o = p0[:, None, :]
         d = (p1 - p0)[:, None, :]
         par = np.abs(d) <= 1e-12
@@ -316,6 +382,22 @@ class GTRouteTarget:
         return ndimage.binary_erosion(free, structure=np.ones((3, 3), dtype=bool), border_value=0)
 
     def _anchor(self, e, p, box=None, free=None):
+        if not self._geometry_cache_limit:
+            return self._anchor_uncached(e, p, box, free)
+        key = ("anchor", self._geometry_key(p),
+               None if box is None else tuple(self._geometry_key(x) for x in box),
+               self._geometry_key(free, np.bool_))
+        cache = self._geometry_cache[e]
+        if key in cache:
+            self.geometry_cache_hits += 1
+            cache.move_to_end(key)
+            return cache[key]
+        self.geometry_cache_misses += 1
+        value = self._anchor_uncached(e, p, box, free)
+        self._geometry_remember(e, key, value)
+        return value
+
+    def _anchor_uncached(self, e, p, box=None, free=None):
         """Planner._anchor_cell replica: nearest free cell (7x7 neighbourhood) with a certified connector, or None.
         box: optional planning-only box (centre, inflated half [2]) that the planner sees as one more bar."""
         ax = self._grid(e)[0]
@@ -342,6 +424,21 @@ class GTRouteTarget:
         return int(ii[k]), int(jj[k])
 
     def _forward_region(self, e, p, u, radius, *, forward=True):
+        if not self._geometry_cache_limit:
+            return self._forward_region_uncached(e, p, u, radius, forward=forward)
+        key = ("region", self._geometry_key(p, None), self._geometry_key(u, None), float(radius),
+               bool(forward), self.cfg.exit_back_m)
+        cache = self._geometry_cache[e]
+        if key in cache:
+            self.geometry_cache_hits += 1
+            cache.move_to_end(key)
+            return self._geometry_copy(cache[key])
+        self.geometry_cache_misses += 1
+        value = self._forward_region_uncached(e, p, u, radius, forward=forward)
+        self._geometry_remember(e, key, self._geometry_copy(value))
+        return value
+
+    def _forward_region_uncached(self, e, p, u, radius, *, forward=True):
         """Where a continuing route from p (arrival direction u, unit) can go without reversing: the cells connected
         to p's anchor through free cells of the forward half-plane (c - p).u >= -exit_back_m, outside p's backstop,
         within a square window of the given radius. Every cell in it is reachable by the planner with the backstop
@@ -368,6 +465,23 @@ class GTRouteTarget:
         return i0, j0, lab == lab[a[0] - i0, a[1] - j0], np.hypot(X, Y), box, free
 
     def _astar(self, e, start, goal, box=None, free=None):
+        if not self._geometry_cache_limit:
+            return self._astar_uncached(e, start, goal, box, free)
+        key = ("astar", self._geometry_key(start), self._geometry_key(goal),
+               None if box is None else tuple(self._geometry_key(x, None) for x in box),
+               self._geometry_key(free, np.bool_), self.cfg.max_expansions,
+               self._planner.config.max_waypoints)
+        cache = self._geometry_cache[e]
+        if key in cache:
+            self.geometry_cache_hits += 1
+            cache.move_to_end(key)
+            return self._geometry_copy(cache[key])
+        self.geometry_cache_misses += 1
+        value = self._astar_uncached(e, start, goal, box, free)
+        self._geometry_remember(e, key, self._geometry_copy(value))
+        return value
+
+    def _astar_uncached(self, e, start, goal, box=None, free=None):
         """DeterministicAStarRoutePlanner.plan on the cached raster: the same endpoint tests, straight-line shortcut,
         anchor cells, 8-way A* without corner cutting (same neighbour order, heuristic and heap tie-breaking), anchor
         retention and greedy farthest-visible smoothing, with every edge certified by the vectorised exact slab test.
@@ -393,42 +507,54 @@ class GTRouteTarget:
             return "unsafe_start_cell", empty
         if gc is None:
             return "unsafe_goal_cell", empty
-        n0, n1 = free.shape
-        fl = free.tolist()
-        g_score = {sc: 0.0}
-        parent = {}
-        gi, gj = gc
-        queue = [(math.hypot(sc[0] - gi, sc[1] - gj), 0.0, sc[0], sc[1])]
-        expanded = 0
-        nbrs = self._rp._NEIGHBORS
-        found = False
-        while queue:
-            _, cost, i, j = heapq.heappop(queue)
-            if cost != g_score.get((i, j), math.inf):
-                continue
-            expanded += 1
-            if expanded > self.cfg.max_expansions:
-                return "expansion_limit", empty
-            if (i, j) == gc:
-                found = True
-                break
-            for di, dj, step_cost in nbrs:
-                ii, jj = i + di, j + dj
-                if not (0 <= ii < n0 and 0 <= jj < n1 and fl[ii][jj]):
+        cells = None
+        if self._native_certificate is not None:
+            try:
+                status, cells = self._native_certificate.grid_astar(
+                    free, sc, gc, self._rp._NEIGHBORS, self.cfg.max_expansions)
+            except ValueError:
+                # Unsupported native inputs keep the literal Python search.
+                cells = None
+            else:
+                if status != "ok":
+                    return status, empty
+        if cells is None:
+            n0, n1 = free.shape
+            fl = free.tolist()
+            g_score = {sc: 0.0}
+            parent = {}
+            gi, gj = gc
+            queue = [(math.hypot(sc[0] - gi, sc[1] - gj), 0.0, sc[0], sc[1])]
+            expanded = 0
+            nbrs = self._rp._NEIGHBORS
+            found = False
+            while queue:
+                _, cost, i, j = heapq.heappop(queue)
+                if cost != g_score.get((i, j), math.inf):
                     continue
-                if di and dj and (not fl[i + di][j] or not fl[i][j + dj]):
-                    continue
-                cand = cost + step_cost
-                if cand < g_score.get((ii, jj), math.inf):
-                    g_score[(ii, jj)] = cand
-                    parent[(ii, jj)] = (i, j)
-                    heapq.heappush(queue, (cand + math.hypot(ii - gi, jj - gj), cand, ii, jj))
-        if not found and gc not in g_score:
-            return "no_path", empty
-        cells = [gc]
-        while cells[-1] != sc:
-            cells.append(parent[cells[-1]])
-        cells.reverse()
+                expanded += 1
+                if expanded > self.cfg.max_expansions:
+                    return "expansion_limit", empty
+                if (i, j) == gc:
+                    found = True
+                    break
+                for di, dj, step_cost in nbrs:
+                    ii, jj = i + di, j + dj
+                    if not (0 <= ii < n0 and 0 <= jj < n1 and fl[ii][jj]):
+                        continue
+                    if di and dj and (not fl[i + di][j] or not fl[i][j + dj]):
+                        continue
+                    cand = cost + step_cost
+                    if cand < g_score.get((ii, jj), math.inf):
+                        g_score[(ii, jj)] = cand
+                        parent[(ii, jj)] = (i, j)
+                        heapq.heappush(queue, (cand + math.hypot(ii - gi, jj - gj), cand, ii, jj))
+            if not found and gc not in g_score:
+                return "no_path", empty
+            cells = [gc]
+            while cells[-1] != sc:
+                cells.append(parent[cells[-1]])
+            cells.reverse()
         raw = [start]
         for i, j in cells:
             point = np.array([ax[0][i], ax[1][j]])
@@ -483,6 +609,21 @@ class GTRouteTarget:
         return float(self.speed[e]) * self.cfg.straight_s_range[0]
 
     def _exit_ok(self, e, g, h):
+        if not self._geometry_cache_limit:
+            return self._exit_ok_uncached(e, g, h)
+        key = ("exit", self._geometry_key(g, None), self._geometry_key(h, None), float(self.speed[e]),
+               self.cfg.goal_exit_m, self.cfg.straight_s_range[0], self.cfg.exit_back_m)
+        cache = self._geometry_cache[e]
+        if key in cache:
+            self.geometry_cache_hits += 1
+            cache.move_to_end(key)
+            return cache[key]
+        self.geometry_cache_misses += 1
+        value = self._exit_ok_uncached(e, g, h)
+        self._geometry_remember(e, key, value)
+        return value
+
+    def _exit_ok_uncached(self, e, g, h):
         """Necessary continuation prefilter: a forward-reachable cell at least one short leg away must have the
         free 3x3 neighbourhood required of goal anchors. This does not prove outgoing-corner feasibility; the actual
         next-leg search still applies fillet, turn and continuous edge checks and may fail explicitly."""

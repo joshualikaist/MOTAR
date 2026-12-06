@@ -45,7 +45,10 @@ Full A2 learning remains NOT_RUN. User now authorizes fresh
 train165–205 batchrandom, evaluate170/205, N656. First attempt **INCOMPLETE_DEV**: initial validation passed
 (success4/128 and5/128); first training batch exceeded1,800s during CPU route preparation, zero completed updates.
 [Dense result](evidence/vnext_2026-11-30/student_imitation/RESULT_SUCCESS_REPLAY_DENSE_A3_2026-12-06.md).
-All owned learning/route jobs ended; full600step memory/efficacy NOT_TESTED. Next is route-time diagnosis and bounded cleanup repair.
+The CPU-only diagnosis isolated repeated route replanning and segment/grid checks, with static-chunk stragglers.
+The execution-only [dense A4 amendment](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_DENSE_A4_2026-12-06.md)
+adds deterministic native computation, dynamic route tasks, exact prepared-scene reuse and separately bounded CPU/GPU stages.
+Independent source review and scoped CPU evidence precede a fresh run. Full600step memory/efficacy remain NOT_TESTED until actual admission.
 During any source freeze, live status is external at `~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json`.
 Global PUBLIC_CPU remains FAIL and expert qualification is not passed. GPU DEV needs a written plan,
 not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
