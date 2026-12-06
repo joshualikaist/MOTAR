@@ -30,7 +30,9 @@ hold interruptions (overlapping predicates). Dense T0 has one CRASH and one TARG
 OFF/ON equality holds; no controller or training change. Next decision: measured-acceleration response-lead A/B
 (motar-5la.45), efficacy NOT_TESTED. Read the
 [hold diagnosis](evidence/vnext_2026-11-30/student_imitation/RESULT_HOLD_DIAGNOSIS_2026-12-06.md).
-Global PUBLIC_CPU remains FAIL; no qualification or training admission follows. GPU DEV needs a written plan,
+User now authorizes a separate publish-first iterative PPO/success-replay DEV (D-2026-12-06-1, motar-5la.46),
+[plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.md), currently PLANNED_NOT_RUN.
+Global PUBLIC_CPU remains FAIL and expert qualification is not passed. GPU DEV needs a written plan,
 not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
 
 ## In one line
@@ -73,7 +75,7 @@ All families, with what to read first and what compares, are in [`EXPERIMENTS.md
 
 ## Known problems and blockers
 
-- **Current vNext follow-up:** T0 repair .41 and hold diagnosis .44 completed; response-lead A/B decision `motar-5la.45`, student filter diagnosis `motar-5la.42`, internal kernel observation `motar-5la.43`; original evidence is preserved and no new PPO gate is approved.
+- **Current vNext follow-up:** T0 repair .41 and hold diagnosis .44 completed; response-lead A/B decision `motar-5la.45`, student filter diagnosis `motar-5la.42`, internal kernel observation `motar-5la.43`; original evidence is preserved; separate iterative PPO/success replay DEV .46 is user-approved, formal C1 remains unqualified.
 - **Not flight-ready.** S3-W crashes in 25.4 % of simulated episodes; ground handling of outdoor depth and
   sky false-near returns are open; the target detector for an unmarked drone is not integrated.
 - **Shadow-test checks open (RT-S3W review P3):** the top-band invalid share of the vehicle's depth must match

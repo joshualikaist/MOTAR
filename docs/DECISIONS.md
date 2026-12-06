@@ -1362,3 +1362,13 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Limits carried.** (b) was measured on the teacher's GT-derived target state only; under the deployable track it is
   NOT_TESTED, so this decision covers the teacher, not the deployed filter.
 - **Reversal.** A user decision.
+
+
+## D-2026-12-06-1 — Publish iterative-success-replay plan, then run separate student PPO DEV
+
+- **Source (user).** After discussing repeated reuse of successful trajectories and learning from failures: “오케이 그러면 실험 계획은 다 세웠으니 실행하면 좋겠어. 하기전에 이 내용까지 커밋해서 main에 올려. 승인할게. 그다음에 학습 실험 진행해. 남은 사용량은 80%야. (5시간 사용량 제한) 생각하면서 진행해줘”.
+- **Decision.** Commit and publish the current plan/current branch through guarded main publication before learning. Then implement, verify and run the bounded three-round DEV comparison: same initial student with fresh-success/failure PPO versus PPO plus bounded own-success replay. The exact machine plan is `student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.json`; its companion MD defines controls, safety/selection/stop rules, retention and interpretation. All three internal rounds and result evaluation/review/local records are inside this authorization.
+- **Scope.** This is a separate learnability DEV on the existing GPU kinematic benchmark; it does not assert prior expert qualification, C1 admission, Isaac equivalence, flight safety or a passed student result. Existing student FAIL/T0 records and Frozen Policy F remain preserved. No change to the task's rewards, success/termination/target/schema or native D/F settings. A new trained student is a separate policy artifact; old checkpoints stay byte-identical. Success and failure enter fresh on-policy PPO, while replay is separately logged actor-only regression rather than arbitrary negative cloning or a claimed optimal70:30split.
+- **Publication.** This request authorizes the guarded fast-forward publication of the plan/current work only. Later training/source/result changes are local until separately requested. A failed publication check is preserved and not manually bypassed. Cron remains retired.
+- **Usage.** Explicit80%remaining is the current observation, not live telemetry; preserve final20%closeout. The five-hour account allowance is not an invented task deadline or proof of a quota reset. Helper's stale20% increase rejection stays recorded externally; actual explicit80% is authoritative.
+- **Reversal.** A user decision; historical negative evidence is never rewritten.
