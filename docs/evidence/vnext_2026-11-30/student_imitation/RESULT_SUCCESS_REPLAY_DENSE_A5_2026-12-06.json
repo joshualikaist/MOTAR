@@ -1,0 +1,73 @@
+{
+  "schema": "motar_dense_a5_result_v1",
+  "verdict": "INCOMPLETE_DEV",
+  "source_sha": "b7c3e50de1aa23c18829e80bdbc3ab92ecd6b7b4",
+  "new_completed_updates": 0,
+  "carried_accepted_updates_A4": 1,
+  "watchdog": {
+    "peak": {
+      "gpu_used_mb": 7804.0,
+      "min_avail_gib": 14.84829330444336,
+      "min_disk_gb": 5.04174592,
+      "rss_gib": 4.049320220947266
+    },
+    "reason": "whole-GPU memory 7804 MB > 7800",
+    "sample": {
+      "avail_gib": 15.351665496826172,
+      "disk_free_gb": 5.04174592,
+      "gpu_used_mb": 7804.0,
+      "rss_gib": 4.049320220947266,
+      "torch_alloc_mb": 1688.32568359375,
+      "torch_reserved_mb": 6994.0
+    },
+    "tag": "run_A5_r1",
+    "verdict": "INCOMPLETE_DEV"
+  },
+  "closure": {
+    "rc": 86,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "source_before": {
+      "sha": "b7c3e50de1aa23c18829e80bdbc3ab92ecd6b7b4",
+      "status": "",
+      "digest": "44f0110f0ef646c503c41d541a8061662ee8a97cc12b777580f207c17c0729d1"
+    },
+    "source_after": {
+      "sha": "b7c3e50de1aa23c18829e80bdbc3ab92ecd6b7b4",
+      "status": "",
+      "digest": "44f0110f0ef646c503c41d541a8061662ee8a97cc12b777580f207c17c0729d1"
+    },
+    "source_unchanged": true,
+    "wall_s": 402.69494128227234,
+    "closure_errors": []
+  },
+  "cpu_closure": {
+    "active": [],
+    "ended": true,
+    "checked": 1796566890.9436498
+  },
+  "input_preparation_s": 136.16623941098806,
+  "records": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_unit_r1/UNIT_ABORT.json",
+      "sha256": "5ab62e0ac9a1de2d27ae8d41cebbb72b9269915317d748dff9a2785e9336fdf8"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_unit_r1/training.RECEIPT.json",
+      "sha256": "ed9f7d36906f5e3282f974ba9bf8bdd148545e0fcdda4f2d1fdd520a47382f8a"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_unit_r1/CPU_GROUP_CLOSURE.json",
+      "sha256": "ef52f34be4cc8544f1fd09b4f3e4f61da643a5a6a9d796e1c93363e9601612cd"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A5_r1/ABORT_watchdog_4088382_1796566890544400422.json",
+      "sha256": "4a117d70ab184656966b4550650c531e6786ff9cd22c525f7c91ee1b88e131b4"
+    }
+  ],
+  "conclusion": "50frame cacheflush insufficient; no secondbatchcompletion, noefficacyclaim. FullacceptedA4stateprotected; A6additionalallocatorlimit/pressureguard proposed.",
+  "checkpoint_integrity": {
+    "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/A/r1_train_00_post.pth",
+    "sha256": "1ed992d115c9aaa0375f90e8faa6ce70a54d2287614b21f4adaa796b06cd7018"
+  }
+}

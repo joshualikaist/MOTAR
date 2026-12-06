@@ -120,6 +120,39 @@ ACTIVE_PREPARATION_TIMEOUT_S = 1800
 ACTIVE_COMPUTE_TIMEOUT_S = 1800
 ACTIVE_EMPTY_CACHE_ON_FLUSH = False
 ACTIVE_RELEASE_CELL_MEMORY = False
+ACTIVE_CACHE_PRESSURE_MIB = None
+
+
+def cuda_memory_settings(resources):
+    fraction = resources.get('cuda_allocator_fraction')
+    pressure = resources.get('cuda_cache_pressure_mib')
+    if fraction is not None and (type(fraction) not in (int, float) or not math.isfinite(fraction)
+                                 or not 0 < fraction <= 1):
+        raise ValueError('cuda_allocator_fraction must be finite in (0,1]')
+    if pressure is not None and (type(pressure) not in (int, float) or not math.isfinite(pressure)
+                                 or pressure <= 0):
+        raise ValueError('cuda_cache_pressure_mib must be positive finite')
+    return None if fraction is None else float(fraction), pressure
+
+
+def configure_cuda_allocator(resources, device):
+    """Set an opt-in allocator bound before any model/live CUDA tensor exists."""
+    fraction, pressure = cuda_memory_settings(resources)
+    if fraction is None:
+        return dict(enabled=False)
+    if torch.device(device).type != 'cuda' or not torch.cuda.is_available():
+        raise ValueError('cuda_allocator_fraction requires an available CUDA device')
+    allocated = torch.cuda.memory_allocated(device)
+    if allocated != 0:
+        raise RuntimeError('CUDA allocator fraction must be configured before model/tensor allocation')
+    torch.cuda.empty_cache()
+    capacity = int(torch.cuda.get_device_properties(device).total_memory)
+    torch.cuda.set_per_process_memory_fraction(fraction, device=device)
+    return dict(enabled=True, fraction=fraction, device=str(device), total_device_bytes=capacity,
+                allocator_limit_bytes=int(capacity*fraction), cache_pressure_mib=pressure,
+                allocated_before=allocated, allocated_after=torch.cuda.memory_allocated(device),
+                reserved_after=torch.cuda.memory_reserved(device),
+                scope='PyTorch caching allocator only; whole-GPU watchdog remains independent')
 
 
 def release_execution_memory(device, *, collect_cycles=False):
@@ -302,7 +335,8 @@ def row_digests(tensor):
 
 
 class PPORequester:
-    def __init__(self, updater, stochastic=True, retain=True, empty_cache_on_flush=False):
+    def __init__(self, updater, stochastic=True, retain=True, empty_cache_on_flush=False,
+                 cache_pressure_mib=None):
         self.updater, self.stochastic, self.retain = updater, stochastic, retain
         self.pending, self.chunks, self.small = [], [], []
         self.obs_digest, self.critic_digest = hashlib.sha256(), hashlib.sha256()
@@ -311,6 +345,8 @@ class PPORequester:
         self.empty_cache_on_flush = empty_cache_on_flush
         self.cache_release_calls, self.cache_release_s = 0, 0.0
         self.request_host_wall_s, self.flush_host_wall_s, self.flush_count = 0.0, 0.0, 0
+        self.cache_pressure_mib = cache_pressure_mib
+        self.pressure_checks, self.pressure_cache_releases, self.pressure_cache_release_s = 0, 0, 0.0
 
     @torch.no_grad()
     def __call__(self, step, out, pipe, sim):
@@ -346,6 +382,12 @@ class PPORequester:
         self.frames += 1
         if len(self.pending) >= 50:
             self.flush()
+        if self.cache_pressure_mib is not None and torch.device(self.updater.device).type == 'cuda':
+            self.pressure_checks += 1
+            if torch.cuda.memory_reserved(self.updater.device) > self.cache_pressure_mib*2**20:
+                released = release_execution_memory(self.updater.device)
+                self.pressure_cache_releases += int(released['cuda'])
+                self.pressure_cache_release_s += released['wall_s']
 
     def flush(self):
         if not self.pending:
@@ -415,7 +457,8 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
             torch.cuda.manual_seed_all(int(action_seed))
     rng_before = rng_state()
     req = PPORequester(updater, stochastic=stochastic, retain=stochastic,
-                       empty_cache_on_flush=ACTIVE_EMPTY_CACHE_ON_FLUSH)
+                       empty_cache_on_flush=ACTIVE_EMPTY_CACHE_ON_FLUSH,
+                       cache_pressure_mib=ACTIVE_CACHE_PRESSURE_MIB)
     if prepared is None:
         prepared, preparation_wait, preparation_info = prepare_input(cfg, offset, steps)
     else:
@@ -465,7 +508,10 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
                   runtime=runtime_fingerprint(),
                   preparation_wait_s=preparation_wait, preparation=preparation_info,
                   execution_memory=dict(flush_cache_releases=req.cache_release_calls,
-                                        flush_cache_release_s=req.cache_release_s),
+                                        flush_cache_release_s=req.cache_release_s,
+                                        pressure_checks=req.pressure_checks,
+                                        pressure_cache_releases=req.pressure_cache_releases,
+                                        pressure_cache_release_s=req.pressure_cache_release_s),
                   requester_host_timing=dict(request_host_wall_s=req.request_host_wall_s,
                                              flush_host_wall_s=req.flush_host_wall_s,
                                              flush_count=req.flush_count,
@@ -958,7 +1004,7 @@ def run(args, plan, out, tb):
 def main(argv=None):
     global ACTIVE_WATCHDOG, ACTIVE_TAPE_WORKERS, ACTIVE_PREPARATION, ACTIVE_PREFETCH_STORE
     global ACTIVE_PREPARATION_TIMEOUT_S, ACTIVE_COMPUTE_TIMEOUT_S
-    global ACTIVE_EMPTY_CACHE_ON_FLUSH, ACTIVE_RELEASE_CELL_MEMORY
+    global ACTIVE_EMPTY_CACHE_ON_FLUSH, ACTIVE_RELEASE_CELL_MEMORY, ACTIVE_CACHE_PRESSURE_MIB
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--out', required=True)
     parser.add_argument('--expected-sha', required=True)
@@ -993,6 +1039,7 @@ def main(argv=None):
             raise ValueError(name + ' must be boolean')
     ACTIVE_EMPTY_CACHE_ON_FLUSH = resources.get('cuda_empty_cache_on_flush', False)
     ACTIVE_RELEASE_CELL_MEMORY = resources.get('release_cell_memory', False)
+    _, ACTIVE_CACHE_PRESSURE_MIB = cuda_memory_settings(resources)
     continuation = validate_continuation(plan)
     ACTIVE_PREPARATION_TIMEOUT_S = float(resources.get('preparation_timeout_s', 1800))
     ACTIVE_COMPUTE_TIMEOUT_S = float(resources.get('compute_timeout_s', 1800))
@@ -1043,6 +1090,7 @@ def main(argv=None):
                     preparation_wait_s=first_wait, actor_loaded=False, optimizer_updates=0))
             del first_prepared
             watchdog.assert_healthy()
+        write_x(out / 'CUDA_ALLOCATOR.json', configure_cuda_allocator(resources, args.device))
         status(out, verdict='STARTING_DEV', pid=os.getpid(), mode='preflight' if args.preflight else 'training')
         result = run(args, plan, out, tb)
         watchdog.assert_healthy()

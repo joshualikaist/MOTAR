@@ -1,0 +1,73 @@
+{
+  "scope": "A6 opt-in execution-only allocator/pressure amendment; no live capacity or efficacy proof",
+  "branch": "vnext/dev",
+  "base_sha": "b7c3e50de1aa23c18829e80bdbc3ab92ecd6b7b4",
+  "verdict": "PASS_WITH_LIMITS",
+  "controls": {
+    "verdict": "PASS",
+    "count": 33,
+    "checks": [
+      "default OFF does not initialize/query CUDA",
+      "invalid fraction 0",
+      "invalid fraction -0.1",
+      "invalid fraction 1.1",
+      "invalid fraction nan",
+      "invalid fraction inf",
+      "invalid fraction True",
+      "invalid fraction 0.82",
+      "invalid pressure 0",
+      "invalid pressure -1",
+      "invalid pressure nan",
+      "invalid pressure inf",
+      "invalid pressure True",
+      "invalid pressure 6144",
+      "valid fraction pressure positive control",
+      "empty cache before fraction before any model allocation",
+      "exact .82 allocator bound from actual capacity units",
+      "allocator bound records independent wholeGPU watchdog scope",
+      "real API receives float fraction and selected CUDA device",
+      "unavailable CUDA rejected",
+      "CPU allocator configuration rejected",
+      "fraction after live model/tensor allocation rejected",
+      "late fraction never reaches setter",
+      "main configures limit after preparation and before model run",
+      "default transition makes no reserved query",
+      "pressure releases after frame retained and current cleared",
+      "pressure counters reflect actual check/release",
+      "pressure release preserves every transition tensor",
+      "pressure release preserves all RNG",
+      "exact threshold no release",
+      "below threshold no release",
+      "CPU transition no CUDA query",
+      "kernel unchanged"
+    ],
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "source_sha256": "30193242d881a67fd31f71b7546b0fedebe7bcb965ab97ce2c3fcbce603411c0",
+    "torch_version": "2.4.1+cu121",
+    "installed_api_path": "/home/fair/miniconda3/envs/aerialgym/lib/python3.8/site-packages/torch/cuda/memory.py",
+    "installed_api_sha256": "1c82b931d7b641b578566c1b502dc43a4102416af942d9be8f223f5674122af0",
+    "limitations": [
+      "CUDA APIs mocked, no live memory capacity guarantee",
+      "Allocator fraction covers PyTorch caching allocator; whole-GPU watchdog unchanged"
+    ]
+  },
+  "bindings": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a5_driver_repair/allocator_controls_r1/CONTROLS.json",
+      "sha256": "1304da9087742ab1dffe369e1569423bc10167f569e87310c293b4f2b87ee956"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/tools/vnext_success_replay.py",
+      "sha256": "30193242d881a67fd31f71b7546b0fedebe7bcb965ab97ce2c3fcbce603411c0"
+    }
+  ],
+  "inherited_controls": "A5 continuation53+storage4/scoped42/dashboard32/cleanup45/ETA12 unchanged; not rerun or relabelled as A6 new controls",
+  "limits": [
+    "Actual second batch not completed yet",
+    "Allocator cap covers PyTorch only; wholeGPUwatchdog plan parameter now7900MiB per latest user; guard behavior unchanged",
+    "No post-update efficacy validation yet; one accepted A4 update protected",
+    "No main push or merge"
+  ],
+  "user_cap_amendment": "7800to7900 execution parameter only; 33controls source unchanged and raw preserved"
+}

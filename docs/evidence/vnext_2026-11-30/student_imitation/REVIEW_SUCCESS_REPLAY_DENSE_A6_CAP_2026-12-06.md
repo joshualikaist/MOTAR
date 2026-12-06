@@ -1,0 +1,15 @@
+# Independent A6 user-cap amendment — R2
+
+Reviewer /root/a5_review; provider/model UNKNOWN. Narrow read-only addendum; R1 and its original bindings remain preserved.
+
+**PASS_WITH_LIMITS. GO for the authorized A6 DEV continuation after the named reviewed local commit, scoped docs checks, clean HEAD and exact R2/R1 unaffected-byte verification.** No push/main merge. This addendum replaces R1 statements that A6 must retain7800MiB; it does not retroactively change any measured result.
+
+The latest explicit user instruction accepts the observed7804MiB and asks to proceed. Before any A6 measurement, the still-uncommitted A6 plan now fixes the whole-GPU cap at7900MiB, leaving96MiB above that observed failed-run sample. This is an explicit operational tolerance amendment, not a claim that the system cannot OOM or that prior stops were hardware faults. A4/A5 remain INCOMPLETE_DEV under their original7800MiB contracts; old results, raw records, source and checkpoints are unchanged.
+
+Reviewed propagation is exact: plan resources.GPU_watchdog_MiB7900, new user_memory_cap_amendment source/rationale, MD/compact CPU-wrapper limits, launcher PID-receipt cap7900 and unused pilot admission7900, spec main and allocator whole-device watchdog7900. The driver still loads its actual watchdog bound from this plan parameter. No silent unknown-key change. The original raw33 allocator controls remain unchanged; their mocked CUDA calls do not become capacity evidence by this amendment.
+
+All eight scientific field groups plus complete continuation are byte-value equivalent to A5, and every previous resource other than the explicitly amended whole-GPU cap remains equivalent. Driver SHA30193242d881a67fd31f71b7546b0fedebe7bcb965ab97ce2c3fcbce603411c0 is exact; allocator fraction0.82, pressure6144, N656×600, minibatch2624/four epochs, RNG/actor/critic/Adam/bank restore, original incumbent/B initialization, total24 cells with one carried/23 new,20 fresh eval cells, target/filter/reward/observations/F, KL/safety/exclusion/selection and host fault/OOM checks remain unchanged. No new math tests are warranted for a plan resource parameter and receipt-label change; R1 source/control review remains applicable within its stated limits.
+
+The display rotation helper now wraps both TensorBoard and dashboard in timeout-k5/43200 with explicit3GB/1GB AS limits, hiddenCUDA/disjointcores, exact-owned UID/command/PGID checks and post-start PID/HTTP verification. A6 labels and separate new config are retained; no old bound config is overwritten. Actual deployment remains a root operation and is not claimed completed by this static review.
+
+CAP_CHECKS_R2.json records the actual current invariants and BINDINGS_R2.json binds13 files. R2 overrides only changed A6 plan/CPU-wrapper/launcher/spec bindings, while unchanged source and R1 reports/controls stay exact. Remaining startup completion and success claims still require an actual durable accepted second-cell update and fresh evaluation. Do not promote launch alone, unmeasured GPU headroom or the first pre-update rollout into improvement evidence.
