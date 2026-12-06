@@ -163,10 +163,10 @@ def save_npz(path, arrays):
 
 def kernel_snapshot(path):
     query = subprocess.run(['journalctl', '-k', '-b', '0', '--no-pager'], capture_output=True,
-                           text=True, check=True, timeout=60)
+                           text=True, encoding='utf-8', errors='strict', check=True, timeout=60)
     if not query.stdout.strip() or query.stdout.strip() == '-- No entries --':
         raise RuntimeError('INVALID_HOST: kernel journal unavailable')
-    with Path(path).open('x') as stream:
+    with Path(path).open('x', encoding='utf-8') as stream:
         stream.write(query.stdout)
     return sum(bool(re.search('Machine check|segfault|general protection', line))
                for line in query.stdout.splitlines())

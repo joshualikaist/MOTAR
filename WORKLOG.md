@@ -2948,3 +2948,13 @@ unchanged); tests 51/51.
 - Explicit user90% observation saved in USAGE_RESUME_90.json; helper retains stale10 and rejects increases without new-window. The explicit90 snapshot is authoritative; no reset/deadline inferred, no hidden telemetry claimed, final20%reserved. Sourcefreeze continuation/PIDs/logs will be recorded only externally in ~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json and shared agent-session handoff. Learning approval already covers this bounded unit; no repeat confirmation needed. Response-lead .45 and filter .42 unchanged.
 
 - Final actual source/launcher fresh review R2 PASS_WITH_LIMITS, reviewer/root/success_replay_plan_review modelUNKNOWN; exact runtime bindings verified before localcommit. Final canonical/index/branch39PASS,kernel0→0 after named staging; initial R1index failure only because new evidence file was not staged, preserved. No runtime changes after reviewer binding.
+
+
+## 2026-12-06 — Success replay pilot R1 journal decode abort; narrow A1
+
+- Source98e94a58 pilot8env20steps completed rollout but post-cell journal decoding raised ASCII UnicodeDecodeError before optimizer.update. InnerINVALID_HOST/outerINCOMPLETE_DEV preserved in externalpilot_r1/gpu_unit_r1. Outer kernel0→0 and frozen sourceexact; no main training or accepted pilot update. Locale-change originUNPROVEN.
+- A1 only explicit strict UTF-8 journal subprocess decode/filewrite; no task/optimizer/seed/threshold changes. Seven actual positive/negative CPU journal controls under C locale PASS,kernel0→0. New bounded launcher gpu_unit_r3.py and exclusivegpu_unit_r2/pilot_r2/run_r2 preserve all caps and original failure. Independent A1 review then clean localfixcommit required before rerun; same83101DEVpilot disclosed, never training/selection data. Original published plan immutable.
+
+- Independent A1 review PASS_WITH_LIMITS, modelUNKNOWN, external source_review/a1/REVIEW_A1.md SHA256bcb3907150f9551883b53606927a416a4fbb5aeb977eee4c1d3a301957d66762; bindings500477c667617cfb31c7b0b0e96c92778021fdd2e63b809c4cb95c26f16ed218. Fresh bounded pilot admitted only after cleanfixcommit; mainDEV onlyifaccepted.
+
+- Final A1 canonical/index/branch39PASS,kernel0→0 (external A1_DOCS_RECEIPT.json); named staged diff reviewed, runtime/A1/launcher bytes exactly match independent bindings.
