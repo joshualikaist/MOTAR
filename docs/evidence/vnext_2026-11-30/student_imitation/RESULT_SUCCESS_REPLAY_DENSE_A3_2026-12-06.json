@@ -1,0 +1,156 @@
+{
+  "verdict": "INCOMPLETE_DEV",
+  "scope": "Kinematic GPU dense A3 DEV execution only; incomplete before first training rollout/update",
+  "source_sha": "0f016a7178d1cddcc925907467724626fccc1a4f",
+  "initial_validation_admissible": true,
+  "initial_validation": [
+    {
+      "bars": 170,
+      "n": 128,
+      "success": 4,
+      "success_rate": 0.03125,
+      "crash": 0,
+      "target_collision": 2,
+      "contact": 0,
+      "contact_episodes": 3,
+      "route_fail_excluded": 0,
+      "native_wall_s": 142.59594011306763,
+      "preparation_wait_s": 24.205052403965965,
+      "kernel_before": 0,
+      "kernel_after": 0,
+      "raw": {
+        "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A3_r1/initial_validation_0/RESULT.json",
+        "sha256": "2516bcf05a16d373cf6a38614ee5841937b5110ffcb7fd7efbeaa1208b95912c",
+        "bytes": 40824
+      }
+    },
+    {
+      "bars": 205,
+      "n": 128,
+      "success": 5,
+      "success_rate": 0.0390625,
+      "crash": 0,
+      "target_collision": 0,
+      "contact": 0,
+      "contact_episodes": 0,
+      "route_fail_excluded": 0,
+      "native_wall_s": 142.4226791858673,
+      "preparation_wait_s": 30.504053312004544,
+      "kernel_before": 0,
+      "kernel_after": 0,
+      "raw": {
+        "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A3_r1/initial_validation_1/RESULT.json",
+        "sha256": "a696c542ee839bc50ef42c0c75f6f88d8765bd2ef3e43d8a718832f3e6c956ea",
+        "bytes": 40777
+      }
+    }
+  ],
+  "completed_training_cells": 0,
+  "accepted_training_updates": 0,
+  "full600_training_memory_admission": "NOT_TESTED",
+  "efficacy": "NOT_TESTED",
+  "eta": "NOT_ESTIMABLE_NO_COMPLETED_TRAINING_CELL",
+  "first_batch": {
+    "arm": "A",
+    "round": 1,
+    "tag": "r1_train_00",
+    "bars": 203,
+    "n": 656,
+    "steps": 600,
+    "deadline_s": 1800,
+    "elapsed_at_termination_s": 1810.3971288204193,
+    "location": "RoundScenePrefetch.take waiting for CPU target tape; one of four workers still running",
+    "rollout_completed": false,
+    "update_completed": false,
+    "termination": "operator SIGTERM only actual driver after fixed batch budget exceeded; enclosing launcher cleaned its owned group",
+    "root_cause": "CPU route preparation exceeds budget; individual env/route operation NOT_IDENTIFIED",
+    "cleanup_limit": "take future timeout is followed by __exit__ waiting/shutdown; batch timeout is not a hard process bound during preparation"
+  },
+  "closure": {
+    "rc": -15,
+    "wall_s": 2153.856414079666,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "source_unchanged": true,
+    "closure_errors": [],
+    "all_owned_gpu_workers_ended": true,
+    "retained": [
+      "TensorBoard PID362987",
+      "RustDesk PID3039730"
+    ]
+  },
+  "raw": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/A3_LAUNCH.json",
+      "sha256": "2a1656ea3cb1ff7c6b020b25bf57540549d8879ade6fabf7518603dc45bc987b",
+      "bytes": 1281
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/USAGE_A3_60.json",
+      "sha256": "7d4745c6cadacd0296759bd3f709f1c63c90e7da43fc4b9ef9e6e0340b9b1e0c",
+      "bytes": 336
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/A3_FIXED_BATCH_TIMEOUT_CONTROL.json",
+      "sha256": "c70d51a46be2eaa88ff96cffa3c6513b1ccd1a5cf010ce7ce0bce2bd7c08e52b",
+      "bytes": 1012
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a3_unit_r1/training.RECEIPT.json",
+      "sha256": "f3f27f12ac0925fa8343c4c8b29a8fe74455b29979e1dedc8cef782a2386107c",
+      "bytes": 501
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a3_unit_r1/UNIT_ABORT.json",
+      "sha256": "dcaf19e527a79e57703217a44de0b6d73326a93bd4e16fa9f2223158197c91c7",
+      "bytes": 302
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A3_r1/INITIAL_VALIDATION.json",
+      "sha256": "5cb32fe5264b8fdf1caadfd5e75adfde8d2c0736854174193888ddb82ca70c5b",
+      "bytes": 94029
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A3_r1/CURRENT_STATUS.json",
+      "sha256": "1fb65c8165d26230c8f28d42b0c1ea18362e9705bc098400fe09f56559c3961b",
+      "bytes": 317
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/A3_ETA_STOP.json",
+      "sha256": "025cc8b809e5d7b2c6241ee2c9b248dd9c0a3a8fe2bf31fb958accffc39b14c8",
+      "bytes": 510
+    }
+  ],
+  "original_checkpoint": {
+    "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+    "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+    "bytes": 1843437
+  },
+  "limitations": [
+    "inner CURRENT_STATUS and ETA main_status remain stale RUNNING_DEV; enclosing UNIT_ABORT plus process inventory are authoritative",
+    "No first training RESULT/UPDATE/FIRST_FULL_BATCH_GATE or post-update checkpoint; no training, comparison, memory or efficacy PASS",
+    "Initial validation is a safety gate, not teacher qualification; contact episode count differs from terminal contact field",
+    "No claim that last worker is one specific env; static chunk contains164envs",
+    "No timings from the metadata-monitor run are benchmark/latency evidence",
+    "Prior pilot91\u201392% GPU use does not demonstrate current full600 memory/throughput",
+    "No retry, seed replacement, extra budget or changed target semantics",
+    "training.log includes resource_tracker warning about10 leaked semaphore objects; closure_errors=[] covers enclosing closure checks only",
+    "ETA monitor did not observe enclosing outer abort; explicitly stopped afterward with A3_ETA_STOP.json, stale ETA file retained"
+  ],
+  "next_action": "Before new A3 attempt, diagnose CPU route preparation by environment and make a reviewed, bounded execution/timeout repair that preserves deterministic scene/tape values; rerun in a fresh folder under a new written amendment. No weakening collision/route exclusion/success rules.",
+  "usage": {
+    "remaining_percent": 60,
+    "source": "explicit user report at launch",
+    "live": false
+  },
+  "independent_result_review": {
+    "verdict": "PASS_WITH_LIMITS",
+    "reviewer": "/root/dense_a3_abort_review",
+    "model": "UNKNOWN",
+    "report": "REVIEW_SUCCESS_REPLAY_DENSE_A3_ABORT_2026-12-06.md",
+    "external_report": "/home/fair/motar_tmp/vnext_success_replay_20261206/abort_result_review/REVIEW.md",
+    "sha256": "6f71549a1bd7ec59660124d19a89183ba67277324f1d39293c9ce6ba0dfa260f",
+    "checks": 59,
+    "scope": "Accuracy of INCOMPLETE_DEV record only; not training GO"
+  }
+}
