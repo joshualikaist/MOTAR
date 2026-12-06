@@ -1,0 +1,76 @@
+{
+  "verdict": "PASS_WITH_LIMITS",
+  "scope": "IsolatedfullN656search/critic/LOS exactness+temporarymemory; notfullpipelinecapacity/update/efficacy",
+  "allocator": {
+    "enabled": true,
+    "fraction": 0.82,
+    "device": "cuda:0",
+    "total_device_bytes": 8223522816,
+    "allocator_limit_bytes": 6743288709,
+    "cache_pressure_mib": 6144,
+    "allocated_before": 0,
+    "allocated_after": 0,
+    "reserved_after": 0,
+    "scope": "PyTorch caching allocator only; whole-GPU watchdog remains independent"
+  },
+  "search": {
+    "n": 656,
+    "cells": 1600,
+    "chunk": 1,
+    "scores": 102336,
+    "exact": true,
+    "native_peak_allocated": 2876322304,
+    "chunked_peak_allocated": 503364096
+  },
+  "critic": {
+    "n": 656,
+    "points": 4096,
+    "bars": 205,
+    "selected_bars": 48,
+    "exact": true,
+    "native_peak_allocated": 1572680704,
+    "chunked_peak_allocated": 159855616
+  },
+  "los": {
+    "n": 656,
+    "positions": 13,
+    "cells": 1600,
+    "exact": true,
+    "native_peak_allocated": 740598272,
+    "chunked_peak_allocated": 155849216
+  },
+  "watchdog_peak": {
+    "gpu_used_mb": 1846.0,
+    "rss_gib": 0.928436279296875,
+    "min_avail_gib": 18.50031280517578,
+    "min_disk_gb": 4.950073344
+  },
+  "source_before": {
+    "sha": "e208c6a1be118cc7b8f15d280e199de8aa0251f2",
+    "status": "",
+    "digest": "2a9a1de544d73b512fd5a49778e116ec295c7cb23b51ecdd115093b1588efb99"
+  },
+  "source_after": {
+    "sha": "e208c6a1be118cc7b8f15d280e199de8aa0251f2",
+    "status": "",
+    "digest": "2a9a1de544d73b512fd5a49778e116ec295c7cb23b51ecdd115093b1588efb99"
+  },
+  "kernel_before": 0,
+  "kernel_after": 0,
+  "wall_s": 2.0203969478607178,
+  "raw_record": {
+    "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_gpu_probe_r1/RESULT.json",
+    "sha256": "bd1801b842baf34b0531e62509b52cf53d46527f2bef0b26ee6fd4a68b33965f"
+  },
+  "limits": [
+    "AllocatedtensorpeakmeasuredbyPyTorch, notwholeGPUtimepeak. WatchdogwholeGPU1846MiB is sampledandmissesshorttensorpeaks, notcapacityclaim.",
+    "IsolatedfullN656math/memoryonly; actualsecond600stepcollection+PPOupdate required beforefullpipelinefit",
+    "No postupdateoutcome/learningefficacyclaim"
+  ],
+  "independent_audit": {
+    "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_review/GPU_AUDIT.json",
+    "sha256": "a62bea60382e676e8d5722a0f7fdc68f48dc817f4dbd008491bbbcd138dc991f",
+    "verdict": "PASS_WITH_LIMITS",
+    "scope": "Actualmetadata/rawclosure/checkpoint/runtimebindings, no GPU rerun"
+  }
+}
