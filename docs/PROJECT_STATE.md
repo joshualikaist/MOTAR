@@ -5,9 +5,9 @@ A short index of where MOTAR stands now. It is not a log; history lives in [`HIS
 [`EVIDENCE.md`](EVIDENCE.md); what the project is lives in [`PROJECT.md`](../PROJECT.md). Every status
 below names its record. Where this file and a record disagree, the record is right.
 
-**Last verified:** completed hold diagnosis DEV and branch on 2026-12-06 KST, local `vnext/dev`;
-historical research-line rows on 2026-12-04 (repository cleanup). GitHub `main` was last published on 2026-12-03 (`c445453c`); later
-`vnext/dev` commits are unpublished.
+**Last verified:** 2026-12-06 KST, `vnext/dev`; GitHub `main` publication through `f5c56265` verified
+on 2026-12-06 13:11:51 KST. Subsequent implementation commits remain local.
+Historical research-line rows on 2026-12-04 (repository cleanup).
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
 
@@ -31,7 +31,10 @@ OFF/ON equality holds; no controller or training change. Next decision: measured
 (motar-5la.45), efficacy NOT_TESTED. Read the
 [hold diagnosis](evidence/vnext_2026-11-30/student_imitation/RESULT_HOLD_DIAGNOSIS_2026-12-06.md).
 User now authorizes a separate publish-first iterative PPO/success-replay DEV (D-2026-12-06-1, motar-5la.46),
-[plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.md), currently PLANNED_NOT_RUN.
+[plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.md). Publication is complete;
+implementation CPU controls pass ([record](evidence/vnext_2026-11-30/student_imitation/CPU_SUCCESS_REPLAY_2026-12-06.json)).
+The bounded GPU pilot, three-round A/B and final evaluation are prepared, **NOT_RUN at this prelaunch commit**.
+During the source freeze, live status is external at `~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json`.
 Global PUBLIC_CPU remains FAIL and expert qualification is not passed. GPU DEV needs a written plan,
 not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
 

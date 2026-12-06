@@ -1,0 +1,687 @@
+#!/usr/bin/env python3
+"""User-approved separate DEV episodic PPO versus PPO+success replay.
+
+Requires reviewed committed source and the committed PLAN_SUCCESS_REPLAY JSON.
+Launch through the bounded unit launcher; never use this as Isaac C1 evidence.
+All raw outputs are exclusive. Only CURRENT_STATUS.json is replaceable status.
+"""
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+import copy
+import dataclasses
+import hashlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import random
+import re
+import shutil
+import signal
+import subprocess
+import threading
+import time
+
+import numpy as np
+import torch
+
+from tools import vnext_student_imitation as SI
+from tools.runtime_fingerprint import runtime_fingerprint
+from motar_vnext import bench_batched as BBB
+from motar_vnext import obs_builder as OB
+from motar_vnext.imitation import actions as AC
+from motar_vnext.imitation import student as ST
+from motar_vnext.imitation import success_replay as SR
+
+ROOT = Path(__file__).resolve().parents[1]
+PLAN = ROOT / 'docs/evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.json'
+
+
+class StrictWatchdog(SI.Watchdog):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.last_sample_monotonic = None
+        self.sentinel = None
+
+    def run_check(self):
+        sample, why = super().run_check()
+        for key in ('gpu_used_mb', 'avail_gib', 'rss_gib', 'disk_free_gb'):
+            if not math.isfinite(sample[key]):
+                why.append('resource telemetry unavailable/nonfinite: ' + key)
+        self.last_sample_monotonic = time.monotonic()
+        return sample, why
+
+    def _abort(self, error, sample=None):
+        # Avoid TensorBoard or another resource query on the failure path.
+        try:
+            path = self.run_dir / ('ABORT_watchdog_%d_%d.json' % (os.getpid(), time.time_ns()))
+            with path.open('x') as stream:
+                stream.write(SI.jdump(dict(verdict='INCOMPLETE_DEV', reason=str(error), sample=sample,
+                                           peak=self.peak, tag=self.tag)) + '\n')
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            os._exit(86)
+
+    def startup_check(self):
+        try:
+            sample, why = self.run_check()
+            if why:
+                raise RuntimeError('; '.join(why))
+        except BaseException as exc:
+            # Main has not started work yet; preserve ordinary exception handling
+            # so it can record the enclosing kernel/source after snapshots.
+            write_x(self.run_dir / 'ABORT_watchdog_startup.json',
+                    dict(verdict='INCOMPLETE_DEV', reason=repr(exc), peak=self.peak))
+            raise RuntimeError('INCOMPLETE_DEV: synchronous watchdog startup failed') from exc
+
+    def run(self):
+        try:
+            while not self._halt.wait(self.period):
+                sample, why = self.run_check()
+                if why:
+                    self._abort('; '.join(why), sample)
+        except BaseException as exc:
+            self._abort('watchdog query/thread exception: ' + repr(exc))
+
+    def start(self):
+        if self.last_sample_monotonic is None:
+            raise RuntimeError('watchdog startup_check required before start')
+        super().start()
+        self.sentinel = threading.Thread(target=self._monitor, name='success-replay-watchdog-sentinel', daemon=True)
+        self.sentinel.start()
+
+    def _monitor(self):
+        try:
+            while not self._halt.wait(1.0):
+                self.assert_healthy(check_sentinel=False)
+        except BaseException as exc:
+            self._abort('watchdog liveness failure: ' + repr(exc))
+
+    def assert_healthy(self, check_sentinel=True):
+        if not self.is_alive():
+            raise RuntimeError('resource watchdog thread is not alive')
+        if self.last_sample_monotonic is None or time.monotonic() - self.last_sample_monotonic > 60:
+            raise RuntimeError('resource watchdog heartbeat stale beyond60s')
+        if check_sentinel and (self.sentinel is None or not self.sentinel.is_alive()):
+            raise RuntimeError('resource watchdog sentinel is not alive')
+
+
+ACTIVE_WATCHDOG = None
+
+
+def outside_git_worktrees(path):
+    """Reject every registered worktree and any other enclosing Git checkout."""
+    path = Path(path).resolve()
+    listing = subprocess.check_output(['git', 'worktree', 'list', '--porcelain'], cwd=ROOT, text=True)
+    for line in listing.splitlines():
+        if line.startswith('worktree '):
+            tree = Path(line[len('worktree '):]).resolve()
+            if path == tree or tree in path.parents:
+                raise ValueError('output path is inside Git worktree: ' + str(tree))
+    existing = path
+    while not existing.exists():
+        existing = existing.parent
+    if not existing.is_dir():
+        existing = existing.parent
+    probe = subprocess.run(['git', '-C', str(existing), 'rev-parse', '--show-toplevel'],
+                           capture_output=True, text=True, timeout=30)
+    if probe.returncode == 0:
+        raise ValueError('output path is inside another Git checkout: ' + probe.stdout.strip())
+    if probe.returncode != 128 or 'not a git repository' not in probe.stderr.lower():
+        raise RuntimeError('unable to establish output path Git boundary: ' + probe.stderr.strip())
+    return path
+
+
+def write_x(path, data):
+    with Path(path).open('x') as stream:
+        stream.write(SI.jdump(SI.clean_nan(data)) + '\n')
+
+
+def status(out, **data):
+    temporary = out / 'CURRENT_STATUS.tmp'
+    with temporary.open('w') as stream:
+        stream.write(SI.jdump(SI.clean_nan(dict(time_utc=time.time(), **data))) + '\n')
+    os.replace(temporary, out / 'CURRENT_STATUS.json')
+
+
+def disk_guard(path, prospective_bytes=0):
+    free = shutil.disk_usage(Path(path)).free
+    if free - int(prospective_bytes) < 2_000_000_000:
+        raise RuntimeError('INCOMPLETE_DEV: diskreserve2GB, free=%d prospective=%d' % (free, prospective_bytes))
+
+
+def save_npz(path, arrays):
+    disk_guard(Path(path).parent, sum(a.nbytes for a in arrays.values()) + 1_000_000)
+    with Path(path).open('xb') as stream:
+        np.savez_compressed(stream, **arrays)
+    return dict(path=str(path), sha256=SI.sha_file(path), bytes=Path(path).stat().st_size)
+
+
+def kernel_snapshot(path):
+    query = subprocess.run(['journalctl', '-k', '-b', '0', '--no-pager'], capture_output=True,
+                           text=True, check=True, timeout=60)
+    if not query.stdout.strip() or query.stdout.strip() == '-- No entries --':
+        raise RuntimeError('INVALID_HOST: kernel journal unavailable')
+    with Path(path).open('x') as stream:
+        stream.write(query.stdout)
+    return sum(bool(re.search('Machine check|segfault|general protection', line))
+               for line in query.stdout.splitlines())
+
+
+def source_manifest():
+    names = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).split(b'\0')
+    result = {}
+    for raw in names:
+        if not raw:
+            continue
+        name = os.fsdecode(raw)
+        path = ROOT / name
+        if path.is_symlink():
+            item = {'kind': 'symlink', 'text': os.readlink(path)}
+            item['target_sha256'] = SI.sha_file(path) if path.is_file() else 'UNAVAILABLE'
+        else:
+            if not path.is_file():
+                raise RuntimeError('tracked regular file unavailable: ' + name)
+            item = {'kind': 'regular', 'sha256': SI.sha_file(path)}
+        result[name] = item
+    return result
+
+
+@contextmanager
+def batch_timeout(seconds=1800):
+    def handler(signum, frame):
+        raise TimeoutError('INCOMPLETE_DEV: perbatch timeout')
+    old_handler = signal.signal(signal.SIGALRM, handler)
+    previous = signal.alarm(int(seconds))
+    if previous:
+        signal.alarm(previous)
+        signal.signal(signal.SIGALRM, old_handler)
+        raise RuntimeError('nested batch alarm')
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old_handler)
+
+
+def row_digests(tensor):
+    array = tensor.contiguous().numpy()
+    return np.stack([np.frombuffer(hashlib.sha256(row.tobytes()).digest(), dtype=np.uint8) for row in array])
+
+
+class PPORequester:
+    def __init__(self, updater, stochastic=True, retain=True):
+        self.updater, self.stochastic, self.retain = updater, stochastic, retain
+        self.pending, self.chunks, self.small = [], [], []
+        self.obs_digest, self.critic_digest = hashlib.sha256(), hashlib.sha256()
+        self.frames = 0
+
+    @torch.no_grad()
+    def __call__(self, step, out, pipe, sim):
+        obs = OB.pack_actor(out.actor).detach().clone()
+        if self.stochastic:
+            selected = SR.sample_action(self.updater.actor, obs, validate=False)
+        else:
+            action = ST.deterministic_action(self.updater.actor, obs)
+            mu = ST.latent_mu(self.updater.actor, obs)
+            selected = dict(actions=action, mus=mu, sigmas=self.updater.actor._std_like(mu),
+                            neglogpacs=torch.zeros(obs.shape[0], device=obs.device))
+        self.current = dict(obs=obs, actions=selected['actions'], old_neglogp=selected['neglogpacs'],
+                            old_mu=selected['mus'], old_sigma=selected['sigmas'])
+        return AC.actions_to_request(selected['actions'], out.yaw)
+
+    @torch.no_grad()
+    def transition(self, step, event):
+        if self.current is None:
+            raise RuntimeError('transition without policy action')
+        row = self.current
+        self.current = None
+        row.update(states=event['critic'], rewards=event['reward'], outcome=event['outcome'],
+                   alive=event['alive_pre'], old_values=self.updater.predict_value(event['critic']),
+                   mode=event['mode'], hold=event['hold'], contact=event['contact'],
+                   d_latch=event['d_latch'], d_scan=event['d_scan'], d_enforced=event['d_enforced'],
+                   reason=event['reason'], detected=event['detected'],
+                   command_requested=event['command_requested'], command_filtered=event['command_filtered'],
+                   command_applied=event['command_applied'], f_input=event['f_input'], f_output=event['f_output'])
+        self.pending.append(row)
+        self.frames += 1
+        if len(self.pending) >= 50:
+            self.flush()
+
+    def flush(self):
+        if not self.pending:
+            return
+        data = {k: torch.stack([row[k] for row in self.pending]).detach().cpu() for k in self.pending[0]}
+        self.pending.clear()
+        for name, tensor in data.items():
+            if tensor.is_floating_point() and not bool(torch.isfinite(tensor).all()):
+                raise FloatingPointError('nonfinite rollout ' + name)
+        t, n = data['alive'].shape
+        obs_sha = row_digests(data['obs'].reshape(t * n, -1)).reshape(t, n, 32)
+        critic_sha = row_digests(data['states'].reshape(t * n, -1)).reshape(t, n, 32)
+        self.obs_digest.update(data['obs'].contiguous().numpy().tobytes())
+        self.critic_digest.update(data['states'].contiguous().numpy().tobytes())
+        small = {k: v.numpy() for k, v in data.items() if k not in ('obs', 'states')}
+        small['native_done'] = small['alive'] & (small['outcome'] != SI.OR.NONE)
+        small.update(obs_sha256=obs_sha, critic_sha256=critic_sha)
+        self.small.append(small)
+        if self.retain:
+            self.chunks.append(data)
+
+    def finish(self, prior_excluded):
+        self.flush()
+        small = {k: np.concatenate([c[k] for c in self.small], axis=0) for k in self.small[0]}
+        small['prior_route_excluded'] = np.asarray(prior_excluded, dtype=np.bool_)
+        small['valid_alive'] = small['alive'] & (~prior_excluded)[None, :]
+        small['valid_done'] = small['native_done'] & (~prior_excluded)[None, :]
+        rollout = None
+        if self.retain:
+            rollout = {k: torch.cat([c[k] for c in self.chunks]) for k in self.chunks[0]}
+            self.chunks.clear()
+            valid = torch.as_tensor(~prior_excluded, dtype=torch.bool)[None, :]
+            rollout['alive'] &= valid
+            rollout['done'] = rollout['alive'] & (rollout['outcome'] != SI.OR.NONE)
+        return rollout, small
+
+
+def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps=600, n=None):
+    if ACTIVE_WATCHDOG is not None:
+        ACTIVE_WATCHDOG.assert_healthy()
+    n = int(spec['n'] if n is None else n)
+    offset = int(spec['offset'])
+    cfg = dataclasses.replace(SI.bench_cfg(int(spec['seed']), int(spec['bars']), n), compute_critic=True)
+    directory = out / tag
+    directory.mkdir(exist_ok=False)
+    before = kernel_snapshot(directory / 'before.kernel.log')
+    if action_seed is not None:
+        torch.manual_seed(int(action_seed))
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(int(action_seed))
+    rng_before = rng_state()
+    req = PPORequester(updater, stochastic=stochastic, retain=stochastic)
+    with batch_timeout():
+        prepared = BBB.prepare_counter_scene(cfg, offset, steps, tape_workers=0)
+        prior_excluded = (prepared['tape'][2] <= steps).detach().cpu().numpy().astype(bool)
+        write_x(directory / 'PREPARED.json', dict(config=dataclasses.asdict(cfg), spec=spec,
+                                                 scene_digest=BBB.scene_digest(prepared),
+                                                 prior_excluded=prior_excluded.tolist(), action_seed=action_seed))
+        if int(prior_excluded.sum()) > .02 * n:
+            raise RuntimeError('INVALID_EXCLUSIONS: fullhorizon route mask exceeds2%')
+        native = BBB.run_batch_batched(cfg, device=device, prepared=prepared, env_offset=offset,
+                                      max_steps=steps, requester_hook=req, transition_hook=req.transition,
+                                      route_fail='exclude', sync_every=50)
+        rollout, small = req.finish(prior_excluded)
+    if bool((native['outcome'] == SI.OR.NONE).any()):
+        raise RuntimeError('INCOMPLETE_DEV: native outcomes missing')
+    res = dict(native)
+    res['outcome'] = native['outcome'].clone()
+    res['outcome'][torch.as_tensor(prior_excluded)] = BBB.ROUTE_FAIL
+    valid = ~prior_excluded
+    ever_entry = ((small['hold'] > 0) & small['alive']).any(0) & valid
+    success = res['outcome'].numpy() == SI.OR.SUCCESS
+    table = SI.outcome_table(res)
+    table['admissible_hold_entry'] = int(ever_entry.sum())
+    table['success_conditional_entry'] = int((success & ever_entry).sum()) / max(1, int(ever_entry.sum()))
+    active_rows = small['alive'] & valid[None, :]
+    intervention = (small['reason'] != SI.SF.REASON_NONE) | np.isin(small['mode'], (SI.PA.RECOVER, SI.PA.HOLD))
+    table['alive_step_intervention'] = float(intervention[active_rows].mean())
+    table['alive_step_f_command_changed'] = float((np.linalg.norm(
+        small['f_input'] - small['f_output'], axis=-1) > 1e-5)[active_rows].mean())
+    per = SI.per_env(res, list(range(offset, offset + n)))
+    per.update(native_outcome=native['outcome'].tolist(), prior_route_excluded=prior_excluded.tolist(),
+               admissible_hold_entry=ever_entry.tolist(), contact_steps=native['contact_steps'].tolist())
+    telemetry = save_npz(directory / 'telemetry.npz', small)
+    after = kernel_snapshot(directory / 'after.kernel.log')
+    if after != before:
+        raise RuntimeError('INVALID_HOST: kernel count changed')
+    record = dict(tag=tag, seed=spec['seed'], bars=spec['bars'], n=n, offset=offset, steps=steps,
+                  table=table, per_env=per, telemetry=telemetry, config=dataclasses.asdict(cfg),
+                  scene_digest=native['scene_digest'], observation_digest=req.obs_digest.hexdigest(),
+                  critic_digest=req.critic_digest.hexdigest(), kernel_before=before, kernel_after=after,
+                  runtime=runtime_fingerprint(),
+                  attempted_env_steps=n * int(native['steps']), valid_env_steps=int(
+                      (small['alive'] & valid[None, :]).sum()), native_wall_s=native['wall_s'])
+    write_x(directory / 'RESULT.json', record)
+    if ACTIVE_WATCHDOG is not None:
+        ACTIVE_WATCHDOG.assert_healthy()
+    return record, rollout, small, rng_before
+
+
+def rng_state():
+    return dict(python=random.getstate(), numpy=np.random.get_state(), torch_cpu=torch.get_rng_state(),
+                torch_cuda=torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [])
+
+
+def bank_state_external(bank, out):
+    state = bank.state_dict()
+    references = []
+    for ep in state.pop('episodes'):
+        ident = hashlib.sha256(str(ep['meta']['episode_id']).encode()).hexdigest()
+        path = out / 'success_episodes' / (ident + '.npz')
+        if not path.exists():
+            arrays = {k: v for k, v in ep.items() if k != 'meta'}
+            arrays['meta'] = np.frombuffer(json.dumps(ep['meta'], sort_keys=True).encode(), dtype=np.uint8)
+            save_npz(path, arrays)
+        references.append(dict(path=str(path), sha256=SI.sha_file(path)))
+    state['episode_references'] = references
+    return state
+
+
+def checkpoint(updater, bank, out, name, **meta):
+    path = out / (name + '.pth')
+    meta['continuation_scope'] = 'numericalcontinuationonly; orchestrationresumeNOT_IMPLEMENTED'
+    state = dict(ppo=updater.state_dict(), bank=bank_state_external(bank, out),
+                 rng=rng_state(), metadata=meta, format='vnext-success-replay-full-dev-v1')
+    buffer = io.BytesIO()
+    torch.save(state, buffer)
+    actual_bytes = buffer.tell()
+    if actual_bytes > 25_000_000:
+        raise RuntimeError('INCOMPLETE_DEV: serialized checkpoint exceeds25MB cap')
+    disk_guard(out, actual_bytes + 1_000_000)
+    with path.open('xb') as stream:
+        stream.write(buffer.getbuffer())
+    disk_guard(out)
+    return dict(path=str(path), sha256=SI.sha_file(path), bytes=actual_bytes)
+
+
+def load_dev_checkpoint(path, updater, bank, *, restore_rng=True):
+    """Explicit numerical continuation from immutable episode references.
+
+    Selection during an arm calls restore_policy instead, preserving monotonically
+    advancing replay/shuffle/update RNG and accumulated legitimate success bank.
+    Orchestration resume is NOT_IMPLEMENTED: never automatically rerun consumed
+    train cells or claim a full-unit resume from this numerical state helper.
+    """
+    state = torch.load(str(path), map_location='cpu')
+    if state.get('format') != 'vnext-success-replay-full-dev-v1':
+        raise ValueError('not a complete episodic DEV checkpoint')
+    stored_bank = copy.deepcopy(state['bank'])
+    episodes = []
+    for ref in stored_bank.pop('episode_references'):
+        if SI.sha_file(ref['path']) != ref['sha256']:
+            raise RuntimeError('checkpoint success experience hash mismatch')
+        with np.load(ref['path'], allow_pickle=False) as data:
+            ep = {k: data[k].copy() for k in data.files if k != 'meta'}
+            ep['meta'] = json.loads(bytes(data['meta']).decode())
+        episodes.append(ep)
+    stored_bank['episodes'] = episodes
+    updater.load_state_dict(state['ppo'])
+    bank.load_state_dict(stored_bank)
+    if restore_rng:
+        random.setstate(state['rng']['python'])
+        np.random.set_state(state['rng']['numpy'])
+        torch.set_rng_state(state['rng']['torch_cpu'])
+        if state['rng']['torch_cuda']:
+            torch.cuda.set_rng_state_all(state['rng']['torch_cuda'])
+    return state['metadata']
+
+
+def policy_snapshot(updater):
+    return {k: copy.deepcopy(v) for k, v in updater.state_dict().items()
+            if k in ('actor', 'critic', 'actor_optimizer', 'critic_optimizer')}
+
+
+def restore_policy(updater, state):
+    updater.actor.load_state_dict(state['actor'], strict=True)
+    updater.critic.load_state_dict(state['critic'], strict=True)
+    updater.actor_optimizer.load_state_dict(state['actor_optimizer'])
+    updater.critic_optimizer.load_state_dict(state['critic_optimizer'])
+    updater.actor.eval()
+
+
+def validation(updater, specs, device, out, prefix):
+    records = [cell(updater, spec, device, out, prefix + '_%d' % i, stochastic=False)[0]
+               for i, spec in enumerate(specs)]
+    admissible = all(r['table']['crash_rate'] <= .02 and r['table']['target_collision_rate'] <= .02
+                     for r in records)
+    key = (float(np.mean([r['table']['success_rate'] for r in records])),
+           -float(np.mean([r['table']['crash_rate'] + r['table']['target_collision_rate'] for r in records])),
+           -float(np.mean([r['table']['intervention_share'] for r in records])))
+    return dict(admissible=admissible, selection_key=key, cells=records)
+
+
+def add_successes(bank, rollout, small, record, behavior_sha):
+    entries = []
+    for env, outcome in enumerate(record['per_env']['outcome']):
+        if outcome != SI.OR.SUCCESS:
+            continue
+        f_delta = np.linalg.norm(small['f_input'][:, env] - small['f_output'][:, env], axis=-1)
+        entries.append(bank.add_episode(rollout['obs'][:, env].numpy(), rollout['actions'][:, env].numpy(),
+                        small['mode'][:, env], outcome_code=outcome,
+                        contact_steps=record['per_env']['contact_steps'][env],
+                        episode_id='%d:%d' % (record['seed'], record['per_env']['gid'][env]),
+                        bars=record['bars'], checkpoint_sha=behavior_sha, f_delta=f_delta,
+                        d_latch=small['d_latch'][:, env], d_scan=small['d_scan'][:, env],
+                        d_enforced=small['d_enforced'][:, env], alive=rollout['alive'][:, env].numpy(),
+                        route_excluded=record['per_env']['prior_route_excluded'][env]))
+    return entries
+
+
+def weights(updater, out, name, **meta):
+    path = out / (name + '_weights.pth')
+    disk_guard(out, 5_000_000)
+    ST.save_checkpoint(updater.actor, str(path), dict(dev_success_replay=True, **meta))
+    return dict(path=str(path), sha256=SI.sha_file(path))
+
+
+def new_updater(plan, device):
+    initial = plan['initial_checkpoint']
+    if SI.sha_file(initial['path']) != initial['sha256']:
+        raise RuntimeError('initial checkpoint bytes differ from plan')
+    actor = ST.build_actor_model(seed=plan['selection']['initial_actor_seed'])
+    state = torch.load(initial['path'], map_location='cpu')
+    actor.load_state_dict(state['model'], strict=True)
+    SI.determinism()
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(plan['selection']['initial_critic_seed'])
+        critic = SR.Critic()
+    updater = SR.PPOUpdate(actor, device=device, seed=plan['selection']['optimizer_seed_base'], critic=critic)
+    return updater
+
+
+def run(args, plan, out, tb):
+    updater = new_updater(plan, args.device)
+    if args.preflight:
+        spec = dict(seed=83101, bars=20, n=8, offset=0)
+        record, rollout, small, _ = cell(updater, spec, args.device, out, 'preflight', stochastic=True,
+                                         action_seed=88000, steps=20, n=8)
+        result = updater.update(rollout)
+        accepted = (not result.get('requires_abort') and not result.get('rollback') and not result.get('cutoff')
+                    and SR.finite_tree(result) and result['optimizer_steps']['ppo_actor']['accepted'] > 0
+                    and result['optimizer_steps']['ppo_critic']['accepted'] > 0
+                    and len(result['ppo_epochs']) == 4)
+        write_x(out / 'PREFLIGHT.json', dict(verdict='DEV_NUMERIC_COMPLETE' if accepted else 'DEV_NUMERIC_REJECTED',
+                                           accepted_nonzero_update=accepted, cell=record, update=result))
+        if not accepted:
+            raise RuntimeError('INCOMPLETE_DEV: preflight did not accept a finite nonzero PPO update')
+        return dict(verdict='PREFLIGHT_DEV', rounds_completed=0)
+    initial_snapshot = policy_snapshot(updater)
+    initial = validation(updater, plan['population']['validation'], args.device, out, 'initial_validation')
+    write_x(out / 'INITIAL_VALIDATION.json', initial)
+    if not initial['admissible']:
+        return dict(verdict='BASELINE_UNSAFE_DEV', initial=initial, rounds_completed=0)
+    arms = {}
+    for arm in ('A', 'B'):
+        updater = new_updater(plan, args.device)
+        restore_policy(updater, initial_snapshot)
+        armout = out / arm
+        armout.mkdir(exist_ok=False)
+        (armout / 'success_episodes').mkdir()
+        bank = SR.SuccessReplay(seed=plan['selection']['replay_seed_base'])
+        incumbent = policy_snapshot(updater)
+        incumbent_validation = initial
+        previous = checkpoint(updater, bank, armout, 'initial', arm=arm)
+        rounds, stopped = [], None
+        for round_no in range(1, 4):
+            train_specs = [(i, c) for i, c in enumerate(plan['population']['train_cells']) if c['round'] == round_no]
+            train_receipts = []
+            for global_index, spec in train_specs:
+                batch_deadline = time.monotonic() + 1800
+                tag = 'r%d_train_%02d' % (round_no, global_index)
+                status(out, verdict='RUNNING_DEV', arm=arm, round=round_no, cell=tag, behavior=previous)
+                record, rollout, small, before_rng = cell(updater, spec, args.device, armout, tag, stochastic=True,
+                        action_seed=plan['selection']['collection_seed_base'] + global_index)
+                admissions = add_successes(bank, rollout, small, record, previous['sha256'])
+                unsafe = record['table']['crash'] >= 13 or record['table']['target_collision'] >= 13
+                if unsafe:
+                    update = dict(verdict='SAFETY_STOP_DEV_' + arm, optimizer_steps=0)
+                    stopped = update['verdict']
+                else:
+                    seconds_left = int(batch_deadline - time.monotonic())
+                    if seconds_left <= 0:
+                        raise TimeoutError('INCOMPLETE_DEV: collection consumed whole batch timeout')
+                    with batch_timeout(seconds_left):
+                        update = updater.update(rollout, replay=bank,
+                                 replay_steps=plan['replay']['steps_per_batch'] if arm == 'B' else 0)
+                    if update.get('requires_abort'):
+                        write_x(armout / (tag + '_UPDATE_ABORT.json'),
+                                dict(cell=record, behavior=previous, update=update))
+                        raise RuntimeError('INCOMPLETE_DEV: update exception; rejected receipt preserved')
+                previous_after = checkpoint(updater, bank, armout, tag + '_post', arm=arm, round=round_no,
+                                            cell=global_index, behavior=previous, collection_rng_before=before_rng)
+                receipt = dict(cell=record, behavior=previous, post=previous_after, update=update,
+                               admissions=admissions, replay_rows=len(bank), replay_episodes=len(bank.episodes),
+                               unique_eligible_episodes=bank.eligible_episodes_seen, repeated_draws=bank.draws)
+                write_x(armout / (tag + '_UPDATE.json'), receipt)
+                train_receipts.append(receipt)
+                previous = previous_after
+                if arm == 'A' and global_index == 0:
+                    measured = record['telemetry']['bytes'] + Path(previous['path']).stat().st_size + \
+                               Path(armout / tag / 'RESULT.json').stat().st_size
+                    # Preserve deterministic forecast and stop rather than silently
+                    # dropping fields if the fixed96-cell protocol cannot fit.
+                    remaining_cells = 2 * len(plan['population']['train_cells']) - 1
+                    forecast = int(measured * remaining_cells + 350_000_000)
+                    write_x(out / 'STORAGE_FORECAST.json', dict(first_cell_bytes=measured,
+                            status='HEURISTIC_FORECAST_NOT_CAPACITY_PROOF; firstAcell neednot predictB/futuresuccesses',
+                            remaining_training_cells=remaining_cells, future_fixed_archive_eval_reserve=350_000_000,
+                            prospective_bytes=forecast, free_bytes=shutil.disk_usage(out).free))
+                    disk_guard(out, forecast)
+                tb.scalars(arm, global_index, dict(success=record['table']['success_rate'],
+                                                 crash=record['table']['crash_rate'], replay_rows=len(bank)))
+                del rollout, small
+                if stopped:
+                    break
+            candidate_state = policy_snapshot(updater)
+            candidate_weights = weights(updater, armout, 'r%d_candidate' % round_no, arm=arm, round=round_no)
+            candidate_validation = validation(updater, plan['population']['validation'], args.device, armout,
+                                              'r%d_validation' % round_no)
+            promote = candidate_validation['admissible'] and tuple(candidate_validation['selection_key']) > \
+                      tuple(incumbent_validation['selection_key']) and stopped is None
+            if promote:
+                incumbent, incumbent_validation = candidate_state, candidate_validation
+            restore_policy(updater, incumbent)
+            previous = checkpoint(updater, bank, armout, 'r%d_selected' % round_no, arm=arm, round=round_no)
+            archive = armout / ('r%d_success_bank.npz' % round_no)
+            disk_guard(armout, 25_000_000)
+            bank.save_archive(archive)
+            round_record = dict(round=round_no, train=train_receipts, candidate=candidate_weights,
+                                validation=candidate_validation, promoted=promote, selected=previous,
+                                bank_archive=dict(path=str(archive), sha256=SI.sha_file(archive)), stopped=stopped)
+            write_x(armout / ('ROUND%d.json' % round_no), round_record)
+            rounds.append(round_record)
+            if stopped:
+                break
+        final_weights = weights(updater, armout, 'selected_final', arm=arm)
+        tests = [cell(updater, spec, args.device, armout, 'test_%d' % i, stochastic=False)[0]
+                 for i, spec in enumerate(plan['population']['test'])]
+        arms[arm] = dict(rounds=rounds, stopped=stopped, final_weights=final_weights, test=tests)
+        write_x(armout / 'ARM_DONE.json', arms[arm])
+    complete = all(len(arms[a]['rounds']) == 3 and not arms[a]['stopped'] for a in arms)
+    return dict(verdict='COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW' if complete else 'INCOMPLETE_DEV',
+                initial=initial, arms=arms)
+
+
+def main(argv=None):
+    global ACTIVE_WATCHDOG
+    parser = argparse.ArgumentParser(__doc__)
+    parser.add_argument('--out', required=True)
+    parser.add_argument('--expected-sha', required=True)
+    parser.add_argument('--tb-root', required=True)
+    parser.add_argument('--device', default='cuda')
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--preflight', action='store_true')
+    mode.add_argument('--run', action='store_true')
+    args = parser.parse_args(argv)
+    state = SI.source_state()
+    if not state['clean'] or state['sha'] != args.expected_sha:
+        raise RuntimeError('expected committed clean source')
+    SI.guard_schema()
+    SI.imports_inside_repo()
+    SI.determinism()
+    torch.set_num_threads(1)
+    plan = json.loads(PLAN.read_text())
+    out = outside_git_worktrees(args.out)
+    tb_root = outside_git_worktrees(args.tb_root)
+    out.mkdir(exist_ok=False)
+    disk_guard(out, 100_000_000)
+    write_x(out / 'PLAN_BINDING.json', dict(path=str(PLAN), sha256=SI.sha_file(PLAN), args=vars(args), source=state,
+                                          runtime=runtime_fingerprint()))
+    manifest = source_manifest()
+    write_x(out / 'SOURCE_BEFORE.json', manifest)
+    before = kernel_snapshot(out / 'before.kernel.log')
+    tb = SI.TB(Path(args.tb_root), out.name)
+    watchdog = StrictWatchdog(out, tb, out.name, gpu_max_mb=7000, max_rss_gib=15, min_disk_gb=2, min_avail_gib=3)
+    try:
+        watchdog.startup_check()
+        watchdog.start()
+        ACTIVE_WATCHDOG = watchdog
+        watchdog.assert_healthy()
+        status(out, verdict='STARTING_DEV', pid=os.getpid(), mode='preflight' if args.preflight else 'training')
+        result = run(args, plan, out, tb)
+        watchdog.assert_healthy()
+        after = kernel_snapshot(out / 'after.kernel.log')
+        end_manifest = source_manifest()
+        write_x(out / 'SOURCE_AFTER.json', end_manifest)
+        if before != after:
+            raise RuntimeError('INVALID_HOST: kernel count changed')
+        if not SI.source_state()['clean'] or SI.source_state()['sha'] != args.expected_sha or end_manifest != manifest:
+            raise RuntimeError('INVALID_SOURCE: source changed')
+        result.update(source=state, strict_kernel_before=before, strict_kernel_after=after,
+                      watchdog_peak=watchdog.peak, finished_utc=time.time())
+        write_x(out / 'UNIT_DONE.json', result)
+        status(out, verdict=result['verdict'], pid=os.getpid())
+        return 0
+    except BaseException as exc:
+        after_error = {}
+        try:
+            error_count = kernel_snapshot(out / 'error_after.kernel.log')
+            after_error['kernel_after'] = error_count
+            if error_count != before:
+                after_error['host_fault'] = True
+        except Exception as audit_exc:
+            after_error['kernel_error'] = repr(audit_exc)
+            after_error['host_fault'] = True
+        try:
+            error_manifest = source_manifest()
+            write_x(out / 'SOURCE_ERROR_AFTER.json', error_manifest)
+            after_error['source_manifest_equal'] = error_manifest == manifest
+            after_error['source_state'] = SI.source_state()
+        except Exception as audit_exc:
+            after_error['source_error'] = repr(audit_exc)
+        label = str(exc).split(':', 1)[0]
+        source_state = after_error.get('source_state', {})
+        source_invalid = (after_error.get('source_manifest_equal') is False or 'source_error' in after_error
+                          or not source_state.get('clean', False) or source_state.get('sha') != args.expected_sha)
+        verdict = ('INVALID_HOST' if after_error.get('host_fault') else 'INVALID_SOURCE' if source_invalid else
+                   label if label in ('INVALID_HOST', 'INVALID_EXCLUSIONS', 'INVALID_SOURCE') else 'INCOMPLETE_DEV')
+        write_x(out / 'UNIT_ABORT.json', dict(verdict=verdict, error=repr(exc), watchdog_peak=watchdog.peak,
+                                            after_error=after_error))
+        status(out, verdict=verdict, error=repr(exc), pid=os.getpid())
+        raise
+    finally:
+        watchdog.stop()
+        if watchdog.ident is not None:
+            watchdog.join(timeout=30)
+        if watchdog.sentinel is not None:
+            watchdog.sentinel.join(timeout=5)
+        ACTIVE_WATCHDOG = None
+        tb.close()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

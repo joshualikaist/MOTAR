@@ -1,0 +1,189 @@
+{
+  "verdict": "PASS_CPU_ONLY",
+  "scope": "Approved separate episodic kinematic PPO versus PPO+success replay DEV implementation; no GPU run or efficacy result at record time",
+  "branch": "vnext/dev",
+  "base_sha": "f5c56265dfe466912e4dcaf4f11e43ef3b04a1a8",
+  "publication": {
+    "verdict": "PUSHED_VERIFIED",
+    "published_sha": "f5c56265dfe466912e4dcaf4f11e43ef3b04a1a8",
+    "remote_sha": "f5c56265dfe466912e4dcaf4f11e43ef3b04a1a8",
+    "plan_hashes": {
+      "PLAN_SUCCESS_REPLAY_2026-12-06.md": "3c52e68399d2938b0e8d68c6f6372397bf59f41d97ab3bc2170281e0cf59abc0",
+      "PLAN_SUCCESS_REPLAY_2026-12-06.json": "a6507dfb882c779b99dd9ce5973c2d2b1a32671c3daa4476fdc8b3d0d8e8a7e7"
+    },
+    "operator_sha256": "cf4203cc1318e77120a0b1205a901f8b11f8ad6566f614fa0ea8c211c5f1d2dc",
+    "verified_at": "2026-12-06T04:11:51.389230+00:00",
+    "training": "NOT_STARTED"
+  },
+  "source_cpu": {
+    "tests": 42,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "kernel_before": 0,
+    "kernel_after": 0
+  },
+  "guards": {
+    "verdict": "PASS",
+    "checks": [
+      "valid synchronous resource sample accepted",
+      "nonfinite gpu_used_mb rejected and durable",
+      "nonfinite avail_gib rejected and durable",
+      "nonfinite rss_gib rejected and durable",
+      "nonfinite disk_free_gb rejected and durable",
+      "resource query failure rejected and durable",
+      "live resource monitor accepted",
+      "dead monitor rejected",
+      "stale monitor rejected",
+      "external output accepted",
+      "repository output rejected",
+      "actual preflight accepted_nonzero",
+      "actual preflight rollback",
+      "actual preflight cutoff",
+      "actual preflight requires_abort",
+      "actual preflight zero_actor",
+      "actual preflight zero_critic",
+      "actual preflight no_epochs",
+      "actual preflight nonfinite_loss"
+    ],
+    "count": 19,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "scope": "actual guards and actual preflight gate with injected update/resource results; no GPU or efficacy"
+  },
+  "independent_authored_controls": {
+    "executor": "root",
+    "author": "/root/publish_readiness",
+    "tests": 6,
+    "assertions": 13031,
+    "verdict": "PASS",
+    "kernel_before": 0,
+    "kernel_after": 0
+  },
+  "author_controls": {
+    "tests": 4,
+    "verdict": "PASS"
+  },
+  "independent_reviewer_controls": "See source review R2: combined PPO+replay final-KL full Adam rollback, numerical checkpoint next-update equality, actual native GT twin, and guard controls. Earlier failed harness attempt preserved.",
+  "global_public_cpu": "FAIL remains; guarded publication accepts no newly failing IDs. Candidate5278tests31F13E50skip10expected; remote5178tests31F13E49skip10expected.",
+  "gpu": "NOT_RUN at prelaunch commit; planned pilot8env20steps then fixed3round A/B and finaltest; source tree frozen after launch",
+  "limitations": [
+    "No full-unit orchestration resume; numerical continuation only.",
+    "Compressed storage estimate is not a capacity proof; reserves/actual write caps stop incomplete.",
+    "Sampled7000MiB GPU cap; full128env peak remains unmeasured before GPU.",
+    "No Isaac C1, expert qualification or flight claim.",
+    "No live quota telemetry; explicit user90% snapshot overrides stale helper10% observation without inferred new quota window."
+  ],
+  "external_bindings": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/PUBLICATION_VERIFIED.json",
+      "sha256": "0ec2b3d867f56a8969335b761905c11ed1898c97528f9e4cbef70ff4e59aed0c"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/PUBLICATION_PUSH_RECEIPT.json",
+      "sha256": "734e78978366c80d458526183e2b8cecf939fa4ac38afe87f2b6110ac6702f65"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/CORE_CONTROLS_R1.json",
+      "sha256": "ebee41eeae3ccb79355af340a1351839cb8030a5a2d13d4cb3168eb0630d9171"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/CORE_CONTROLS_R1.log",
+      "sha256": "92bd886d12d5404490140fdb79a1f86604445274ce253f2069433e6854a8dc33"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/publication_audit/source_review_controls.py",
+      "sha256": "50d4dabf6d41ebb993c871494682286b5dfcb2a18dbe1cbeb0416afc60362578"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/CORE_AUTHOR_CONTROLS_R1.log",
+      "sha256": "d62758c073eb5d97c5008101fd9b1b6b6464ffe6ad66b0f0201bb7c0a70f32f8"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/SOURCE_CPU_R1_RECEIPT.json",
+      "sha256": "eb344a71cfbd063aa150e6b56ac0fb1ce4daef7420575a34397160facdb654d6"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/SOURCE_CPU_R1.log",
+      "sha256": "9ccaec395f6b5a628cb674278a25229c12aa876e65e2fb5c77dc99c7e87ff36c"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/GUARD_CONTROLS_R1.json",
+      "sha256": "d2d07cd3c189eae1ae1b8762d3c8c3d1ed09c9b5641c47373bb9ccf4e707715b"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/GUARD_CONTROLS_R1.log",
+      "sha256": "a6b3dddaf3e4313be3edc9012d658c2989cab445506eb745a74b20ef6a6a7914"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/guard_controls_r1.py",
+      "sha256": "c9a9a3901d2429c6a7b4064b7de6da4d56893b2e0f638f466290d2ead51bd2e9"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/CPU_R3.json",
+      "sha256": "92ba1bf7babe14eab4478bbf8dc6bc91ce7553acc24a0b855bf513d71fb33020"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/CPU_R3.log",
+      "sha256": "3d2d2980071913641f99f1e885e1cafbae12bac0fc45e2f77a302d8c99c17849"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/NATIVE_GT_TWIN.json",
+      "sha256": "34c94731908dd6dea1643772d1008a0c05197c4c2c886d68876e70b89d200b6e"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/NATIVE_GT.log",
+      "sha256": "e4477fa137d9b23955db668070046f4fc8cdbbb87770a5a35a7da99031e0c40a"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/gpu_unit_r2.py",
+      "sha256": "bb593a46bbba29b1d8060814006fae7f10a65c6dc0b2db7566b7124d0aa99d0a"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/GPU_LAUNCH_SPEC.json",
+      "sha256": "c62f685b3c9fe9d5eec5bff08110f93709e63957f8dd68893d673ebfa4258cd1"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/USAGE_RESUME_90.json",
+      "sha256": "d6a578a57c3921105c3b3c3532382e4445db613c8f33b861f736b3ed2124a7a0"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/REVIEW_R2.md",
+      "sha256": "336b296d8bb40cb27adb8092bc0ba1155c4813ff52664d33127d7c53200f1acc"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/BINDINGS_R2.json",
+      "sha256": "41e57766f24dece777885a0219f1cadf672a7d6c0b06fb6b8aa186f63f71aec1"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/source_review/DRIVER_GUARDS.json",
+      "sha256": "2a1bd0ba52fd8221201689164d3ffb9e130d26f2c715c5343a4d0eab8df46316"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/SOURCE_DOCS_R1.log",
+      "sha256": "9b370b22636580a27ded8d1e8b1eb73bac8c99ae853d46a9e1d7bf1420f55f19"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/SOURCE_DOCS_R1_RECEIPT.json",
+      "sha256": "ceac2c83537dc707b29420015eb2bf93e4500a06edeb7d5e41ec18ddb62a3d41"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/SOURCE_DOCS_R2.log",
+      "sha256": "ca7e4d5b1e82b239456dbb648b5640a9acb74da5cc1e3072376a39b8a37a2f82"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/SOURCE_DOCS_R2_RECEIPT.json",
+      "sha256": "60ce67afe9c2a80315fa41d8c61f29343e918924602cf9a6bcda0340891f611d"
+    }
+  ],
+  "independent_source_launcher_verdict": "PASS_WITH_LIMITS; bounded GPU preflight admitted, full approved DEV only after accepted preflight",
+  "final_docs": {
+    "tests": 39,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "kernel_before": 0,
+    "kernel_after": 0
+  },
+  "final_docs_initial_attempt": "R1:39tests with1indexfailure because new record not yet staged; preserved. Stage named files then identical tests R2:39PASS, kernel0\u21920. No product change."
+}

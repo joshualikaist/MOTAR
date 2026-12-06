@@ -136,5 +136,183 @@ class DriverWatchdogTest(unittest.TestCase):
             D.os._exit = orig
 
 
+
+class SuccessReplayTransitionHookTests(unittest.TestCase):
+    """Real bench positive recording and mutation-isolation controls for optional PPO transition recorder."""
+
+    def test_native_off_on_and_poisoned_transition_hook(self):
+        import dataclasses
+        from motar_vnext import bench_batched as BBB
+        from motar_vnext import obs_builder as OB
+        from motar_vnext.imitation import actions as AC
+        from tools.vnext_hold_diagnosis import result_digest
+        from tools import vnext_student_imitation as SI
+        c = dataclasses.replace(SI.bench_cfg(99001, 20, 2), compute_critic=True)
+        prep = BBB.prepare_counter_scene(c, 0, 20)
+        actor = ST.build_actor_model(seed=73).eval()
+        class Requester:
+            def __init__(self):
+                self.observations = []
+            @torch.no_grad()
+            def __call__(self, step, out, pipe, sim):
+                obs = OB.pack_actor(out.actor)
+                self.observations.append(obs.detach().clone())
+                return AC.actions_to_request(ST.deterministic_action(actor, obs), out.yaw)
+        r0 = Requester()
+        native = BBB.run_batch_batched(c, device="cpu", max_steps=20, prepared=prep,
+                                       route_fail="exclude", requester_hook=r0, record=True)
+        events = []
+        def poison(step, event):
+            events.append({k: v.clone() if isinstance(v, torch.Tensor) else v for k, v in event.items()})
+            for value in event.values():
+                if isinstance(value, torch.Tensor):
+                    value.zero_()
+        r1 = Requester()
+        recorded = BBB.run_batch_batched(c, device="cpu", max_steps=20, prepared=prep,
+                                         route_fail="exclude", requester_hook=r1, record=True,
+                                         transition_hook=poison)
+        self.assertEqual(len(events), 20)
+        self.assertEqual(result_digest(native), result_digest(recorded))
+        self.assertTrue(all(torch.equal(a, b) for a, b in zip(r0.observations, r1.observations)))
+        self.assertGreater(sum(int(e["alive_pre"].sum()) for e in events), 0)
+        self.assertTrue(all(e["critic"].shape == (2, OB.CRITIC_DIM) for e in events))
+        self.assertTrue(all(torch.isfinite(e["critic"]).all() for e in events))
+        returned = torch.zeros(2)
+        for e in events:
+            returned += e["reward"] * e["alive_pre"]
+        self.assertTrue(torch.equal(returned, native["return"]))
+        self.assertTrue(bool(torch.stack([e["outcome"].ne(-1) for e in events]).any(0).all()))
+        self.assertTrue(torch.equal(events[0]["alive_pre"], torch.ones(2, dtype=torch.bool)))
+        for e in events:
+            self.assertEqual(tuple(e["command_requested"].shape), (2, 4))
+            self.assertEqual(tuple(e["command_filtered"].shape), (2, 4))
+            self.assertEqual(tuple(e["command_applied"].shape), (2, 4))
+
+
+import copy
+import unittest
+
+import numpy as np
+import torch
+
+from motar_vnext.imitation import success_replay as C
+from motar_vnext.imitation import student as ST
+
+
+class CoreControls(unittest.TestCase):
+    def test_gae_terminal_and_padding(self):
+        rewards = torch.tensor([[1., 2.], [3., 0.], [4., 0.]])
+        values = torch.zeros_like(rewards)
+        alive = torch.tensor([[1, 1], [1, 0], [1, 0]], dtype=torch.bool)
+        done = torch.tensor([[0, 1], [0, 0], [1, 0]], dtype=torch.bool)
+        adv, ret = C.finite_horizon_gae(rewards, values, done, alive, gamma=1., lam=1.)
+        self.assertTrue(torch.equal(adv, torch.tensor([[8., 2.], [7., 0.], [4., 0.]])))
+        self.assertTrue(torch.equal(adv, ret))
+        # Negative and positive control: actually accept complete episodes.
+        with self.assertRaises(ValueError):
+            C.finite_horizon_gae(rewards, values, torch.zeros_like(done), alive)
+        with self.assertRaises(ValueError):
+            C.finite_horizon_gae(rewards, values, done, ~alive)
+        normalized = C.normalized_live_advantages(adv, alive)
+        self.assertLess(abs(float(normalized[alive].mean())), 1e-6)
+        self.assertTrue(torch.equal(normalized[~alive], torch.zeros_like(normalized[~alive])))
+
+    def test_success_bank_admission_and_exact_observation(self):
+        bank = C.SuccessReplay(seed=13)
+        rng = np.random.RandomState(41)
+        obs = rng.normal(size=(12, 3112)).astype(np.float32)
+        obs[:, :2048] = rng.randint(0, 2, (12, 2048))
+        actions = np.tanh(rng.normal(size=(12, 4))).astype(np.float32)
+        mode = np.asarray([0, 1, 2, 3] * 3)
+        meta = dict(contact_steps=0, bars=20, checkpoint_sha="a" * 64,
+                    f_delta=np.zeros(12, np.float32), d_latch=np.zeros(12, bool),
+                    d_scan=np.zeros(12, bool), d_enforced=np.zeros(12, bool), alive=np.ones(12, bool))
+        rejected = bank.add_episode(obs, actions, mode, outcome_code=5, episode_id=1, **meta)
+        self.assertFalse(rejected["admitted"])
+        positive = bank.add_episode(obs, actions, mode, outcome_code=3, episode_id=2, **meta)
+        self.assertTrue(positive["admitted"])
+        self.assertEqual(positive["rows"], 12)
+        draw = bank.sample(32)
+        self.assertGreater(len(draw["rows"]), 0)
+        for row, (ep, step) in enumerate(draw["rows"]):
+            self.assertEqual(ep, 2)
+            np.testing.assert_array_equal(draw["obs"][row].numpy(), obs[step])
+            np.testing.assert_array_equal(draw["actions"][row].numpy(), actions[step])
+        before = bank.state_dict()
+        expected = bank.sample(8)
+        restored = C.SuccessReplay(seed=999)
+        restored.load_state_dict(before)
+        actual = restored.sample(8)
+        self.assertEqual(expected["rows"], actual["rows"])
+        self.assertTrue(torch.equal(expected["obs"], actual["obs"]))
+        blocked = dict(meta)
+        blocked["d_latch"] = np.ones(12, bool)
+        self.assertFalse(bank.add_episode(obs, actions, mode, outcome_code=3, episode_id=3, **blocked)["admitted"])
+        contacts = dict(meta)
+        contacts["contact_steps"] = 1
+        self.assertFalse(bank.add_episode(obs, actions, mode, outcome_code=3, episode_id=4, **contacts)["admitted"])
+
+    def make_rollout(self, updater, n=8):
+        obs = torch.zeros(2, n, 3112)
+        states = torch.zeros(2, n, 1071)
+        with torch.no_grad():
+            sampled = C.sample_action(updater.actor, obs.reshape(-1, 3112))
+            values = updater.predict_value(states.reshape(-1, 1071)).reshape(2, n)
+        actions = sampled["actions"].reshape(2, n, 4)
+        return {"obs": obs, "states": states, "actions": actions,
+                "old_neglogp": sampled["neglogpacs"].reshape(2, n),
+                "old_mu": sampled["mus"].reshape(2, n, 4), "old_sigma": sampled["sigmas"].reshape(2, n, 4),
+                "old_values": values, "rewards": actions[..., 0].clone(),
+                "done": torch.tensor([[False] * n, [True] * n]), "alive": torch.ones(2, n, dtype=torch.bool)}
+
+    def test_actual_model_ppo_and_frozen_normalization_rng(self):
+        torch.set_num_threads(1)
+        actor = ST.build_actor_model(seed=123).eval()
+        updater = C.PPOUpdate(actor, seed=321)
+        batch = self.make_rollout(updater)
+        with torch.no_grad():
+            evaluated = actor({"obs": batch["obs"].reshape(-1, 3112).clone(), "is_train": True,
+                               "prev_actions": batch["actions"].reshape(-1, 4)})
+        self.assertTrue(torch.allclose(evaluated["prev_neglogp"], batch["old_neglogp"].flatten(), atol=1e-6, rtol=1e-6))
+        before_actor = copy.deepcopy(actor.state_dict())
+        before_rng = torch.get_rng_state().clone()
+        receipt = updater.update(batch)
+        self.assertFalse(receipt["rollback"], receipt)
+        self.assertEqual(len(receipt["ppo_epochs"]), 4)
+        self.assertEqual(receipt["replay_steps_done"], 0)
+        self.assertTrue(torch.equal(before_rng, torch.get_rng_state()))
+        changed = [k for k in before_actor if not torch.equal(before_actor[k], actor.state_dict()[k])]
+        self.assertTrue(changed)
+        for k, v in before_actor.items():
+            if k.startswith("running_mean_std.") or k.startswith("value_mean_std."):
+                self.assertTrue(torch.equal(v, actor.state_dict()[k]), k)
+        self.assertLessEqual(receipt["final_mean_kl"], .04)
+
+    def test_whole_batch_rollback_restores_actor_critic_and_adam(self):
+        torch.set_num_threads(1)
+        updater = C.PPOUpdate(ST.build_actor_model(seed=124).eval(), seed=322)
+        batch = self.make_rollout(updater)
+        before = updater.state_dict()
+        # Trigger only after real successful gradient steps, not before them.
+        calls = [0]
+        def forced_kl(*args, **kwargs):
+            calls[0] += 1
+            return (0.0, 0.0) if calls[0] == 1 else (0.1, 0.1)
+        updater._full_kl = forced_kl
+        receipt = updater.update(batch)
+        self.assertTrue(receipt["rollback"])
+        self.assertEqual(len(receipt["ppo_epochs"]), 1)
+        self.assertEqual(receipt["cutoff"], "ppo_whole_rollout_kl")
+        after = updater.state_dict()
+        for name in ("actor", "critic"):
+            for k, value in before[name].items():
+                self.assertTrue(torch.equal(value, after[name][k]), (name, k))
+        self.assertFalse(after["actor_optimizer"]["state"])
+        self.assertFalse(after["critic_optimizer"]["state"])
+        self.assertEqual(updater.updates_accepted, 0)
+        self.assertEqual(updater.updates_attempted, 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
