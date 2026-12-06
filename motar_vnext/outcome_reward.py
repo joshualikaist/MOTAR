@@ -396,10 +396,26 @@ class RewardConfig:
     k_close: float = 0.05
     cap_close: float = 2.0
     close_band_m: tuple = (TARGET_COLLISION_R_M, 0.40)
+    # Opt-in development candidates; historical runs retain legacy arithmetic/term keys.
+    # band_v1 changes the objective by moving only the overshoot boundary to the contact radius.
+    # potential_v1 adds bounded discounted potential shaping to band_v1. Its gamma MUST match PPO.
+    reward_version: str = "legacy"
+    shaping_gamma: float = 0.99
+
+    def __post_init__(self):
+        if self.reward_version not in ("legacy", "band_v1", "potential_v1"):
+            raise ValueError("unknown reward_version")
+        if not math.isfinite(self.shaping_gamma) or not 0 < self.shaping_gamma <= 1:
+            raise ValueError("shaping_gamma must be finite and in (0, 1]")
 
     def positive_step_upper_bound(self, final_start_m: float = 2.6) -> float:   # planner_a final_start_d_m
         """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3). The approach
-        term pays only new closest distances, so it is bounded by k_a * (first FINAL distance - d*) <= this value."""
+        term pays only new closest distances, so it is bounded by k_a * (first FINAL distance - d*) <= this value.
+        Potential shaping telescopes only as a signed discounted sum. Without an episode-length bound its
+        positive-only sum is not bounded, so the legacy ordering check must not be applied to potential_v1.
+        """
+        if self.reward_version == "potential_v1":
+            raise ValueError("potential_v1 has no episode-length-independent positive-only reward bound")
         return self.cap_info + self.r_first_detect + self.cap_observe + self.k_approach * (final_start_m - self.d_star_m)
 
 
@@ -417,6 +433,7 @@ class RewardComputer:
         self.close_sum = torch.zeros(num_envs, device=device)               # D-2026-12-04-4 penalty paid so far
         self.detect_paid = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self.d_best = torch.full((num_envs,), float("inf"), device=device)   # closest FINAL distance paid so far
+        self.potential_prev = torch.zeros(num_envs, device=device)
 
     def reset(self, env_ids):
         self.info_sum[env_ids] = 0.0
@@ -424,11 +441,44 @@ class RewardComputer:
         self.close_sum[env_ids] = 0.0
         self.detect_paid[env_ids] = False
         self.d_best[env_ids] = float("inf")
+        self.potential_prev[env_ids] = 0.0
+
+    def _potential(self, *, outcome, target_dist, final_mode, rel_speed, target_visible, hold_fraction, shaping_safe):
+        """Candidate reward-only privileged inputs; validate before mutating any episode state.
+
+        Phi is in [0, 3]. ALL terminal outcomes (including timeout) have zero Phi. With reset Phi=0,
+        sum_t gamma**t (gamma*Phi[t+1]-Phi[t]) = 0 for a complete episode. This is not an extra
+        success bonus; truncating the reward stream before its terminal cancellation breaks that property.
+        hold_fraction must come from the native hold tracker, not an independently estimated duration.
+        """
+        fields = dict(outcome=outcome, target_dist=target_dist, final_mode=final_mode, rel_speed=rel_speed,
+                      target_visible=target_visible, hold_fraction=hold_fraction, shaping_safe=shaping_safe)
+        for name, value in fields.items():
+            if not isinstance(value, torch.Tensor) or value.shape != (self.N,):
+                raise ValueError(f"potential_v1 requires {name} tensor shape ({self.N},)")
+            if value.device != self.potential_prev.device or not bool(torch.isfinite(value).all()):
+                raise ValueError(f"potential_v1 requires finite {name} on reward device")
+        for name in ("final_mode", "target_visible", "shaping_safe"):
+            if fields[name].dtype != torch.bool:
+                raise ValueError(f"potential_v1 requires boolean {name}")
+        if bool((target_dist < 0).any()) or bool((rel_speed < 0).any()):
+            raise ValueError("potential_v1 distance and relative speed must be nonnegative")
+        qd = torch.exp(-(target_dist - 0.55).abs() / 1.0)
+        qn = torch.exp(-((target_dist - 0.55) / 0.5) ** 2)
+        qv = torch.exp(-(rel_speed / 0.3) ** 2)
+        eligible = target_visible & final_mode & shaping_safe & (target_dist > self.cfg.close_band_m[1])
+        eligible = eligible & (outcome == NONE)
+        return torch.where(eligible, qd + qn * qv + hold_fraction.clamp(0.0, 1.0), torch.zeros_like(qd))
 
     def step(self, *, outcome, mass_ruled_out, confirmed_track, track_gt_err_m, observe_mode, detected, target_dist,
              final_mode, target_dist_prev, obstacle_clear_m, speed_xy, move_angle_from_cam_rad, unknown_frac,
-             u_policy, u_filtered, du):
+             u_policy, u_filtered, du, rel_speed=None, target_visible=None, hold_fraction=None, shaping_safe=None):
         c, terms = self.cfg, {}
+        potential_next = None
+        if c.reward_version == "potential_v1":
+            potential_next = self._potential(outcome=outcome, target_dist=target_dist, final_mode=final_mode,
+                                            rel_speed=rel_speed, target_visible=target_visible,
+                                            hold_fraction=hold_fraction, shaping_safe=shaping_safe)
         blind = (speed_xy > c.blind_min_speed) & (move_angle_from_cam_rad.abs() > c.blind_half_angle_deg * torch.pi / 180)
         z = torch.zeros(self.N, device=target_dist.device)
         # search information (deployable signal), capped
@@ -459,7 +509,8 @@ class RewardComputer:
         d_clip = torch.clamp(target_dist, min=c.d_star_m)
         gain = c.k_approach * (self.d_best - d_clip).clamp(min=0.0)
         self.d_best = torch.where(final_mode, torch.minimum(self.d_best, d_clip), self.d_best)
-        over = -c.k_overshoot * (c.d_star_m - target_dist).clamp(min=0.0)
+        overshoot_boundary = c.d_star_m if c.reward_version == "legacy" else c.close_band_m[1]
+        over = -c.k_overshoot * (overshoot_boundary - target_dist).clamp(min=0.0)
         terms["approach"] = torch.where(final_mode, gain + over, z)
         # obstacle margin shaping (the policy must learn avoidance itself; the filter is auxiliary)
         terms["clear"] = -c.k_clear * ((c.clear_ref_m - obstacle_clear_m).clamp(min=0.0) / c.clear_ref_m) ** 2
@@ -478,5 +529,8 @@ class RewardComputer:
         for code, field in TERMINAL_FIELDS.items():
             term_r = torch.where(outcome == code, torch.full_like(z, getattr(c, field)), term_r)
         terms["terminal"] = term_r
+        if potential_next is not None:
+            terms["potential"] = c.shaping_gamma * potential_next - self.potential_prev
+            self.potential_prev = potential_next.detach().clone()
         total = sum(terms.values())
         return total, terms

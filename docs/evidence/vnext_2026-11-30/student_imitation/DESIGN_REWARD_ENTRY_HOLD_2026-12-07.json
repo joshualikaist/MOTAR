@@ -1,0 +1,177 @@
+{
+ "record": "DESIGN_REWARD_ENTRY_HOLD_2026-12-07",
+ "date": "2026-12-07",
+ "branch": "vnext/dev",
+ "base_sha": "34ec345d439f3d33978f47ee2c89cf4b6ed86930",
+ "beads": "motar-5la.47",
+ "author": "Codex (implementation, diagnosis), closeout record by Claude Code (Opus 5.5)",
+ "verdict": "CPU_PASS_WITH_LIMITS",
+ "efficacy": "NOT_TESTED",
+ "training_go": false,
+ "human_record": "docs/evidence/vnext_2026-11-30/student_imitation/DESIGN_REWARD_ENTRY_HOLD_2026-12-07.md",
+ "review_record": "docs/evidence/vnext_2026-11-30/student_imitation/REVIEW_REWARD_ENTRY_HOLD_2026-12-07.md",
+ "reward_versions": {
+  "default": "legacy",
+  "legacy": "unchanged arithmetic and term keys; FINAL overshoot -k_overshoot*max(d_star_m - d, 0), d_star_m=0.60",
+  "band_v1": "legacy with only the FINAL overshoot boundary moved to close_band_m[1]=0.40: -k_overshoot*max(0.40 - d, 0)",
+  "potential_v1": {
+   "base": "band_v1",
+   "term": "potential = shaping_gamma*Phi_next - Phi_prev; Phi_prev reset to 0 at episode start/selective reset",
+   "phi": "qd + qn*qv + clamp(hold_fraction,0,1) if (target_visible & final_mode & shaping_safe & d > close_band_m[1] & outcome == NONE) else 0",
+   "qd": "exp(-abs(d-0.55)/1.0)",
+   "qn": "exp(-((d-0.55)/0.5)^2)",
+   "qv": "exp(-(v_rel/0.30)^2)",
+   "phi_bounds": [
+    0,
+    3
+   ],
+   "shaping_gamma": 0.99,
+   "hold_fraction_source": "native OutcomeTracker hold / hold_steps_needed",
+   "terminal": "every non-NONE outcome (incl. TIMEOUT) has Phi_next = 0, so the complete-episode discounted shaping sum is 0",
+   "caller_contract": "shaping_gamma must equal the PPO discount; not enforced inside RewardComputer",
+   "positive_step_upper_bound": "raises ValueError for potential_v1"
+  }
+ },
+ "unchanged": [
+  "native outcomes and termination",
+  "controller and latch",
+  "actor observation (3112-D)",
+  "checkpoints",
+  "old plans/results/raw",
+  "SAFE_MISS +4 terminal"
+ ],
+ "telemetry": [
+  "reward_term_* per step",
+  "judge_distance",
+  "judge_relative_speed",
+  "judge_visible",
+  "judge_clipped",
+  "judge_final",
+  "judge_safe",
+  "native per-env term sums and returns in PPO cell records",
+  "reward_diagnostics means incl. discounted return",
+  "TensorBoard reward/optimizer/round_validation scalars"
+ ],
+ "diagnosis": {
+  "source": "/home/fair/motar_tmp/vnext_reward_redesign_20261207/diagnosis/SUMMARY.json",
+  "sha256": "b920f9729ea21665b41d8ad5c1c9d5e21206e5457f2c612c3f4424abc2504e9c",
+  "scope": "descriptive posthoc of A8 compact NPZ; not causal",
+  "cells": [
+   {
+    "tag": "r2_train_07",
+    "bars": 180,
+    "episodes": 656,
+    "ever_final": 437,
+    "admissible_hold_entry": 55,
+    "success": 11,
+    "crash": 1,
+    "target_collision": 8,
+    "safe_miss": 2,
+    "hold_started_steps": 75,
+    "hold_reset_steps": 63,
+    "not_recorded": [
+     "perstep reward terms",
+     "distance/relative speed/visibility/clipping reset predicates"
+    ]
+   },
+   {
+    "tag": "r2_validation_0",
+    "bars": 170,
+    "episodes": 128,
+    "ever_final": 90,
+    "admissible_hold_entry": 14,
+    "success": 3,
+    "crash": 0,
+    "target_collision": 1,
+    "safe_miss": 11,
+    "hold_started_steps": 25,
+    "hold_reset_steps": 22,
+    "not_recorded": [
+     "perstep reward terms",
+     "distance/relative speed/visibility/clipping reset predicates"
+    ]
+   },
+   {
+    "tag": "r2_validation_1",
+    "bars": 205,
+    "episodes": 128,
+    "ever_final": 76,
+    "admissible_hold_entry": 17,
+    "success": 4,
+    "crash": 0,
+    "target_collision": 0,
+    "safe_miss": 9,
+    "hold_started_steps": 21,
+    "hold_reset_steps": 17,
+    "not_recorded": [
+     "perstep reward terms",
+     "distance/relative speed/visibility/clipping reset predicates"
+    ]
+   }
+  ]
+ },
+ "cpu_receipts": {
+  "first": {
+   "path": "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU_RECEIPT.json",
+   "sha256": "822d8bc4c8001ea569946e4bdb81012f62b23e5a658fd1a24494c269199f369b",
+   "tests": 76,
+   "failures": 0,
+   "errors": 3,
+   "skipped": 1,
+   "kernel_before": 0,
+   "kernel_after": 0,
+   "note": "3 errors = Python 3.8 str.removeprefix in reward_diagnostics; repaired by slicing; failed log preserved"
+  },
+  "r2": {
+   "path": "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU_R2_RECEIPT.json",
+   "sha256": "3ab0e44d2c4f3cc02b150702021a33e3ae47613d3a981eede9e250a48787a261",
+   "tests": 14,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0,
+   "kernel_before": 0,
+   "kernel_after": 0
+  }
+ },
+ "independent_review": {
+  "reviewer": "/root/reward_fresh_review",
+  "model": "UNKNOWN",
+  "verdict": "PASS_WITH_LIMITS",
+  "own_tests": 13,
+  "legacy_bitwise_parity_transitions": "200 transitions x 4 envs vs git 34ec345d reward module",
+  "open_limits": [
+   "shaping_gamma == PPO gamma is a caller contract",
+   "no complete failure-stage funnel",
+   "no positive-only bound for potential_v1; efficacy and GPU NOT_TESTED",
+   "next learning plan must be separately reviewed"
+  ]
+ },
+ "source_sha256": {
+  "motar_vnext/outcome_reward.py": "e8e3e2f8115b1c557a4eba5a3d9be2d358b6aa94b4587ff7530c8ca75bb778b1",
+  "motar_vnext/bench.py": "608fd2627289d86381553f316c13705005b033bbc5a16855c1502a2a77d9eca6",
+  "motar_vnext/bench_batched.py": "95f045715b40a4cc5f8c53e1894d6ec4d91d748c6838442fb2d21d87a925182f",
+  "motar_vnext/imitation/reward_diagnostics.py": "670d40cc744df70f0055a7a1623a3f69657aed5fbd251be19d544251348bda27",
+  "tools/vnext_success_replay.py": "2e406bb070eda5684b52b06fb22e953d1df98c96877f507a4e9f4d74a3bf9215",
+  "tests/test_vnext_reward_candidate.py": "db604db4f2325abe09532d1a882a3fb1f7b0394057649c76ecd26dbe04be11e0",
+  "tests/test_vnext_reward_diagnostics.py": "b314dd1581985801f6227618905bc436fb36a93eb65785306ae84d7ac0219479",
+  "tests/test_vnext_student_batched_hooks.py": "ff97a382d056a6a784379cb7c27e3aa2a9a65357200eec8d51111c414d20615b",
+  "docs/evidence/vnext_2026-11-30/student_imitation/DESIGN_REWARD_ENTRY_HOLD_2026-12-07.md": "afbdf525b6e7b9d8a1c1be54df27decf8e5093cb253385d9ca8f6f3707eace23"
+ },
+ "external_sha256": {
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU_PLAN.json": "3398798ba9f3275b7c79c82e4841b7bebb4b25da8ee4c1c0059fee1100482055",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU.log": "59340b4e01e1df54ea2e6aa91cde3d98bc11cf6294b4d1e611041813ec20233f",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU_RECEIPT.json": "822d8bc4c8001ea569946e4bdb81012f62b23e5a658fd1a24494c269199f369b",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU_R2.log": "fdb4c2a6675b26c2a3b6fc98e2981789cef5bf325925116c198d70bf2a8f7573",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/CPU_R2_RECEIPT.json": "3ab0e44d2c4f3cc02b150702021a33e3ae47613d3a981eede9e250a48787a261",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/diagnosis/SUMMARY.json": "b920f9729ea21665b41d8ad5c1c9d5e21206e5457f2c612c3f4424abc2504e9c",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/diagnosis/FINDINGS.md": "5701d5360bcf1603b1c526872786108a76e33dc47feaea05adbaddf7dd1cdce1",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/diagnosis/READONLY_PLAN.txt": "f216a7c928c4add2cf1c4a7220d8f64752e551975063eea38250622690b6fc5e",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/design_audit/DESIGN_AUDIT.md": "cf2a030fae3215bff18cbe6ab35924bb6360f72abfbd8067b84345cd7b04c5ae",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/review/REVIEW.md": "e65f3e683186fcb6ebb3cb6b678f12e2f8299d97fb6e4048e2eb109e4b49a400",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/review/REVIEW_FINAL.md": "66b115cefe5a322b3f4c898a5ea35d33c85f2210c030eadf040589f537fd6929",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/review/CHECK.json": "f4424d3d2a79259437418da66673adf1212dd2e12c8cd0a2172893a623de6b6b",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/review/CHECK_FINAL.json": "abb6ff67906fca95c50bb0fbbcfbfa7999107820f620eb8dcfce2c3e584da7f7",
+  "/home/fair/motar_tmp/vnext_reward_redesign_20261207/review/CHECK.log": "8da2c91db4993ad36831303e220e249f43dcc1815d133320bd1d46eab2458e9b"
+ },
+ "limits": "CPU only. No GPU run, learned checkpoint, causal diagnosis or success improvement is claimed."
+}

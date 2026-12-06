@@ -37,6 +37,7 @@ from motar_vnext import obs_builder as OB
 from motar_vnext.imitation import actions as AC
 from motar_vnext.imitation import student as ST
 from motar_vnext.imitation import success_replay as SR
+from motar_vnext.imitation.reward_diagnostics import reward_diagnostics
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / 'docs/evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.json'
@@ -398,6 +399,9 @@ class PPORequester:
                    reason=event['reason'], detected=event['detected'],
                    command_requested=event['command_requested'], command_filtered=event['command_filtered'],
                    command_applied=event['command_applied'], f_input=event['f_input'], f_output=event['f_output'])
+        # Reward/judgement telemetry is detached bench output, never actor input.
+        row.update({k: v for k, v in event.items()
+                    if k.startswith('reward_term_') or k.startswith('judge_')})
         self.pending.append(row)
         self.frames += 1
         if len(self.pending) >= 50:
@@ -526,6 +530,9 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
         raise RuntimeError('INVALID_HOST: kernel count changed')
     record = dict(tag=tag, seed=spec['seed'], bars=spec['bars'], n=n, offset=offset, steps=steps,
                   table=table, per_env=per, telemetry=telemetry, config=dataclasses.asdict(cfg),
+                  reward_diagnostics=reward_diagnostics(small),
+                  native_reward_terms={k: v.tolist() for k, v in native['terms'].items()},
+                  native_episode_return=native['return'].tolist(),
                   scene_digest=native['scene_digest'], observation_digest=req.obs_digest.hexdigest(),
                   critic_digest=req.critic_digest.hexdigest(), kernel_before=before, kernel_after=after,
                   runtime=runtime_fingerprint(),
@@ -993,6 +1000,11 @@ def run(args, plan, out, tb):
                         disk_guard(out, forecast)
                     tb.scalars(arm, global_index, dict(success=record['table']['success_rate'],
                                                      crash=record['table']['crash_rate'], replay_rows=len(bank)))
+                    diag = record['reward_diagnostics']
+                    tb.scalars(arm + '/reward', global_index, diag['means'])
+                    for epoch_record in update['ppo_epochs']:
+                        tb.scalars(arm + '/optimizer', global_index * 4 + epoch_record['epoch'],
+                                   {k: epoch_record[k] for k in ('actor_loss', 'critic_loss', 'mean_kl')})
                     del rollout, small, prepared_next, before_rng
                     if ACTIVE_RELEASE_CELL_MEMORY:
                         release_execution_memory(args.device, collect_cycles=True)
@@ -1003,6 +1015,12 @@ def run(args, plan, out, tb):
             candidate_weights = weights(updater, armout, 'r%d_candidate' % round_no, arm=arm, round=round_no)
             candidate_validation = validation(updater, plan['population']['validation'], args.device, armout,
                                               'r%d_validation' % round_no)
+            for eval_record in candidate_validation['cells']:
+                tb.scalars(arm + '/round_validation', round_no,
+                           {'success_bars%d' % eval_record['bars']: eval_record['table']['success_rate'],
+                            'entry_bars%d' % eval_record['bars']: eval_record['table']['admissible_hold_entry'],
+                            'success_given_entry_bars%d' % eval_record['bars']:
+                            eval_record['table']['success_conditional_entry']})
             promote = candidate_validation['admissible'] and tuple(candidate_validation['selection_key']) > \
                       tuple(incumbent_validation['selection_key']) and stopped is None
             if promote:

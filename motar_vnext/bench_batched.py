@@ -855,7 +855,10 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                             speed_xy=v[:, :2].norm(dim=-1), move_angle_from_cam_rad=mv_ang, unknown_frac=unk_frac,
                             u_policy=finfo["u_f_in"] if cfg.reward_filter_f_only else u_pol,
                             u_filtered=finfo["u_f_out"] if cfg.reward_filter_f_only else cmd_now,
-                            du=cmd_now - cmd_prev)
+                            du=cmd_now - cmd_prev,
+                            rel_speed=rel_speed, target_visible=tvis,
+                            hold_fraction=outc.hold.float() / outc.hold_steps_needed,
+                            shaping_safe=alive & ~crash & ~contact & ~oob)
         # Optional DEV learning recorder. Every tensor is detached and cloned: the callback cannot change
         # native dynamics, reward, D/F or outcome state. Critic is the PRE-transition privileged training input;
         # reward/outcome/hold are POST-transition. The actor observation is owned by the requester, never here.
@@ -868,7 +871,11 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                 "d_latch": finfo["d_latch"], "d_scan": finfo["d_scan"],
                 "d_enforced": finfo["d_enforced"], "reason": finfo["reason"],
                 "detected": det_valid, "contact": contact,
+                "judge_distance": tdist, "judge_relative_speed": rel_speed,
+                "judge_visible": tvis, "judge_clipped": out.clipped_now,
+                "judge_final": fin_now, "judge_safe": ~crash & ~contact & ~oob,
             }
+            snapshot.update({"reward_term_" + k: v for k, v in terms.items()})
             transition_hook(step, {k: None if v is None else v.detach().clone() for k, v in snapshot.items()})
         ep_return += r * alive
         for k_, v_ in terms.items():

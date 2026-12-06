@@ -742,7 +742,10 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                             speed_xy=v[:, :2].norm(dim=-1), move_angle_from_cam_rad=mv_ang, unknown_frac=unk_frac,
                             u_policy=finfo["u_f_in"] if cfg.reward_filter_f_only else u_pol,
                             u_filtered=finfo["u_f_out"] if cfg.reward_filter_f_only else cmd_now,
-                            du=cmd_now - cmd_prev)
+                            du=cmd_now - cmd_prev,
+                            rel_speed=rel_speed, target_visible=tvis,
+                            hold_fraction=outc.hold.float() / outc.hold_steps_needed,
+                            shaping_safe=alive & ~crash & ~contact & ~oob)
         ep_return += r * alive
         for k_, v_ in terms.items():
             term_sums[k_] = term_sums.get(k_, torch.zeros(N, device=dev)) + v_ * alive

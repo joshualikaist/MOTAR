@@ -181,6 +181,15 @@ class SuccessReplayTransitionHookTests(unittest.TestCase):
         for e in events:
             returned += e["reward"] * e["alive_pre"]
         self.assertTrue(torch.equal(returned, native["return"]))
+        for name, expected in native['terms'].items():
+            actual = sum(e['reward_term_' + name] * e['alive_pre'] for e in events)
+            self.assertTrue(torch.equal(actual, expected), name)
+        for e in events:
+            self.assertTrue(torch.allclose(sum(v for k, v in e.items() if k.startswith('reward_term_')),
+                                           e['reward'], rtol=1e-5, atol=2e-6))
+            for name in ('judge_distance', 'judge_relative_speed', 'judge_visible',
+                         'judge_clipped', 'judge_final', 'judge_safe'):
+                self.assertEqual(tuple(e[name].shape), (2,))
         self.assertTrue(bool(torch.stack([e["outcome"].ne(-1) for e in events]).any(0).all()))
         self.assertTrue(torch.equal(events[0]["alive_pre"], torch.ones(2, dtype=torch.bool)))
         for e in events:
