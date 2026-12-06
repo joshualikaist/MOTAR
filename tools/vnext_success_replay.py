@@ -464,17 +464,24 @@ class PPORequester:
 
 
 def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps=600, n=None,
-         prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=None):
+         prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=None,
+         reward_cfg=None, telemetry_keys=None, kernel_log=None):
+    """One native batch. The three trailing options default to the original A8 behaviour:
+    reward_cfg=None keeps SI.bench_cfg's legacy reward; telemetry_keys=None saves every telemetry column
+    (an empty tuple saves no per-step telemetry file); kernel_log=None writes full journal snapshots."""
     if ACTIVE_WATCHDOG is not None:
         ACTIVE_WATCHDOG.assert_healthy()
     if ACTIVE_RELEASE_CELL_MEMORY:
         release_execution_memory(device, collect_cycles=True)
+    kernel_log = kernel_snapshot if kernel_log is None else kernel_log
     n = int(spec['n'] if n is None else n)
     offset = int(spec['offset'])
     cfg = dataclasses.replace(SI.bench_cfg(int(spec['seed']), int(spec['bars']), n), compute_critic=True)
+    if reward_cfg is not None:
+        cfg = dataclasses.replace(cfg, reward_cfg=reward_cfg)
     directory = out / tag
     directory.mkdir(exist_ok=False)
-    before = kernel_snapshot(directory / 'before.kernel.log')
+    before = kernel_log(directory / 'before.kernel.log')
     if action_seed is not None:
         torch.manual_seed(int(action_seed))
         if torch.cuda.is_available():
@@ -524,8 +531,13 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
     per = SI.per_env(res, list(range(offset, offset + n)))
     per.update(native_outcome=native['outcome'].tolist(), prior_route_excluded=prior_excluded.tolist(),
                admissible_hold_entry=ever_entry.tolist(), contact_steps=native['contact_steps'].tolist())
-    telemetry = save_npz(directory / 'telemetry.npz', small)
-    after = kernel_snapshot(directory / 'after.kernel.log')
+    if telemetry_keys is None:
+        telemetry = save_npz(directory / 'telemetry.npz', small)
+    elif telemetry_keys:
+        telemetry = save_npz(directory / 'telemetry.npz', {k: small[k] for k in telemetry_keys if k in small})
+    else:
+        telemetry = dict(path=None, sha256=None, bytes=0, scope='per-step telemetry not saved for this cell')
+    after = kernel_log(directory / 'after.kernel.log')
     if after != before:
         raise RuntimeError('INVALID_HOST: kernel count changed')
     record = dict(tag=tag, seed=spec['seed'], bars=spec['bars'], n=n, offset=offset, steps=steps,

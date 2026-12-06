@@ -1,0 +1,656 @@
+{
+ "schema": "motar_vnext_reward_contrast_dev_v1",
+ "label": "DEV",
+ "status": "PLANNED_NOT_RUN",
+ "date": "2026-12-07",
+ "branch": "vnext/dev",
+ "base_sha": "fc8022a8ab3f4260fd7a9977a3bb46be33982a0c",
+ "beads": "motar-5la.47",
+ "human_plan": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_REWARD_CONTRAST_2026-12-07.md",
+ "question": "Does the potential_v1 reward (band_v1 + bounded PBRS) improve the camera-only student over the legacy reward under matched, continuous PPO training?",
+ "initial_checkpoint": {
+  "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+  "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+  "note": "same DAgger iteration-6 student as A8; fresh critic"
+ },
+ "arms": {
+  "L": {
+   "reward_version": "legacy"
+  },
+  "P": {
+   "reward_version": "potential_v1",
+   "shaping_gamma": 0.99
+  }
+ },
+ "ppo": {
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "actor_lr": 3e-05,
+  "critic_lr": 0.0001,
+  "clip": 0.2,
+  "epochs": 4,
+  "minibatch": 2624,
+  "max_grad_norm": 1.0,
+  "entropy_coef": 0.0,
+  "max_mean_behavior_kl": 0.04,
+  "kl_action": "rollback whole update",
+  "actor_mask_overridden": true,
+  "success_replay": false,
+  "note": "hyper-parameters fixed in motar_vnext/imitation/success_replay.PPOUpdate (same as A8); actor mask = rows with d_latch|d_scan|d_enforced excluded from actor loss, actor advantage normalisation and KL; kept in GAE and critic"
+ },
+ "seeds": {
+  "initial_actor_seed": 87001,
+  "initial_critic_seed": 87002,
+  "optimizer_seed": 89000,
+  "collection_seed_base": 124000,
+  "event_seed_base": 125000,
+  "train_bars_generator": "numpy.random.default_rng(20261207).integers(165, 206, size=48)"
+ },
+ "schedule": {
+  "updates_per_arm": 48,
+  "validate_every": 6,
+  "steps": 600,
+  "order": "k=0 shared validation; for k=1..48: update L then update P on the identical scene and action seed; validation of L then P at k=6,12,...,48; final test once",
+  "continuous": "no incumbent restore; a KL rollback discards only that update; best-by-validation saved separately per arm"
+ },
+ "population": {
+  "train": [
+   {
+    "k": 1,
+    "seed": 121001,
+    "bars": 179,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 2,
+    "seed": 121002,
+    "bars": 200,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 3,
+    "seed": 121003,
+    "bars": 176,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 4,
+    "seed": 121004,
+    "bars": 187,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 5,
+    "seed": 121005,
+    "bars": 188,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 6,
+    "seed": 121006,
+    "bars": 179,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 7,
+    "seed": 121007,
+    "bars": 190,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 8,
+    "seed": 121008,
+    "bars": 175,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 9,
+    "seed": 121009,
+    "bars": 165,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 10,
+    "seed": 121010,
+    "bars": 183,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 11,
+    "seed": 121011,
+    "bars": 202,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 12,
+    "seed": 121012,
+    "bars": 181,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 13,
+    "seed": 121013,
+    "bars": 167,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 14,
+    "seed": 121014,
+    "bars": 182,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 15,
+    "seed": 121015,
+    "bars": 199,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 16,
+    "seed": 121016,
+    "bars": 185,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 17,
+    "seed": 121017,
+    "bars": 205,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 18,
+    "seed": 121018,
+    "bars": 203,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 19,
+    "seed": 121019,
+    "bars": 181,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 20,
+    "seed": 121020,
+    "bars": 170,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 21,
+    "seed": 121021,
+    "bars": 172,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 22,
+    "seed": 121022,
+    "bars": 194,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 23,
+    "seed": 121023,
+    "bars": 197,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 24,
+    "seed": 121024,
+    "bars": 178,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 25,
+    "seed": 121025,
+    "bars": 188,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 26,
+    "seed": 121026,
+    "bars": 187,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 27,
+    "seed": 121027,
+    "bars": 183,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 28,
+    "seed": 121028,
+    "bars": 192,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 29,
+    "seed": 121029,
+    "bars": 190,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 30,
+    "seed": 121030,
+    "bars": 199,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 31,
+    "seed": 121031,
+    "bars": 184,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 32,
+    "seed": 121032,
+    "bars": 189,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 33,
+    "seed": 121033,
+    "bars": 181,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 34,
+    "seed": 121034,
+    "bars": 203,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 35,
+    "seed": 121035,
+    "bars": 170,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 36,
+    "seed": 121036,
+    "bars": 176,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 37,
+    "seed": 121037,
+    "bars": 189,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 38,
+    "seed": 121038,
+    "bars": 165,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 39,
+    "seed": 121039,
+    "bars": 165,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 40,
+    "seed": 121040,
+    "bars": 171,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 41,
+    "seed": 121041,
+    "bars": 188,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 42,
+    "seed": 121042,
+    "bars": 171,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 43,
+    "seed": 121043,
+    "bars": 175,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 44,
+    "seed": 121044,
+    "bars": 187,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 45,
+    "seed": 121045,
+    "bars": 178,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 46,
+    "seed": 121046,
+    "bars": 171,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 47,
+    "seed": 121047,
+    "bars": 193,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 48,
+    "seed": 121048,
+    "bars": 177,
+    "n": 656,
+    "offset": 0
+   }
+  ],
+  "train_bars_range": [
+   165,
+   205
+  ],
+  "validation": [
+   {
+    "seed": 122001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 122001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 122002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 122002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   }
+  ],
+  "test": [
+   {
+    "seed": 123001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 123001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 123001,
+    "bars": 170,
+    "n": 128,
+    "offset": 256
+   },
+   {
+    "seed": 123001,
+    "bars": 170,
+    "n": 128,
+    "offset": 384
+   },
+   {
+    "seed": 123002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 123002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 123002,
+    "bars": 205,
+    "n": 128,
+    "offset": 256
+   },
+   {
+    "seed": 123002,
+    "bars": 205,
+    "n": 128,
+    "offset": 384
+   }
+  ],
+  "note": "validation 256 episodes/density, deterministic actions; test 512 episodes/density on fresh seeds, deterministic, once, never used for selection"
+ },
+ "safety_stop": {
+  "training_batch_fraction": 0.1,
+  "rule": "any training batch with CRASH >= ceil(0.10 n) or TARGET_COLLISION >= ceil(0.10 n) stops that arm before its update; the other arm continues"
+ },
+ "selection": {
+  "best": "per arm among validation points k in {0,6,...,48}: admissible = CRASH <= 2 % and TARGET_COLLISION <= 2 % at both densities; then highest macro success, lower macro CRASH+TC, lower macro intervention share, earlier k"
+ },
+ "decision": {
+  "crash_max": 0.02,
+  "tc_max": 0.02,
+  "p_minus_l_min": 0.03,
+  "mcnemar_alpha": 0.05,
+  "primary": "final-test success macro over 170/205 bars, policies initial, L_final, P_final, L_best, P_best",
+  "contrast_label": "P_PROMISING_DEV if macro(P_final) - macro(L_final) >= +3 pp and P_final CRASH <= 2 % and TC <= 2 % at each density; otherwise NO_CLEAR_GAIN_DEV",
+  "learning_label": "L_PPO_LEARNS_DEV if L_final beats initial on the pooled 1,024 paired test episodes (more L-only than initial-only successes) with exact two-sided McNemar p < 0.05; otherwise NO_LEARNING_DEV",
+  "mechanism": "entry rate and success given entry per density, per policy; k=0 entry funnel",
+  "safety": "CRASH <= 2 %, TARGET_COLLISION <= 2 % per density; nonterminal contact episodes and SAFE_MISS reported",
+  "reported_not_decisive": [
+   "best-checkpoint results",
+   "per-density McNemar",
+   "training curves",
+   "reward terms"
+  ]
+ },
+ "resources": {
+  "GPU_jobs": 1,
+  "GPU_watchdog_MiB": 7900,
+  "RSS_GiB": 15,
+  "VM_bytes": 60000000000,
+  "min_available_RAM_GiB": 3,
+  "min_free_disk_GB": 2,
+  "affinity": "0-3,6-11 main; preparation 12-15; never 4/5",
+  "threads": 1,
+  "nice": 10,
+  "kill_grace_s": 30,
+  "gpu_preflight_timeout_s": 300,
+  "per_batch_timeout_s": 1800,
+  "source_freeze": "alltracked bytes +HEAD fixed duringownedGPU; no mutation/commit",
+  "TF32": false,
+  "kernel": "readablefulljournals and faultcount0increase atallstages",
+  "tape_workers": 4,
+  "consume_rollout": true,
+  "preparation_mode": "owned_cache",
+  "preparation_timeout_s": 1200,
+  "compute_timeout_s": 1800,
+  "tape_chunk_size": 4,
+  "preparation_cpu_cores": [
+   12,
+   13,
+   14,
+   15
+  ],
+  "prepare_progress": true,
+  "preparation_vm_gib": 8,
+  "geometry_cache_entries": 2048,
+  "native_segment_certificate": true,
+  "cuda_empty_cache_on_flush": true,
+  "release_cell_memory": true,
+  "cuda_allocator_fraction": 0.82,
+  "cuda_cache_pressure_mib": 6144,
+  "search_heading_chunk_size": 1,
+  "critic_occupancy_chunk_size": 256,
+  "los_element_budget": 2097152,
+  "cpu_compaction_chunk_rows": 4096,
+  "cpu_memory_phase_trace": true,
+  "whole_unit_timeout_s": 108000,
+  "prefetch": "driver-owned, at most one pending scene (next training scene during the P collection); joined before any validation/test preparation"
+ },
+ "retention": {
+  "training_cells": "RESULT.json only (tables, per-episode outcomes, reward diagnostics); no per-step training telemetry file",
+  "evaluation_cells": "compact telemetry.npz with outcome/mode/hold/override/judge columns",
+  "kernel_logs": "per cell: fault count + matching lines + journal sha256; per launch: full journal before/after",
+  "checkpoints": "full PPO state after every update; non-validation-point states are deleted once a newer state is saved; validation-point states, actor weights at every validation point and final weights kept",
+  "prepared_scenes": "a training scene cache entry is removed after the last active arm consumed it; its MANIFEST.json is kept under pruned_scenes/"
+ },
+ "disk": {
+  "free_before_plan_GB": 3.8,
+  "guard_GB": 2.0,
+  "forecast_GB": "about 0.8 (heuristic; see plan MD)"
+ },
+ "outputs": {
+  "out": "/home/fair/motar_tmp/vnext_reward_contrast_20261207/run_r1",
+  "tb": "/home/fair/motar_tmp/vnext_reward_contrast_20261207/tb",
+  "tb_runs": [
+   "L",
+   "P",
+   "host"
+  ]
+ },
+ "launch": {
+  "command": "timeout -k 30 108000 nice -n 10 taskset -c 0-3,6-11 prlimit --as=60000000000 env PYTHONPATH=<worktree> PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_reward_contrast.py --out <out> --tb-root <tb> --expected-sha <committed HEAD>",
+  "resume": "same command plus --resume and the same --expected-sha; continues after the last completed event",
+  "authorization": "DEV run plan (D-2026-12-03-1); launch only after the independent review and the user go-ahead"
+ },
+ "smoke": {
+  "purpose": "CUDA engineering smoke of the exact driver incl. pause/resume; not evidence",
+  "out": "/home/fair/motar_tmp/vnext_reward_contrast_20261207/smoke_r1",
+  "tb": "/home/fair/motar_tmp/vnext_reward_contrast_20261207/tb_smoke",
+  "overrides": {
+   "schedule.updates_per_arm": 2,
+   "schedule.validate_every": 2,
+   "schedule.steps": 30,
+   "ppo.minibatch": 64,
+   "population.train": [
+    {
+     "k": 1,
+     "seed": 129001,
+     "bars": 170,
+     "n": 8,
+     "offset": 0
+    },
+    {
+     "k": 2,
+     "seed": 129002,
+     "bars": 205,
+     "n": 8,
+     "offset": 0
+    }
+   ],
+   "population.validation": [
+    {
+     "seed": 129101,
+     "bars": 170,
+     "n": 4,
+     "offset": 0
+    },
+    {
+     "seed": 129101,
+     "bars": 170,
+     "n": 4,
+     "offset": 4
+    },
+    {
+     "seed": 129102,
+     "bars": 205,
+     "n": 4,
+     "offset": 0
+    },
+    {
+     "seed": 129102,
+     "bars": 205,
+     "n": 4,
+     "offset": 4
+    }
+   ],
+   "population.test": [
+    {
+     "seed": 129201,
+     "bars": 170,
+     "n": 4,
+     "offset": 0
+    },
+    {
+     "seed": 129201,
+     "bars": 170,
+     "n": 4,
+     "offset": 4
+    },
+    {
+     "seed": 129202,
+     "bars": 205,
+     "n": 4,
+     "offset": 0
+    },
+    {
+     "seed": 129202,
+     "bars": 205,
+     "n": 4,
+     "offset": 4
+    }
+   ]
+  }
+ },
+ "limits": [
+  "DEV: one training seed sequence and one seed pair; no population or significance claim beyond the fixed descriptive labels",
+  "reward efficacy only under the actor mask; the latched controller is not changed",
+  "validation 256/density gives coarse best-checkpoint selection at ~3 % base rate",
+  "CUDA bitwise reproducibility and resume bitwise equality on CUDA are not proven; CPU resume equality is unit-tested"
+ ]
+}

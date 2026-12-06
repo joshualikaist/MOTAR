@@ -322,10 +322,16 @@ class PPOUpdate:
     old_values,rewards,done,alive all have leading[T,N].
     Caller masks every route-excluded env column entirely before update.
     """
-    def __init__(self, actor, device="cpu", seed=0, critic=None, minibatch=512):
+    def __init__(self, actor, device="cpu", seed=0, critic=None, minibatch=512, actor_mask_overridden=False):
         if isinstance(minibatch, bool) or not isinstance(minibatch, int) or minibatch <= 0:
             raise ValueError("minibatch must be a positive integer")
+        if type(actor_mask_overridden) is not bool:
+            raise ValueError("actor_mask_overridden must be boolean")
         self.minibatch = minibatch
+        # Opt-in (default False keeps the original update byte-identical). When True, rows whose executed command
+        # was replaced by the native D override (d_latch | d_scan | d_enforced) are excluded from the actor PPO loss,
+        # the actor advantage normalisation and the KL rollback statistic. They stay in GAE and the critic loss.
+        self.actor_mask_overridden = actor_mask_overridden
         self.actor, self.device = actor, torch.device(device)
         self.actor.to(self.device).eval()
         with torch.random.fork_rng(devices=[]):
@@ -390,7 +396,7 @@ class PPOUpdate:
         self.actor.eval()
 
     @torch.no_grad()
-    def _full_kl(self, obs, old_mu, old_sigma, chunk=None):
+    def _full_kl(self, obs, old_mu, old_sigma, chunk=None, mask=None):
         chunk = self.minibatch if chunk is None else chunk
         total, maximum, n = 0.0, 0.0, 0
         for offset in range(0, len(obs), chunk):
@@ -401,6 +407,10 @@ class PPOUpdate:
                                    old_sigma[offset:offset + chunk].to(self.device), mu, sigma)
             if not bool(torch.isfinite(kl).all()):
                 return float("nan"), float("nan")
+            if mask is not None:
+                kl = kl[mask[offset:offset + chunk].to(self.device)]
+                if not len(kl):
+                    continue
             total += float(kl.double().sum())
             maximum = max(maximum, float(kl.max()))
             n += len(kl)
@@ -416,7 +426,20 @@ class PPOUpdate:
         alive = rollout["alive"].bool().cpu()
         advantages, returns = finite_horizon_gae(rollout["rewards"].cpu(), rollout["old_values"].cpu(),
                                                  rollout["done"].bool().cpu(), alive)
-        advantages = normalized_live_advantages(advantages, alive)[alive]
+        actor_mask = None
+        if self.actor_mask_overridden:
+            for key in ("d_latch", "d_scan", "d_enforced"):
+                if key not in rollout or rollout[key].shape != alive.shape or rollout[key].dtype != torch.bool:
+                    raise ValueError("actor_mask_overridden requires boolean [T,N] " + key)
+            overridden = (rollout["d_latch"] | rollout["d_scan"] | rollout["d_enforced"]).cpu()
+            actor_rows = alive & ~overridden
+            if not bool(actor_rows.any()):
+                raise ValueError("actor_mask_overridden left no actor rows")
+            # GAE above used every alive row; only the actor statistics use the non-overridden rows.
+            advantages = normalized_live_advantages(advantages, actor_rows)[alive]
+            actor_mask = actor_rows[alive]
+        else:
+            advantages = normalized_live_advantages(advantages, alive)[alive]
         data = {}
         for key in columns:
             source = rollout.pop(key) if consume_rollout else rollout[key]
@@ -424,6 +447,8 @@ class PPOUpdate:
                          if indices is not None else source.detach().cpu()[alive])
             del source
         data["returns"], data["advantages"] = returns[alive], advantages
+        if actor_mask is not None:
+            data["actor_mask"] = actor_mask
         n = len(advantages)
         if not n or any(not (_finite_cpu_rows(t, cpu_compaction_chunk_rows) if indices is not None
                              else bool(torch.isfinite(t).all())) for t in data.values()):
@@ -439,6 +464,11 @@ class PPOUpdate:
                                            'AVAILABLE' if replay is not None and len(replay) else
                                            'NO_SUCCESS_REPLAY_AVAILABLE'),
                    "cutoff": None, "preupdate_kl": self._full_kl(data["obs"], data["old_mu"], data["old_sigma"])[0]}
+        kl_mask = data.get("actor_mask")
+        if kl_mask is not None:
+            receipt["actor_mask_overridden"] = dict(actor_rows=int(kl_mask.sum()), masked_rows=int((~kl_mask).sum()),
+                                                    minibatches_without_actor_rows=0,
+                                                    scope="preupdate_kl uses all rows; epoch/final KL actor rows only")
         receipt['optimizer_steps'] = {name: dict(attempted=0, executed=0, accepted=0, rejected=0)
                                       for name in ('ppo_actor', 'ppo_critic', 'replay_actor')}
         self.updates_attempted += 1
@@ -456,24 +486,40 @@ class PPOUpdate:
                                           "prev_actions": b["actions"]})
                         log_ratio = b["old_neglogp"] - out["prev_neglogp"]
                         ratio = log_ratio.clamp(-10.0, 10.0).exp()
-                        loss_a = -torch.minimum(ratio * b["advantages"],
-                                                ratio.clamp(.8, 1.2) * b["advantages"]).mean()
+                        actor_step = True
+                        if kl_mask is None:
+                            loss_a = -torch.minimum(ratio * b["advantages"],
+                                                    ratio.clamp(.8, 1.2) * b["advantages"]).mean()
+                        else:
+                            surrogate = -torch.minimum(ratio * b["advantages"],
+                                                       ratio.clamp(.8, 1.2) * b["advantages"])
+                            rows = b["actor_mask"]
+                            actor_step = bool(rows.any())
+                            # Boolean indexing: masked rows receive exactly zero gradient; with every row kept this
+                            # is the same mean over the same elements as the unmasked path.
+                            loss_a = surrogate[rows].mean() if actor_step else surrogate.sum() * 0.0
                         predicted = self.critic(b["states"])
                         loss_v = (predicted - b["returns"]).square().mean()
                         if not bool(torch.isfinite(loss_a)) or not bool(torch.isfinite(loss_v)):
                             raise FloatingPointError("nonfinite PPO loss")
                         self.actor_optimizer.zero_grad(set_to_none=True)
                         self.critic_optimizer.zero_grad(set_to_none=True)
-                        loss_a.backward()
+                        if actor_step:
+                            loss_a.backward()
                         loss_v.backward()
-                        torch.nn.utils.clip_grad_norm_(self.actor_params, 1.0, error_if_nonfinite=True)
+                        if actor_step:
+                            torch.nn.utils.clip_grad_norm_(self.actor_params, 1.0, error_if_nonfinite=True)
                         torch.nn.utils.clip_grad_norm_(self.critic.parameters(), 1.0, error_if_nonfinite=True)
-                        self._optimizer_step(self.actor_optimizer, receipt, 'ppo_actor')
+                        if actor_step:
+                            self._optimizer_step(self.actor_optimizer, receipt, 'ppo_actor')
+                        else:
+                            # No Adam step at all: a zero-gradient Adam step would still move parameters by momentum.
+                            receipt["actor_mask_overridden"]["minibatches_without_actor_rows"] += 1
                         self._optimizer_step(self.critic_optimizer, receipt, 'ppo_critic')
                         aloss += float(loss_a.detach())
                         vloss += float(loss_v.detach())
                         nb += 1
-                    mean_kl, max_kl = self._full_kl(data["obs"], data["old_mu"], data["old_sigma"])
+                    mean_kl, max_kl = self._full_kl(data["obs"], data["old_mu"], data["old_sigma"], mask=kl_mask)
                     receipt["ppo_epochs"].append({"epoch": epoch, "actor_loss": aloss / nb,
                                                   "critic_loss": vloss / nb, "mean_kl": mean_kl,
                                                   "max_row_kl": max_kl})
@@ -495,7 +541,7 @@ class PPOUpdate:
                         receipt["replay_losses"].append(float(loss.detach()))
                         receipt["replay_rows"].extend(batch["rows"])
                         receipt["replay_steps_done"] += 1
-                mean_kl, max_kl = self._full_kl(data["obs"], data["old_mu"], data["old_sigma"])
+                mean_kl, max_kl = self._full_kl(data["obs"], data["old_mu"], data["old_sigma"], mask=kl_mask)
                 receipt["final_mean_kl"], receipt["final_max_row_kl"] = mean_kl, max_kl
                 if not np.isfinite(mean_kl) or mean_kl > .04:
                     receipt["cutoff"] = receipt["cutoff"] or "combined_ppo_replay_whole_rollout_kl"
