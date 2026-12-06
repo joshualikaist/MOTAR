@@ -575,8 +575,8 @@
   "overrides": {
    "schedule.updates_per_arm": 2,
    "schedule.validate_every": 2,
-   "schedule.steps": 30,
-   "ppo.minibatch": 64,
+   "schedule.steps": 120,
+   "ppo.minibatch": 256,
    "population.train": [
     {
      "k": 1,
@@ -645,7 +645,8 @@
      "offset": 4
     }
    ]
-  }
+  },
+  "amendment_2026_12_07": "smoke_r1 (steps 30) stopped at update_k02_L with \"actor_mask_overridden left no actor rows\": the native start-up SCAN (zero XY, fixed yaw rate, up to 8 s) overrides every row of a 30-step episode. Smoke only: steps 30->120, minibatch 64->256. Full-run fields unchanged; no full-run data exists."
  },
  "limits": [
   "DEV: one training seed sequence and one seed pair; no population or significance claim beyond the fixed descriptive labels",
