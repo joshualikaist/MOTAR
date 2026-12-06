@@ -333,6 +333,13 @@ Do not infer a quota reset or a new allowance from a reconnect, compaction, new 
   earlier. Do not start a new long unit, training/evaluation, expensive review or major edit during WRAP_UP.
   Complete only in-flight authorized work that fits with validation and records. Unknown usage does not itself stop
   authorized work; keep progress durable and do not claim a budget check PASS.
+  **User-monitored training exception (2026-12-06):** if the user explicitly asks to start or resume an already
+  prepared and reviewed training run and will monitor it themselves, WRAP_UP does not block that launch solely
+  because usage is 20% or less. Do only the launch and a short 1–2 minute startup observation, then report the
+  actual phase, PID/log, and a measured or clearly qualified duration estimate and hand off monitoring. Existing
+  preregistration/review, source freeze, resource/time caps, kernel checks and durable checkpoint/log requirements
+  still apply. This exception grants no unrelated implementation, extra research budget, push or main merge, and
+  does not imply a quota reset. The final 3⅓% stop-and-handoff threshold remains in force.
 - **Check usage:** run `python3 tools/agent_session.py status` at turn/unit boundaries and before long calls. Update
   the observation when an actual signal is available. `check --usage-percent <main-work-cost> --verification-percent
   <closeout-cost>` compares attributed last-observed usage with known cost estimates. Main work must finish before

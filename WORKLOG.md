@@ -3063,3 +3063,11 @@ unchanged); tests 51/51.
 - Latest user reports15%remaining andpermits GPUceiling8000MiB on8192MiBdevice; entersWRAP_UP. Recordactualsignal USAGE_A6_15.json/A6_USER_CEILING_8000.json; noresetinferred/helperstale10 retainedashistorical. ReviewedA6selectedcap7900 lieswithinpermission, so no furtherplan/sourcechange. A6GPU NOT_LAUNCHED atcloseout; no newlongunit. Source/plan/control/docs verified, finalize localcommit anddurable exactresume. OneA4acceptedupdate only, A5zero new; no postupdateefficacy.
 
 - Final stagedcanonical/index/branch39PASS0F0E0skip/fullkernel0→0, DENSE_A6_DOCS_FINAL_RECEIPT.json. R2bindings plusunaffectedR1 exact immediatelybeforecommit; namedstageddiff checked. No GPUlaunched dueexplicit15%closeout. Actual 7900/allocator.82/pressure6144 runtime fit andsecondacceptedupdate stillNOT_TESTED; no efficacyclaim.
+
+
+## 2026-12-06 — User-monitored training launch exception and A6 resume
+
+- User explicitly changes usage workflow: editAGENTS so preparedtraining maylaunch at10%remaining whenusermonitors; observe1–2min andreportestimatedduration. AddednarrowWRAP_UPexception foralreadyreviewedtraining only, withsourcefreeze/caps/kernel/checkpoint/logs/final3⅓%stop unchanged. Noquotareset inferred, no newcode/scientificbudget/push/mainmerge.
+- A6source reviewedbindings andacceptedA4checkpoint willbeverified immediatelybeforelaunch; same23remainingtraincells+20fresheval, originalBinitial, N656×600/4epochs/GPU7900 withinuser8000ceiling. NewHEAD onlypolicy+log; no math/control/plan edit. Existingreview R1/R2 andrawfailures immutable. CommitbeforeGPU thenfreezealltracked. Actualstartup/restore/ETA recordedexternally; no acceptedsecondbatch/efficacyclaim beforemeasurement.
+
+- Userexception policy diffreviewed; existingcanonical/index/branch39PASS0F0E0skip/kernel0→0, MONITORED_LAUNCH_DOCS_RECEIPT.json. All27finalruntime/sourcebindings andprotectedcheckpointSHAexact; no learneractive. NamedAGENTS+WORKLOGlocalcommit thenlaunch existingreviewedA6usingnewcleanHEAD (onlypolicy/log changed), shortstartupobservationandhandoff touser.
