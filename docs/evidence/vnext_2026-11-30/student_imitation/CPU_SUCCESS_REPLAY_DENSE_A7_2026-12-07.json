@@ -1,0 +1,71 @@
+{
+  "verdict": "PASS_WITH_LIMITS",
+  "scope": "A7 execution-memory CPU equivalence and narrow source audit; actualGPU/fullsecondcellNOT_TESTED",
+  "base_sha": "b682a9cedefb514178ad89441ae36515c39be658",
+  "new_cpu_suite": {
+    "tests": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "modules": [
+      "test_vnext_search_memory",
+      "test_vnext_critic_memory"
+    ],
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "wall_s": 1.4972150325775146
+  },
+  "existing_regressions": {
+    "passed": 26,
+    "source_record": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_audit/CPU_SUITE.json",
+    "limitations": "Firstsuite reports28including2newtestloaderERRORs frommissingrepoPYTHONPATH; all26existingcases passed. Failurepreserved. Corrected13newcases rerun independently; no blanketfullsuitePASSclaim."
+  },
+  "independent_new_tests": {
+    "tests": 13,
+    "log": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_review/cpu_unittest.log"
+  },
+  "bindings": [
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/planner_a.py",
+      "sha256": "1dd400f1d7cc3f175a14fb1e2da9d0b1adb3783cbc2df43b6c2d1c6ce308c263"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/obs_builder.py",
+      "sha256": "55ebfa4fa98fde506e361de87e7fea84cbded17da52dddc3757e9e35e60be348"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/gpu_port.py",
+      "sha256": "a750f915eed371a31def0e75ab6ccb73d50a5a891949976c70cc7bf718894838"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/motar_vnext/bench_batched.py",
+      "sha256": "729e5829b77793d1c5c6deb5f7b5cc9ef0a445b6cf0af47ef070f358a4230ccb"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/tools/vnext_success_replay.py",
+      "sha256": "44102a2baf040fac5e129c0809f67a7d0900110c02d22d3bd36ed480f86d1895"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/tests/test_vnext_search_memory.py",
+      "sha256": "4cfdbb5b0d6ad17d43b64174c34c539c2755ec47d08d6d3c1055df039f6152f4"
+    },
+    {
+      "path": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext/tests/test_vnext_critic_memory.py",
+      "sha256": "914616582583e9907a5acccc120fdf6111e50e478df5ae9c1dfdb26899854707"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_audit/CPU_SUITE_R2.json",
+      "sha256": "2ef17910781e81d3c382c7571a81be5f04b0287654f5d5d9afd4e0e6207b07b5"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_audit/READING.md",
+      "sha256": "df8537125d24e6aba84b5510b38e72cf9cb50ad164d7042364d004898ab73e06"
+    }
+  ],
+  "audit": "Majorsearch626MiB per4Dtensor; critic984MiBdiff+492MiBnorm; LOSsamplecap640MiB scratch; bounded50rowpending+flushstack/raycast/framecontainers remain. No rolloutleakfound: longrolloutandbankstoredonCPU, GPUupdateusesminibatches.",
+  "limitations": [
+    "CPUexactnessnotGPUfit",
+    "IsolatedGPUpositivecontrolNOT_RUN atsourcecommit; preflightbeforecontinuation",
+    "ActualsecondacceptedupdateNOT_RUN; no policyoutcomeclaim"
+  ]
+}

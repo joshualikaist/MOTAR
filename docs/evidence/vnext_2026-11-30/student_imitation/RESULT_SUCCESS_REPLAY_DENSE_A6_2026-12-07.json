@@ -1,0 +1,100 @@
+{
+  "verdict": "INCOMPLETE_DEV",
+  "scope": "A6twofreshattempts preserved; zero newacceptedupdates",
+  "source_sha": "b682a9cedefb514178ad89441ae36515c39be658",
+  "A6_r1": {
+    "error": "barecudaindex rejected by real allocatorAPI",
+    "closure": {
+      "rc": 1,
+      "kernel_before": 0,
+      "kernel_after": 0,
+      "source_before": {
+        "sha": "b682a9cedefb514178ad89441ae36515c39be658",
+        "status": "",
+        "digest": "fec3435b1a41d49109c827285372a1e93ead3d9e860230808eb1da2913b3d8eb"
+      },
+      "source_after": {
+        "sha": "b682a9cedefb514178ad89441ae36515c39be658",
+        "status": "",
+        "digest": "fec3435b1a41d49109c827285372a1e93ead3d9e860230808eb1da2913b3d8eb"
+      },
+      "source_unchanged": true,
+      "wall_s": 139.33559608459473,
+      "closure_errors": []
+    }
+  },
+  "A6_r2": {
+    "error": {
+      "error": "OutOfMemoryError('CUDA out of memory. Tried to allocate 626.00 MiB. GPU 0 has a total capacity of 7.66 GiB of which 1.19 GiB is free. Process 3039730 has 190.32 MiB memory in use. Including non-PyTorch memory, this process has 5.89 GiB memory in use. Of the allocated memory 3.83 GiB is allocated by PyTorch, and 1.85 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)')",
+      "pid": 15390,
+      "time_utc": 1796569951.208459,
+      "verdict": "INCOMPLETE_DEV"
+    },
+    "closure": {
+      "rc": 1,
+      "kernel_before": 0,
+      "kernel_after": 0,
+      "source_before": {
+        "sha": "b682a9cedefb514178ad89441ae36515c39be658",
+        "status": "",
+        "digest": "fec3435b1a41d49109c827285372a1e93ead3d9e860230808eb1da2913b3d8eb"
+      },
+      "source_after": {
+        "sha": "b682a9cedefb514178ad89441ae36515c39be658",
+        "status": "",
+        "digest": "fec3435b1a41d49109c827285372a1e93ead3d9e860230808eb1da2913b3d8eb"
+      },
+      "source_unchanged": true,
+      "wall_s": 157.78456687927246,
+      "closure_errors": []
+    },
+    "CPUclosure": {
+      "active": [],
+      "ended": true,
+      "checked": 1796569951.7514875
+    },
+    "restored": {
+      "checkpoint": {
+        "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/A/r1_train_00_post.pth",
+        "sha256": "1ed992d115c9aaa0375f90e8faa6ce70a54d2287614b21f4adaa796b06cd7018"
+      },
+      "completed_training_cells": [
+        0
+      ],
+      "old_rollout_rows_reused_for_ppo": 0,
+      "replay_episodes": 10,
+      "replay_rows": 640
+    }
+  },
+  "new_completed_updates": 0,
+  "accepted_A4_checkpoint_preserved": {
+    "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A4_r1/A/r1_train_00_post.pth",
+    "sha256": "1ed992d115c9aaa0375f90e8faa6ce70a54d2287614b21f4adaa796b06cd7018"
+  },
+  "raw_records": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a6_unit_r1/UNIT_ABORT.json",
+      "sha256": "81c6bc3f457d98f850466459e4dd1a98c0282703b7e97ac8befbda465b10412f"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a6_unit_r1/training.RECEIPT.json",
+      "sha256": "feaa97a666ea2890e5c49058177666b058696894eef4388dfd78992ee107820d"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a6_unit_r2/UNIT_ABORT.json",
+      "sha256": "907a4cbf8850e11110148c59742f5216697ef73952a5561474abe27ef235e89a"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a6_unit_r2/training.RECEIPT.json",
+      "sha256": "f00aaf09b666a70eeec32ce5e22b332e079e6e28935c87c6290b77aff926ac3c"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A6_r2/UNIT_ABORT.json",
+      "sha256": "6e0443530c3f6295bafb441e591ba0a2c088ba53dd1f2ff327d8f31fdab3b9bc"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/A6_R2_REVIEW_MESSAGE_AND_BINDINGS.json",
+      "sha256": "2ef6283fab9190781fce95590d004e92419e24646b6f1395056e3937a04f7a6d"
+    }
+  ]
+}

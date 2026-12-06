@@ -550,6 +550,9 @@ class LocalMotionA:
         # Opt-in yaw scan while translating (teacher only, DEV 2026-12-04; default OFF = unchanged arithmetic). Set by
         # imitation.teacher.PrivilegedTeacher from TeacherConfig.search_yaw_scan on the teacher's own instance.
         self.yaw_scan = False
+        # Execution-only opt-in: bound temporary [N, positions, headings, cells]
+        # tensors while retaining each cell-axis reduction and heading order.
+        self.search_heading_chunk_size = 0
         self.yaw_scan_max_off = math.radians(90.0)
         self.move_started = torch.zeros(num_envs, dtype=torch.bool, device=device)
         dev = device
@@ -628,9 +631,6 @@ class LocalMotionA:
         inr = (dist <= cfg.det_range_m) & (dist > 0.5)
         blocked = occluder.los_blocked(pos, cxy) if occluder is not None else torch.zeros(
             N, Pc, cxy.shape[0], dtype=torch.bool, device=dev)
-        dd = brg[:, :, None, :] - heads[None, None, :, None]                                        # [N, Pc, H, Cn]
-        dd = torch.atan2(torch.sin(dd), torch.cos(dd)).abs()
-        vis = (dd <= hfov * 0.5) & (inr & ~blocked)[:, :, None, :]
         if self.futile is None or self.futile.shape != prob.shape:
             self.futile = torch.zeros_like(prob, dtype=torch.uint8)
         if update_futility and last_seen is not None:
@@ -640,7 +640,24 @@ class LocalMotionA:
             self.futile = torch.where(miss, (self.futile + 1).clamp(max=20), self.futile)
             self.futile = torch.where(last_seen, torch.zeros_like(self.futile), self.futile)
         w = prob * torch.pow(0.5, self.futile.float())
-        gain = (vis.float() * w[:, None, None, :]).sum(-1)                                          # [N, Pc, H]
+        chunk = self.search_heading_chunk_size
+        if type(chunk) is not int or chunk < 0:
+            raise ValueError('search_heading_chunk_size must be a nonnegative integer')
+        if chunk == 0:
+            dd = brg[:, :, None, :] - heads[None, None, :, None]                                    # [N, Pc, H, Cn]
+            dd = torch.atan2(torch.sin(dd), torch.cos(dd)).abs()
+            vis = (dd <= hfov * 0.5) & (inr & ~blocked)[:, :, None, :]
+            gain = (vis.float() * w[:, None, None, :]).sum(-1)                                      # [N, Pc, H]
+        else:
+            gain = torch.empty(N, Pc, Hn, dtype=w.dtype, device=dev)
+            valid_cells = inr & ~blocked
+            for first in range(0, Hn, chunk):
+                last = min(first + chunk, Hn)
+                dd = brg[:, :, None, :] - heads[None, None, first:last, None]
+                dd = torch.atan2(torch.sin(dd), torch.cos(dd)).abs()
+                vis = (dd <= hfov * 0.5) & valid_cells[:, :, None, :]
+                gain[:, :, first:last] = (vis.float() * w[:, None, None, :]).sum(-1)
+                del dd, vis
         # a forward position j (1..H) is only combined with its own heading j-1
         allowed = torch.zeros(Pc, Hn, dtype=torch.bool, device=dev)
         allowed[0, :] = True

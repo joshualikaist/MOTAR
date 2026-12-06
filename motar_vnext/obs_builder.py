@@ -254,10 +254,16 @@ def unpack_actor(flat: torch.Tensor) -> dict:
 
 
 # ---- critic (ground truth allowed) ----------------------------------------------------------------------------------
-def discs_inside_fn(bar_xy, bar_r, bar_h, z_ref, k_near: int = 48):
+def discs_inside_fn(bar_xy, bar_r, bar_h, z_ref, k_near: int = 48, *, point_chunk_size: int = 0):
     """GT occupancy function for vertical cylinder bars (bench scene): fn(points_xy [N, M, 2]) -> bool [N, M], True
     inside a bar whose top reaches the band z_ref [N] - 0.3 m. Only the k_near bars nearest to the crop centre are
-    tested (the crop reaches 4.53 m; at the 205-bar density a 4.53 m disc holds ~8 bars). Exact difference norms."""
+    tested (the crop reaches 4.53 m; at the 205-bar density a 4.53 m disc holds ~8 bars). Exact difference norms.
+    Optional point chunks bound the transient [N,points,bars,2] difference while
+    preserving the selected bars and the per-point norm/reduction. Zero keeps
+    the original unchunked path.
+    """
+    if type(point_chunk_size) is not int or point_chunk_size < 0:
+        raise ValueError('point_chunk_size must be a nonnegative integer')
     def fn(pts, centre_xy):
         d0 = (bar_xy - centre_xy[:, None, :]).norm(dim=-1) - bar_r
         d0 = torch.where(bar_r > 0, d0, torch.full_like(d0, float("inf")))
@@ -267,6 +273,13 @@ def discs_inside_fn(bar_xy, bar_r, bar_h, z_ref, k_near: int = 48):
         br = torch.gather(bar_r, 1, idx)
         bh = torch.gather(bar_h, 1, idx)
         tall = (br > 0) & (bh >= (z_ref[:, None] - MAP_Z_HALF_M))
+        if point_chunk_size:
+            inside = torch.empty(pts.shape[:2], dtype=torch.bool, device=pts.device)
+            for start in range(0, pts.shape[1], point_chunk_size):
+                stop = start + point_chunk_size
+                dd = (pts[:, start:stop, None, :] - bxy[:, None, :, :]).norm(dim=-1)
+                inside[:, start:stop] = ((dd <= br[:, None, :]) & tall[:, None, :]).any(-1)
+            return inside
         dd = (pts[:, :, None, :] - bxy[:, None, :, :]).norm(dim=-1)              # [N, M, k]
         return ((dd <= br[:, None, :]) & tall[:, None, :]).any(-1)
     return fn

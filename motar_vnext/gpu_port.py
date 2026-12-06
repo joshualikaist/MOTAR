@@ -648,8 +648,15 @@ class _SlabBudget:
 
 
 def _los_blocked_budget(self, from_xy, to_xy, samples: int = 16, skip_end_m: float = 0.4, max_elems: int = LOS_ELEM_BUDGET):
+    execution_limit = getattr(self, 'execution_max_elems', None)
+    if execution_limit is not None:
+        if type(execution_limit) is not int or execution_limit <= 0:
+            raise ValueError('execution_max_elems must be a positive integer')
+        budget = min(int(max_elems), execution_limit)
+    else:
+        budget = max(int(max_elems), LOS_ELEM_BUDGET)
     return B.OccluderMap2D.los_blocked(self, from_xy, to_xy, samples=samples, skip_end_m=skip_end_m,
-                                       max_elems=max(int(max_elems), LOS_ELEM_BUDGET))
+                                       max_elems=budget)
 
 
 SyncFreeOccluderMap2D.los_blocked = _los_blocked_budget

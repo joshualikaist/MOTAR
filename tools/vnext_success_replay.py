@@ -121,6 +121,9 @@ ACTIVE_COMPUTE_TIMEOUT_S = 1800
 ACTIVE_EMPTY_CACHE_ON_FLUSH = False
 ACTIVE_RELEASE_CELL_MEMORY = False
 ACTIVE_CACHE_PRESSURE_MIB = None
+ACTIVE_SEARCH_HEADING_CHUNK_SIZE = 0
+ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE = 0
+ACTIVE_LOS_ELEMENT_BUDGET = None
 
 
 def cuda_memory_settings(resources):
@@ -142,6 +145,9 @@ def configure_cuda_allocator(resources, device):
         return dict(enabled=False)
     if torch.device(device).type != 'cuda' or not torch.cuda.is_available():
         raise ValueError('cuda_allocator_fraction requires an available CUDA device')
+    device = torch.device(device)
+    if device.index is None:
+        device = torch.device('cuda', torch.cuda.current_device())
     allocated = torch.cuda.memory_allocated(device)
     if allocated != 0:
         raise RuntimeError('CUDA allocator fraction must be configured before model/tensor allocation')
@@ -476,7 +482,10 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
             raise RuntimeError('INVALID_EXCLUSIONS: fullhorizon route mask exceeds2%')
         native = BBB.run_batch_batched(cfg, device=device, prepared=prepared, env_offset=offset,
                                       max_steps=steps, requester_hook=req, transition_hook=req.transition,
-                                      route_fail='exclude', sync_every=50)
+                                      route_fail='exclude', sync_every=50,
+                                      search_heading_chunk_size=ACTIVE_SEARCH_HEADING_CHUNK_SIZE,
+                                      critic_occupancy_chunk_size=ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE,
+                                      los_element_budget=ACTIVE_LOS_ELEMENT_BUDGET)
         rollout, small = req.finish(prior_excluded)
     if bool((native['outcome'] == SI.OR.NONE).any()):
         raise RuntimeError('INCOMPLETE_DEV: native outcomes missing')
@@ -1005,6 +1014,8 @@ def main(argv=None):
     global ACTIVE_WATCHDOG, ACTIVE_TAPE_WORKERS, ACTIVE_PREPARATION, ACTIVE_PREFETCH_STORE
     global ACTIVE_PREPARATION_TIMEOUT_S, ACTIVE_COMPUTE_TIMEOUT_S
     global ACTIVE_EMPTY_CACHE_ON_FLUSH, ACTIVE_RELEASE_CELL_MEMORY, ACTIVE_CACHE_PRESSURE_MIB
+    global ACTIVE_SEARCH_HEADING_CHUNK_SIZE
+    global ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE, ACTIVE_LOS_ELEMENT_BUDGET
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--out', required=True)
     parser.add_argument('--expected-sha', required=True)
@@ -1040,6 +1051,15 @@ def main(argv=None):
     ACTIVE_EMPTY_CACHE_ON_FLUSH = resources.get('cuda_empty_cache_on_flush', False)
     ACTIVE_RELEASE_CELL_MEMORY = resources.get('release_cell_memory', False)
     _, ACTIVE_CACHE_PRESSURE_MIB = cuda_memory_settings(resources)
+    ACTIVE_SEARCH_HEADING_CHUNK_SIZE = resources.get('search_heading_chunk_size', 0)
+    if type(ACTIVE_SEARCH_HEADING_CHUNK_SIZE) is not int or ACTIVE_SEARCH_HEADING_CHUNK_SIZE < 0:
+        raise ValueError('search_heading_chunk_size must be a nonnegative integer')
+    ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE = resources.get('critic_occupancy_chunk_size', 0)
+    if type(ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE) is not int or ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE < 0:
+        raise ValueError('critic_occupancy_chunk_size must be a nonnegative integer')
+    ACTIVE_LOS_ELEMENT_BUDGET = resources.get('los_element_budget')
+    if ACTIVE_LOS_ELEMENT_BUDGET is not None and (type(ACTIVE_LOS_ELEMENT_BUDGET) is not int or ACTIVE_LOS_ELEMENT_BUDGET <= 0):
+        raise ValueError('los_element_budget must be a positive integer')
     continuation = validate_continuation(plan)
     ACTIVE_PREPARATION_TIMEOUT_S = float(resources.get('preparation_timeout_s', 1800))
     ACTIVE_COMPUTE_TIMEOUT_S = float(resources.get('compute_timeout_s', 1800))

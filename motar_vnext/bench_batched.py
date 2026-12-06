@@ -393,7 +393,15 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                        filter_level: str | None = None, max_steps: int | None = None, sync_every: int = 50,
                        record: bool = False, requester_hook=None, teacher_belief=None, scene_hook=None,
                        bad_control: str | None = None, tape_workers: int = 0, route_fail: str = "raise",
-                       prepared: dict | None = None, hold_diagnostic=None, transition_hook=None):
+                       prepared: dict | None = None, hold_diagnostic=None, transition_hook=None,
+                       search_heading_chunk_size: int = 0, critic_occupancy_chunk_size: int = 0,
+                       los_element_budget: int | None = None):
+    if type(search_heading_chunk_size) is not int or search_heading_chunk_size < 0:
+        raise ValueError('search_heading_chunk_size must be a nonnegative integer')
+    if type(critic_occupancy_chunk_size) is not int or critic_occupancy_chunk_size < 0:
+        raise ValueError('critic_occupancy_chunk_size must be a nonnegative integer')
+    if los_element_budget is not None and (type(los_element_budget) is not int or los_element_budget <= 0):
+        raise ValueError('los_element_budget must be a positive integer')
     if rng not in ("legacy", "counter"):
         raise ValueError("rng must be 'legacy' or 'counter'")
     dev = torch.device(device)
@@ -525,6 +533,9 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
     tdist_prev = (start - scene.target_p).norm(dim=-1)
     cmd_prev = torch.zeros(N, 4, device=dev)
     pipe = GP.BatchedPipeline(N, BB.pipeline_config(cfg, fcfg), cam=cam, cam_full=cam_full, device=dev)
+    pipe.motion.search_heading_chunk_size = search_heading_chunk_size
+    if los_element_budget is not None:
+        pipe.occl.execution_max_elems = los_element_budget
     pipe.reset(torch.arange(N, device=dev), start)
     if cfg.behaviour == "teacher":
         from motar_vnext.imitation.teacher import PrivilegedTeacher
@@ -745,7 +756,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
             inside_hard_steps += (finfo["r6"]["inside_hard"] & alive).long()
             inside_soft_steps += (finfo["r6"]["inside_soft"] & alive).long()
         if cfg.compute_critic:
-            inside = OB.discs_inside_fn(scene.bar_xy, scene.bar_r, scene.bar_h, p[:, 2])
+            inside = OB.discs_inside_fn(scene.bar_xy, scene.bar_r, scene.bar_h, p[:, 2],
+                                        point_chunk_size=critic_occupancy_chunk_size)
             clr0 = S.nearest_surface_distance(scene, p[:, None, :])[:, 0]
             critic = pipe.critic_state(out, target_p=scene.target_p, target_v=t_vel, p_true=p, yaw_true=yaw,
                                        min_clear_m=clr0 - cfg.vehicle_r_m, occ_inside_fn=inside)
