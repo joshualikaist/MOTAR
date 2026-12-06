@@ -124,6 +124,20 @@ ACTIVE_CACHE_PRESSURE_MIB = None
 ACTIVE_SEARCH_HEADING_CHUNK_SIZE = 0
 ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE = 0
 ACTIVE_LOS_ELEMENT_BUDGET = None
+ACTIVE_CPU_MEMORY_PHASE_TRACE = False
+
+
+def cpu_memory_phase(directory, phase):
+    """Opt-in host-memory telemetry; never retains tensors or queries CUDA."""
+    if not ACTIVE_CPU_MEMORY_PHASE_TRACE:
+        return
+    fields = {}
+    for line in Path('/proc/self/status').read_text().splitlines():
+        name, _, value = line.partition(':')
+        if name in ('VmRSS', 'VmHWM'):
+            fields[name + '_bytes'] = int(value.split()[0]) * 1024
+    with (Path(directory) / 'CPU_MEMORY_PHASES.jsonl').open('a') as stream:
+        stream.write(SI.jdump(dict(phase=phase, time_utc=time.time(), **fields)) + '\n')
 
 
 def cuda_memory_settings(resources):
@@ -920,7 +934,9 @@ def run(args, plan, out, tb):
                             action_seed=plan['selection']['collection_seed_base'] + global_index,
                             prepared=prepared_next, preparation_wait=prepare_wait, preparation_info=prepare_info,
                             timeout_s=ACTIVE_COMPUTE_TIMEOUT_S)
+                    cpu_memory_phase(armout / tag, 'collected')
                     admissions = add_successes(bank, rollout, small, record, previous['sha256'])
+                    cpu_memory_phase(armout / tag, 'successes_admitted')
                     unsafe = (record['table']['crash'] >= math.ceil(.10 * spec['n']) or
                               record['table']['target_collision'] >= math.ceil(.10 * spec['n']))
                     if unsafe:
@@ -933,7 +949,9 @@ def run(args, plan, out, tb):
                         with batch_timeout(seconds_left):
                             update = updater.update(rollout, replay=bank,
                                      replay_steps=plan['replay']['steps_per_batch'] if arm == 'B' else 0,
-                                     consume_rollout=plan['resources'].get('consume_rollout', False))
+                                     consume_rollout=plan['resources'].get('consume_rollout', False),
+                                     cpu_compaction_chunk_rows=plan['resources'].get('cpu_compaction_chunk_rows', 0))
+                        cpu_memory_phase(armout / tag, 'updated')
                         if update.get('requires_abort'):
                             write_x(armout / (tag + '_UPDATE_ABORT.json'),
                                     dict(cell=record, behavior=previous, update=update))
@@ -978,6 +996,7 @@ def run(args, plan, out, tb):
                     del rollout, small, prepared_next, before_rng
                     if ACTIVE_RELEASE_CELL_MEMORY:
                         release_execution_memory(args.device, collect_cycles=True)
+                    cpu_memory_phase(armout / tag, 'cell_released')
                     if stopped:
                         break
             candidate_state = policy_snapshot(updater)
@@ -1016,6 +1035,7 @@ def main(argv=None):
     global ACTIVE_EMPTY_CACHE_ON_FLUSH, ACTIVE_RELEASE_CELL_MEMORY, ACTIVE_CACHE_PRESSURE_MIB
     global ACTIVE_SEARCH_HEADING_CHUNK_SIZE
     global ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE, ACTIVE_LOS_ELEMENT_BUDGET
+    global ACTIVE_CPU_MEMORY_PHASE_TRACE
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--out', required=True)
     parser.add_argument('--expected-sha', required=True)
@@ -1045,11 +1065,17 @@ def main(argv=None):
     if not 0 <= ACTIVE_TAPE_WORKERS <= 4:
         raise ValueError('tape_workers must be between0and4')
     resources = plan['resources']
-    for name in ('cuda_empty_cache_on_flush', 'release_cell_memory'):
+    for name in ('cuda_empty_cache_on_flush', 'release_cell_memory', 'cpu_memory_phase_trace'):
         if type(resources.get(name, False)) is not bool:
             raise ValueError(name + ' must be boolean')
     ACTIVE_EMPTY_CACHE_ON_FLUSH = resources.get('cuda_empty_cache_on_flush', False)
     ACTIVE_RELEASE_CELL_MEMORY = resources.get('release_cell_memory', False)
+    ACTIVE_CPU_MEMORY_PHASE_TRACE = resources.get('cpu_memory_phase_trace', False)
+    compaction_rows = resources.get('cpu_compaction_chunk_rows', 0)
+    if type(compaction_rows) is not int or compaction_rows < 0:
+        raise ValueError('cpu_compaction_chunk_rows must be a nonnegative integer')
+    if compaction_rows and resources.get('consume_rollout') is not True:
+        raise ValueError('CPU compaction requires consume_rollout')
     _, ACTIVE_CACHE_PRESSURE_MIB = cuda_memory_settings(resources)
     ACTIVE_SEARCH_HEADING_CHUNK_SIZE = resources.get('search_heading_chunk_size', 0)
     if type(ACTIVE_SEARCH_HEADING_CHUNK_SIZE) is not int or ACTIVE_SEARCH_HEADING_CHUNK_SIZE < 0:

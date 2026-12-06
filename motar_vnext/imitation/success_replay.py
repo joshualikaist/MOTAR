@@ -92,6 +92,58 @@ def finite_tree(value):
     return True
 
 
+def _cpu_compaction_inputs(rollout, keys, chunk_rows, consume_rollout):
+    """Validate destructive ownership before modifying any consumed column.
+
+    The caller relinquishes external aliases when consume_rollout=True. Known
+    views, shared rollout storage, gradients and noncontiguous/device inputs
+    fail closed; arbitrary aliases held outside the rollout cannot be detected.
+    """
+    if type(chunk_rows) is not int or chunk_rows < 0:
+        raise ValueError('cpu_compaction_chunk_rows must be a nonnegative integer')
+    if not chunk_rows:
+        return None
+    if consume_rollout is not True:
+        raise ValueError('CPU in-place compaction requires consume_rollout=True ownership')
+    alive = rollout['alive']
+    if alive.device.type != 'cpu' or alive.dtype != torch.bool or alive.ndim != 2:
+        raise ValueError('CPU compaction requires a CPU boolean [T,N] alive mask')
+    if not bool(alive.any()):
+        raise ValueError('empty PPO batch')
+    storage_owners = {}
+    for name, value in rollout.items():
+        if torch.is_tensor(value) and value.device.type == 'cpu' and value.numel():
+            storage_owners.setdefault(value.untyped_storage().data_ptr(), []).append(name)
+    for key in keys:
+        source = rollout[key]
+        if (source.device.type != 'cpu' or source.layout != torch.strided or not source.is_contiguous()
+                or source.requires_grad or source._base is not None or source.shape[:2] != alive.shape
+                or len(storage_owners.get(source.untyped_storage().data_ptr(), [])) != 1):
+            raise ValueError('CPU compaction requires an owned contiguous CPU column: ' + key)
+    return torch.nonzero(alive.reshape(-1), as_tuple=False).flatten()
+
+
+@torch.no_grad()
+def _compact_cpu_rows_(source, indices, chunk_rows):
+    """Stable forward compaction, using at most chunk_rows copied source rows."""
+    flat = source.view(-1, *source.shape[2:])
+    for start in range(0, len(indices), chunk_rows):
+        stop = start + chunk_rows
+        # Advanced indexing makes the bounded copy before any overlapping write.
+        # Sorted alive indices satisfy destination row <= original source row.
+        selected = flat[indices[start:stop]]
+        flat[start:start + len(selected)].copy_(selected)
+        del selected
+    return flat[:len(indices)]
+
+
+def _finite_cpu_rows(tensor, chunk_rows):
+    if tensor.ndim == 0:
+        return bool(torch.isfinite(tensor))
+    return all(bool(torch.isfinite(tensor[start:start + chunk_rows]).all())
+               for start in range(0, len(tensor), chunk_rows))
+
+
 class Critic(nn.Module):
     def __init__(self, dim=1071):
         super().__init__()
@@ -354,22 +406,27 @@ class PPOUpdate:
             n += len(kl)
         return total / max(1, n), maximum
 
-    def update(self, rollout, replay=None, replay_steps=0, *, consume_rollout=False):
+    def update(self, rollout, replay=None, replay_steps=0, *, consume_rollout=False,
+               cpu_compaction_chunk_rows=0):
         if replay_steps not in (0, 16):
             raise ValueError("fixed DEV replay schedule is0 or16 steps")
+        columns = ('obs', 'states', 'actions', 'old_neglogp', 'old_mu', 'old_sigma', 'old_values')
+        indices = _cpu_compaction_inputs(rollout, columns, cpu_compaction_chunk_rows, consume_rollout)
         self.actor.eval()
         alive = rollout["alive"].bool().cpu()
         advantages, returns = finite_horizon_gae(rollout["rewards"].cpu(), rollout["old_values"].cpu(),
                                                  rollout["done"].bool().cpu(), alive)
         advantages = normalized_live_advantages(advantages, alive)[alive]
         data = {}
-        for key in ("obs", "states", "actions", "old_neglogp", "old_mu", "old_sigma", "old_values"):
+        for key in columns:
             source = rollout.pop(key) if consume_rollout else rollout[key]
-            data[key] = source.detach().cpu()[alive]
+            data[key] = (_compact_cpu_rows_(source, indices, cpu_compaction_chunk_rows)
+                         if indices is not None else source.detach().cpu()[alive])
             del source
         data["returns"], data["advantages"] = returns[alive], advantages
         n = len(advantages)
-        if not n or any(not bool(torch.isfinite(t).all()) for t in data.values()):
+        if not n or any(not (_finite_cpu_rows(t, cpu_compaction_chunk_rows) if indices is not None
+                             else bool(torch.isfinite(t).all())) for t in data.values()):
             raise ValueError("empty or nonfinite PPO batch")
         transaction = {"actor": copy.deepcopy(self.actor.state_dict()), "critic": copy.deepcopy(self.critic.state_dict()),
                        "actor_optimizer": copy.deepcopy(self.actor_optimizer.state_dict()),

@@ -1,0 +1,170 @@
+{
+  "verdict": "INCOMPLETE_DEV",
+  "scope": "A7 secondPPOcellaccepted, thirdcollectioncompletebutCPUwatchdogabortedbeforeupdate; no completedA/B orpostupdateefficacy",
+  "source": {
+    "sha": "aeb5d4d1f0268cbc136c8e35802bbd443740e1a2",
+    "status": "",
+    "digest": "dcde29f0c7bbb6246a03566aa8bd8188d8b46f01283e08bc031e04cccfcc9f35"
+  },
+  "accepted_updates_total": 2,
+  "newly_accepted_updates_A7": 1,
+  "second_update": {
+    "cutoff": null,
+    "final_max_row_kl": 5.517000675201416,
+    "final_mean_kl": 0.007386845766293165,
+    "minibatch": 2624,
+    "optimizer_steps": {
+      "ppo_actor": {
+        "accepted": 596,
+        "attempted": 596,
+        "executed": 596,
+        "rejected": 0
+      },
+      "ppo_critic": {
+        "accepted": 596,
+        "attempted": 596,
+        "executed": 596,
+        "rejected": 0
+      },
+      "replay_actor": {
+        "accepted": 0,
+        "attempted": 0,
+        "executed": 0,
+        "rejected": 0
+      }
+    },
+    "ppo_epochs": [
+      {
+        "actor_loss": 0.00025739539305260717,
+        "critic_loss": 0.19302953809699755,
+        "epoch": 0,
+        "max_row_kl": 8.113238334655762,
+        "mean_kl": 0.008269273943925286
+      },
+      {
+        "actor_loss": -0.004477770157626576,
+        "critic_loss": 0.19147134622271428,
+        "epoch": 1,
+        "max_row_kl": 7.290816307067871,
+        "mean_kl": 0.011715024338546978
+      },
+      {
+        "actor_loss": -0.008145509932687093,
+        "critic_loss": 0.18997665294664817,
+        "epoch": 2,
+        "max_row_kl": 5.941871643066406,
+        "mean_kl": 0.007812032396970838
+      },
+      {
+        "actor_loss": -0.012509970786772675,
+        "critic_loss": 0.19070013082467469,
+        "epoch": 3,
+        "max_row_kl": 5.517000675201416,
+        "mean_kl": 0.007386845766293165
+      }
+    ],
+    "preupdate_kl": 0.0,
+    "replay_availability": "DISABLED_ARM_A",
+    "replay_losses": [],
+    "replay_rows": [],
+    "replay_steps_done": 0,
+    "replay_steps_requested": 0,
+    "rollback": false,
+    "samples": 388393
+  },
+  "second_checkpoint": {
+    "bytes": 9178770,
+    "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A7_r1/A/r1_train_01_post.pth",
+    "sha256": "fe2e8dc8a4fd01b90f66cd10a6197b48f4169f2b346073c5ed84b02700bd6fb7"
+  },
+  "second_compute_s": 680.3520560370525,
+  "third_collection_compute_s": 618.0154839720344,
+  "third_update_exists": false,
+  "third_post_exists": false,
+  "abort": {
+    "peak": {
+      "gpu_used_mb": 5271.0,
+      "min_avail_gib": 4.3282623291015625,
+      "min_disk_gb": 4.749832192,
+      "rss_gib": 15.1983642578125
+    },
+    "reason": "RSS 15.20 GiB > 15.0",
+    "sample": {
+      "avail_gib": 4.3282623291015625,
+      "disk_free_gb": 4.749832192,
+      "gpu_used_mb": 3287.0,
+      "rss_gib": 15.1983642578125,
+      "torch_alloc_mb": 81.42431640625,
+      "torch_reserved_mb": 2442.0
+    },
+    "tag": "run_A7_r1",
+    "verdict": "INCOMPLETE_DEV"
+  },
+  "closure": {
+    "rc": 86,
+    "kernel_before": 0,
+    "kernel_after": 0,
+    "source_before": {
+      "sha": "aeb5d4d1f0268cbc136c8e35802bbd443740e1a2",
+      "status": "",
+      "digest": "dcde29f0c7bbb6246a03566aa8bd8188d8b46f01283e08bc031e04cccfcc9f35"
+    },
+    "source_after": {
+      "sha": "aeb5d4d1f0268cbc136c8e35802bbd443740e1a2",
+      "status": "",
+      "digest": "dcde29f0c7bbb6246a03566aa8bd8188d8b46f01283e08bc031e04cccfcc9f35"
+    },
+    "source_unchanged": true,
+    "wall_s": 1443.5499856472015,
+    "closure_errors": []
+  },
+  "cpu_group_closure": {
+    "active": [],
+    "ended": true,
+    "checked": 1796572443.002046
+  },
+  "findings": "No simple priorrolloutretention found. CPU fullcolumncat andBooleancompaction overlapstorage; nativeallocatorresidency plausibleunmeasured. GPUallocated81.424MiB atabort doesnotidentifyfullcausalallocation. Preserveallnegativeevidence.",
+  "next": "A8executiononlyCPUcompaction, acceptedprefix[0,1],22remainingnewtraincells+20freshevals; no oldpartialrows reused",
+  "bindings": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A7_r1/A/r1_train_01_UPDATE.json",
+      "sha256": "82a9378e4fbb901b2bc135e5cdeaabd3e750f326998e755b56f6736ef62df475"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A7_r1/A/r1_train_01_post.pth",
+      "sha256": "fe2e8dc8a4fd01b90f66cd10a6197b48f4169f2b346073c5ed84b02700bd6fb7"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A7_r1/A/r1_train_02/RESULT.json",
+      "sha256": "06a6474d8b8d222db14e397ff713d462c65a72f78edaa09e9ee5f931e4551595"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_unit_r1/UNIT_ABORT.json",
+      "sha256": "76f266b276079bc13322a89a87801c33b1ce5a7c91cef888f97d528e3c70c73c"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_unit_r1/training.RECEIPT.json",
+      "sha256": "44d8a97a5031068eab75a61a0259a9c55e95e5fc27381a5d93a6b1d5f0c76eb6"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_unit_r1/CPU_GROUP_CLOSURE.json",
+      "sha256": "454783734323fe61036320384e58328e15079e0fc55e544d027286f868274c94"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A7_r1/ABORT_watchdog_60503_1796572442409959174.json",
+      "sha256": "3341e74a302c0864e2ef8d71743e20414530aef7ac46b46cb05f2406e6a0c4f5"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_review/SECOND_CELL_AUDIT.json",
+      "sha256": "027e9b0d1d59e2497b0cb0f784751eb5ad98c832dccc18a2d83de3e2a6b1a11b"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_review/RSS_AUDIT.json",
+      "sha256": "6c27e25975a71dee5448213d222ccf639d63de5f0f5162323a0f6cddc530f546"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/a7_memory_review/RSS_AUDIT.md",
+      "sha256": "0c3b95aec9a584fa90c06e9ed4b5a49a4d9891e3d383468b6f04d7073d202a3a"
+    }
+  ]
+}
