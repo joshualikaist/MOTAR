@@ -5,7 +5,7 @@ A short index of where MOTAR stands now. It is not a log; history lives in [`HIS
 [`EVIDENCE.md`](EVIDENCE.md); what the project is lives in [`PROJECT.md`](../PROJECT.md). Every status
 below names its record. Where this file and a record disagree, the record is right.
 
-**Last verified:** completed T0 repair DEV and branch on 2026-12-06 KST, local `vnext/dev`;
+**Last verified:** completed hold diagnosis DEV and branch on 2026-12-06 KST, local `vnext/dev`;
 historical research-line rows on 2026-12-04 (repository cleanup). GitHub `main` was last published on 2026-12-03 (`c445453c`); later
 `vnext/dev` commits are unpublished.
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
@@ -23,14 +23,15 @@ latch coupling; its zero success does not establish an irreducible privilege gap
 raises collisions, so no filter default changes follow. Evidence audit **LIMITED_VALIDITY**: missing internal kernel
 after-counts are preserved, with enclosing launcher/journal corroboration. Read the
 [student result and T0 diagnosis](evidence/vnext_2026-11-30/student_imitation/RESULT_STUDENT_IMITATION_2026-12-05.md).
-The user-approved T0 confirmation/provenance repair is now implemented and its fresh paired DEV is complete:
-T0 succeeds3/128 and1/127 versus T83/128 and58/127; FINAL entry91/85 and executed-latch episodes41/17 show the
-structural bug is removed but finishing remains poor. Actual hold/reset causes are NOT_RECORDED. Next recommended
-decision is logging-only measured-track hold diagnosis (motar-5la.44), before choosing a controller/filter/learning
-remedy. Independent result audit PASS_WITH_LIMITS (historical manifest-link/label-counter coverage; global CPU suite FAIL);
-no qualification or training admission follows. Read the
-[T0 repair result](evidence/vnext_2026-11-30/student_imitation/RESULT_T0_REPAIR_2026-12-06.md). GPU DEV runs need a
-written plan, not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
+The user-approved T0 confirmation/provenance repair removed the structural latch bug. Subsequent logging-only
+hold diagnosis is complete (independent PASS_WITH_LIMITS): T0 FINAL87/88 → admissible entry20/8 → SUCCESS5/1
+of128 episodes at20/205 bars. Most FINAL failures precede hold entry; speed_high accompanies20/23 and14/18
+hold interruptions (overlapping predicates). Dense T0 has one CRASH and one TARGET_COLLISION. Native logging
+OFF/ON equality holds; no controller or training change. Next decision: measured-acceleration response-lead A/B
+(motar-5la.45), efficacy NOT_TESTED. Read the
+[hold diagnosis](evidence/vnext_2026-11-30/student_imitation/RESULT_HOLD_DIAGNOSIS_2026-12-06.md).
+Global PUBLIC_CPU remains FAIL; no qualification or training admission follows. GPU DEV needs a written plan,
+not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
 
 ## In one line
 
@@ -44,7 +45,7 @@ an explicit local 3D memory, camera and VIO only (D-2026-11-30-1).
 
 | Line | Status | Record |
 | --- | --- | --- |
-| **MOTAR vNext (current, since 2026-11-30)** | Student DEV_FAIL retained; T0 latch repair DEV complete, but measured final hold remains poor; hold diagnosis and student filter decisions remain open. Read the current paragraph above and [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
+| **MOTAR vNext (current, since 2026-11-30)** | Student DEV_FAIL retained; T0 hold diagnosis complete; pre-entry loss and speed interruptions observed; response-lead A/B and student filter decisions remain open. Read the current paragraph above and [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
 | Sensor contract | RGB-D camera + LiDAR governs Policy F and the historical records; the real-vehicle line is camera-only by user decision (D-2026-11-04-3, D-2026-11-06-1) | [`SENSOR_CONTRACT.md`](SENSOR_CONTRACT.md), [`DECISIONS.md`](DECISIONS.md) |
 | Camera-only line, simulation (previous line) | CAM-S3-E: S3-W crash 25.4 %, BAR_NOT_MET_POINT; W − S0 NO_IMPROVEMENT; pointer STRUCTURAL_NEXT; results review PASS_WITH_LIMITS | [`evidence/camonly_2026-11-04/cams3/`](evidence/camonly_2026-11-04/cams3/REVIEW_E_results_r1.md) |
 | Camera-only line, vehicle runtime | RT-S3W: S3-W observation and action match the training-side functions on 7 analytic CPU scenes (built from the runtime's own configuration); review GO for a desk / hand-held shadow test only; no flight approved | [`evidence/camonly_2026-11-04/rt_s3w/`](evidence/camonly_2026-11-04/rt_s3w/REVIEW_r1.md) |
@@ -72,7 +73,7 @@ All families, with what to read first and what compares, are in [`EXPERIMENTS.md
 
 ## Known problems and blockers
 
-- **Current vNext follow-up:** T0 confirmation repair `motar-5la.41`, student filter diagnosis `motar-5la.42`, internal kernel observation `motar-5la.43`; original evidence is preserved and no new PPO gate is approved.
+- **Current vNext follow-up:** T0 repair .41 and hold diagnosis .44 completed; response-lead A/B decision `motar-5la.45`, student filter diagnosis `motar-5la.42`, internal kernel observation `motar-5la.43`; original evidence is preserved and no new PPO gate is approved.
 - **Not flight-ready.** S3-W crashes in 25.4 % of simulated episodes; ground handling of outdoor depth and
   sky false-near returns are open; the target detector for an unmarked drone is not integrated.
 - **Shadow-test checks open (RT-S3W review P3):** the top-band invalid share of the vehicle's depth must match

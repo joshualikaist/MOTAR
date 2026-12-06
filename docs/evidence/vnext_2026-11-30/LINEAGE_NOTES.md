@@ -539,3 +539,8 @@ executed-latch episodes41/17; the structural latch bug is removed, but final com
 reset causes NOT_RECORDED; no impossibility, fully camera-only or F-only claim. Report student_imitation/RESULT_T0_REPAIR_2026-12-06.md
 with.json and results review. All source frozen during measurement, kernel0→0, no training/qualification. Next decision
 motar-5la.44; .42/.43/.38 remain open. User20%remaining triggers closeout; no new long unit. Old evidence remains fixed.
+
+
+## 2026-12-06 — Logging-only hold diagnosis, DEV repair replay
+
+Source ff377a87/A1 a9bdfb4a; base8ddc64b8. R1 native digest abort preserved; timing-leaf hash repair committed before R2 repeats all three arms on seen7301/7302 seeds. T0 FINAL87/88, admissible entry20/8, SUCCESS5/1 of128 at20/205 bars; speed_high overlaps20/23 and14/18 hold interruptions. Independent raw audit PASS_WITH_LIMITS, logging OFF/ON native equality, kernel0→0, old52/T0/R1 artifacts unchanged. No controller/F/rule/target/checkpoint/training change. New result RESULT_HOLD_DIAGNOSIS_2026-12-06.md/.json and independent results review in student_imitation. Posthoc orbit hypothesis not supported as main reset explanation. Next user decision .45: measured-acceleration response-lead A/B, efficacy NOT_TESTED; no qualification admission.
