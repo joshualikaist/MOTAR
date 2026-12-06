@@ -1,0 +1,120 @@
+{
+  "schema": "vnext-success-replay-capacity-dev-v1",
+  "verdict_before_execution": "PLANNED_NOT_RUN",
+  "scope": "USER-REQUESTED CAPACITY ONLY: measure genuine vectorized native collection and optimizer throughput, never policy efficacy or selection",
+  "base_sha": "677a92eed69576423958692eb08518488a6a3494",
+  "initial_checkpoint": {
+    "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+    "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+    "selection": "historically selected DAgger iteration6; no new checkpoint search"
+  },
+  "backend": {
+    "num_envs": 128,
+    "steps": 600,
+    "dt": 0.1,
+    "timeout": "finite60s task terminal, no bootstrap",
+    "actor_obs_dim": 3112,
+    "critic_dim": 1071,
+    "actor_normalization": "frozen byte-identical saved RMS, eval throughout",
+    "actor_inputs": "deployable packed actor observation only",
+    "critic": "fresh1071\u2192256\u2192128\u21921 ELU, GT permitted critic only",
+    "scene_rng": "existing counter-RNG shared scene/gids; action seed separate from optimizer/replay RNG",
+    "teacher": "none; measured native D/F only",
+    "bench_config": "exact tools.vnext_student_imitation.bench_cfg(seed,bars,128,R6) atsourcepin, replacecompute_critic=True only; full dataclasses serialized in receipts",
+    "student_filter": "SF.FilterConfig defaultconstbrake,target_escape_priorityFalse,R6,r6_target_keepoutTrue; no teacher filter overrides"
+  },
+  "ppo": {
+    "actor_lr": 3e-05,
+    "critic_lr": 0.0001,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "epochs": 4,
+    "minibatch": 512,
+    "max_grad_norm": 1.0,
+    "critic_loss": "plain mean squared return error, independent optimizer",
+    "entropy_coef": 0.0,
+    "value_normalization": false,
+    "update_frequency": "one completed128episodebatch",
+    "all_alive_valid_success_failure": true,
+    "likelihood": "actual sampled normalized tanh-Gaussian action, pre-D/F, exact shared transformed logprob",
+    "max_mean_behavior_kl": 0.04,
+    "transaction": "snapshot actor/critic/bothoptimizers; nonfinite or final whole-valid-rollout exact latent-normal KL>0.04 rolls back entire batch update incl replay; preserve rejected evidence",
+    "reward_scale": 1.0,
+    "advantage_normalization": "per128episodebatch allalivevalidrows, populationstd unbiasedFalse clampedmin1e-8",
+    "actor_loss": "negative mean minimum of ratio*adv and clippedratio*adv; logratio clamp[-10,10]",
+    "Adam": {
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "weight_decay": 0.0
+    },
+    "KL_direction": "behavior(old)||current(new), sum4axes then meanallvalidrows",
+    "update_rng": "fork_rng/isolate allmodeltrainingentropy sampling and shuffle/replay from collection globalCUDA RNG"
+  },
+  "selection": {
+    "initial_actor_seed": 87001,
+    "initial_critic_seed": 87002,
+    "optimizer_seed_base": 89000,
+    "replay_seed_base": 90000
+  },
+  "resources": {
+    "GPU_jobs": 1,
+    "GPU_watchdog_MiB": 7800,
+    "RSS_GiB": 15,
+    "VM_bytes": 60000000000,
+    "min_available_RAM_GiB": 3,
+    "min_free_disk_GB": 2,
+    "affinity": "0-3,6-11; never4/5",
+    "threads": 1,
+    "nice": 10,
+    "kill_grace_s": 30,
+    "gpu_preflight_timeout_s": 240,
+    "per_batch_timeout_s": 1800,
+    "whole_unit_timeout_s": 3600,
+    "source_freeze": "alltracked bytes +HEAD fixed duringownedGPU; no mutation/commit",
+    "TF32": false,
+    "kernel": "readablefulljournals and faultcount0increase atallstages",
+    "allocation_pilot": "actual32step candidateprobes withrealPPOminibatch4N, no efficacy or full600RAMproof",
+    "tape_workers": 4
+  },
+  "capacity_probe": {
+    "candidates": [
+      256,
+      272,
+      288,
+      304,
+      320,
+      336,
+      352,
+      368,
+      384,
+      400,
+      416,
+      432,
+      448,
+      464,
+      480,
+      496,
+      512,
+      640,
+      768
+    ],
+    "steps": 32,
+    "seed": 93101,
+    "action_seed": 98000,
+    "densities": [
+      20,
+      205
+    ],
+    "minibatch": "4*num_envs",
+    "sequence": "Start256205 then384205; increase to512 if admissible and headroom. OnOOM/cap reject intervalthenprobeintermediate declaredcandidate(s). VerifyselectedN20 too. Atmost8probes.",
+    "target": ">=90%8192MiB wholeGPU (=7373MiB) of useful active training allocations, no dummy padding/cacheinflation; cap7800MiB",
+    "selection": "Largest finite accepted candidate with no host/source fault, no OOM/cap violation and end-to-end envsteps/s>=256baseline; prefer >=7373MiB usefulpeak ifsafe. Ifnone90report actual andchoosefastestsafe; nofake90claim.",
+    "not_learning": "No probe checkpoint or data enters A2 learning/replay/validation/test. Full600CPUpeak is not proven byshortprobe; fullrunretains15GiBRSS/3GiBavailable limits."
+  },
+  "capacity_only": true,
+  "allowed_mode": "--preflight --capacity-envs DECLARED --capacity-bars20or205 only; --run prohibited"
+}

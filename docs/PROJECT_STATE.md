@@ -33,8 +33,11 @@ OFF/ON equality holds; no controller or training change. Next decision: measured
 User now authorizes a separate publish-first iterative PPO/success-replay DEV (D-2026-12-06-1, motar-5la.46),
 [plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_2026-12-06.md). Publication is complete;
 implementation CPU controls pass ([record](evidence/vnext_2026-11-30/student_imitation/CPU_SUCCESS_REPLAY_2026-12-06.json)).
-The bounded GPU pilot, three-round A/B and final evaluation are prepared, **NOT_RUN at this prelaunch commit**.
-During the source freeze, live status is external at `~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json`.
+The first128env GPU run was stopped early at the user’s request after one accepted A update; **USER_ABORTED / INCOMPLETE_DEV**, no comparison result.
+Larger GPU batches and four CPU route workers are prepared under the
+[capacity plan](evidence/vnext_2026-11-30/student_imitation/PLAN_SUCCESS_REPLAY_CAPACITY_2026-12-06.md),
+**NOT_RUN at this capacity prelaunch commit**. A new A2 learning plan follows measured capacity selection.
+During any source freeze, live status is external at `~/motar_tmp/vnext_success_replay_20261206/CONTINUATION.json`.
 Global PUBLIC_CPU remains FAIL and expert qualification is not passed. GPU DEV needs a written plan,
 not per-run approval (D-2026-12-03-1); a next gate or new repair needs the user's decision.
 

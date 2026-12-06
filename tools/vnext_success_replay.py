@@ -111,6 +111,7 @@ class StrictWatchdog(SI.Watchdog):
 
 
 ACTIVE_WATCHDOG = None
+ACTIVE_TAPE_WORKERS = 0
 
 
 def outside_git_worktrees(path):
@@ -304,7 +305,7 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
     rng_before = rng_state()
     req = PPORequester(updater, stochastic=stochastic, retain=stochastic)
     with batch_timeout():
-        prepared = BBB.prepare_counter_scene(cfg, offset, steps, tape_workers=0)
+        prepared = BBB.prepare_counter_scene(cfg, offset, steps, tape_workers=ACTIVE_TAPE_WORKERS)
         prior_excluded = (prepared['tape'][2] <= steps).detach().cpu().numpy().astype(bool)
         write_x(directory / 'PREPARED.json', dict(config=dataclasses.asdict(cfg), spec=spec,
                                                  scene_digest=BBB.scene_digest(prepared),
@@ -433,15 +434,19 @@ def restore_policy(updater, state):
     updater.actor.eval()
 
 
-def validation(updater, specs, device, out, prefix):
-    records = [cell(updater, spec, device, out, prefix + '_%d' % i, stochastic=False)[0]
-               for i, spec in enumerate(specs)]
+def validation_summary(records):
     admissible = all(r['table']['crash_rate'] <= .02 and r['table']['target_collision_rate'] <= .02
                      for r in records)
     key = (float(np.mean([r['table']['success_rate'] for r in records])),
            -float(np.mean([r['table']['crash_rate'] + r['table']['target_collision_rate'] for r in records])),
            -float(np.mean([r['table']['intervention_share'] for r in records])))
     return dict(admissible=admissible, selection_key=key, cells=records)
+
+
+def validation(updater, specs, device, out, prefix):
+    records = [cell(updater, spec, device, out, prefix + '_%d' % i, stochastic=False)[0]
+               for i, spec in enumerate(specs)]
+    return validation_summary(records)
 
 
 def add_successes(bank, rollout, small, record, behavior_sha):
@@ -468,7 +473,7 @@ def weights(updater, out, name, **meta):
     return dict(path=str(path), sha256=SI.sha_file(path))
 
 
-def new_updater(plan, device):
+def new_updater(plan, device, minibatch=None):
     initial = plan['initial_checkpoint']
     if SI.sha_file(initial['path']) != initial['sha256']:
         raise RuntimeError('initial checkpoint bytes differ from plan')
@@ -479,28 +484,79 @@ def new_updater(plan, device):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(plan['selection']['initial_critic_seed'])
         critic = SR.Critic()
-    updater = SR.PPOUpdate(actor, device=device, seed=plan['selection']['optimizer_seed_base'], critic=critic)
+    updater = SR.PPOUpdate(actor, device=device, seed=plan['selection']['optimizer_seed_base'], critic=critic,
+                           minibatch=plan['ppo']['minibatch'] if minibatch is None else minibatch)
     return updater
 
 
 def run(args, plan, out, tb):
-    updater = new_updater(plan, args.device)
+    if plan.get('capacity_only') and (not args.preflight or getattr(args, 'capacity_envs', None) is None):
+        raise ValueError('capacity-only plan requires explicit declared candidate preflight; training prohibited')
+    capacity_n = getattr(args, 'capacity_envs', None)
+    if capacity_n is not None and (not args.preflight or capacity_n not in plan.get('capacity_probe', {}).get('candidates', [])):
+        raise ValueError('capacity candidate not declared for this preflight')
+    updater = new_updater(plan, args.device, minibatch=4 * capacity_n) if capacity_n else new_updater(plan, args.device)
     if args.preflight:
-        spec = dict(seed=83101, bars=20, n=8, offset=0)
+        preflight_started = time.monotonic()
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+        n = capacity_n or 8
+        bars = getattr(args, 'capacity_bars', 20) if capacity_n else 20
+        steps = plan['capacity_probe']['steps'] if capacity_n else 20
+        spec = dict(seed=93101 if capacity_n else 83101, bars=bars, n=n, offset=0)
         record, rollout, small, _ = cell(updater, spec, args.device, out, 'preflight', stochastic=True,
-                                         action_seed=88000, steps=20, n=8)
+                                         action_seed=98000 if capacity_n else 88000, steps=steps, n=n)
+        collection_finished = time.monotonic()
         result = updater.update(rollout)
+        update_finished = time.monotonic()
         accepted = (not result.get('requires_abort') and not result.get('rollback') and not result.get('cutoff')
                     and SR.finite_tree(result) and result['optimizer_steps']['ppo_actor']['accepted'] > 0
                     and result['optimizer_steps']['ppo_critic']['accepted'] > 0
                     and len(result['ppo_epochs']) == 4)
         write_x(out / 'PREFLIGHT.json', dict(verdict='DEV_NUMERIC_COMPLETE' if accepted else 'DEV_NUMERIC_REJECTED',
-                                           accepted_nonzero_update=accepted, cell=record, update=result))
+                                           accepted_nonzero_update=accepted, cell=record, update=result,
+                                           collection_s=collection_finished-preflight_started,
+                                           update_s=update_finished-collection_finished,
+                                           attempted_envsteps_per_s=n*steps/(update_finished-preflight_started),
+                                           valid_envsteps_per_s=record['valid_env_steps']/(update_finished-preflight_started),
+                                           torch_peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20 if torch.cuda.is_available() else None,
+                                           torch_peak_reserved_mib=torch.cuda.max_memory_reserved()/2**20 if torch.cuda.is_available() else None))
         if not accepted:
             raise RuntimeError('INCOMPLETE_DEV: preflight did not accept a finite nonzero PPO update')
         return dict(verdict='PREFLIGHT_DEV', rounds_completed=0)
     initial_snapshot = policy_snapshot(updater)
-    initial = validation(updater, plan['population']['validation'], args.device, out, 'initial_validation')
+    reuse = plan.get('initial_validation_reuse')
+    if reuse:
+        covered = {str(Path(b['path']).resolve()) for b in reuse['bindings']}
+        if not {str(Path(reuse[k]).resolve()) for k in ('path', 'closure_path')} <= covered:
+            raise RuntimeError('initial validation reuse requires both input hashes')
+        for binding in reuse['bindings']:
+            if SI.sha_file(binding['path']) != binding['sha256']:
+                raise RuntimeError('initial validation reuse binding mismatch')
+        if reuse['checkpoint_sha256'] != plan['initial_checkpoint']['sha256']:
+            raise RuntimeError('initial validation reuse checkpoint mismatch')
+        closure = json.loads(Path(reuse['closure_path']).read_text())
+        counts = [closure[k] for k in ('kernel_before', 'kernel_after')]
+        if (closure['source_unchanged'] is not True or any(type(c) is not int or c < 0 for c in counts)
+                or counts[0] != counts[1] or any(closure[k]['sha'] != reuse['source_sha'] or closure[k]['status']
+                                                for k in ('source_before', 'source_after'))):
+            raise RuntimeError('initial validation reuse invalid source or host')
+        initial = json.loads(Path(reuse['path']).read_text())
+        if len(initial['cells']) != len(plan['population']['validation']):
+            raise RuntimeError('initial validation reuse population mismatch')
+        for rec, spec in zip(initial['cells'], plan['population']['validation']):
+            if any(rec[k] != spec[k] for k in ('seed', 'bars', 'n', 'offset')) or rec['steps'] != 600:
+                raise RuntimeError('initial validation reuse cell mismatch')
+            expected_cfg = dataclasses.asdict(dataclasses.replace(SI.bench_cfg(spec['seed'], spec['bars'], spec['n']), compute_critic=True))
+            if SI.jdump(SI.clean_nan(rec['config'])) != SI.jdump(SI.clean_nan(expected_cfg)):
+                raise RuntimeError('initial validation reuse config mismatch')
+        recomputed = validation_summary(initial['cells'])
+        if initial['admissible'] != recomputed['admissible'] or list(initial['selection_key']) != list(recomputed['selection_key']):
+            raise RuntimeError('initial validation reuse summary mismatch')
+        initial = recomputed
+        write_x(out / 'INITIAL_VALIDATION_REUSE.json', reuse)
+    else:
+        initial = validation(updater, plan['population']['validation'], args.device, out, 'initial_validation')
     write_x(out / 'INITIAL_VALIDATION.json', initial)
     if not initial['admissible']:
         return dict(verdict='BASELINE_UNSAFE_DEV', initial=initial, rounds_completed=0)
@@ -526,7 +582,8 @@ def run(args, plan, out, tb):
                 record, rollout, small, before_rng = cell(updater, spec, args.device, armout, tag, stochastic=True,
                         action_seed=plan['selection']['collection_seed_base'] + global_index)
                 admissions = add_successes(bank, rollout, small, record, previous['sha256'])
-                unsafe = record['table']['crash'] >= 13 or record['table']['target_collision'] >= 13
+                unsafe = (record['table']['crash'] >= math.ceil(.10 * spec['n']) or
+                          record['table']['target_collision'] >= math.ceil(.10 * spec['n']))
                 if unsafe:
                     update = dict(verdict='SAFETY_STOP_DEV_' + arm, optimizer_steps=0)
                     stopped = update['verdict']
@@ -597,12 +654,15 @@ def run(args, plan, out, tb):
 
 
 def main(argv=None):
-    global ACTIVE_WATCHDOG
+    global ACTIVE_WATCHDOG, ACTIVE_TAPE_WORKERS
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--out', required=True)
     parser.add_argument('--expected-sha', required=True)
     parser.add_argument('--tb-root', required=True)
     parser.add_argument('--device', default='cuda')
+    parser.add_argument('--plan', default=str(PLAN))
+    parser.add_argument('--capacity-envs', type=int)
+    parser.add_argument('--capacity-bars', type=int, choices=(20, 205), default=205)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--preflight', action='store_true')
     mode.add_argument('--run', action='store_true')
@@ -614,18 +674,26 @@ def main(argv=None):
     SI.imports_inside_repo()
     SI.determinism()
     torch.set_num_threads(1)
-    plan = json.loads(PLAN.read_text())
+    plan_path = Path(args.plan).resolve()
+    if ROOT not in plan_path.parents or not plan_path.is_file():
+        raise ValueError('plan must be a committed file inside this source worktree')
+    subprocess.run(['git', 'ls-files', '--error-unmatch', str(plan_path.relative_to(ROOT))],
+                   cwd=ROOT, check=True, capture_output=True, timeout=30)
+    plan = json.loads(plan_path.read_text())
+    ACTIVE_TAPE_WORKERS = int(plan['resources'].get('tape_workers', 0))
+    if not 0 <= ACTIVE_TAPE_WORKERS <= 4:
+        raise ValueError('tape_workers must be between0and4')
     out = outside_git_worktrees(args.out)
     tb_root = outside_git_worktrees(args.tb_root)
     out.mkdir(exist_ok=False)
     disk_guard(out, 100_000_000)
-    write_x(out / 'PLAN_BINDING.json', dict(path=str(PLAN), sha256=SI.sha_file(PLAN), args=vars(args), source=state,
+    write_x(out / 'PLAN_BINDING.json', dict(path=str(plan_path), sha256=SI.sha_file(plan_path), args=vars(args), source=state,
                                           runtime=runtime_fingerprint()))
     manifest = source_manifest()
     write_x(out / 'SOURCE_BEFORE.json', manifest)
     before = kernel_snapshot(out / 'before.kernel.log')
     tb = SI.TB(Path(args.tb_root), out.name)
-    watchdog = StrictWatchdog(out, tb, out.name, gpu_max_mb=7000, max_rss_gib=15, min_disk_gb=2, min_avail_gib=3)
+    watchdog = StrictWatchdog(out, tb, out.name, period=.5 if args.capacity_envs else 5.0, gpu_max_mb=plan['resources']['GPU_watchdog_MiB'], max_rss_gib=15, min_disk_gb=2, min_avail_gib=3)
     try:
         watchdog.startup_check()
         watchdog.start()

@@ -261,7 +261,10 @@ class PPOUpdate:
     old_values,rewards,done,alive all have leading[T,N].
     Caller masks every route-excluded env column entirely before update.
     """
-    def __init__(self, actor, device="cpu", seed=0, critic=None):
+    def __init__(self, actor, device="cpu", seed=0, critic=None, minibatch=512):
+        if isinstance(minibatch, bool) or not isinstance(minibatch, int) or minibatch <= 0:
+            raise ValueError("minibatch must be a positive integer")
+        self.minibatch = minibatch
         self.actor, self.device = actor, torch.device(device)
         self.actor.to(self.device).eval()
         with torch.random.fork_rng(devices=[]):
@@ -302,6 +305,7 @@ class PPOUpdate:
 
     def state_dict(self):
         return copy.deepcopy({"format": "vnext-episodic-dev-ppo-v1", "actor": self.actor.state_dict(),
+                              "minibatch": self.minibatch,
                               "critic": self.critic.state_dict(), "actor_optimizer": self.actor_optimizer.state_dict(),
                               "critic_optimizer": self.critic_optimizer.state_dict(),
                               "shuffle_rng": self.shuffle_rng.get_state(), "update_cpu_rng": self.update_cpu_rng,
@@ -311,6 +315,8 @@ class PPOUpdate:
     def load_state_dict(self, state):
         if state["format"] != "vnext-episodic-dev-ppo-v1":
             raise ValueError("not an episodic DEV PPO checkpoint")
+        if state.get("minibatch", 512) != self.minibatch:
+            raise ValueError("checkpoint minibatch differs from configured trainer")
         self.actor.load_state_dict(state["actor"], strict=True)
         self.critic.load_state_dict(state["critic"], strict=True)
         self.actor_optimizer.load_state_dict(state["actor_optimizer"])
@@ -323,7 +329,8 @@ class PPOUpdate:
         self.actor.eval()
 
     @torch.no_grad()
-    def _full_kl(self, obs, old_mu, old_sigma, chunk=512):
+    def _full_kl(self, obs, old_mu, old_sigma, chunk=None):
+        chunk = self.minibatch if chunk is None else chunk
         total, maximum, n = 0.0, 0.0, 0
         for offset in range(0, len(obs), chunk):
             batch = obs[offset:offset + chunk].to(self.device)
@@ -357,7 +364,7 @@ class PPOUpdate:
                        "critic_optimizer": copy.deepcopy(self.critic_optimizer.state_dict())}
         rms = {k: v.clone() for k, v in self.actor.state_dict().items()
                if k.startswith("running_mean_std.") or k.startswith("value_mean_std.")}
-        receipt = {"samples": n, "ppo_epochs": [], "replay_steps_requested": replay_steps,
+        receipt = {"samples": n, "minibatch": self.minibatch, "ppo_epochs": [], "replay_steps_requested": replay_steps,
                    "replay_steps_done": 0, "replay_losses": [], "replay_rows": [], "rollback": False,
                    "replay_availability": ('DISABLED_ARM_A' if not replay_steps else
                                            'AVAILABLE' if replay is not None and len(replay) else
@@ -373,8 +380,8 @@ class PPOUpdate:
                 for epoch in range(4):
                     permutation = torch.randperm(n, generator=self.shuffle_rng)
                     aloss, vloss, nb = 0.0, 0.0, 0
-                    for start in range(0, n, 512):
-                        idx = permutation[start:start + 512]
+                    for start in range(0, n, self.minibatch):
+                        idx = permutation[start:start + self.minibatch]
                         b = {k: v[idx].to(self.device) for k, v in data.items()}
                         out = self.actor({"obs": b["obs"].clone(), "is_train": True,
                                           "prev_actions": b["actions"]})
