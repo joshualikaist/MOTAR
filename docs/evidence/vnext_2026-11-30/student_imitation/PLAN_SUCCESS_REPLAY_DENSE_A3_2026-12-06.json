@@ -1,0 +1,415 @@
+{
+  "schema": "vnext-success-replay-dense-dev-a3",
+  "verdict_before_execution": "PLANNED_NOT_RUN",
+  "scope": "Userapproved freshdenselearning165..205 uniformlysampledper656episodebatch, evaluation170/205; separatekinematicDEV notIsaacC1/expertqualification",
+  "base_sha": "738cbf1e5a87749f004d05502600e26abc6ad524",
+  "initial_checkpoint": {
+    "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+    "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+    "selection": "historically selected DAgger iteration6; no new checkpoint search"
+  },
+  "arms": {
+    "A": {
+      "ppo": true,
+      "success_replay": false
+    },
+    "B": {
+      "ppo": true,
+      "success_replay": true
+    }
+  },
+  "backend": {
+    "num_envs": 656,
+    "steps": 600,
+    "dt": 0.1,
+    "timeout": "finite60s task terminal, no bootstrap",
+    "actor_obs_dim": 3112,
+    "critic_dim": 1071,
+    "actor_normalization": "frozen byte-identical saved RMS, eval throughout",
+    "actor_inputs": "deployable packed actor observation only",
+    "critic": "fresh1071\u2192256\u2192128\u21921 ELU, GT permitted critic only",
+    "scene_rng": "existing counter-RNG shared scene/gids; action seed separate from optimizer/replay RNG",
+    "teacher": "none; measured native D/F only",
+    "bench_config": "exact SI.bench_cfg(seed,bars,cell.n,R6),compute_criticTrue; N656train, N128val/test; unchangednativebehavior",
+    "student_filter": "SF.FilterConfig defaultconstbrake,target_escape_priorityFalse,R6,r6_target_keepoutTrue; no teacher filter overrides"
+  },
+  "ppo": {
+    "actor_lr": 3e-05,
+    "critic_lr": 0.0001,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "epochs": 4,
+    "minibatch": 2624,
+    "max_grad_norm": 1.0,
+    "critic_loss": "plain mean squared return error, independent optimizer",
+    "entropy_coef": 0.0,
+    "value_normalization": false,
+    "update_frequency": "one completed656episodebatch",
+    "all_alive_valid_success_failure": true,
+    "likelihood": "actual sampled normalized tanh-Gaussian action, pre-D/F, exact shared transformed logprob",
+    "max_mean_behavior_kl": 0.04,
+    "transaction": "snapshot actor/critic/bothoptimizers; nonfinite or final whole-valid-rollout exact latent-normal KL>0.04 rolls back entire batch update incl replay; preserve rejected evidence",
+    "reward_scale": 1.0,
+    "advantage_normalization": "per656episodebatch allalivevalidrows populationstdunbiasedFalse clampedmin1e-8",
+    "actor_loss": "negative mean minimum of ratio*adv and clippedratio*adv; logratio clamp[-10,10]",
+    "Adam": {
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "weight_decay": 0.0
+    },
+    "KL_direction": "behavior(old)||current(new), sum4axes then meanallvalidrows",
+    "update_rng": "fork_rng/isolate allmodeltrainingentropy sampling and shuffle/replay from collection globalCUDA RNG"
+  },
+  "replay": {
+    "coefficient": 0.05,
+    "steps_per_batch": 16,
+    "minibatch": 256,
+    "capacity_episodes": 64,
+    "max_rows_per_episode": 64,
+    "eligibility": "actual SUCCESS and zero contact episode; rows alive+routevalid, no d_latch/d_scan/d_enforced, Fdelta<=1e-5",
+    "target": "own sampled requested normalized action; no GT/teacher labels",
+    "loss": "mean squared latent_mu vs atanh(saved bounded action), actor only",
+    "sampling": "uniform episode then uniform retained row; stored row selection balanced four mode groups search/scan,reacquire/observe/confirm,FINALunlatched,FINALlatched",
+    "replacement": "keep64mostrecent eligibleepisodes, preserve allsmall episode metadata; deterministic priority keys for row selection",
+    "empty_pool": "zero replay updates and explicit NO_SUCCESS_REPLAY_AVAILABLE, not fabricated samples",
+    "cross_arm": "none; A may archive its successes but never updates from replay",
+    "rng": "dedicated CPU replay generator, never advances collection RNG",
+    "optimizer": "same actor Adam as PPO",
+    "allowed_bar_counts": [
+      165,
+      166,
+      167,
+      168,
+      169,
+      170,
+      171,
+      172,
+      173,
+      174,
+      175,
+      176,
+      177,
+      178,
+      179,
+      180,
+      181,
+      182,
+      183,
+      184,
+      185,
+      186,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197,
+      198,
+      199,
+      200,
+      201,
+      202,
+      203,
+      204,
+      205
+    ]
+  },
+  "population": {
+    "rounds": 3,
+    "attempted_episodes_per_arm_per_round": 2624,
+    "density_counts": "Training variable165..205 perbatch; exactdraws/episodeslistedbelow. A/B samecohorts, no20.",
+    "train_cells": [
+      {
+        "round": 1,
+        "seed": 101020,
+        "bars": 203,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 1,
+        "seed": 101021,
+        "bars": 169,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 1,
+        "seed": 101022,
+        "bars": 182,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 1,
+        "seed": 101023,
+        "bars": 185,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 2,
+        "seed": 101040,
+        "bars": 199,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 2,
+        "seed": 101041,
+        "bars": 187,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 2,
+        "seed": 101042,
+        "bars": 189,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 2,
+        "seed": 101043,
+        "bars": 180,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 3,
+        "seed": 101060,
+        "bars": 166,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 3,
+        "seed": 101061,
+        "bars": 194,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 3,
+        "seed": 101062,
+        "bars": 205,
+        "n": 656,
+        "offset": 0
+      },
+      {
+        "round": 3,
+        "seed": 101063,
+        "bars": 184,
+        "n": 656,
+        "offset": 0
+      }
+    ],
+    "validation": [
+      {
+        "seed": 102001,
+        "bars": 170,
+        "n": 128,
+        "offset": 0
+      },
+      {
+        "seed": 102002,
+        "bars": 205,
+        "n": 128,
+        "offset": 0
+      }
+    ],
+    "test": [
+      {
+        "seed": 103001,
+        "bars": 170,
+        "n": 128,
+        "offset": 0
+      },
+      {
+        "seed": 103001,
+        "bars": 170,
+        "n": 128,
+        "offset": 128
+      },
+      {
+        "seed": 103002,
+        "bars": 205,
+        "n": 128,
+        "offset": 0
+      },
+      {
+        "seed": 103002,
+        "bars": 205,
+        "n": 128,
+        "offset": 128
+      }
+    ],
+    "split": "newtrainseeds only forupdates/replay; validationforselection; testonlyonce afterround3/stop, neverlearned",
+    "route_exclusion": "wholeenv discarded when precomputed tape has fail within full600steps, common prior-policy mask; >2% cell exclusion aborts valid comparison, denominator retained",
+    "train_density_sampling": {
+      "distribution": "DiscreteUniform{165,...,205}",
+      "granularity": "one draw per656environment batch; allenvsinbatchsamebarcount forrectangulartensors",
+      "rng": "Pythonrandom.Random(20261206) drawn oncebeforemeasurement",
+      "draws": [
+        203,
+        169,
+        182,
+        185,
+        199,
+        187,
+        189,
+        180,
+        166,
+        194,
+        205,
+        184
+      ]
+    }
+  },
+  "selection": {
+    "initial_actor_seed": 87001,
+    "initial_critic_seed": 87002,
+    "collection_seed_base": 104000,
+    "optimizer_seed_base": 89000,
+    "replay_seed_base": 90000,
+    "initial_eval": "freshcommon170/205 validation before anytraining; no reuse ofold20/205baseline",
+    "validation_after_each_round": true,
+    "promotion": "empirical CRASH<=2% and TARGET_COLLISION<=2% at eachdensity; among admissible candidates highest macro success; ties lower macrocollision,then lower intervention,then earlier; keepbest checkpoint for nextcollection",
+    "if_no_improvement": "continue from incumbent for remaining fixed rounds, no extra steps",
+    "if_candidate_unsafe": "reject candidate promotion, retain attempted checkpoint and counts; continue from incumbent within fixed budget",
+    "safety_stop": "any training656cell CRASH>=66 or TARGET_COLLISION>=66 (=ceil10%N) stopsarm; no masking",
+    "replay_rollback_fraction": "report, not select posthoc",
+    "promotion_state": "restore actor+critic+bothAdam asone incumbent transaction; replaybank keeps accumulated legitimate training successes; optimizer/replay drawRNG counters monotonic, freshtraincells neverrewound; nextcell independentcollectionseedderivedfromglobalcellindex",
+    "baseline_unsafe": "ifinitialdeterministicvalidationfails eitherdensity2%CRASH/TC, stopbeforetraining BASELINE_UNSAFE_DEV"
+  },
+  "analysis": {
+    "metrics": [
+      "SUCCESS",
+      "CRASH",
+      "TARGET_COLLISION",
+      "contact episode share",
+      "everFINAL",
+      "admissible holdentry",
+      "success conditional onentry",
+      "nonSCAN intervention",
+      "alive-step intervention",
+      "unique replayepisodes",
+      "eligible/replayedrows",
+      "repeateddraws",
+      "PPO/replay optimizersteps",
+      "updateKL/rollbacks",
+      "environmentsteps/attempted and valid episodes",
+      "resource time/memory/disk"
+    ],
+    "rounds": "allinitial/perround validation and finaltest outcomes reported; no selectivebesttest",
+    "descriptive_rule": "PROMISING_DEV only if finalselectedB minus finalselectedA SUCCESS>=0.05 ateachdensity, BCRASH<=2%andTC<=2%ateachdensity and neithercollisioncount exceedsA; otherwise NO_CLEAR_GAIN_DEV or SAFETY_REGRESSION_DEV ifBfails safety; no statistical qualification",
+    "intervals": "perarm Wilson95 and paired outcome contingency at256testepisodes/density; no populationclaims fromone trainingseedpair",
+    "global_cpu_failure": "historicalFAIL retained, source-targeted checks do not promote globalPASS",
+    "partial_verdicts": [
+      "INCOMPLETE_DEV for resource/quota/timeout or missingfullround/test",
+      "INVALID_HOST for hostfaultincrease/unreadablekernel",
+      "INVALID_EXCLUSIONS for>2%fullhorizonrouteexcluded",
+      "SAFETY_STOP_DEV_A/B fortrainingcell>=66CRASHorTC; BstopisSAFETY_REGRESSION_DEV andnoimprovementclaim; astoppedarmfinalincumbentmaystillbeassessedbutfullbudgetcomparisonincomplete"
+    ],
+    "scope_limits_a2": "ChangedN128->656,minibatch512->2624,fewer completedbatchupdates16->4perround, episodebudget2048->2624(+28.125%),4CPUworkersandprefetch; do notpool abortedR2 asmatchedbaseline. Three-roundonepairDEV only.",
+    "scope_limits_a3": "Newrandom165..205train/170and205eval, differentseedcohorts; nocrosscomparisonpooling withold20/205 orabortedR2. N656,minibatch2624,2624episodes/round,fourupdatesperround,3roundsonepairDEV."
+  },
+  "resources": {
+    "GPU_jobs": 1,
+    "GPU_watchdog_MiB": 7800,
+    "RSS_GiB": 15,
+    "VM_bytes": 60000000000,
+    "min_available_RAM_GiB": 3,
+    "min_free_disk_GB": 2,
+    "affinity": "0-3,6-11; never4/5",
+    "threads": 1,
+    "nice": 10,
+    "kill_grace_s": 30,
+    "gpu_preflight_timeout_s": 300,
+    "per_batch_timeout_s": 1800,
+    "whole_unit_timeout_s": 43200,
+    "source_freeze": "alltracked bytes +HEAD fixed duringownedGPU; no mutation/commit",
+    "TF32": false,
+    "kernel": "readablefulljournals and faultcount0increase atallstages",
+    "allocation_pilot": "Alreadycompletedsource3ed0e6ecN65650step20/205; no repeatpilot. Firstactualmain656x600batch isfullhorizonRAM/timing admission; do notadvanceifhost/resource/source/route/updateexceptionfails.",
+    "tape_workers": 4,
+    "train_scene_prefetch": true,
+    "prefetch_cpu_cores": "12-15 CUDAhidden coordinator+4workers; GPUmain0-3,6-11; no4/5; one nextscene only, alljoinedbeforevalidation",
+    "consume_rollout": true,
+    "require_first_accepted_update": true
+  },
+  "retention": {
+    "full_rollout_obs": "transient per656episode RAM/GPU; full600~6.13GiB actor+critic beforefinish/gather duplication, neverretainalltraining",
+    "persist": "perstepreward/action/logp/value/done/alive/D-Ftelemetry and perobsSHA; source,scene,inputcheckpoint bindings; behavior/postupdate full DEV actor+critic+Adam+RNG checkpoints; allperenvoutcomes",
+    "success_bank": "bounded exact lossless observations+actions+mode/eligibility/provenance, exclusive perround snapshot",
+    "reconstruction_limit": "source/checkpoint/RNG/digests enable audit and attempted reconstruction; bitwise CUDA replay NOT_PROVEN",
+    "old_artifacts": "nevermodified/deleted; original studentFAIL,T0results,R1abort preserved",
+    "output_root": "/home/fair/motar_tmp/vnext_success_replay_20261206/run_A3_r1",
+    "full_rollout": "Transientfull600N656actor+criticfloat32~6.13GiB, finish/index copies can approach~12.3GiB beforeotherRSS. Shortpilot doesnotprove full600peak;15GiBrootRSS/3GiBavailable guard remains; no spill to disk or historicaldeletion.",
+    "memory_implementation": "finishjoinsCPUcolumnsandfreesinputcolumnseagerly(value/orderexact); updaterfullvalidgatherstillcopies~6.13GiB. Full600RSSnotprovenbyshortpilot;15GiBRSS/3GiBavailableguards stopincomplete. Updater consumeslargeinputcolumns afterreplayadmission, gathersvalidrowsthenfreesoriginalcolumnimmediately; defaultFalse preservesothercallers. ExactpairedCPUstate/RNGequalityrequired."
+  },
+  "sequence": [
+    "reviewedcommittedA3/source/launcher andCPUchecks",
+    "freshcommon128episodebaseline170/205; empirical<=2%CRASH/TCeach orBASELINE_UNSAFEDEVstop",
+    "Afirst656x600freshtrainingbatch, measurefullRSS/GPU/time andacceptedupdate. Mainautomaticallycontinuesonlyifallfixedguards pass; thisactualbatchcountsinthebudget, neverextrarepeat. FirstA update mustcomplete4epochs/nonzeroacceptedactor+critic withnorollback/cutoff, otherwisepersistFIRST_FULL_BATCH_GATEfalse andstopINCOMPLETE.",
+    "A3rounds thenB3rounds each4fresh656cells/round, samecohorts, perround170/205validation andfixedselection",
+    "untouched103001/103002finaltests256perdensity/arm once; independentresultsreview/localcommit; noautomaticpush"
+  ],
+  "publication_failure": "preserve verdict; no manual push bypass; do not start training before requested publication prerequisite succeeds",
+  "capacity_evidence": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/capacity_unit_r1/SELECTION.json",
+      "sha256": "b5906c93fad823fbe7c0e4105109b64b8e6c36ccbe8853dcc6d2a0545f59181d"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/capacity_unit_r1/N640_b205.RECEIPT.json",
+      "sha256": "18b83622e0e97d25060bc0aefe8270f8e26558fd46be4f79e041db8d30b2d77e"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/capacity_unit_r1/N640_b20.RECEIPT.json",
+      "sha256": "2bc64ca54659d1ee02447b23c49fe4d1c7f040801c8e19fb11716b5719662818"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/capacity_unit_r1/N256_b205.RECEIPT.json",
+      "sha256": "b9cb10a062b7da55d929bfd07e4f5b74075049a52b894c12e8ba354a87f5d01e"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/USER_STOP_R2.json",
+      "sha256": "a7b7cc7a427a5b9172834b3677bdf881da6b4e69d6470aa7708d9ff99d35e4b1"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1/PREFLIGHT.json",
+      "sha256": "590ea9b1469ec62a7b213dd59112a3aac542009dfcfecc1ac40c7a6b1b5c3ccf"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_205_r1/UNIT_DONE.json",
+      "sha256": "c0c498150162cef141157f5efd637e354305358b536e34aa5c03237bf012b8c3"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1/PREFLIGHT.json",
+      "sha256": "52a5e5297e7307f352a678d6269813d3ff31eec8e399dfbfe4aef19c11a76184"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_20_r1/UNIT_DONE.json",
+      "sha256": "b2d03c592bab661f1f0478c423c0140beedce4647c9b35713fb4b5ba417d82bc"
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_success_replay_20261206/pilot656_review/results/REVIEW.md",
+      "sha256": "80da8708478eadb309eba7324fc09d1a1bdbbfe9220c7dbc6b6fdf9fb2c6aeaa"
+    }
+  ],
+  "runtime_eta": {
+    "source": "actual completedcell measured_cell_wall_s fromprefetchwaitthroughupdatecheckpoint; baseline/perroundvalidation nativewall+prep times",
+    "method": "afterfirstcompletedbatch extrapolate remaining24trainingcells +remaining16validation and8test128cells usingmeasuredownphase times, reportrange\u00d7.8..1.4 andKSTfinish; firstAdoesnotmeasureBsuccessreplayoverhead, no successclaim",
+    "timing": "telemetry, not latencyacceptance; CPUscene prefetch measured separately"
+  }
+}

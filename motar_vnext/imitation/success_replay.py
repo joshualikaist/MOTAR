@@ -109,9 +109,13 @@ class SuccessReplay:
     OBSERVE/CONFIRM, FINAL without latch, FINAL latched. The last group is empty
     under no-D eligibility and is reported honestly. No GT is retained.
     """
-    def __init__(self, capacity_episodes=64, rows_per_episode=64, seed=0):
+    def __init__(self, capacity_episodes=64, rows_per_episode=64, seed=0, allowed_bar_counts=(20, 205)):
         if capacity_episodes < 1 or rows_per_episode < 1:
             raise ValueError("positive replay limits required")
+        counts = tuple(allowed_bar_counts)
+        if not counts or any(type(x) is not int or x < 0 for x in counts):
+            raise ValueError("allowed_bar_counts requires nonempty nonnegative integers")
+        self.allowed_bar_counts = tuple(sorted(set(counts)))
         self.capacity = int(capacity_episodes)
         self.rows_per_episode = int(rows_per_episode)
         self.selection_seed = int(seed)
@@ -154,7 +158,7 @@ class SuccessReplay:
             raise ValueError("D/alive flags must be boolean")
         if not np.isfinite(obs).all() or not np.isfinite(actions).all() or not np.isfinite(fd).all():
             raise ValueError("nonfinite episode")
-        if np.any(np.abs(actions) >= 1) or bars not in (20, 205) or len(checkpoint_sha) != 64:
+        if np.any(np.abs(actions) >= 1) or bars not in self.allowed_bar_counts or len(checkpoint_sha) != 64:
             raise ValueError("action/density/checkpoint contract mismatch")
         map_values = obs[:, :2048]
         if not np.all((map_values == 0) | (map_values == 1)):
@@ -220,7 +224,8 @@ class SuccessReplay:
 
     def state_dict(self):
         return copy.deepcopy({"format": "vnext-success-replay-v1", "capacity": self.capacity,
-                              "rows_per_episode": self.rows_per_episode, "episodes": self.episodes,
+                              "rows_per_episode": self.rows_per_episode, "allowed_bar_counts": self.allowed_bar_counts,
+                              "episodes": self.episodes,
                               "selection_seed": self.selection_seed,
                               "seen_ids": sorted(self.seen_ids), "eligible_episodes_seen": self.eligible_episodes_seen,
                               "successes_rejected": self.successes_rejected, "draws": self.draws,
@@ -230,6 +235,10 @@ class SuccessReplay:
         if state["format"] != "vnext-success-replay-v1" or state["capacity"] != self.capacity \
                 or state["rows_per_episode"] != self.rows_per_episode or len(state["episodes"]) > self.capacity:
             raise ValueError("incompatible/beyond-bound replay state")
+        if tuple(state.get("allowed_bar_counts", (20, 205))) != self.allowed_bar_counts:
+            raise ValueError("replay density contract differs from configured bank")
+        if any(ep["meta"]["bars"] not in self.allowed_bar_counts for ep in state["episodes"]):
+            raise ValueError("stored episode violates replay density contract")
         self.episodes = copy.deepcopy(state["episodes"])
         self.selection_seed = int(state["selection_seed"])
         self.seen_ids = set(state["seen_ids"])
@@ -247,7 +256,7 @@ class SuccessReplay:
                 arrays[f"e{k}_{field}"] = ep[field]
         header = {"format": "vnext-success-replay-v1", "obs_schema": "vnext-obs-v2",
                   "obs_exact": True, "episodes": meta, "rows": len(self), "capacity": self.capacity,
-                  "rows_per_episode": self.rows_per_episode}
+                  "rows_per_episode": self.rows_per_episode, "allowed_bar_counts": self.allowed_bar_counts}
         arrays["header"] = np.frombuffer(json.dumps(header, sort_keys=True).encode(), dtype=np.uint8)
         with Path(path).open("xb") as stream:
             np.savez_compressed(stream, **arrays)
@@ -345,7 +354,7 @@ class PPOUpdate:
             n += len(kl)
         return total / max(1, n), maximum
 
-    def update(self, rollout, replay=None, replay_steps=0):
+    def update(self, rollout, replay=None, replay_steps=0, *, consume_rollout=False):
         if replay_steps not in (0, 16):
             raise ValueError("fixed DEV replay schedule is0 or16 steps")
         self.actor.eval()
@@ -353,8 +362,11 @@ class PPOUpdate:
         advantages, returns = finite_horizon_gae(rollout["rewards"].cpu(), rollout["old_values"].cpu(),
                                                  rollout["done"].bool().cpu(), alive)
         advantages = normalized_live_advantages(advantages, alive)[alive]
-        data = {k: rollout[k].detach().cpu()[alive] for k in
-                ("obs", "states", "actions", "old_neglogp", "old_mu", "old_sigma", "old_values")}
+        data = {}
+        for key in ("obs", "states", "actions", "old_neglogp", "old_mu", "old_sigma", "old_values"):
+            source = rollout.pop(key) if consume_rollout else rollout[key]
+            data[key] = source.detach().cpu()[alive]
+            del source
         data["returns"], data["advantages"] = returns[alive], advantages
         n = len(advantages)
         if not n or any(not bool(torch.isfinite(t).all()) for t in data.values()):

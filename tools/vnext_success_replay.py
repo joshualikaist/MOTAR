@@ -370,7 +370,14 @@ class PPORequester:
         small['valid_done'] = small['native_done'] & (~prior_excluded)[None, :]
         rollout = None
         if self.retain:
-            rollout = {k: torch.cat([c[k] for c in self.chunks]) for k in self.chunks[0]}
+            # Release each source column immediately after joining it. Keeping all
+            # chunks alive until both full obs/state arrays are joined doubles
+            # the >6GiB656x600 tape unnecessarily; values/order stay exact.
+            rollout = {}
+            for key in tuple(self.chunks[0]):
+                column = [chunk.pop(key) for chunk in self.chunks]
+                rollout[key] = torch.cat(column)
+                del column
             self.chunks.clear()
             valid = torch.as_tensor(~prior_excluded, dtype=torch.bool)[None, :]
             rollout['alive'] &= valid
@@ -664,7 +671,8 @@ def run(args, plan, out, tb):
         armout = out / arm
         armout.mkdir(exist_ok=False)
         (armout / 'success_episodes').mkdir()
-        bank = SR.SuccessReplay(seed=plan['selection']['replay_seed_base'])
+        bank = SR.SuccessReplay(seed=plan['selection']['replay_seed_base'],
+                                allowed_bar_counts=plan['replay'].get('allowed_bar_counts', (20, 205)))
         incumbent = policy_snapshot(updater)
         incumbent_validation = initial
         previous = checkpoint(updater, bank, armout, 'initial', arm=arm)
@@ -698,7 +706,8 @@ def run(args, plan, out, tb):
                             raise TimeoutError('INCOMPLETE_DEV: collection consumed whole batch timeout')
                         with batch_timeout(seconds_left):
                             update = updater.update(rollout, replay=bank,
-                                     replay_steps=plan['replay']['steps_per_batch'] if arm == 'B' else 0)
+                                     replay_steps=plan['replay']['steps_per_batch'] if arm == 'B' else 0,
+                                     consume_rollout=plan['resources'].get('consume_rollout', False))
                         if update.get('requires_abort'):
                             write_x(armout / (tag + '_UPDATE_ABORT.json'),
                                     dict(cell=record, behavior=previous, update=update))
@@ -706,11 +715,22 @@ def run(args, plan, out, tb):
                     previous_after = checkpoint(updater, bank, armout, tag + '_post', arm=arm, round=round_no,
                                                 cell=global_index, behavior=previous, collection_rng_before=before_rng)
                     receipt = dict(cell=record, behavior=previous, post=previous_after, update=update,
+                                   measured_cell_wall_s=time.monotonic()-(batch_deadline-1800),
                                    admissions=admissions, replay_rows=len(bank), replay_episodes=len(bank.episodes),
                                    unique_eligible_episodes=bank.eligible_episodes_seen, repeated_draws=bank.draws)
                     write_x(armout / (tag + '_UPDATE.json'), receipt)
                     train_receipts.append(receipt)
                     previous = previous_after
+                    if arm == 'A' and global_index == 0 and plan['resources'].get('require_first_accepted_update', False):
+                        accepted_first = (not stopped and not any(update.get(k) for k in ('rollback', 'cutoff', 'requires_abort'))
+                                          and update.get('optimizer_steps', {}).get('ppo_actor', {}).get('accepted', 0) > 0
+                                          and update.get('optimizer_steps', {}).get('ppo_critic', {}).get('accepted', 0) > 0
+                                          and len(update.get('ppo_epochs', [])) == 4)
+                        write_x(out / 'FIRST_FULL_BATCH_GATE.json', dict(accepted=accepted_first,
+                                cell=tag, update_receipt=str(armout / (tag + '_UPDATE.json')),
+                                measured_cell_wall_s=receipt['measured_cell_wall_s']))
+                        if not accepted_first:
+                            raise RuntimeError('INCOMPLETE_DEV: first full600batch did not accept finite nonzero4epoch update')
                     if arm == 'A' and global_index == 0:
                         measured = record['telemetry']['bytes'] + Path(previous['path']).stat().st_size + \
                                    Path(armout / tag / 'RESULT.json').stat().st_size
