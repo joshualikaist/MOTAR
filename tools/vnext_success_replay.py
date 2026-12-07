@@ -465,10 +465,12 @@ class PPORequester:
 
 def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps=600, n=None,
          prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=None,
-         reward_cfg=None, telemetry_keys=None, kernel_log=None):
-    """One native batch. The three trailing options default to the original A8 behaviour:
+         reward_cfg=None, telemetry_keys=None, kernel_log=None, outcome_cfg=None, planner_cfg=None):
+    """One native batch. The trailing options default to the original A8 behaviour:
     reward_cfg=None keeps SI.bench_cfg's legacy reward; telemetry_keys=None saves every telemetry column
-    (an empty tuple saves no per-step telemetry file); kernel_log=None writes full journal snapshots."""
+    (an empty tuple saves no per-step telemetry file); kernel_log=None writes full journal snapshots;
+    outcome_cfg=None keeps the default OutcomeConfig ('follow' rule); planner_cfg=None keeps the default PlannerConfig
+    (e.g. replace(PA.PlannerConfig(), stop_hold_latch=False) switches the STOP-HOLD latch off, 2026-12-07)."""
     if ACTIVE_WATCHDOG is not None:
         ACTIVE_WATCHDOG.assert_healthy()
     if ACTIVE_RELEASE_CELL_MEMORY:
@@ -479,6 +481,10 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
     cfg = dataclasses.replace(SI.bench_cfg(int(spec['seed']), int(spec['bars']), n), compute_critic=True)
     if reward_cfg is not None:
         cfg = dataclasses.replace(cfg, reward_cfg=reward_cfg)
+    if outcome_cfg is not None:
+        cfg = dataclasses.replace(cfg, outcome_cfg=outcome_cfg)
+    if planner_cfg is not None:
+        cfg = dataclasses.replace(cfg, planner_cfg=planner_cfg)
     directory = out / tag
     directory.mkdir(exist_ok=False)
     before = kernel_log(directory / 'before.kernel.log')
@@ -531,6 +537,8 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
     per = SI.per_env(res, list(range(offset, offset + n)))
     per.update(native_outcome=native['outcome'].tolist(), prior_route_excluded=prior_excluded.tolist(),
                admissible_hold_entry=ever_entry.tolist(), contact_steps=native['contact_steps'].tolist())
+    # watch_v1 per-episode counters (present only under OutcomeConfig.success_rule 'watch_v1')
+    per.update({k: v.tolist() for k, v in native.items() if k.startswith('watch_') and isinstance(v, torch.Tensor)})
     if telemetry_keys is None:
         telemetry = save_npz(directory / 'telemetry.npz', small)
     elif telemetry_keys:

@@ -34,6 +34,17 @@ previous distance; it is not judged as closing (no evidence), so a completed hol
 hold to be non-closing. OutcomeConfig.safe_miss_closing_gate=False replays the previous rule exactly. SUCCESS,
 TARGET_COLLISION, contact, CRASH, rewards and the legacy band/majority path are unchanged.
 
+watch_v1 (user decision 2026-12-07, opt-in: OutcomeConfig.success_rule='watch_v1'; the default 'follow' keeps every rule
+above byte for byte). A step is WATCHING when, judged on GT at the post-step pose: the step is safe (no crash, contact,
+target collision or out-of-bounds), watch_r_min_m (0.40) <= centre distance <= watch_r_max_m (0.80), the target is
+FULLY in frame (all 8 corners of its oriented body box project in front of the camera and inside the full-resolution
+image with watch_margin_px) and its line of sight is unblocked (watch_los). SUCCESS when the cumulative (not
+consecutive) count of watching steps reaches ceil(watch_s / dt) (10 at 1 s, 0.1 s). There is no FINAL-mode, latch,
+relative-speed or detector requirement and no SAFE_MISS outcome; TARGET_COLLISION, CRASH, OUT_OF_BOUNDS and TIMEOUT
+are unchanged (priority CRASH > TARGET_COLLISION > OUT_OF_BOUNDS > SUCCESS > TIMEOUT). The bench computes the geometry
+(bench.gt_target_watch_geometry); WatchJudge holds the predicate and the per-episode counters. RewardConfig
+reward_version='simple_v1' (approach after first sight, first_sight, watch, terminal, time) goes with it.
+
 Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
 All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
 """
@@ -54,6 +65,11 @@ OUTCOME_NAMES = ("crash", "contact", "out_of_bounds", "success", "safe_miss", "t
                  "target_collision")
 # D-2026-12-04-3: provisional; replace with the measured prop-tip reach (vehicle team request R5-3) when it arrives
 TARGET_COLLISION_R_M = 0.30
+# OutcomeConfig.success_rule values: 'follow' = the stop-and-hold rule (default, unchanged); 'watch_v1' = 2026-12-07
+SUCCESS_RULES = ("follow", "watch_v1")
+WATCH_LOS_MODES = ("corners", "centre")
+# bench.gt_target_watch_geometry output; every value is a [N] bool tensor (GT, judgement / reward only)
+WATCH_GEOMETRY_KEYS = ("centre_in_frame", "box_in_frame", "centre_los", "corners_los")
 
 
 @dataclass(frozen=True)
@@ -77,6 +93,33 @@ class OutcomeConfig:
     # closing on the target); a closing step restarts the SAFE_MISS hold. False = the previous rule (replays).
     safe_miss_closing_gate: bool = True
     safe_miss_max_closing_mps: float = 0.05     # provisional (D-2026-12-04-7)
+    # watch_v1 (user decision 2026-12-07; module docstring). 'follow' = everything above, unchanged. With 'watch_v1' the
+    # follow / SAFE_MISS fields above are not used (contact_r_m and target_collision_r_m still are, through the bench).
+    success_rule: str = "follow"
+    watch_r_min_m: float = 0.40         # centre distance band of a watching step, both ends inclusive
+    watch_r_max_m: float = 0.80
+    watch_s: float = 1.0                # cumulative watching time for SUCCESS -> ceil(watch_s / dt) steps
+    watch_margin_px: float = 8.0        # every box corner (and, for the diagnostics, the centre) at least this many
+                                        # pixels inside the 624 x 468 full-resolution image
+    watch_min_depth_m: float = 0.05     # every corner at least this far in front of the camera (optical z)
+    # 'corners' = the camera -> target-centre ray AND the 8 camera -> box-corner rays are unblocked (the same point set
+    # as the frame test, so a target half hidden behind a bar is not 'watched'); 'centre' = the centre ray only
+    # (bench.gt_target_visible's test)
+    watch_los: str = "corners"
+    watch_near_m: float = 1.0           # diagnostics only: distance-lost steps up to this range are also counted apart
+
+    def __post_init__(self):
+        if self.success_rule not in SUCCESS_RULES:
+            raise ValueError("unknown success_rule %r" % (self.success_rule,))
+        if self.watch_los not in WATCH_LOS_MODES:
+            raise ValueError("unknown watch_los %r" % (self.watch_los,))
+        vals = (self.watch_r_min_m, self.watch_r_max_m, self.watch_s, self.watch_margin_px, self.watch_min_depth_m,
+                self.watch_near_m)
+        if not all(math.isfinite(float(x)) for x in vals):
+            raise ValueError("watch_v1 parameters must be finite")
+        if not (0.0 < self.watch_r_min_m < self.watch_r_max_m) or self.watch_s <= 0 or self.watch_margin_px < 0 \
+                or self.watch_min_depth_m <= 0:
+            raise ValueError("watch_v1 needs 0 < watch_r_min_m < watch_r_max_m, watch_s > 0, margin >= 0, depth > 0")
 
 
 # per-episode contact attribution (D-2026-12-04-2): who closed the distance at contact onset
@@ -196,8 +239,96 @@ def summarise_contacts(rec: dict) -> dict:
             if "target_collision_by" in rec else None}
 
 
+class WatchJudge:
+    """watch_v1 predicate and per-episode counters (user decision 2026-12-07; GT, judgement and reward only, never an
+    actor or latch input).
+
+    step() per env: watching = alive & safe & band & frame & los, with band = watch_r_min_m <= d <= watch_r_max_m,
+    frame = geometry['box_in_frame'] (all 8 oriented box corners in front of the camera and inside the image with the
+    margin) and los = geometry['centre_los'] (& geometry['corners_los'] when watch_los == 'corners').
+    sighted = alive & frame & los (the target fully in frame with its line of sight unblocked, at any distance; the
+    simple_v1 reward's first sight). watch_steps is CUMULATIVE over the episode (never reset by a lost step).
+    Counters of steps that are not watching, each 'lost only to' one cause (every other condition holds):
+      lost_frame            safe & band & los & ~frame (a corner out of frame / margin or behind the camera)
+      lost_frame_corner     lost_frame & centre_in_frame (the centre was in frame with the same margin)
+      lost_occlusion        safe & band & frame & ~los
+      lost_occlusion_corner lost_occlusion & centre_los (only a corner ray blocked; watch_los 'corners' only)
+      lost_distance         safe & frame & los & ~band (any distance; d < watch_r_min_m is contact with the defaults)
+      lost_distance_near    lost_distance & d <= watch_near_m
+      lost_unsafe           band & frame & los & ~safe (crash / contact / target collision / out of bounds)
+    first_sight_step / first_watch_step: index of the first sighted / watching judged step since reset (-1 = never)."""
+
+    COUNTERS = ("watch_steps", "lost_frame", "lost_frame_corner", "lost_occlusion", "lost_occlusion_corner",
+                "lost_distance", "lost_distance_near", "lost_unsafe", "band_safe_steps")
+
+    def __init__(self, num_envs: int, cfg: OutcomeConfig, device=None):
+        if not (math.isfinite(cfg.dt) and cfg.dt > 0):
+            raise ValueError("dt must be finite and positive")
+        self.cfg, self.N = cfg, num_envs
+        self.steps_needed = max(1, int(math.ceil(cfg.watch_s / cfg.dt - 1e-9)))
+        for name in self.COUNTERS:
+            setattr(self, name, torch.zeros(num_envs, dtype=torch.long, device=device))
+        self.step_index = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.first_sight_step = torch.full((num_envs,), -1, dtype=torch.long, device=device)
+        self.first_watch_step = torch.full((num_envs,), -1, dtype=torch.long, device=device)
+        self.watching = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.sighted = torch.zeros(num_envs, dtype=torch.bool, device=device)
+
+    def reset(self, env_ids):
+        for name in self.COUNTERS + ("step_index",):
+            getattr(self, name)[env_ids] = 0
+        self.first_sight_step[env_ids] = -1
+        self.first_watch_step[env_ids] = -1
+        self.watching[env_ids] = False
+        self.sighted[env_ids] = False
+
+    def _check(self, safe, target_dist, geometry, alive):
+        if not isinstance(geometry, dict) or set(geometry) != set(WATCH_GEOMETRY_KEYS):
+            raise ValueError("watch_v1 requires the GT watch geometry %s" % (WATCH_GEOMETRY_KEYS,))
+        for name, value in list(geometry.items()) + [("safe", safe)] + ([] if alive is None else [("alive", alive)]):
+            if not isinstance(value, torch.Tensor) or value.dtype != torch.bool or value.shape != (self.N,):
+                raise ValueError("watch_v1 input %s must be a bool tensor of shape (%d,)" % (name, self.N))
+        if not isinstance(target_dist, torch.Tensor) or target_dist.shape != (self.N,):
+            raise ValueError("watch_v1 target_dist must have shape (%d,)" % self.N)
+
+    def step(self, *, safe, target_dist, geometry, alive=None):
+        """Returns (watching [N], sighted [N]); updates the counters of live envs only."""
+        self._check(safe, target_dist, geometry, alive)
+        c = self.cfg
+        live = torch.ones_like(safe) if alive is None else alive
+        band = (target_dist >= c.watch_r_min_m) & (target_dist <= c.watch_r_max_m)
+        frame = geometry["box_in_frame"]
+        corners_ok = geometry["corners_los"] if c.watch_los == "corners" else torch.ones_like(frame)
+        los = geometry["centre_los"] & corners_ok
+        safe_l = safe & live
+        watching = safe_l & band & frame & los
+        sighted = live & frame & los
+        lost_frame = safe_l & band & los & ~frame
+        lost_occ = safe_l & band & frame & ~los
+        lost_dist = safe_l & frame & los & ~band
+        upd = {"watch_steps": watching, "lost_frame": lost_frame,
+               "lost_frame_corner": lost_frame & geometry["centre_in_frame"],
+               "lost_occlusion": lost_occ, "lost_occlusion_corner": lost_occ & geometry["centre_los"],
+               "lost_distance": lost_dist, "lost_distance_near": lost_dist & (target_dist <= c.watch_near_m),
+               "lost_unsafe": live & ~safe & band & frame & los, "band_safe_steps": safe_l & band}
+        for name, mask in upd.items():
+            setattr(self, name, getattr(self, name) + mask.long())
+        self.first_sight_step = torch.where(sighted & (self.first_sight_step < 0), self.step_index, self.first_sight_step)
+        self.first_watch_step = torch.where(watching & (self.first_watch_step < 0), self.step_index, self.first_watch_step)
+        self.step_index = self.step_index + live.long()
+        self.watching, self.sighted = watching, sighted
+        return watching, sighted
+
+    def records(self) -> dict:
+        """Per-env CPU tensors for result dictionaries, keys prefixed 'watch_'."""
+        out = {("watch_" + k if not k.startswith("watch_") else k): getattr(self, k).cpu() for k in self.COUNTERS}
+        out.update(watch_first_sight_step=self.first_sight_step.cpu(), watch_first_watch_step=self.first_watch_step.cpu(),
+                   watch_steps_needed=self.steps_needed)
+        return out
+
+
 class OutcomeTracker:
-    """Per-environment stop-and-hold state and the prioritised outcome."""
+    """Per-environment stop-and-hold state and the prioritised outcome (success_rule 'follow'), or the watch_v1 rule."""
 
     def __init__(self, num_envs: int, cfg: OutcomeConfig = OutcomeConfig(), device=None, diagnostic_hook=None):
         self.cfg, self.N = cfg, num_envs
@@ -206,8 +337,21 @@ class OutcomeTracker:
         if cfg.hold_entry_r_m is None and not cfg.contact_terminal:
             raise ValueError("the legacy band/majority rule (hold_entry_r_m=None) is a pre-D-2026-12-04-2 replay and "
                              "needs contact_terminal=True")
+        self.watch = None
+        if cfg.success_rule == "watch_v1":
+            if cfg.contact_terminal:
+                raise ValueError("watch_v1 is a post-D-2026-12-04-2 rule: contact is reported, not terminal")
+            if diagnostic_hook is not None:
+                raise ValueError("the hold diagnostic hook records the follow rule only")
+            self.watch = WatchJudge(num_envs, cfg, device=device)
+        # last step's watch_v1 predicate (all False under 'follow'); the simple_v1 reward reads these
+        self.watching_now = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.sighted_now = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self.diagnostic_hook = diagnostic_hook  # evaluation-only detached records; default OFF
         self.hold_steps_needed = max(1, int(math.ceil(cfg.hold_s / cfg.dt - 1e-9)))
+        if self.watch is not None:
+            # watch_v1: hold = the cumulative watching steps, so hold / hold_steps_needed is the progress to SUCCESS
+            self.hold_steps_needed = self.watch.steps_needed
         self.win = max(1, int(round(cfg.zone_window_s / cfg.dt)))
         self.hold = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.hold_det = torch.zeros(num_envs, dtype=torch.long, device=device)
@@ -217,6 +361,8 @@ class OutcomeTracker:
         # D-2026-12-04-7: previous judged centre distance (NaN = none since reset) and the last range rate [m/s]
         self.prev_dist = torch.full((num_envs,), float("nan"), device=device)
         self.range_rate = torch.full((num_envs,), float("nan"), device=device)
+        if self.watch is not None:
+            self.hold = self.watch.watch_steps
 
     def reset(self, env_ids):
         self.hold[env_ids] = 0
@@ -226,9 +372,15 @@ class OutcomeTracker:
         self.miss_det[env_ids] = 0
         self.prev_dist[env_ids] = float("nan")
         self.range_rate[env_ids] = float("nan")
+        self.watching_now[env_ids] = False
+        self.sighted_now[env_ids] = False
+        if self.watch is not None:
+            self.watch.reset(env_ids)
+            self.hold = self.watch.watch_steps
 
     def step(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
-             target_visible=None, *, stop_latched=None, box_clipped=None, target_collision=None):
+             target_visible=None, *, stop_latched=None, box_clipped=None, target_collision=None, watch_geometry=None,
+             alive=None):
         """All inputs [N]; booleans except target_dist / rel_speed (float). Returns outcome codes [N] (NONE = continue).
 
         target_visible (GT, judgement only): target centre inside the camera field of view AND the line of sight from
@@ -249,14 +401,20 @@ class OutcomeTracker:
 
         target_collision (D-2026-12-04-3): [N] bool, the caller's collision test (point and swept) at
         cfg.target_collision_r_m; None = the point test target_dist <= target_collision_r_m. It is TARGET_COLLISION,
-        priority right after CRASH, unless target_collision_r_m is None or contact_terminal is True."""
+        priority right after CRASH, unless target_collision_r_m is None or contact_terminal is True.
+
+        watch_v1 (success_rule 'watch_v1'): watch_geometry = bench.gt_target_watch_geometry(...) (GT, required) and
+        alive [N] (None = every env); final_mode, rel_speed, detected, target_visible, stop_latched and box_clipped are
+        not used. Both keywords are ignored under 'follow'."""
         c = self.cfg
         if c.target_collision_r_m is None or c.contact_terminal:
             tcol = torch.zeros_like(crash)
         else:
             tcol = target_dist <= c.target_collision_r_m if target_collision is None else target_collision
             contact = contact | tcol                       # a collision is also contact (breaks a running hold)
-        if c.hold_entry_r_m is not None:
+        if self.watch is not None:
+            out = self._step_watch(crash, contact, out_of_bounds, target_dist, timeout, watch_geometry, alive)
+        elif c.hold_entry_r_m is not None:
             out = self._step_follow(crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected,
                                     timeout, target_visible, stop_latched, box_clipped)
         else:
@@ -264,6 +422,26 @@ class OutcomeTracker:
                                     timeout, target_visible)
         # D-2026-12-04-3: CRASH > TARGET_COLLISION > everything else
         return torch.where(tcol & ~crash, torch.full_like(out, TARGET_COLLISION), out)
+
+    def _step_watch(self, crash, contact, out_of_bounds, target_dist, timeout, geometry, alive):
+        """watch_v1: SUCCESS on the watching step that brings the cumulative count to steps_needed. No SAFE_MISS;
+        contact (incl. a target collision) only makes the step unsafe. Priority CRASH > (TARGET_COLLISION, applied by
+        step()) > OUT_OF_BOUNDS > SUCCESS > TIMEOUT."""
+        if geometry is None:
+            raise ValueError("watch_v1 requires watch_geometry (bench.gt_target_watch_geometry)")
+        safe = ~crash & ~contact & ~out_of_bounds
+        watching, sighted = self.watch.step(safe=safe, target_dist=target_dist, geometry=geometry, alive=alive)
+        self.watching_now, self.sighted_now = watching, sighted
+        self.hold = self.watch.watch_steps
+        success = watching & (self.watch.watch_steps >= self.watch.steps_needed)
+        out = torch.full((self.N,), NONE, dtype=torch.long, device=target_dist.device)
+        for mask, code in ((timeout, TIMEOUT), (success, SUCCESS), (out_of_bounds, OUT_OF_BOUNDS), (crash, CRASH)):
+            out = torch.where(mask, torch.full_like(out, code), out)
+        return out
+
+    def watch_records(self) -> dict:
+        """watch_v1 per-episode counters (WatchJudge.records); {} under 'follow'."""
+        return {} if self.watch is None else self.watch.records()
 
     def _step_follow(self, crash, contact, out_of_bounds, final_mode, target_dist, rel_speed, detected, timeout,
                      target_visible, stop_latched, box_clipped):
@@ -354,6 +532,15 @@ class OutcomeTracker:
         return out
 
 
+SIMPLE_FIELDS = ("simple_k_approach", "simple_approach_floor_m", "simple_r_first_sight", "simple_r_watch",
+                 "simple_r_success", "simple_r_crash", "simple_r_target_collision", "simple_r_oob", "simple_r_timeout",
+                 "simple_r_time")
+SIMPLE_TERMINAL_FIELDS = {SUCCESS: "simple_r_success", CRASH: "simple_r_crash",
+                          TARGET_COLLISION: "simple_r_target_collision", OUT_OF_BOUNDS: "simple_r_oob",
+                          TIMEOUT: "simple_r_timeout"}
+SIMPLE_TERMS = ("approach", "first_sight", "watch", "terminal", "time")
+
+
 @dataclass(frozen=True)
 class RewardConfig:
     # terminal (spec 21.9)
@@ -401,21 +588,46 @@ class RewardConfig:
     # potential_v1 adds bounded discounted potential shaping to band_v1. Its gamma MUST match PPO.
     reward_version: str = "legacy"
     shaping_gamma: float = 0.99
+    # simple_v1 (user decision 2026-12-07; needs OutcomeConfig.success_rule 'watch_v1'). Five terms, GT used for the
+    # reward only, every other field above unused:
+    #   approach    = simple_k_approach * (max(d_prev, floor) - max(d, floor)), signed (leaving and coming back nets
+    #                 zero), paid only on steps AFTER the first step on which the target was sighted (fully in frame
+    #                 with an unblocked line of sight, OutcomeTracker.sighted_now), so no pay for unobservable progress
+    #   first_sight = simple_r_first_sight once, on the first sighted step
+    #   watch       = simple_r_watch per watching step (OutcomeTracker.watching_now, the outcome's own predicate)
+    #   terminal    = SUCCESS +10, CRASH / TARGET_COLLISION / OUT_OF_BOUNDS -10, TIMEOUT 0; any other outcome code
+    #                 (CONTACT, SAFE_MISS, FINAL_REACHED: impossible under watch_v1) gives a NaN reward (fail closed)
+    #   time        = simple_r_time every step
+    # At most (steps_needed - 1) * 0.2 = 1.8 watch reward before SUCCESS < 10, so hovering never beats success.
+    simple_k_approach: float = 1.0
+    simple_approach_floor_m: float = 0.60
+    simple_r_first_sight: float = 1.0
+    simple_r_watch: float = 0.2
+    simple_r_success: float = 10.0
+    simple_r_crash: float = -10.0
+    simple_r_target_collision: float = -10.0
+    simple_r_oob: float = -10.0
+    simple_r_timeout: float = 0.0
+    simple_r_time: float = -0.005
 
     def __post_init__(self):
-        if self.reward_version not in ("legacy", "band_v1", "potential_v1"):
+        if self.reward_version not in ("legacy", "band_v1", "potential_v1", "simple_v1"):
             raise ValueError("unknown reward_version")
         if not math.isfinite(self.shaping_gamma) or not 0 < self.shaping_gamma <= 1:
             raise ValueError("shaping_gamma must be finite and in (0, 1]")
+        simple = [getattr(self, f) for f in SIMPLE_FIELDS]
+        if not all(isinstance(x, (int, float)) and math.isfinite(float(x)) for x in simple):
+            raise ValueError("simple_v1 coefficients must be finite numbers")
 
     def positive_step_upper_bound(self, final_start_m: float = 2.6) -> float:   # planner_a final_start_d_m
         """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3). The approach
         term pays only new closest distances, so it is bounded by k_a * (first FINAL distance - d*) <= this value.
         Potential shaping telescopes only as a signed discounted sum. Without an episode-length bound its
         positive-only sum is not bounded, so the legacy ordering check must not be applied to potential_v1.
+        simple_v1's signed approach telescopes too (its positive-only sum is not bounded either).
         """
-        if self.reward_version == "potential_v1":
-            raise ValueError("potential_v1 has no episode-length-independent positive-only reward bound")
+        if self.reward_version in ("potential_v1", "simple_v1"):
+            raise ValueError("%s has no episode-length-independent positive-only reward bound" % self.reward_version)
         return self.cap_info + self.r_first_detect + self.cap_observe + self.k_approach * (final_start_m - self.d_star_m)
 
 
@@ -434,6 +646,7 @@ class RewardComputer:
         self.detect_paid = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self.d_best = torch.full((num_envs,), float("inf"), device=device)   # closest FINAL distance paid so far
         self.potential_prev = torch.zeros(num_envs, device=device)
+        self.sight_seen = torch.zeros(num_envs, dtype=torch.bool, device=device)   # simple_v1: sighted before
 
     def reset(self, env_ids):
         self.info_sum[env_ids] = 0.0
@@ -442,6 +655,33 @@ class RewardComputer:
         self.detect_paid[env_ids] = False
         self.d_best[env_ids] = float("inf")
         self.potential_prev[env_ids] = 0.0
+        self.sight_seen[env_ids] = False
+
+    def _step_simple(self, *, outcome, target_dist, target_dist_prev, watching, sighted):
+        """simple_v1 (RewardConfig comments). Inputs are validated before any state changes."""
+        c = self.cfg
+        for name, value, dtype in (("watching", watching, torch.bool), ("sighted", sighted, torch.bool),
+                                   ("outcome", outcome, None), ("target_dist", target_dist, None),
+                                   ("target_dist_prev", target_dist_prev, None)):
+            if not isinstance(value, torch.Tensor) or value.shape != (self.N,) \
+                    or value.device != self.sight_seen.device or (dtype is not None and value.dtype != dtype):
+                raise ValueError("simple_v1 requires %s: a tensor of shape (%d,) on the reward device%s"
+                                 % (name, self.N, "" if dtype is None else " with dtype bool"))
+        floor = c.simple_approach_floor_m
+        gain = c.simple_k_approach * (torch.clamp(target_dist_prev, min=floor) - torch.clamp(target_dist, min=floor))
+        z = torch.zeros(self.N, device=target_dist.device, dtype=target_dist.dtype)
+        terms = {"approach": torch.where(self.sight_seen, gain, z)}            # sighted on an EARLIER step only
+        first = sighted & ~self.sight_seen
+        self.sight_seen = self.sight_seen | sighted
+        terms["first_sight"] = first.to(z.dtype) * c.simple_r_first_sight
+        terms["watch"] = watching.to(z.dtype) * c.simple_r_watch
+        term_r = torch.where(outcome == NONE, z, torch.full_like(z, float("nan")))
+        for code, field in SIMPLE_TERMINAL_FIELDS.items():
+            term_r = torch.where(outcome == code, torch.full_like(z, getattr(c, field)), term_r)
+        terms["terminal"] = term_r
+        terms["time"] = torch.full_like(z, c.simple_r_time)
+        total = terms["approach"] + terms["first_sight"] + terms["watch"] + terms["terminal"] + terms["time"]
+        return total, terms
 
     def _potential(self, *, outcome, target_dist, final_mode, rel_speed, target_visible, hold_fraction, shaping_safe):
         """Candidate reward-only privileged inputs; validate before mutating any episode state.
@@ -472,8 +712,14 @@ class RewardComputer:
 
     def step(self, *, outcome, mass_ruled_out, confirmed_track, track_gt_err_m, observe_mode, detected, target_dist,
              final_mode, target_dist_prev, obstacle_clear_m, speed_xy, move_angle_from_cam_rad, unknown_frac,
-             u_policy, u_filtered, du, rel_speed=None, target_visible=None, hold_fraction=None, shaping_safe=None):
+             u_policy, u_filtered, du, rel_speed=None, target_visible=None, hold_fraction=None, shaping_safe=None,
+             watching=None, sighted=None):
         c, terms = self.cfg, {}
+        if c.reward_version == "simple_v1":
+            # watching / sighted: OutcomeTracker.watching_now / sighted_now of this step (watch_v1); the other inputs
+            # are accepted for the callers' common signature and not used
+            return self._step_simple(outcome=outcome, target_dist=target_dist, target_dist_prev=target_dist_prev,
+                                     watching=watching, sighted=sighted)
         potential_next = None
         if c.reward_version == "potential_v1":
             potential_next = self._potential(outcome=outcome, target_dist=target_dist, final_mode=final_mode,

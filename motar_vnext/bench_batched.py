@@ -523,6 +523,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
     else:
         lo, hi = cfg.detector_cfg.range_scale_range
         rscale = torch.exp(math.log(lo) + C.uniform("range_scale", 0) * (math.log(hi) - math.log(lo)))
+    watch_rule = BB.check_watch_config(cfg)                         # watch_v1 / simple_v1 (2026-12-07, opt-in)
     outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev,
                             diagnostic_hook=None if hold_diagnostic is None else hold_diagnostic.outcome)
     contact_rec = OR.ContactRecorder(N, device=dev)
@@ -830,9 +831,14 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         fin_now = (mode == PA.FINAL) & pl_mask_b
         _, origin_j, R_j = BB.true_camera(cam, p, acc, yaw, cfg.level_camera)
         tvis = BB.gt_target_visible(cam_full, origin_j, R_j, scene.target_p, los_gt)
+        wgeom = None
+        if watch_rule:       # watch_v1: the oriented box at the judged instant (the next frame's attitude, same formula)
+            tq_j = REAL.target_attitude(t_vel, (t_vel - last_t_vel) / cfg.dt, (step + 1) * cfg.dt, phase,
+                                        cfg.target_wobble_deg) if cfg.target_quad else None
+            wgeom = BB.watch_geometry_cfg(cfg, cam_full, origin_j, R_j, scene, tq_j, los_gt)
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
                        target_visible=tvis, stop_latched=executed_latch, box_clipped=out.clipped_now,
-                       target_collision=tcol)
+                       target_collision=tcol, watch_geometry=wgeom, alive=alive)
         if hold_diagnostic is not None:
             # t+dt: exact judgement geometry; mode/detection/latch remain from frame t as in the native rule.
             hold_diagnostic.judgement(alive=alive, p_true=p, v_true=v, target_p=scene.target_p, target_v=t_vel,
@@ -858,7 +864,9 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                             du=cmd_now - cmd_prev,
                             rel_speed=rel_speed, target_visible=tvis,
                             hold_fraction=outc.hold.float() / outc.hold_steps_needed,
-                            shaping_safe=alive & ~crash & ~contact & ~oob)
+                            shaping_safe=alive & ~crash & ~contact & ~oob,
+                            watching=outc.watching_now if watch_rule else None,
+                            sighted=outc.sighted_now if watch_rule else None)
         # Optional DEV learning recorder. Every tensor is detached and cloned: the callback cannot change
         # native dynamics, reward, D/F or outcome state. Critic is the PRE-transition privileged training input;
         # reward/outcome/hold are POST-transition. The actor observation is owned by the requester, never here.
@@ -875,6 +883,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                 "judge_visible": tvis, "judge_clipped": out.clipped_now,
                 "judge_final": fin_now, "judge_safe": ~crash & ~contact & ~oob,
             }
+            if watch_rule:                                       # watch_v1 judgement (GT; never an actor input)
+                snapshot.update(judge_watching=outc.watching_now, judge_sighted=outc.sighted_now)
             snapshot.update({"reward_term_" + k: v for k, v in terms.items()})
             transition_hook(step, {k: None if v is None else v.detach().clone() for k, v in snapshot.items()})
         ep_return += r * alive
@@ -943,6 +953,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         "rng": rng, "env_offset": int(env_offset), "device": str(dev), "route_fail": route_fail,
         "route_failed": route_failed.cpu(),
         "scene_digest": None if legacy else digest0, "support_m": float(t_sup),
+        **({"success_rule": cfg.outcome_cfg.success_rule, **outc.watch_records()} if watch_rule else {}),
     }
     if record:
         res["decisions"] = {k: torch.stack(v_).cpu() for k, v_ in rec.items()}

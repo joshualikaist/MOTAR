@@ -1,0 +1,289 @@
+{
+ "schema": "motar_vnext_watch_v1_eval_dev_v1",
+ "label": "DEV",
+ "status": "PLANNED_NOT_RUN",
+ "date": "2026-12-07",
+ "branch": "vnext/watch-v1",
+ "base_sha": "e65fb4f121d572c5836b851411d1607c9b58bca0",
+ "worktree": "/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext-watch",
+ "beads": "motar-5la.47",
+ "human_plan": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_EVAL_2026-12-07.md",
+ "driver": "tools/vnext_watch_eval.py",
+ "question": "How do the DAgger-best student and the privileged teacher T score under the user's watch_v1 success rule (GT, target fully in frame, 0.40-0.80 m, 1 s cumulative) compared with the follow (stop-and-hold) rule, and what does switching the STOP-HOLD latch off change for the student? Evaluation only, no training.",
+ "user_decisions_2026_12_07": [
+  "drop the relative-speed criterion; success judged on GT; the target must be exactly (fully) inside the camera FOV",
+  "simplify the reward (simple_v1) and verify it before training",
+  "latch on/off in training: pending the user's decision after this evaluation"
+ ],
+ "checkpoint": {
+  "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+  "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+  "note": "the DAgger iteration-6 student (A8 / reward-contrast initial policy); deterministic actions"
+ },
+ "seeds": {
+  "actor_init_seed": 87001,
+  "critic_seed": 87002,
+  "optimizer_seed": 89000,
+  "note": "as the reward contrast's initial updater; the checkpoint overwrites every actor weight, actions are deterministic (latent mean), the critic only fills old_values (no update)",
+  "fresh_eval_seeds": [
+   131001,
+   131002
+  ],
+  "freshness_check": "not used as a seed in any PLAN_/RESULT_/CPU_ JSON under docs/evidence (scan 2026-12-07: earlier seeds include 7001-7003, 7301/7302, 2101-2104, 9001-9016, 121001-121048, 122001/122002, 123001/123002, 124000+, 125000+, 129001-129202); tests/test_vnext_watch_eval.py re-scans"
+ },
+ "steps": 600,
+ "conditions": [
+  {
+   "id": "S_follow_latch",
+   "label": "(i)",
+   "policy": "student",
+   "success_rule": "follow",
+   "latch": true,
+   "reward_version": "legacy"
+  },
+  {
+   "id": "S_watch_latch",
+   "label": "(ii)",
+   "policy": "student",
+   "success_rule": "watch_v1",
+   "latch": true,
+   "reward_version": "simple_v1"
+  },
+  {
+   "id": "S_watch_nolatch",
+   "label": "(iii)",
+   "policy": "student",
+   "success_rule": "watch_v1",
+   "latch": false,
+   "reward_version": "simple_v1"
+  },
+  {
+   "id": "T_follow",
+   "label": "T old",
+   "policy": "teacher",
+   "success_rule": "follow",
+   "latch": true,
+   "reward_version": "legacy"
+  },
+  {
+   "id": "T_watch",
+   "label": "T watch",
+   "policy": "teacher",
+   "success_rule": "watch_v1",
+   "latch": true,
+   "reward_version": "simple_v1"
+  }
+ ],
+ "condition_notes": {
+  "latch": "PlannerConfig.stop_hold_latch; False = ModeMachine.stop_hold passes the command and never latches; F still sees FINAL (final_approach / target keep-out) exactly as with the latch ON",
+  "teacher": "eval arm T of tools/vnext_student_imitation (BatchedImitationRequester beta 1, TeacherConfig()); executed-teacher rows use the teacher's own private latch, D's latch is not run for them, so T has no latch-OFF condition",
+  "reward": "rewards do not change actions; simple_v1 under watch_v1 is logged to check its arithmetic on real episodes"
+ },
+ "cells": [
+  {
+   "seed": 131001,
+   "bars": 170,
+   "n": 128,
+   "offset": 0
+  },
+  {
+   "seed": 131001,
+   "bars": 170,
+   "n": 128,
+   "offset": 128
+  },
+  {
+   "seed": 131001,
+   "bars": 170,
+   "n": 128,
+   "offset": 256
+  },
+  {
+   "seed": 131001,
+   "bars": 170,
+   "n": 128,
+   "offset": 384
+  },
+  {
+   "seed": 131002,
+   "bars": 205,
+   "n": 128,
+   "offset": 0
+  },
+  {
+   "seed": 131002,
+   "bars": 205,
+   "n": 128,
+   "offset": 128
+  },
+  {
+   "seed": 131002,
+   "bars": 205,
+   "n": 128,
+   "offset": 256
+  },
+  {
+   "seed": 131002,
+   "bars": 205,
+   "n": 128,
+   "offset": 384
+  }
+ ],
+ "pairing": "every condition plays the identical prepared scene of each cell (prepared once, reused); scene digests and full-horizon route exclusions must be identical across conditions (checked, else the analysis fails)",
+ "reproduction": {
+  "condition": "S_follow_latch",
+  "spec": {
+   "seed": 122001,
+   "bars": 170,
+   "n": 128,
+   "offset": 0
+  },
+  "reference": {
+   "path": "/home/fair/motar_tmp/vnext_reward_contrast_20261207/run_r1/shared/validation_k00_shared_0/RESULT.json",
+   "sha256": "583c451a3d091ed4e514115b45f4ed1578e2e57df0c9ffe29039395b311b67ac",
+   "recorded_by": "reward-contrast run_r1 at e65fb4f1 (k=0 shared validation, legacy reward, latch ON, deterministic): success 2, crash 2, TC 1, SAFE_MISS 4, TIMEOUT 118, route-excluded 1"
+  },
+  "rule": "runs first; REPRODUCED only if per-episode native outcomes, t_end, episode returns, the observation digest, the scene digest and the success count all equal the reference; otherwise the run stops (STOPPED_R0_NOT_REPRODUCED) before any other cell. The seed 122001 is an earlier validation seed, used here only for this equality check and never in the result tables."
+ },
+ "paired_comparisons": [
+  [
+   "S_follow_latch",
+   "S_watch_latch"
+  ],
+  [
+   "S_watch_latch",
+   "S_watch_nolatch"
+  ],
+  [
+   "S_follow_latch",
+   "S_watch_nolatch"
+  ],
+  [
+   "T_follow",
+   "T_watch"
+  ],
+  [
+   "S_watch_latch",
+   "T_watch"
+  ]
+ ],
+ "student_triple": [
+  "S_follow_latch",
+  "S_watch_latch",
+  "S_watch_nolatch"
+ ],
+ "outcome_watch_v1": {
+  "success_rule": "watch_v1",
+  "watch_r_min_m": 0.4,
+  "watch_r_max_m": 0.8,
+  "watch_s": 1.0,
+  "watch_margin_px": 8.0,
+  "watch_min_depth_m": 0.05,
+  "watch_los": "corners",
+  "watch_near_m": 1.0
+ },
+ "reward_simple_v1": {
+  "simple_k_approach": 1.0,
+  "simple_approach_floor_m": 0.6,
+  "simple_r_first_sight": 1.0,
+  "simple_r_watch": 0.2,
+  "simple_r_success": 10.0,
+  "simple_r_crash": -10.0,
+  "simple_r_target_collision": -10.0,
+  "simple_r_oob": -10.0,
+  "simple_r_timeout": 0.0,
+  "simple_r_time": -0.005
+ },
+ "reported": [
+  "per condition and density (170, 205) and pooled: n, success, crash, target collision, out of bounds, timeout, SAFE_MISS (follow only) with Wilson 95 % intervals; contact episodes",
+  "watch-step distribution (quantiles, histogram 0 / 1-3 / 4-6 / 7-9 / 10) and steps lost to frame (any, corner only), occlusion (any, corner ray only), distance (any, <= 1.0 m), unsafe; share of episodes ever sighted (watch_v1 conditions; NOT_RECORDED under follow)",
+  "intervention share (F reason or D RECOVER/HOLD over non-SCAN alive steps, the native definition), latch step share, SCAN step share, median time to success, share of episodes with min distance <= 1.0 m / <= 0.6 m, mean return and reward terms",
+  "paired success tables (both / a only / b only / neither, exact McNemar p, descriptive) for the pairs listed, and the 8-pattern table of (i)/(ii)/(iii)"
+ ],
+ "decision": "none: evaluation only (DEV); no gate, no training. Labels: R0 REPRODUCED / NOT_REPRODUCED; run COMPLETE_DEV / INCOMPLETE_DEV / INVALID_HOST / INVALID_SOURCE / STOPPED_R0_NOT_REPRODUCED. Whether the latch stays on in training is the user's decision.",
+ "resources": {
+  "GPU_jobs": 1,
+  "GPU_watchdog_MiB": 7900,
+  "RSS_GiB": 15,
+  "VM_bytes": 60000000000,
+  "min_available_RAM_GiB": 3,
+  "min_free_disk_GB": 2,
+  "affinity": "0-3,6-11 main; preparation 12-15; never 4/5",
+  "threads": 1,
+  "nice": 10,
+  "kill_grace_s": 30,
+  "gpu_preflight_timeout_s": 300,
+  "per_batch_timeout_s": 1800,
+  "source_freeze": "all tracked bytes and HEAD fixed during the owned GPU run; no edit or commit in this worktree",
+  "TF32": false,
+  "kernel": "full journal at launch start/end, compact fault count per cell; any increase voids the run",
+  "tape_workers": 4,
+  "preparation_mode": "owned_cache",
+  "preparation_timeout_s": 1200,
+  "compute_timeout_s": 1800,
+  "tape_chunk_size": 4,
+  "preparation_cpu_cores": [
+   12,
+   13,
+   14,
+   15
+  ],
+  "prepare_progress": true,
+  "preparation_vm_gib": 8,
+  "geometry_cache_entries": 2048,
+  "native_segment_certificate": true,
+  "cuda_empty_cache_on_flush": true,
+  "release_cell_memory": true,
+  "cuda_allocator_fraction": 0.82,
+  "cuda_cache_pressure_mib": 6144,
+  "search_heading_chunk_size": 1,
+  "critic_occupancy_chunk_size": 256,
+  "los_element_budget": 2097152,
+  "cpu_memory_phase_trace": true,
+  "whole_unit_timeout_s": 28800,
+  "prefetch": "driver-owned, at most one pending scene (the next evaluation scene while the GPU plays the current one), preparation process pinned to 12-15",
+  "allowed_gpu_processes": [
+   "/usr/share/rustdesk/rustdesk"
+  ]
+ },
+ "outputs": {
+  "out": "/home/fair/motar_tmp/vnext_watch_v1_20261207/run_r1",
+  "tb": "/home/fair/motar_tmp/vnext_watch_v1_20261207/tb",
+  "retention": "per cell PREPARED.json, RESULT.json (per-episode outcomes, counters, returns, terms), compact kernel JSON; no per-step telemetry; prepared scene cache (~2.3 MB per scene); full journals at launch start/end"
+ },
+ "estimate": "R0 ~4 min; 8 scenes x (3 student cells ~141 s each from the reward-contrast validation cells + 2 teacher cells, time not measured before) ~1.5-2.5 h; whole-unit timeout 8 h",
+ "launch": {
+  "command": "timeout -k 30 28800 nice -n 10 taskset -c 0-3,6-11 prlimit --as=60000000000 env PYTHONPATH=<worktree> PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_watch_eval.py --out <out> --expected-sha <committed HEAD>",
+  "resume": "same command plus --resume; completed cells are kept, an interrupted cell directory is renamed aside",
+  "authorization": "DEV run plan (D-2026-12-03-1, no per-run approval); one GPU job; nvidia-smi checked by the driver (only the listed resident processes allowed)"
+ },
+ "smoke": {
+  "purpose": "CUDA engineering smoke of the exact driver (not evidence)",
+  "out": "/home/fair/motar_tmp/vnext_watch_v1_20261207/smoke_r1",
+  "overrides": {
+   "steps": 120,
+   "cells": [
+    {
+     "seed": 131901,
+     "bars": 170,
+     "n": 4,
+     "offset": 0
+    },
+    {
+     "seed": 131902,
+     "bars": 205,
+     "n": 4,
+     "offset": 0
+    }
+   ],
+   "reproduction": null
+  }
+ },
+ "limits": [
+  "DEV: one checkpoint, one seed pair (512 episodes per density); descriptive only, no population or significance claim",
+  "the teacher is evaluated with its own private latch only (no latch-OFF teacher condition)",
+  "watch_v1 is judged on GT at the post-step pose; the body box is the 8-corner bounding box of target_half (props included), not the visible silhouette",
+  "with the latch OFF the safety filter F still applies its FINAL target keep-out (0.52 m + 2 sigma on the estimated track) and its 2.0 m keep-out outside FINAL; D's start-up SCAN still overrides every requester",
+  "CUDA bitwise reproducibility is checked on one recorded cell (R0) only"
+ ]
+}

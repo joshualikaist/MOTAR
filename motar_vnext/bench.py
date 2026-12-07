@@ -177,6 +177,53 @@ def gt_target_visible(cam_full, cam_origin, R_O_C, target_p, los_fn):
     return infov & ~los_fn(cam_origin, target_p[:, None, :])[:, 0]
 
 
+def gt_target_watch_geometry(cam_full, cam_origin, R_O_C, target_p, target_half, target_q, los_fn,
+                             margin_px: float = 8.0, min_depth_m: float = 0.05) -> dict:
+    """GT, judgement and reward only (watch_v1, user decision 2026-12-07): never an actor input and never an input of
+    the STOP-HOLD latch. The target body box is target_half [N, 3] about target_p [N, 3], rotated by target_q [N, 4]
+    (xyzw, realism.rotate; None = axis-aligned), the same box as the detector emulator's corners. Pixels follow
+    gt_target_visible and the emulator: u = fx x / z + cx on the full-resolution image, which spans u in [0, W),
+    v in [0, H). A point is IN FRAME when z > min_depth_m and margin <= u <= W - margin, margin <= v <= H - margin.
+    Returns [N] bool tensors:
+      centre_in_frame  the centre is in frame
+      box_in_frame     all 8 box corners are in frame (the 'fully in frame' test; a box in frame contains its centre)
+      centre_los       the segment camera -> centre is not blocked (los_fn: bars, moving obstacles, floor, ceiling;
+                       the target removed)
+      corners_los      none of the 8 segments camera -> box corner is blocked"""
+    corners = DE._CORNERS.to(target_p.device, target_p.dtype)[None] * target_half[:, None, :]        # [N, 8, 3]
+    if target_q is not None:
+        corners = REAL.rotate(target_q[:, None], corners)
+    pts = torch.cat([target_p[:, None, :], target_p[:, None, :] + corners], 1)                       # [N, 9, 3]
+    pc = DE.cam_coords(R_O_C, pts - cam_origin[:, None, :])
+    z = pc[..., 2]
+    zc = z.clamp(min=1e-6)
+    u = cam_full.fx * pc[..., 0] / zc + cam_full.cx
+    v = cam_full.fy * pc[..., 1] / zc + cam_full.cy
+    m = float(margin_px)
+    inside = (z > min_depth_m) & (u >= m) & (u <= cam_full.width - m) & (v >= m) & (v <= cam_full.height - m)
+    blocked = los_fn(cam_origin, pts)                                                                 # [N, 9]
+    return {"centre_in_frame": inside[:, 0], "box_in_frame": inside[:, 1:].all(-1),
+            "centre_los": ~blocked[:, 0], "corners_los": ~blocked[:, 1:].any(-1)}
+
+
+def watch_geometry_cfg(cfg: "BenchConfig", cam_full, cam_origin, R_O_C, scene, target_q, los_fn) -> dict:
+    """gt_target_watch_geometry with the margin / depth of cfg.outcome_cfg (watch_v1)."""
+    oc = cfg.outcome_cfg
+    return gt_target_watch_geometry(cam_full, cam_origin, R_O_C, scene.target_p, scene.target_half, target_q, los_fn,
+                                    margin_px=oc.watch_margin_px, min_depth_m=oc.watch_min_depth_m)
+
+
+def check_watch_config(cfg: "BenchConfig") -> bool:
+    """Returns True for the watch_v1 rule. simple_v1 needs watch_v1 (its watch / first-sight terms are the outcome's
+    own predicate) and cannot be combined with end_at_final (FINAL_REACHED has no simple_v1 terminal value)."""
+    watch = cfg.outcome_cfg.success_rule == "watch_v1"
+    if cfg.reward_cfg.reward_version == "simple_v1" and not watch:
+        raise ValueError("reward_version simple_v1 requires outcome_cfg.success_rule watch_v1")
+    if cfg.reward_cfg.reward_version == "simple_v1" and cfg.end_at_final:
+        raise ValueError("reward_version simple_v1 cannot be combined with end_at_final")
+    return watch
+
+
 def dynamics_step(p, v, yaw, yaw_rate, applied, tau_v, alive, cfg: BenchConfig):
     """One control period of the simulated vehicle (cfg.substeps explicit-Euler substeps): first-order velocity
     response (tau_v [N], acceleration limit a_max), first-order yaw rate (tau_yaw). applied [N, 4] = (vx, vy, vz, yaw
@@ -426,6 +473,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     if not planner_like and cfg.planner_cfg.recover_enable:     # D's RECOVER / HOLD is not in control of a script
         cfg = replace(cfg, planner_cfg=replace(cfg.planner_cfg, recover_enable=False))
     rscale = DE.sample_range_scale(N, cfg.detector_cfg, generator=g, device=dev)
+    watch_rule = check_watch_config(cfg)                             # watch_v1 / simple_v1 (2026-12-07, opt-in)
     outc = OR.OutcomeTracker(N, replace(cfg.outcome_cfg, dt=cfg.dt), device=dev)
     contact_rec = OR.ContactRecorder(N, device=dev)                  # D-2026-12-04-2: reported, not an outcome
     # D-2026-12-04-4 close-approach penalty is not part of the pre-decision rule (contact_terminal replays)
@@ -721,9 +769,14 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         tvis = gt_target_visible(cam_full, origin_j, R_j, scene.target_p, los_gt)
         if trace is not None:
             trace.setdefault("target_visible", []).append(tvis.cpu())
+        wgeom = None
+        if watch_rule:       # watch_v1: the oriented box at the judged instant (the next frame's attitude, same formula)
+            tq_j = REAL.target_attitude(t_vel, (t_vel - last_t_vel) / cfg.dt, (step + 1) * cfg.dt, phase,
+                                        cfg.target_wobble_deg) if cfg.target_quad else None
+            wgeom = watch_geometry_cfg(cfg, cam_full, origin_j, R_j, scene, tq_j, los_gt)
         oc = outc.step(crash, contact, oob, fin_now & alive, tdist, rel_speed, det_valid, timeout,
                        target_visible=tvis, stop_latched=executed_latch, box_clipped=out.clipped_now,
-                       target_collision=tcol)
+                       target_collision=tcol, watch_geometry=wgeom, alive=alive)
         if cfg.end_at_final:                  # CRASH > CONTACT > OUT_OF_BOUNDS > FINAL_REACHED > TIMEOUT
             oc = final_reached_outcome(oc, fin_now, alive)
         oc = torch.where(alive, oc, torch.full_like(oc, OR.NONE))
@@ -745,7 +798,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                             du=cmd_now - cmd_prev,
                             rel_speed=rel_speed, target_visible=tvis,
                             hold_fraction=outc.hold.float() / outc.hold_steps_needed,
-                            shaping_safe=alive & ~crash & ~contact & ~oob)
+                            shaping_safe=alive & ~crash & ~contact & ~oob,
+                            watching=outc.watching_now if watch_rule else None,
+                            sighted=outc.sighted_now if watch_rule else None)
         ep_return += r * alive
         for k_, v_ in terms.items():
             term_sums[k_] = term_sums.get(k_, torch.zeros(N, device=dev)) + v_ * alive
@@ -801,6 +856,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "contact_terminal": bool(cfg.outcome_cfg.contact_terminal),
         "safe_miss_closing_gate": bool(cfg.outcome_cfg.safe_miss_closing_gate),   # D-2026-12-04-7
         **contact_rec.records(),
+        **({"success_rule": cfg.outcome_cfg.success_rule, **outc.watch_records()} if watch_rule else {}),
     }
 
 
