@@ -7,6 +7,9 @@ below names its record. Where this file and a record disagree, the record is rig
 
 **Last verified:** 2026-12-07 KST, `vnext/dev`; GitHub `main` publication through `f5c56265` verified
 on 2026-12-06 13:11:51 KST. Subsequent implementation commits remain local.
+User2026-12-08 authorizes [watch_v1 PPO implementation and launch](evidence/vnext_2026-11-30/student_imitation/IMPLEMENT_WATCH_V1_TRAIN_2026-12-08.md)
+under the existing 48-update plan (latch OFF, simple_v1). CPU/smoke/review precede launch; live status during source
+freeze is `~/motar_tmp/vnext_watch_train_20261208/CONTINUATION.json`. Usage is user-reported voluntarily (D-2026-12-08-1).
 Historical research-line rows on 2026-12-04 (repository cleanup).
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).

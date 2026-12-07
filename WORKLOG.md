@@ -3320,3 +3320,29 @@ unchanged); tests 51/51.
   hashes reverified after deletion. NMF held data untouched. MOTAR-vnext-watch retained and locked with receipt reason.
 - Next: implement PLAN_WATCH_V1_TRAIN_2026-12-07 driver, CPU controls, CUDA smoke+resume and one independent prelaunch
   review including92c71712, then launch. Usage not polled; source/resource/kernel/durable-record rules retained.
+
+
+## 2026-12-08 — watch_v1 continuous PPO driver prepared for CUDA smoke
+
+- User-authorized PLAN_WATCH_V1_TRAIN_2026-12-07 implemented in tools/vnext_watch_train.py: singleW, watch_v1 corners,
+  simple_v1, latchOFF, actor-maskON,48continuous updates, fixed validation0/6/.../48 and fresh initial/final/best paired
+  tests. Immutable plan hash c049cd1cef4ecec4a06ee59de43ef2aaa133a3a59f19d3e1f71df3731267ec88; full typed plan contract
+  checked, including smoke transform. No rangegate/approachcap tune, no incumbentrestore/replay.
+- Actual native perstep/perenv reward accounting and outcome-split means checked before first PPO; full optimizer/RNG
+  checkpointresume, paired scene/exclusion validation, source/kernel checks before durable event admission, invalidhost/
+  invalidsource resume refusal, previouspolicy retained on10%trainingbatch collision stop. Own scratch/old state
+  rotation follows durable event commit; initial/latest/best survive. Logs include watch histogram/loss counts,
+  validation density curves, reward terms, losses/KL/maskedrows/rollbacks/walltimes and status.
+- Independent reviewer (one requested prelaunch review, source portion) checked unreviewed92c71712 actual source;
+  watch18+eval6 CPUtestsPASS. Driver draft P1 identified: source/kernel event audit after durable admission; fixed to
+  audit first and block invalidlaunchresume. Final9drivercontrolsPASS including actualPPO uninterrupted/resume exact
+  actor/critic/bothAdam/RNG, continuous policy progression and failure positive/negative controls.
+- Root focused combined95tests:94PASS/1CUDA-onlyskip,0failures/errors,kernel0→0. Module list/receipt/log under
+  ~/motar_tmp/vnext_watch_train_20261208/CPU_RECEIPT.json and CPU.log. The final9thfaultcontrol is separately checked
+  after the combined suite loaded8driver tests. GlobalPUBLIC_CPU notrun/relabelled; existing design-page failure
+  remains out of this unit. This preparation does not claim CUDA fit or learning.
+- Commit clean source before two declared fresh-seed smoke launches: pause after update_k01_W, then resume to final.
+  Each outertimeout300s (fixed preflight cap), sourcefreeze, GPU7900MiB/RSS15GiB/availableRAM3GiB/disk2GB,
+  nevercores4/5, fullkernel before/after. Production uses stricter64800s actuallaunch cap, not conflicting108000s
+  resource-description field. Engineering record IMPLEMENT_WATCH_V1_TRAIN_2026-12-08.md; smoke/result JSON and final
+  independentreview added only aftermeasurement. NoGPU executed atthiscommit; no push/mainmerge.
