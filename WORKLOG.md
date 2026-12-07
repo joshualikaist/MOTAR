@@ -3216,3 +3216,13 @@ unchanged); tests 51/51.
   of recorded contrast episodes under the new definition must run before `t1-contrast`, or with `--keep-telemetry`.
   After any deletion, add a dated note that only hashes remain. Record the task-definition decision in
   DECISIONS.md. Usage: USAGE_UNKNOWN (no live signal in this worker). No push, no main merge.
+
+## 2026-12-07 — D-2026-12-07-2: new success rule watch_v1 and simplified reward recorded
+
+- The user approved the wording of the task-definition change ("ㅇㅋ ㄱㄱ"): success `watch_v1` = GT, whole target body
+  in frame with pixel margin, line of sight clear, centre distance 0.40–0.80 m, 1 s cumulative; no relative-speed,
+  FINAL, latch or detector-fraction requirement; no SAFE_MISS. Simplified reward; latch on/off decided after the
+  paired evaluation now running on local branch `vnext/watch-v1` (worktree `src/MOTAR-vnext-watch`).
+- Added D-2026-12-07-2 and the missing index rows D-2026-12-06-1 / D-2026-12-07-1 to `docs/DECISIONS.md`. No code,
+  plan or result record changed. Deletion of old-definition raw data: plan under review repair in
+  `~/motar_tmp/vnext_cleanup_20261207/` (review r1 FAIL, P1 = a file the watch_v1 evaluation binds); nothing deleted.

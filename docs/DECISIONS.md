@@ -86,6 +86,9 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target |  |
 | D-2026-12-05-1 | GPU port adopted for training despite Level B LIMITED; breadcrumb variant deferred |  |
 | D-2026-12-05-2 | Safety-filter fixes (a)+(b) merged opt-in; teacher default only after a preregistered confirmatory A/B |  |
+| D-2026-12-06-1 | Publish iterative-success-replay plan, then run separate student PPO DEV |  |
+| D-2026-12-07-1 | Stop after eighth-batch assessment; redesign reward before further learning |  |
+| D-2026-12-07-2 | New vNext success rule watch_v1 (GT, whole target body in frame, 0.40–0.80 m, cumulative 1 s; no relative-speed rule) and a simplified reward; old STOP-HOLD line stopped; latch use decided after evaluation | amends D-2026-12-04-2 and D-2026-12-02-2 for new runs |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1381,3 +1384,33 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Assessment.** Both four-batch candidates were not promoted. The first failed safety; the second was safe but did not improve the original fixed-cohort success. This is descriptive, not a statistical proof of harm. The B replay comparison and final tests were NOT_RUN. Read `student_imitation/RESULT_SUCCESS_REPLAY_DENSE_A8_STOP_2026-12-07.md` and its bound JSON.
 - **Next scope.** Draft a continuous joint distance/relative-speed and safe-hold progress reward, diagnose entry/hold failures, and expose reward components/returns/losses. Existing shaping already includes continuous terms; reward causality is not established. Formulas, coefficients, units, caps, anti-farming controls, new budget and criteria must be fixed in a new reviewed committed plan before any GPU. No task outcome, actor-observation/GT contract, Frozen Policy F, historical checkpoint or recorded failure changes.
 - **Reversal.** A user decision for continuation/new scope; historical records are never rewritten.
+
+
+## D-2026-12-07-2 — New success rule watch_v1 and a simplified reward; the STOP-HOLD student line stops
+
+- **Source (user, 2026-12-07).** After the L-vs-P reward contrast showed no gain over the initial student and the
+  entry funnel showed that most losses came from the compounded STOP-HOLD success criteria, the user asked whether the
+  one-second hold rule was the cause and how to make the reward simpler, then stopped the contrast run ("필요없을 것
+  같아"). The user agreed to drop the relative-speed criterion, with one condition: "대신 카메라 fov에 정확히 들어오게
+  해야되긴해." The agent proposed the wording below; the user answered "ㅇㅋ ㄱㄱ".
+- **Decision.** New runs use the success rule `watch_v1`, judged on simulator GT only (never an actor or latch input):
+  a step counts as *watching* when the vehicle is safe, the target centre distance is 0.40–0.80 m, the target's whole
+  body (all corners of its oriented body box) projects inside the camera image with a pixel margin, and the line of
+  sight is not blocked. SUCCESS = 1 s of watching steps, cumulative, not necessarily consecutive. There is no
+  relative-speed criterion, no FINAL-mode, latch or detector-fraction requirement, and no SAFE_MISS outcome. CRASH,
+  TARGET_COLLISION (centre ≤ 0.30 m), OUT_OF_BOUNDS and TIMEOUT are unchanged. The reward is simplified to a few terms
+  (approach progress after first sight, first-sight bonus, per-step watching reward, terminal success/failure, small
+  time cost); its formulas are fixed in the committed plan of the unit that implements it and are checked with
+  scripted trajectories before any training. Whether the STOP-HOLD latch stays on during training is decided by the
+  user after a paired evaluation of the same student with the latch on and off.
+- **Effect on old records.** The L-vs-P contrast stopped at k20 (`student_imitation/RESULT_REWARD_CONTRAST_STOP_2026-12-07.md`,
+  INCOMPLETE_DEV). The old-definition line is summarised in `student_imitation/POSTMORTEM_STOP_HOLD_TASK_2026-12-07.md`.
+  Results under `watch_v1` are not compared with STOP-HOLD success rates; comparisons across the change use the same
+  episodes re-judged under both rules, or definition-independent quantities (crash, target collision). Recorded runs
+  keep their own rule. D-2026-12-04-2 (relative-speed hold) and D-2026-12-02-2 (1 s follow after rule-stop entry) no
+  longer govern new runs; they stay valid for the records made under them.
+- **Data.** The user asked to delete the old-definition raw data after the written post-mortem. Deletion follows
+  "Plans for broad or destructive changes": a reviewed plan and per-item user approval; nothing is deleted under this
+  decision alone.
+- **Reversal.** A user decision.
+
