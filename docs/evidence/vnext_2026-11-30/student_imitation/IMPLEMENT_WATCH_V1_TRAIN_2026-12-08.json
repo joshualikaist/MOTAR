@@ -1,0 +1,213 @@
+{
+  "schema": "vnext_watch_train_implementation_v1",
+  "date": "2026-12-08",
+  "scope": "Engineering implementation/CPU/CUDA smoke and reviewed production readiness, not learning evidence",
+  "source_tested": "8d086d147db2dd64dd89ac05d86259e0972cfbaf",
+  "plan_sha256": "c049cd1cef4ecec4a06ee59de43ef2aaa133a3a59f19d3e1f71df3731267ec88",
+  "source_bindings": {
+    "tools/vnext_watch_train.py": "72f4e1e080b287ce3c0964847f4834b9060737b52a463273ed4495d6e3591460",
+    "tests/test_vnext_watch_train.py": "86a88da9dd62c4245f67b8890ba1b46f111236f996baf2ac20a4fb98d6e79b4c",
+    "motar_vnext/outcome_reward.py": "24e3022c21393418178c705c1397dee438a3e0c120f011424fae8ac685e4bb23",
+    "motar_vnext/bench.py": "7ab7422039de3a4388a708ae1ae04ca28deda5e3c574d0fddb55cfd8518084bb",
+    "motar_vnext/bench_batched.py": "70b31058bf51ea54696cafd5a80fb42a2f44a0d27b45bb40b897acc540a9d8ff",
+    "tools/vnext_success_replay.py": "767f5b4b0537ad61d3fa4f992bcc8380214c418839d50effd73d0f43ad1a1b60",
+    "tools/vnext_reward_contrast.py": "4aae802bd3828b586f34000c7c0b3fa17f4fa22ef8ea99a2686574fafedfa9c3",
+    "motar_vnext/imitation/success_replay.py": "d656c1cd47388a4fd9a9a7941b9f3be473233cf196ee26b11d0e09bc1a5fe8db",
+    "motar_vnext/imitation/reward_diagnostics.py": "670d40cc744df70f0055a7a1623a3f69657aed5fbd251be19d544251348bda27",
+    "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.json": "c049cd1cef4ecec4a06ee59de43ef2aaa133a3a59f19d3e1f71df3731267ec88",
+    "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.md": "a8eae735fd4721f80251008e7975057e28498a84caeb4c7c7b0402c35a45d35a"
+  },
+  "CPU": {
+    "combined": {
+      "modules": [
+        "test_vnext_watch_train",
+        "test_vnext_watch_v1",
+        "test_vnext_watch_eval",
+        "test_vnext_outcome_reward",
+        "test_vnext_reward_candidate",
+        "test_vnext_reward_diagnostics"
+      ],
+      "tests": 95,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "elapsed_s": 20.005144357681274,
+      "kernel_before": 0,
+      "kernel_after": 0
+    },
+    "final_driver": {
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_s": 10.248493194580078,
+      "kernel_before": 0,
+      "kernel_after": 0
+    },
+    "suite_overlap": true,
+    "global_PUBLIC_CPU": "NOT_RUN; no PASS claimed"
+  },
+  "CUDA_smoke": {
+    "mode": "declared plan overrides only; two processes same tested source",
+    "first": {
+      "rc": 0,
+      "elapsed_s": 53.92424941062927,
+      "kernel_before": 0,
+      "kernel_after": 0,
+      "source_unchanged": true
+    },
+    "resume": {
+      "rc": 0,
+      "elapsed_s": 193.05100083351135,
+      "kernel_before": 0,
+      "kernel_after": 0,
+      "source_unchanged": true
+    },
+    "k1": "960rows,four epochs16actor+criticsteps executed; KLrollback,0accepted",
+    "k2": "960rows,four epochs16actor+criticsteps accepted,KL0.032640848337066375",
+    "verdict": "PASS engineering pause/resume+accepted update; no production capacity or efficacy claim"
+  },
+  "independent_review": {
+    "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/review/PRELAUNCH.json",
+    "verdict": "PASS",
+    "reviewer": "Codex /root/watch_prelaunch_review",
+    "model": "GPT-6; backend identifier not exposed",
+    "open_critical_findings": [],
+    "source92_checked": true,
+    "native_cells_verified": 26,
+    "repaired_findings": [
+      "P1 event integrity validated before durable admission; invalid host/source resumes refused"
+    ],
+    "report_path": "/home/fair/motar_tmp/vnext_watch_train_20261208/review/PRELAUNCH.md",
+    "report_sha256": "5e98080fafd64aa3d180dba24a49f0b746af609a7806eec70907557488e98132"
+  },
+  "production": "READY_NOT_LAUNCHED_AT_RECORD_COMMIT; actual live state external CONTINUATION.json",
+  "resource_interpretation": "Use stricter actual64800-second outer launch cap, not conflicting108000 descriptive field; no scientific plan changes",
+  "retention": "Only newrun-owned superseded scratch/checkpoints rotated under original plan; initial/latest/best retained; historical deletion separately approved",
+  "raw_bindings": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/CPU_RECEIPT.json",
+      "sha256": "13c2df16378e0a6b09ed7b3c665a6828aeef61f1adf27e810ba50d48a3bcd460",
+      "bytes": 353
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/CPU.log",
+      "sha256": "92d5ec78c5a8809980bf2e15b6dbc8dd86293f1a17b889bd703eea313fb9c66c",
+      "bytes": 3073
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/FINAL_CPU_RECEIPT.json",
+      "sha256": "095170cacc48c919b077dcc598c7978a65e5cda085a2512d190f555c6bf253ca",
+      "bytes": 142
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/FINAL_CPU.log",
+      "sha256": "d8443b2be9eaf2b27ee97bd0d1f5f323d0fc8d5013b5bd88ca4c20a391ca97c6",
+      "bytes": 3067
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/INDEX_PRECOMMIT.log",
+      "sha256": "4be2b5e10541fc0833a829a66d0c5baf477d000f980008663e9b759cf7f40e24",
+      "bytes": 107
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/bounded_launch.py",
+      "sha256": "712dd0d42000ca8fa5134a9e66d633059cf480b14028cde1cce82fd77f8c004b",
+      "bytes": 2877
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/IMPLEMENTATION_RUN_PLAN.json",
+      "sha256": "c45f63a3f83cfd43f9655a89a829bd9867db48239815c93673e08a8f348766ac",
+      "bytes": 1632
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_pause_r1.outer.json",
+      "sha256": "af21da55af017564982cafce87164a01871edb223b72b255c8f362a607512f7c",
+      "bytes": 545
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_resume_r1.outer.json",
+      "sha256": "1c07a8f7985df305968b430458894bf9522274da7013d12f1f2a3a375af6eb4a",
+      "bytes": 547
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/LAUNCH_00_DONE.json",
+      "sha256": "ad3e0f139552067ff716a0f121a2c61c56f5009878841cf1b62c43f5b0bf57ab",
+      "bytes": 449
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/LAUNCH_01_DONE.json",
+      "sha256": "a1a0806a0ce06c845538f5f18c4b77b6d28d465f1298f8487536a23b33924ed5",
+      "bytes": 13216
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/STATE.json",
+      "sha256": "b029f2490cbbdcf3ebd1a5fff2ed1eebcfbf01fc0b88cfe33d9e77e4038510bf",
+      "bytes": 53546
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/W/update_k01_W_UPDATE.json",
+      "sha256": "89cdb0c99774de50fb6edfd170fea6e47eabb6951ec6479aef3ad2fb12f6bd52",
+      "bytes": 32511
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/W/update_k02_W_UPDATE.json",
+      "sha256": "a388c6f540a6d9fec2be3259da8ec0a1f0ae6aafbbd23c89aebd47bcebc92eba",
+      "bytes": 32428
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/W/update_k01_W_FIRST_BATCH_AUDIT.json",
+      "sha256": "5d9d1464c6ac196feda04ea3f174a8824c10f725810a8e017774ac6420796c1a",
+      "bytes": 436
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/smoke_r1/final/final_test_RESULT.json",
+      "sha256": "1e758e99537cafed3804995eac325922ed19595af43fa5822dcafae697366785",
+      "bytes": 11959
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/review/PRELAUNCH.json",
+      "sha256": "2d7e727329a07edd6525e1c845fbcdabca8b748fd1ed4a69ec6268b2f83e828d",
+      "bytes": 6434
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/review/CLEANUP.md",
+      "sha256": "968b3dc36c06fcc1c9a4d86b9f722ab3d027f0444ca49bd5afafd7c1dcb763f7",
+      "bytes": 2561
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_cleanup_20261207/records/t1-student-pin/DONE.json",
+      "sha256": "79f164459c410572bedda0989794a219f4b4a5058b3a2d96cc7a8973168efa3b",
+      "bytes": 321
+    }
+  ],
+  "remote_push": false,
+  "main_merge": false,
+  "learning": "NOT_TESTED",
+  "next_action": "Launch the reviewed plan after clean record-only commit and verify live PID/log; user monitors; no further quota checks/questions.",
+  "record_checks": {
+    "tests": 39,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "kernel_before": 0,
+    "kernel_after": 0
+  },
+  "overview": {
+    "url": "http://localhost:6007/#scalars",
+    "display_logdir": "/home/fair/motar_tmp/vnext_watch_train_20261208/overview_tb",
+    "detail_logdir": "/home/fair/motar_tmp/vnext_watch_train_20261208/tb",
+    "reader": "/home/fair/motar_tmp/vnext_watch_train_20261208/overview.py",
+    "reader_sha256": "c2aabad6449e48c593991b9e79b58bdd8a7255d0827050b745de3ba227c4a24e",
+    "metrics": [
+      "fixed_eval_success_percent (170/205)",
+      "fixed_eval_obstacle_collision_percent (170/205)",
+      "fixed_eval_target_collision_percent (170/205)",
+      "train_success_percent",
+      "train_mean_episode_reward",
+      "completed_updates"
+    ],
+    "semantics": "Display-only projection of durable records; no interpolation/fake rates between evaluations; detailed losses/terms preserved separately",
+    "validation": "HTTP200; projection tested against completed engineering smoke"
+  }
+}

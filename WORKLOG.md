@@ -3346,3 +3346,40 @@ unchanged); tests 51/51.
   nevercores4/5, fullkernel before/after. Production uses stricter64800s actuallaunch cap, not conflicting108000s
   resource-description field. Engineering record IMPLEMENT_WATCH_V1_TRAIN_2026-12-08.md; smoke/result JSON and final
   independentreview added only aftermeasurement. NoGPU executed atthiscommit; no push/mainmerge.
+
+
+## 2026-12-08 — watch_v1 CUDA smoke pause/resume completed before training
+
+- Source8d086d14 actualCUDA engineering smoke: firstlaunch PAUSED_DEV53.924s atinitialvalidation+updatek1;
+  resumesecondlaunch COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW193.051s at2updates+finaltinytest.
+  Bothouterrc0/fullkernel0→0/alltrackedsourceexact; noownedGPU remainsafterclosure.
+- k1auditsPASS960validrows/668actorrows/292masked,4epochs16actor+16criticstepsexecuted thenKL0.043889>.04rollback
+  (zeroacceptedsteps). k2accepted4epochs16actor+16criticsteps,meanKL0.032640848337066375,rollbackFalse.
+  This exercises rejection AND a real accepted CUDA update without tuning. Fresh smoke seeds/mode never count as
+  productiondata or learning evidence. Sampledpeak wholeGPU1043MiB andRSS1.686GiB are smallsmokeonly, notN656capacity.
+- Firstbatch termaccounting, mode/latchOFF, pairedscene exclusion checks and resumed eventprefix were exercised;
+  finaldriverCPU9PASS0F0E0skip/kernel0→0 persisted FINAL_CPU_RECEIPT.json. Earliercombined95PASSexcept1CUDA skip
+  retained; these are overlapping suites, not104distincttests. No fullPUBLIC_CPU claim.
+- Correction to the earlier pin deletion entry: the39233byte dryrun/DONE difference is the sum of296symlink target
+  text lengths, NOT changing .git registration bytes. The manifest has7710regularfiles totaling627220793bytes;
+  dryrun adds296symlinks/39233bytes. Pathcount8006 and actualfilesystemspace measurements are unchanged.
+- Rawreceipts: ~/motar_tmp/vnext_watch_train_20261208/smoke_pause_r1.outer.json,smoke_resume_r1.outer.json,
+  smoke_r1/LAUNCH_00_DONE.json,LAUNCH_01_DONE.json,STATE.json,W/*_UPDATE.json,firstbatchaudit andfinaltinytest.
+  New machineimplementationrecord bindsactualfiles and the final independentprelaunchreview including92c71712.
+  Record-onlycommit precedes onefresh48updateproductionlaunch; no source/reward/controller/plan change aftersmoke.
+  No push/mainmerge. Trainingefficacy and productionN656capacityremainNOT_TESTED untilactualrun.
+
+- Final independentprelaunchreview PASS, noopencriticalfindings; reviewerCodex/root/watch_prelaunch_review,
+  modelGPT-6/backendidentifiernotexposed. ReportPRELAUNCH.md SHA2565e98080fafd64aa3d180dba24a49f0b746af609a7806eec70907557488e98132
+  copiedverbatim; PRELAUNCH.json2d7e727329a07edd6525e1c845fbcdabca8b748fd1ed4a69ec6268b2f83e828d.
+  Reviewedactual26nativecells/configs/kernel,32pairedfinalsmokeepisodes andacceptedlatestcheckpoint; allsource/raw
+  hashesreverified. Includes92c71712 scientificsource andfixedP1eventadmissionrepair. One requestedreview completed;
+  nosecondreviewrequired forrecord-onlyHEADchange withsameexecutionbytes. Scopedrecord/docchecks beforecommit/launch.
+
+- Final scopedcanonical/index/branch39PASS0F0E0skip/kernel0→0 (DOCS_RECEIPT.json). User then asks a compact TensorBoard
+  beforelaunch and voluntarilyreports45%; noquotacheck/question. Display-only externaloverview.py projects durable
+  STATE/update/validation JSON into overview_tb; TensorBoard6007 points ONLY there, while fullplanned logs remain
+  under tb. Sixscalarcards: fixed-evalsuccess/obstaclecollision/targetcollision (170/205curves), trainsuccess,
+  meanepisodereward, completedupdates. Evalpoints remain only0/6/.../48, no invented intermediate metrics.
+  HTTP200 confirmed and actualsmokerecordprojection inspected; display has no connection to learnerinputs/reward/RNG.
+  URLhttp://localhost:6007/#scalars supplied BEFOREproductionlaunch. No reviewedexecutionsource/plan bytes changed.
