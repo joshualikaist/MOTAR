@@ -3284,3 +3284,20 @@ unchanged); tests 51/51.
 - Not deleted (held): `t1-student-pin` (locked worktree; receipts bind it), all of Tier 2A (older teacher/search DEV runs, ~2.9 GB; separate user approval needed; `t2-search-failure` and `t2-continuation` are HOLD for the NMF line).
 - Committed records that cite deleted raw files (for example A8, success replay, hold diagnosis and the contrast training cells) keep their SHA-256 bindings; those raw files can no longer be re-hashed. This is the accepted cost of the user's deletion.
 - Publication note: b5da757c was pushed to GitHub `main` at the user's request ("빠르게 핵심만") after only the fast-forward check and `tools/publish_gate.py` (PASS, 102 files, 0 refused). The PUBLIC_CPU full suite of the guarded publish was started and stopped. It did **not** run for that push. State folder `~/motar_tmp/vnext_watch_v1_20261207/publish_state_b5da757c/`.
+
+## 2026-12-07 — Tier 2A old-rule teacher/search raw data deleted (user approval)
+
+- User: "어어 지워도 되잖아." Same script and procedure as the Tier 1 entry above (fresh dry run, then `--execute --expect-dryrun`).
+
+| item | root (~/motar_tmp/) | entries removed | MiB removed | files kept |
+|---|---|---:|---:|---:|
+| t2-opt-belief | vnext_opt_belief_20261204 | 160 | 791.8 | 20 |
+| t2-search-yaw | vnext_search_yaw_20261204 | 106 | 47.6 | 12 |
+| t2-newrule-cohort | vnext_newrule_cohort_20261204 (probe/*.json and rng/ kept) | 120 | 666.6 | 31 |
+| t2-final-diag | vnext_final_diag_20261204 | 351 | 735.2 | 103 |
+| t2-search-improve | vnext_search_improve_20261203 | 444 | 545.6 | 12 |
+| t2-repairs | vnext_repairs_20261202 | 125 | 111.0 | 13 |
+
+- Free space on `/` went from 5.32 GB to 8.37 GB. No dangling symlinks were left in opt-belief or search-yaw.
+- Disclosed loss (review P2-5): raw inputs behind SAFETY_DIAG and the GPU-port FINDING archived-run evidence are gone. Their committed summaries and SHA-256 bindings remain, but the raw files can no longer be re-hashed.
+- Held: `t2-search-failure` and `t2-continuation` (the NMF line reads them) and `t1-student-pin` (locked worktree).
