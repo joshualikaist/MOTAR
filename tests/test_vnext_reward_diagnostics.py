@@ -18,6 +18,8 @@ class TestRewardDiagnostics(unittest.TestCase):
         self.assertEqual(d['means']['discounted_return'], 2.)
         self.assertEqual(d['means']['terminal'], 2.)
         self.assertEqual(d['per_env_return'], [3., 0.])
+        self.assertEqual(d['native_float32']['episode_return'], [3., 0.])
+        self.assertEqual(d['native_float32']['terms']['terminal'], [2., 0.])
 
     def test_reject_wrong_components_but_accept_valid(self):
         t = self.tape()

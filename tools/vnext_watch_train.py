@@ -135,15 +135,27 @@ def reward_audit(record):
     native_returns = np.asarray(record['native_episode_return'], float)
     discounted = np.asarray(diag['per_env_discounted_return'], float)
     native_terms = {k: np.asarray(v, float) for k, v in record['native_reward_terms'].items()}
+    # New diagnostics replay the native float32 addition order from the step
+    # tape. Historical records keep their original strict float64 comparison.
+    replay = diag.get('native_float32')
+    expected_return = returns if replay is None else np.asarray(replay['episode_return'], float)
+    expected_terms = terms if replay is None else {k: np.asarray(v, float) for k, v in replay['terms'].items()}
+    if (expected_return.shape != returns.shape or not np.isfinite(expected_return[valid]).all()
+            or set(expected_terms) != set(terms)
+            or any(v.shape != returns.shape or not np.isfinite(v[valid]).all()
+                   for v in expected_terms.values())):
+        raise ValueError('malformed native float32 replay')
+    def matches(a, b):
+        return np.array_equal(a[valid], b[valid]) if replay is not None else np.allclose(
+            a[valid], b[valid], rtol=1e-5, atol=1e-4)
     if (not diag.get('terms_sum_matches_total') or not np.isfinite(returns[valid]).all()
             or set(terms) != {'approach', 'first_sight', 'watch', 'terminal', 'time'}
             or not np.allclose(sum(terms.values())[valid], returns[valid], rtol=1e-5, atol=1e-4)
             or native_returns.shape != returns.shape
             or discounted.shape != returns.shape or not np.isfinite(discounted[valid]).all()
-            or not np.allclose(native_returns[valid], returns[valid], rtol=1e-5, atol=1e-4)
+            or not matches(native_returns, expected_return)
             or set(native_terms) != set(terms)
-            or any(v.shape != returns.shape or not np.allclose(v[valid], terms[k][valid],
-                                                              rtol=1e-5, atol=1e-4)
+            or any(v.shape != returns.shape or not matches(v, expected_terms[k])
                    for k, v in native_terms.items())):
         raise ValueError('native reward terms do not sum to total')
     split = {}
@@ -154,6 +166,8 @@ def reward_audit(record):
                                 discounted_return=float(np.asarray(diag['per_env_discounted_return'])[keep].mean()))
     return dict(verdict='PASS', valid_episodes=int(valid.sum()), terms_sum_matches_total=True,
                 native_matches_telemetry=True, by_outcome=split,
+                native_sum_mode='legacy_float64_tolerance' if replay is None else 'exact_sequential_float32',
+                max_native_float64_difference=float(np.abs(native_returns - returns)[valid].max()),
                 max_sum_error=float(np.abs(sum(terms.values()) - returns)[valid].max()))
 
 
@@ -334,13 +348,17 @@ class Runner:
         for update in self.state['updates']:
             ref = update.get('checkpoint')
             if ref and ref['path'] not in keep:
-                Path(ref['path']).unlink(missing_ok=True)
-                update['rotated'] = True
+                path = Path(ref['path'])
+                if self.out.resolve() in path.resolve().parents:
+                    path.unlink(missing_ok=True)
+                    update['rotated'] = True
         for entry in self.state['history']:
             ref = entry['weights']
             if ref['path'] not in keep:
-                Path(ref['path']).unlink(missing_ok=True)
-                entry['rotated'] = True
+                path = Path(ref['path'])
+                if self.out.resolve() in path.resolve().parents:
+                    path.unlink(missing_ok=True)
+                    entry['rotated'] = True
         self.save_state()
 
     def record_diagnostics(self, records, stage, k):

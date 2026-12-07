@@ -24,10 +24,22 @@ def reward_diagnostics(tape, gamma=0.99):
     sums = {k: np.where(alive, v, 0).sum(0) for k, v in terms.items()}
     returns = np.where(alive, rewards, 0).sum(0)
     discounted = (np.where(alive, rewards, 0) * discount).sum(0)
+    # Native episode counters add float32 step values sequentially. Reproduce
+    # that arithmetic independently instead of comparing it to a float64 sum;
+    # long episodes can exceed a fixed tolerance even when every step agrees.
+    def native_sum(values):
+        total = np.zeros(rewards.shape[1], dtype=np.float32)
+        for row, mask in zip(values, alive):
+            total += np.where(mask, row, 0).astype(np.float32)
+        return total.tolist()
+
+    native_float32 = dict(episode_return=native_sum(rewards),
+                          terms={k: native_sum(v) for k, v in terms.items()})
     means = {k: float(v[valid].mean()) for k, v in sums.items()}
     means.update(episode_return=float(returns[valid].mean()),
                  discounted_return=float(discounted[valid].mean()))
     return dict(gamma=gamma, valid_episodes=int(valid.sum()), terms_sum_matches_total=True,
                 means=means, per_env_terms={k: v.tolist() for k, v in sums.items()},
                 per_env_return=returns.tolist(), per_env_discounted_return=discounted.tolist(),
+                native_float32=native_float32,
                 scope='Excluded routes masked; discount begins at episode step zero; not a success metric')

@@ -3383,3 +3383,30 @@ unchanged); tests 51/51.
   meanepisodereward, completedupdates. Evalpoints remain only0/6/.../48, no invented intermediate metrics.
   HTTP200 confirmed and actualsmokerecordprojection inspected; display has no connection to learnerinputs/reward/RNG.
   URLhttp://localhost:6007/#scalars supplied BEFOREproductionlaunch. No reviewedexecutionsource/plan bytes changed.
+
+## 2026-12-08 — watch_v1 k5 audit stopped; diagnostic-only continuation prepared
+
+- Production run_r1 admitted four PPO updates then stopped before k5 optimization: INCOMPLETE_DEV, rc1,
+  full outer kernel0→0/sourceexact. Durable k4 checkpoint SHA0da9fedc68127b268776b9524ac2d454ace5027b99c553ecfb8c270e7f284fba
+  and STATE SHA dd44ecebd3b36ccabe6584dcbfa72846856095ee8d53b905e61154c75b7d3eb8 remain unchanged.
+  Failing episode350 native float32 sum -18.485462188720703 versus float64 telemetry sum -18.485782419331372;
+  difference0.0003202306106686592 exceeds old tolerance0.00028485782419331376. Saved per-step tape is absent,
+  so this is consistent with rounding drift, not an exact reconstruction of the failed arithmetic history.
+  Initial fixed validation205/512=40.0390625%; no post-update assessment or learning gain claim yet.
+- Diagnostic repair independently replays native float32 step-order addition, compares exact totals/terms,
+  and retains the existing per-step and float64 checks. No reward/PPO/actor/outcome/seed/schedule changes.
+  Scoped CPU98:0F0E1CUDA skip, kernel0→0; final driver11PASS after borrowed-rotation metadata correction.
+  Tests accept600-step roundoff drift and reject native/telemetry corruption; real optimizer/RNG resume equality
+  remains checked. Earlier index9 had one failure because the new amendment was not yet staged; rerun after staging.
+- Dated AMEND_WATCH_V1_ROUNDING_2026-12-08.md binds originalfailure/checkpoint and a new run_r2 fork;
+  external repair_r2/fork_prefix.py verifies source AST/plan/prefix/hashes, clones retained state files without
+  editing oldraw, and records source transition. Full k4 Adam/RNG state is restored and unfinished k5 repeated.
+  Canonical original48-update plan untouched. Rotation only removes own-output files; foreign files preserved.
+  One independent reviewer/root/watch_audit_repair_review (GPT-6/backendidentifiernotexposed) reviews actualdiff,
+  amendment and operator script; engineering smoke allowed after clean commit, production awaits CUDA/fork closure.
+- External evidence ~/motar_tmp/vnext_watch_train_20261208/{repair_r2,review_r2}/. CPU log/receipt retained;
+  no GPU run under this amendment yet at this commit. Clean commit precedes bounded canonical CUDA smoke and
+  source-bound continuation. No push/mainmerge. Sixth fixed validation remains descriptive, not finalplanverdict.
+- Display-only TensorBoardv3 changed earlier during learner freeze outsideGit: training reward/success/collisions,
+  episode length/watch time and fixed-evalsuccess, actual receipt completion walltime; native values HTTPverified.
+  Original detailed logs retained. This record is now appended only after learner ended.

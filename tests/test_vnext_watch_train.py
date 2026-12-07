@@ -12,6 +12,7 @@ import torch
 from motar_vnext import outcome_reward as OR
 from motar_vnext.imitation import student as ST
 from motar_vnext.imitation import success_replay as SR
+from motar_vnext.imitation.reward_diagnostics import reward_diagnostics
 from tools import vnext_watch_train as W
 
 
@@ -165,6 +166,66 @@ class WatchTrainTest(unittest.TestCase):
             bad = copy.deepcopy(rec); bad['reward_diagnostics']['per_env_terms']['time'][0] = value
             with self.assertRaises(ValueError):
                 W.reward_audit(bad)
+
+    def test_native_float32_drift_and_corruption_controls(self):
+        spec = W.train_spec(self.plan, 1)
+        n = spec['n']
+        time_terms = np.full((600, n), -.005, dtype=np.float32)
+        approach = np.zeros_like(time_terms); approach[0] = -15.5
+        zeros = np.zeros_like(time_terms)
+        rewards = approach + time_terms
+        tape = dict(rewards=rewards, valid_alive=np.ones_like(rewards, dtype=bool),
+                    prior_route_excluded=np.zeros(n, dtype=bool), reward_term_approach=approach,
+                    reward_term_time=time_terms, reward_term_first_sight=zeros,
+                    reward_term_watch=zeros, reward_term_terminal=zeros)
+        rec = record(spec, [OR.TIMEOUT] * n)
+        rec['reward_diagnostics'] = reward_diagnostics(tape)
+        # Independent native arithmetic oracle: one float32 torch addition per
+        # step, as in bench_batched (not torch's parallel reduction).
+        def native_sum(values):
+            total = torch.zeros(n, dtype=torch.float32)
+            for row in values:
+                total += torch.from_numpy(row)
+            return total.tolist()
+        rec['native_episode_return'] = native_sum(rewards)
+        rec['native_reward_terms'] = {k: native_sum(tape['reward_term_' + k])
+                                      for k in rec['reward_diagnostics']['per_env_terms']}
+        audit = W.reward_audit(rec)
+        self.assertEqual(audit['native_sum_mode'], 'exact_sequential_float32')
+        self.assertGreater(audit['max_native_float64_difference'], .0004)
+        legacy = copy.deepcopy(rec); del legacy['reward_diagnostics']['native_float32']
+        with self.assertRaises(ValueError):
+            W.reward_audit(legacy)
+        for part in ('return', 'term', 'telemetry', 'replay'):
+            bad = copy.deepcopy(rec)
+            if part == 'return':
+                bad['native_episode_return'][0] += .001
+            elif part == 'term':
+                bad['native_reward_terms']['time'][0] += .001
+            elif part == 'telemetry':
+                bad['reward_diagnostics']['per_env_return'][0] += .01
+            else:
+                bad['reward_diagnostics']['native_float32']['episode_return'][0] = float('nan')
+            with self.subTest(part=part), self.assertRaises(ValueError):
+                W.reward_audit(bad)
+
+    def test_rotation_preserves_borrowed_prefix_checkpoints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); out = root / 'run'; out.mkdir()
+            borrowed = root / 'old_checkpoint.pth'; borrowed.write_bytes(b'old raw')
+            owned = out / 'superseded.pth'; owned.write_bytes(b'owned obsolete')
+            runner = self.runner(out, Backend())
+            runner.state = dict(checkpoint=dict(path=str(out / 'latest.pth')),
+                initial_checkpoint=dict(path=str(out / 'initial.pth')), best=None,
+                updates=[dict(checkpoint=dict(path=str(borrowed))),
+                         dict(checkpoint=dict(path=str(owned)))],
+                history=[dict(weights=dict(path=str(borrowed)))])
+            runner.rotate()
+            self.assertEqual(borrowed.read_bytes(), b'old raw')
+            self.assertFalse(owned.exists())
+            self.assertNotIn('rotated', runner.state['updates'][0])
+            self.assertNotIn('rotated', runner.state['history'][0])
+            self.assertTrue(runner.state['updates'][1]['rotated'])
 
     def test_failed_first_audit_and_latch_prevent_any_update(self):
         for backend in (Backend(bad_reward=True), Backend(latch=True)):
