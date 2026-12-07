@@ -3265,3 +3265,22 @@ unchanged); tests 51/51.
   - Not done (handed to Codex by the user): the driver `tools/vnext_watch_train.py`, its CPU tests and the CUDA smoke; one Opus pre-launch review, which also covers the unreviewed 92c71712 source; the old-definition deletion (per-item approval).
   - Open user choice: the simple_v1 sighting range gate / approach ceiling proposed in the eval entry above.
 - Worktree `src/MOTAR-vnext-watch` (branch vnext/watch-v1) is kept for now: receipts of run_r1 cite its path. Its lock-or-remove step is left to the next session.
+
+## 2026-12-07 — Old-definition raw data deleted (Tier 1, user request); publication note for b5da757c
+
+- User: "디스크 지울 수 있는거 많잖아. 우리 아까 했던거 이상해서 지우자고 한거잖아. 기록만 하고". Executed with `~/motar_tmp/vnext_cleanup_20261207/delete_old_definition.sh` (r2, sha256 58b23869…; r1 review FAIL P1/P2 fixed in r2, sandbox 57/57 PASS, no second review) as a fresh dry run followed by `--execute --expect-dryrun <that dry run>` per item. No GPU job was active.
+
+| item | root (~/motar_tmp/) | entries removed | MiB removed | files kept |
+|---|---|---:|---:|---:|
+| t1-student | vnext_student_20261205 (pin worktree untouched) | 131 | 202.3 | 8151 |
+| t1-success-replay | vnext_success_replay_20261206 | 1985 | 1614.6 | 205 |
+| t1-hold-diagnosis | vnext_hold_diagnosis_20261206 | 142 | 134.0 | 39 |
+| t1-t0-repair | vnext_t0_repair_20261206 | 105 | 36.3 | 27 |
+| t1-reward-redesign | vnext_reward_redesign_20261207 | 24 | 6.9 | 6 |
+| t1-student-takeover | vnext_student_takeover_20261205 | 36 | 6.4 | 22 |
+| t1-contrast | vnext_reward_contrast_20261207 (R0 reference, validation RESULT/telemetry, tb kept) | 2132 | 260.7 | 210 |
+
+- Free space on `/` went from 2.95 GB to 5.32 GB. `dagger_best.pth` sha256 921e7fef…6710a is verified both in place and in its copy under `~/motar_tmp/vnext_keep_20261207/`; `bc_best.pth`, the TensorBoard event files and the top-level text records of every item are kept. Per-item dry-run and execute records (removed-file manifests with SHA-256) are in `~/motar_tmp/vnext_cleanup_20261207/records/`.
+- Not deleted (held): `t1-student-pin` (locked worktree; receipts bind it), all of Tier 2A (older teacher/search DEV runs, ~2.9 GB; separate user approval needed; `t2-search-failure` and `t2-continuation` are HOLD for the NMF line).
+- Committed records that cite deleted raw files (for example A8, success replay, hold diagnosis and the contrast training cells) keep their SHA-256 bindings; those raw files can no longer be re-hashed. This is the accepted cost of the user's deletion.
+- Publication note: b5da757c was pushed to GitHub `main` at the user's request ("빠르게 핵심만") after only the fast-forward check and `tools/publish_gate.py` (PASS, 102 files, 0 refused). The PUBLIC_CPU full suite of the guarded publish was started and stopped. It did **not** run for that push. State folder `~/motar_tmp/vnext_watch_v1_20261207/publish_state_b5da757c/`.
