@@ -1,0 +1,602 @@
+{
+ "schema": "vnext_watch_train_plan_v1",
+ "label": "DEV",
+ "status": "PLANNED_NOT_RUN",
+ "date": "2026-12-07",
+ "branch": "vnext/dev",
+ "base_sha": "<HEAD of the commit that adds this file>",
+ "human_plan": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.md",
+ "decisions": [
+  "D-2026-12-07-2",
+  "D-2026-12-07-3",
+  "D-2026-12-03-1",
+  "D-2026-12-04-6"
+ ],
+ "question": "Does PPO with simple_v1 under watch_v1 (latch OFF) improve the DAgger-best camera-only student over its initial policy without losing safety?",
+ "initial_checkpoint": {
+  "path": "/home/fair/motar_tmp/vnext_student_20261205/run_T1/dagger_best.pth",
+  "sha256": "921e7fefc49b629093c8aa99f88bee79fabb3bdb18e97f3938a4349e1986710a",
+  "note": "same DAgger iteration-6 student as A8; fresh critic"
+ },
+ "arm": {
+  "name": "W",
+  "outcome": {
+   "success_rule": "watch_v1",
+   "watch_los": "corners"
+  },
+  "reward": {
+   "reward_version": "simple_v1",
+   "coefficients": "RewardConfig defaults at base_sha (approach 1.0 floor 0.60 m, first_sight +1, watch +0.2, success +10, crash/TC/OOB -10, timeout 0, time -0.005)"
+  },
+  "planner": {
+   "stop_hold_latch": false
+  },
+  "filter_level": "R6",
+  "scan": true,
+  "recover": false,
+  "teacher_rows": 0,
+  "note": "single arm; no legacy control arm (the old rule is abandoned, D-2026-12-07-2); comparison is against the initial policy on paired scenes"
+ },
+ "ppo": {
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "actor_lr": 3e-05,
+  "critic_lr": 0.0001,
+  "clip": 0.2,
+  "epochs": 4,
+  "minibatch": 2624,
+  "max_grad_norm": 1.0,
+  "entropy_coef": 0.0,
+  "max_mean_behavior_kl": 0.04,
+  "kl_action": "rollback whole update",
+  "actor_mask_overridden": true,
+  "success_replay": false,
+  "note": "hyper-parameters as PLAN_REWARD_CONTRAST_2026-12-07 (motar_vnext/imitation/success_replay.PPOUpdate); with the latch OFF the actor mask covers d_scan|d_enforced rows (d_latch is always False); masked rows stay in GAE and critic"
+ },
+ "seeds": {
+  "initial_critic_seed": 87003,
+  "optimizer_seed": 89001,
+  "collection_seed_base": 144000,
+  "event_seed_base": 145000,
+  "train_scene_seed_base": 141000,
+  "train_bars_generator": "numpy.random.default_rng(20261208).integers(165, 206, size=48)"
+ },
+ "schedule": {
+  "updates": 48,
+  "validate_every": 6,
+  "steps": 600,
+  "order": "k=0 validation of the initial policy; for k=1..48 collect 656 episodes and update; validation at k=6,12,...,48; final test once after k=48",
+  "continuous": "no incumbent restore; a KL rollback discards only that update; best-by-validation saved separately"
+ },
+ "population": {
+  "train": [
+   {
+    "k": 1,
+    "seed": 141001,
+    "bars": 181,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 2,
+    "seed": 141002,
+    "bars": 202,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 3,
+    "seed": 141003,
+    "bars": 201,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 4,
+    "seed": 141004,
+    "bars": 183,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 5,
+    "seed": 141005,
+    "bars": 181,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 6,
+    "seed": 141006,
+    "bars": 177,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 7,
+    "seed": 141007,
+    "bars": 191,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 8,
+    "seed": 141008,
+    "bars": 192,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 9,
+    "seed": 141009,
+    "bars": 171,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 10,
+    "seed": 141010,
+    "bars": 170,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 11,
+    "seed": 141011,
+    "bars": 202,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 12,
+    "seed": 141012,
+    "bars": 168,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 13,
+    "seed": 141013,
+    "bars": 171,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 14,
+    "seed": 141014,
+    "bars": 193,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 15,
+    "seed": 141015,
+    "bars": 200,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 16,
+    "seed": 141016,
+    "bars": 185,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 17,
+    "seed": 141017,
+    "bars": 176,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 18,
+    "seed": 141018,
+    "bars": 181,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 19,
+    "seed": 141019,
+    "bars": 195,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 20,
+    "seed": 141020,
+    "bars": 180,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 21,
+    "seed": 141021,
+    "bars": 179,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 22,
+    "seed": 141022,
+    "bars": 189,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 23,
+    "seed": 141023,
+    "bars": 171,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 24,
+    "seed": 141024,
+    "bars": 196,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 25,
+    "seed": 141025,
+    "bars": 202,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 26,
+    "seed": 141026,
+    "bars": 188,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 27,
+    "seed": 141027,
+    "bars": 197,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 28,
+    "seed": 141028,
+    "bars": 170,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 29,
+    "seed": 141029,
+    "bars": 177,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 30,
+    "seed": 141030,
+    "bars": 193,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 31,
+    "seed": 141031,
+    "bars": 165,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 32,
+    "seed": 141032,
+    "bars": 191,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 33,
+    "seed": 141033,
+    "bars": 173,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 34,
+    "seed": 141034,
+    "bars": 174,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 35,
+    "seed": 141035,
+    "bars": 169,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 36,
+    "seed": 141036,
+    "bars": 201,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 37,
+    "seed": 141037,
+    "bars": 194,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 38,
+    "seed": 141038,
+    "bars": 183,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 39,
+    "seed": 141039,
+    "bars": 165,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 40,
+    "seed": 141040,
+    "bars": 200,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 41,
+    "seed": 141041,
+    "bars": 196,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 42,
+    "seed": 141042,
+    "bars": 177,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 43,
+    "seed": 141043,
+    "bars": 191,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 44,
+    "seed": 141044,
+    "bars": 174,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 45,
+    "seed": 141045,
+    "bars": 188,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 46,
+    "seed": 141046,
+    "bars": 179,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 47,
+    "seed": 141047,
+    "bars": 205,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 48,
+    "seed": 141048,
+    "bars": 194,
+    "n": 656,
+    "offset": 0
+   }
+  ],
+  "train_bars_range": [
+   165,
+   205
+  ],
+  "validation": [
+   {
+    "seed": 142001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 142001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 142002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 142002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   }
+  ],
+  "test": [
+   {
+    "seed": 143001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 143001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 143001,
+    "bars": 170,
+    "n": 128,
+    "offset": 256
+   },
+   {
+    "seed": 143001,
+    "bars": 170,
+    "n": 128,
+    "offset": 384
+   },
+   {
+    "seed": 143002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 143002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 143002,
+    "bars": 205,
+    "n": 128,
+    "offset": 256
+   },
+   {
+    "seed": 143002,
+    "bars": 205,
+    "n": 128,
+    "offset": 384
+   }
+  ]
+ },
+ "safety_stop": {
+  "training_batch_fraction": 0.1,
+  "rule": "a training batch with CRASH >= ceil(0.10 n) or TARGET_COLLISION >= ceil(0.10 n) stops the run before its update; final policy = state before that batch"
+ },
+ "selection": {
+  "admissible": "CRASH <= 2 % and TARGET_COLLISION <= 2 % at both validation densities",
+  "order": [
+   "macro success",
+   "lower macro CRASH+TC",
+   "lower intervention share",
+   "earlier k"
+  ],
+  "k0_included": true
+ },
+ "decision": {
+  "primary": "final-test success, macro over 170/205 bars",
+  "learning": "W_LEARNS_DEV if on the pooled 1,024 paired test episodes final has more final-only than initial-only successes with exact two-sided McNemar p < 0.05 AND final CRASH <= 2 % and TC <= 2 % per density; W_UNSAFE_DEV if learning holds but safety fails; otherwise NO_LEARNING_DEV",
+  "reported_not_decisive": [
+   "per-density McNemar",
+   "best-by-validation policy",
+   "training curves",
+   "reward terms by outcome",
+   "watch-step loss breakdown (frame/occlusion/distance)",
+   "intervention share"
+  ]
+ },
+ "first_batch_audit": "after k=1 (before continuing) write per-term reward means split by outcome and check terms sum to the total; NaN reward or a failing sum aborts the run (no update applied)",
+ "resources": {
+  "GPU_jobs": 1,
+  "GPU_watchdog_MiB": 7900,
+  "RSS_GiB": 15,
+  "VM_bytes": 60000000000,
+  "min_available_RAM_GiB": 3,
+  "min_free_disk_GB": 2,
+  "affinity": "0-3,6-11 main; preparation 12-15; never 4/5",
+  "threads": 1,
+  "nice": 10,
+  "kill_grace_s": 30,
+  "gpu_preflight_timeout_s": 300,
+  "per_batch_timeout_s": 1800,
+  "source_freeze": "alltracked bytes +HEAD fixed duringownedGPU; no mutation/commit",
+  "TF32": false,
+  "kernel": "readablefulljournals and faultcount0increase atallstages",
+  "tape_workers": 4,
+  "consume_rollout": true,
+  "preparation_mode": "owned_cache",
+  "preparation_timeout_s": 1200,
+  "compute_timeout_s": 1800,
+  "tape_chunk_size": 4,
+  "preparation_cpu_cores": [
+   12,
+   13,
+   14,
+   15
+  ],
+  "prepare_progress": true,
+  "preparation_vm_gib": 8,
+  "geometry_cache_entries": 2048,
+  "native_segment_certificate": true,
+  "cuda_empty_cache_on_flush": true,
+  "release_cell_memory": true,
+  "cuda_allocator_fraction": 0.82,
+  "cuda_cache_pressure_mib": 6144,
+  "search_heading_chunk_size": 1,
+  "critic_occupancy_chunk_size": 256,
+  "los_element_budget": 2097152,
+  "cpu_compaction_chunk_rows": 4096,
+  "cpu_memory_phase_trace": true,
+  "whole_unit_timeout_s": 108000,
+  "prefetch": "driver-owned, at most one pending scene (next training scene during the P collection); joined before any validation/test preparation"
+ },
+ "disk": {
+  "free_at_writing_GB": 2.8,
+  "guard_GB": 2.0,
+  "forecast_GB": "about 0.4 (single arm; same retention as the L-vs-P plan)",
+  "note": "disk is tight: launch only with >= 3.5 GB free; old-definition cleanup is pending separately"
+ },
+ "duration": {
+  "estimate_h": "about 11-12 (48 x ~670 s batches, 9 validation points x 4 cells x ~141 s, final test 3 policies x 8 cells)",
+  "source": "A8 and L-vs-P timings"
+ },
+ "outputs": {
+  "out": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1",
+  "tb": "/home/fair/motar_tmp/vnext_watch_train_20261208/tb"
+ },
+ "launch": {
+  "command": "timeout -k 30 64800 nice -n 10 taskset -c 0-3,6-11 prlimit --as=60000000000 env PYTHONPATH=<worktree> PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_watch_train.py --out <out> --tb-root <tb> --expected-sha <committed HEAD>",
+  "resume": "same command plus --resume",
+  "driver_status": "NOT_IMPLEMENTED: tools/vnext_watch_train.py is to be written (adapt tools/vnext_reward_contrast.py to one arm, watch_v1 outcome, simple_v1 reward, stop_hold_latch False) with CPU tests",
+  "authorization": "DEV (D-2026-12-03-1); one Opus pre-launch review (also covering the unreviewed 92c71712 watch_v1/simple_v1 source), then launch"
+ },
+ "smoke": {
+  "purpose": "CUDA engineering smoke incl. pause/resume; not evidence",
+  "overrides": {
+   "schedule.updates": 2,
+   "schedule.validate_every": 2,
+   "schedule.steps": 120,
+   "ppo.minibatch": 256,
+   "train n": 8,
+   "validation n": 4,
+   "test n": 4
+  },
+  "seeds": "149001..149104 (fresh)"
+ },
+ "limits": [
+  "DEV, one seed, one initial checkpoint",
+  "single arm: a gain is attributable to PPO+simple_v1 jointly, not to the reward alone",
+  "GT-based success and reward; actor stays camera-only",
+  "approach term can exceed the terminals in magnitude (eval found per-episode approach -21.8..26.0) because sighting happens at any range; telescoping bounds it by the first-sight distance, audited after k=1, not changed in this plan",
+  "open user choice: sighting range gate / approach ceiling for simple_v1 (eval WORKLOG proposal); adopting it needs a dated amendment before launch"
+ ]
+}

@@ -3252,3 +3252,16 @@ unchanged); tests 51/51.
 - Lost watch steps (ii): frame 425 (corner only 189) of 4771 in-band safe steps; occlusion 0 in every condition (the corner-ray LOS choice changed nothing here); 0.8-1.0 m distance-lost steps 8283 in 517 episodes. The full-frame test removed 425 of 4771 in-band safe steps (8.9 %) for this student.
 - simple_v1 on real episodes: terms sum to the total; but 'sighted' (fully in frame, clear LOS, any range) happens in every episode (median first-sight step 34), so first_sight is nearly constant and the approach sum spans -21.8 .. 26.0 (median 6.8), larger than the +-10 terminals and partly driven by the moving target; 33 non-success episodes out-return the lowest success (different starts). Proposal for the user, NOT implemented (default kept as specified): gate sighting by range (e.g. the detector's 10 m) and clip the approach distance to a ceiling (e.g. 2.6-5 m) so |approach| < 10.
 - Records: run `~/motar_tmp/vnext_watch_v1_20261207/run_r1/` (LAUNCH_00_DONE.json sha256 0a0e907c..., 41 cell RESULT.json hashes in the result JSON), `EXTRA_DIAGNOSTICS.json` (FOV tolerance, reward/latch diagnostics), smoke `smoke_r1/`. No training started; the latch decision for training stays with the user. Next: user decisions on (a) latch in training, (b) the simple_v1 sighting range / approach ceiling, (c) independent review of 92c71712 before any training.
+
+## 2026-12-07 — watch-v1 merged into vnext/dev; latch OFF for training (D-2026-12-07-3); PPO training plan written (not run)
+
+- Merge: `vnext/watch-v1` (92c71712, b3adedab) merged into `vnext/dev` with merge commit 08694e19, made with `--no-ff` because the branches had diverged. The WORKLOG.md and docs/EXPERIMENTS.md conflicts were append-only; both sides were kept, and no line of either side was lost (checked by diff). Tests: `test_vnext_watch_eval` 6 OK and `test_vnext_*reward*` 75 OK (aerialgym env), `test_experiment_index` 9 OK.
+- Decision D-2026-12-07-3 (user): the latch is OFF for watch_v1 training. Evidence: ON 404 / OFF 410 of 1023, discordant 5 / 11, McNemar p 0.21, crash/TC equal. Global defaults are unchanged.
+- Plan `student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.md/.json` (DEV, PLANNED_NOT_RUN):
+  - Run: single arm W, starting from dagger_best (sha256 921e7fef…). watch_v1 + simple_v1, latch OFF, actor mask ON, A8/L-vs-P PPO hyper-parameters, fresh critic seed 87003.
+  - Data: 48 continuous updates of 656 x 600 (scene seeds 141001.., bars rng 20261208). Validation 256/density at k = 0, 6, …, 48 (seeds 142001/142002). Final test 512/density on seeds 143001/143002.
+  - Label W_LEARNS_DEV: paired pooled McNemar p < 0.05 with more final-only successes, and CRASH/TC ≤ 2 % per density.
+  - Estimate about 11-12 h. Launch needs ≥ 3.5 GB free; it was 2.8 GB when the plan was written.
+  - Not done (handed to Codex by the user): the driver `tools/vnext_watch_train.py`, its CPU tests and the CUDA smoke; one Opus pre-launch review, which also covers the unreviewed 92c71712 source; the old-definition deletion (per-item approval).
+  - Open user choice: the simple_v1 sighting range gate / approach ceiling proposed in the eval entry above.
+- Worktree `src/MOTAR-vnext-watch` (branch vnext/watch-v1) is kept for now: receipts of run_r1 cite its path. Its lock-or-remove step is left to the next session.

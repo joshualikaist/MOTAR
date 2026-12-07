@@ -89,6 +89,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-06-1 | Publish iterative-success-replay plan, then run separate student PPO DEV |  |
 | D-2026-12-07-1 | Stop after eighth-batch assessment; redesign reward before further learning |  |
 | D-2026-12-07-2 | New vNext success rule watch_v1 (GT, whole target body in frame, 0.40–0.80 m, cumulative 1 s; no relative-speed rule) and a simplified reward; old STOP-HOLD line stopped; latch use decided after evaluation | amends D-2026-12-04-2 and D-2026-12-02-2 for new runs |
+| D-2026-12-07-3 | STOP-HOLD latch OFF for watch_v1 training (`PlannerConfig.stop_hold_latch=False`); global default unchanged | completes the latch question left open by D-2026-12-07-2 |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1412,5 +1413,22 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Data.** The user asked to delete the old-definition raw data after the written post-mortem. Deletion follows
   "Plans for broad or destructive changes": a reviewed plan and per-item user approval; nothing is deleted under this
   decision alone.
+- **Reversal.** A user decision.
+
+## D-2026-12-07-3 — STOP-HOLD latch OFF for watch_v1 training
+
+- **Source (user, 2026-12-07).** After the watch_v1 DEV evaluation, the user wrote "병합하고 푸시하고, latch 끄고 알려주고,
+  학습 계획만 짜."
+- **Evidence.** In the paired evaluation the student under watch_v1 succeeded in 404/1023 episodes with the latch ON
+  and in 410/1023 with it OFF. Successes in only one condition were ON 5 and OFF 11 (exact McNemar p 0.21). Crash and
+  TC counts were equal (2 / 12), and the latch step share was 0.8 %
+  (`student_imitation/RESULT_WATCH_V1_EVAL_2026-12-07.md`). DEV, descriptive.
+- **Decision.** New watch_v1 training and evaluation runs set `PlannerConfig(stop_hold_latch=False)`. The code
+  default (`stop_hold_latch=True`) and the `VNEXT_STOP_HOLD_LATCH` default are not changed, so the recorded
+  follow/legacy runs and their reproduction tests keep their meaning. With the latch off, the remaining overrides of
+  the learned command are D's start-up SCAN, filter F (R6 plus target keep-out), the speed and yaw-rate caps, and
+  ALT_HOLD.
+- **Plan.** `student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.md` (DEV, PLANNED_NOT_RUN; the driver is not
+  implemented yet).
 - **Reversal.** A user decision.
 
