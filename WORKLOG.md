@@ -3142,3 +3142,77 @@ unchanged); tests 51/51.
 - P2-1 fixed by the pre-data amendment `PLAN_REWARD_CONTRAST_A1_2026-12-07.md/.json` (original plan bytes unchanged; the driver merges the amendment's decision fields at load and binds both hashes in STATE.json): P_PROMISING_DEV = P−L macro ≥ +3 pp and per density P CRASH/TC ≤ L + 1 pp; absolute ≤ 2 % is a separate SAFETY_OK / SAFETY_ABOVE_2PCT label per policy; best-by-validation admissible at ≤ max(2 %, initial + 1 pp), with INITIAL_SELECTED / NO_ADMISSIBLE_CHECKPOINT recorded. Limits added: A8 baseline TC ≈ 1.5–3 %; power (≈15 vs 5 discordant pairs for the McNemar label; +3 pp is a single-seed point estimate); P differs from L by the 0.40 m overshoot boundary as well as PBRS.
 - Code: fail-closed L/P pairing check per k (scene digest, step-0 observation digest, whole-episode observation digest at k=1); GAE gamma/lambda asserted equal to the plan; full-row final KL logged; SIGTERM writes LAUNCH_xx_ABORT.json (STATE.json authoritative). P3-6/8/10/11 kept as documented notes in A1.
 - Tests (CPU, kernel counts): receipts `~/motar_tmp/vnext_reward_contrast_20261207/step3.{log,json}`. Next: CUDA smoke r3 of this HEAD, then detached full-run launch with this HEAD as --expected-sha; freeze from launch.
+
+## 2026-12-07 — User stops the L-vs-P reward contrast at k20; task definition to change; post-mortem; deletion plan prepared (not executed)
+
+- **Stop.** The user stopped the reward contrast (`tools/vnext_reward_contrast.py`, plan `PLAN_REWARD_CONTRAST_2026-12-07` +
+  A1, source `e65fb4f1`, launched 04:24:47 KST after CUDA smoke r3). The driver got SIGTERM at 13:07:42 KST after update
+  k20 of 48 in each arm (47 events, 31,375 s). `LAUNCH_00_ABORT.json` verdict **INCOMPLETE_DEV**, kernel 0 → 0,
+  `host_fault` false. 0 rollbacks, no batch safety stop, and L/P pairing identical at all 20 k. The final test never ran,
+  so **the decision rule was not reached**: no `P_PROMISING_DEV` / `NO_CLEAR_GAIN_DEV` and no learning label. At the stop
+  the best-by-validation of both arms is k = 0 (`INITIAL_SELECTED`).
+- **Validation success** (fixed seeds 122001/122002, 508 valid episodes):
+
+  | k | L | P |
+  |---:|---:|---:|
+  | 0 (shared initial) | 10/508 | 10/508 |
+  | 6 | 16/508 | 9/508 |
+  | 12 | 9/508 | 7/508 |
+  | 18 | 0/508 | 5/508 |
+
+  L at k18: entry 9 (43 at k0), 30 episodes within 0.60 m (105 at k0), TARGET_COLLISION 12 (4 at k0). L at k6
+  (16/508) was inadmissible under A1: TC 7/255 at 170 bars, above 2.57 %.
+- **Training.** Mean episode return rose (L 2.58 → 3.13, P 2.37 → 2.66; first vs last five updates) while success did
+  not (L 41 → 26, P 49 → 51 per 3,278 episodes). L's batch approaches within 0.60 m fell from 694 to 507, and its
+  `observe_near` term was the largest change (−1.10 → −0.80).
+- **k0 entry funnel.**
+  - 465/508 never entered. Of 309 ever-FINAL never-entered episodes, 258 never came within 0.60 m, and 161 had relative
+    speed above 0.30 m/s at their closest approach.
+  - Of 33 entered-then-broken episodes, the first break included relative speed > 0.30 m/s in 31. Telemetry recheck:
+    28 of those 31 were latched at that step, and 26 had speed as the only listed reason.
+  - Gate attrition: 508 → FINAL 352 → (0.40,0.60] m 94 → visible/detected/unclipped 89 → speed ≤ 0.30 m/s 68 →
+    latched 43 = native hold started → SUCCESS 10.
+  - Whole-episode closest approach ≤ 0.60 m 105/508, ≤ 1.0 m 249/508.
+- **Smoke r3** was not previously in this log: HEAD `e65fb4f1`, phase 1 PAUSED_DEV after 3 events, phase 2 resumed to
+  the final test (`COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW`, 8 episodes per density, all 0 successes, labels
+  `NO_CLEAR_GAIN_DEV` / `NO_LEARNING_DEV` as an engineering check). rc 0/0, kernel 0 → 0, 63 s + 196 s
+  (`~/motar_tmp/vnext_reward_contrast_20261207/smoke_r3.RECEIPT.json`).
+- **Decision (user, 2026-12-07, relayed by the coordinating session).** New task definition: no relative-speed
+  criterion; success judged on GT with the target inside the camera FOV; simpler reward; probably no STOP-HOLD latch
+  handover. Old-definition results are not comparable with new ones. This is **not yet a DECISIONS.md entry**; it
+  needs the user's wording.
+- **Records (new).** `docs/evidence/vnext_2026-11-30/student_imitation/`:
+  - `RESULT_REWARD_CONTRAST_STOP_2026-12-07.{md,json}`. The JSON binds 122 files by SHA-256 and re-verifies the
+    checkpoint hashes.
+  - `POSTMORTEM_STOP_HOLD_TASK_2026-12-07.md`: the task, the pipeline, established facts F1–F8 against hypotheses
+    H1–H6, three rejected hypotheses, what carries over, and comparability.
+  - The analysis is external: `~/motar_tmp/vnext_postmortem_20261207/analysis/` (scripts plus
+    CONTRAST_STOP_ANALYSIS.json and GATE_ATTRITION.json, CPU only, kernel 0 → 0).
+  - Korean copy for the user: `~/motar_tmp/vnext_postmortem_20261207/실패분석_STOP_HOLD_2026-12-07.md`.
+- **Deletion plan, NOT executed.** In `~/motar_tmp/vnext_cleanup_20261207/`: `DELETION_PLAN.md`,
+  `delete_old_definition.sh` (dry-run default; per-item `--execute`; SHA-256 manifests before removal; noclobber
+  records; `--resume`; open-file, worktree and GPU guards), `INVENTORY.json`, and per-item dry runs in
+  `records/dryrun/`.
+
+  | Scope | Freed (MiB) |
+  |---|---:|
+  | Tier 1 (contrast, student without the pin, success replay, hold diagnosis, T0 repair, reward redesign, student takeover) | 2,333.6 |
+  | Locked pin worktree `pin_033f5aa6` (separate decision) | 616.3 |
+  | Tier 2A teacher/search DEV runs (separate approval) | 3,181.7 |
+
+  - Keeps: `dagger_best.pth` stays in place and is copied with SHA-256 checks to `~/motar_tmp/vnext_keep_20261207/`.
+    The checkpoint is self-contained, with `running_mean_std` inside `model`. Also kept: `bc_best.pth`, all
+    TensorBoard event files (TensorBoard 6007 reads the contrast `tb/`), top-level text records, the safety-filter A/B
+    directories, the ETH statistics in `vnext_20261201_codex`, and everything not proposed (`vnext_20261130`,
+    `vnext_20261202_claude`, the target-generator and NMF dirs).
+  - The execute path was tested on a synthetic sandbox (PASS). The worktree mode is NOT_TESTED.
+  - Free disk at inventory: 2.97–2.98 GB (98 %). The other agent's new `MOTAR-vnext-watch` worktree (624 MB) appeared
+    during this session.
+- **Tests.** Canonical-docs, experiment-index and branch-policy tests, run with the new files staged: 39 PASS, 0
+  failures, kernel 0 → 0 (`~/motar_tmp/vnext_postmortem_20261207/DOCS_TESTS_r2.json`). The first attempt passed
+  `tests.`-prefixed module names and failed to import. That was a harness error; its log `DOCS_TESTS.log` is kept.
+  No code file was changed.
+- **Next.** Independent review of the deletion plan and script, then the user's per-item approval. Any re-judgement
+  of recorded contrast episodes under the new definition must run before `t1-contrast`, or with `--keep-telemetry`.
+  After any deletion, add a dated note that only hashes remain. Record the task-definition decision in
+  DECISIONS.md. Usage: USAGE_UNKNOWN (no live signal in this worker). No push, no main merge.
