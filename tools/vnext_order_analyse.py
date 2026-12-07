@@ -237,6 +237,9 @@ def outcome_config(meta):
     # D-2026-12-04-7 added the SAFE_MISS closing gate; logs without it were judged without the gate.
     added = {"contact_terminal": True, "target_collision_r_m": None, "safe_miss_closing_gate": False,
              "safe_miss_max_closing_mps": 0.05}
+    # 2026-12-07 added the opt-in watch_v1 rule; every log recorded before it was judged by the 'follow' rule
+    added.update({f.name: f.default for f in fields(OR.OutcomeConfig)
+                  if f.name == "success_rule" or f.name.startswith("watch_")})
     if isinstance(recorded, dict) and set(recorded) < names and names - set(recorded) <= set(added):
         recorded = dict(recorded, **{k: added[k] for k in names - set(recorded)})
     if not isinstance(recorded, dict) or set(recorded) != names:
