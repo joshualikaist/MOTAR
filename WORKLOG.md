@@ -3301,3 +3301,22 @@ unchanged); tests 51/51.
 - Free space on `/` went from 5.32 GB to 8.37 GB. No dangling symlinks were left in opt-belief or search-yaw.
 - Disclosed loss (review P2-5): raw inputs behind SAFETY_DIAG and the GPU-port FINDING archived-run evidence are gone. Their committed summaries and SHA-256 bindings remain, but the raw files can no longer be re-hashed.
 - Held: `t2-search-failure` and `t2-continuation` (the NMF line reads them) and `t1-student-pin` (locked worktree).
+
+
+## 2026-12-08 — Approved pin worktree deletion and user-managed allowance reporting
+
+- User explicitly approved t1-student-pin deletion and requested no more usage checks/questions. AGENTS now follows
+  voluntary user reporting; historical quota snapshots do not block authorized work. New D-2026-12-08-1 records this
+  instruction and implementation/smoke/review/training scope. No push/main merge authorized.
+- Original deletion script refused the pin as HOLD. A separate dated approval copy changes only that one status;
+  independent narrow review SAFE TO PROCEED, exact copy SHA25687aac0e8efe703e54bd19ba9d2fdadd0bfda8d7bac129bd53fa9947a9c015a51.
+  Fresh dry run t1-student-pin_20261207T154135Z_242087 had no preflight block; execute used its exact run key and
+  --allow-locked-worktree. DONE removed8006entries/627220793bytes; checkout-only path no longer exists/registered.
+  Commit033f5aa6 remains an ancestor of vnext/dev. Source files and old receipts remain reconstructible by commit;
+  old receipt path itself is deliberately removed under user approval. DONE.df_avail_before11071713280,
+  after11719991296bytes; the dry-run size included .git registration bytes that changed while unlocking.
+- Script/manifest/DONE records: ~/motar_tmp/vnext_cleanup_20261207/records/t1-student-pin/; review:
+  ~/motar_tmp/vnext_watch_train_20261208/review/CLEANUP.md. Initial checkpoint921e7fef and retained R0reference583c451a
+  hashes reverified after deletion. NMF held data untouched. MOTAR-vnext-watch retained and locked with receipt reason.
+- Next: implement PLAN_WATCH_V1_TRAIN_2026-12-07 driver, CPU controls, CUDA smoke+resume and one independent prelaunch
+  review including92c71712, then launch. Usage not polled; source/resource/kernel/durable-record rules retained.

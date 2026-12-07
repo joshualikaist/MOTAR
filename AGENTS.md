@@ -311,62 +311,31 @@ Files, Tests, Working Tree, Remote Push YES/NO, Main Merge YES/NO, and Raw/Check
 If a commit cannot be made, explain why and list every remaining uncommitted path. Link GitHub
 commits/branches only after a successful push.
 
-## Session usage and handoff
+## Session continuation and handoff
 
-User clarification (2026-11-11): closeout is based on **observed account usage**, not elapsed wall-clock time.
-This supersedes the former five-hour wall-clock fallback for every agent (Codex, Claude Code, Cursor and workers).
-Do not infer a quota reset or a new allowance from a reconnect, compaction, new task, login or time since start.
+User clarification (2026-12-08): **do not ask for or proactively check usage allowance**. The user will report it
+when relevant. This replaces the previous periodic usage checks and quota-confirmation requirement. Continue
+approved work without waiting for an allowance report; a stale historical report is not a reason to block work.
+Never infer or invent a current allowance, reset or exhaustion. Explicit user stop/closeout instructions still apply.
 
-- **At session start:** read the latest WORKLOG/Beads and `~/motar_tmp/agent_sessions/latest_handoff.json` if present.
-  Verify its worktree and pending authorization. Start/reuse `python3 tools/agent_session.py start --agent <agent>`.
-  After a completed handoff, `start --new-session` creates an activity successor while retaining the last usage
-  observation. Only an explicitly confirmed new quota window permits `--new-window` to clear that observation.
-  Historical handoffs remain immutable. Legacy clock fields are retained as historical metadata, not a current limit.
-- **Measure honestly:** use provider-visible or user-reported usage, with its source and observation timestamp:
-  `python3 tools/agent_session.py usage --remaining-percent <observed-percent> --source <source>`.
-  The helper has no account-quota API. Without a signal, report `USAGE_UNKNOWN`; do not estimate remaining quota
-  from elapsed wall time, a five-hour countdown, token/context capacity or assumed provider limits. A recorded
-  observation is a snapshot, never a claim of live remaining usage. A stale snapshot is not a fresh measurement.
-- **Closeout margin:** preserve the previous margin as usage fractions: at **20% or less observed quota remaining**,
-  enter WRAP_UP; at **3⅓% or less**, hand off and stop. These are policy thresholds (the old 1/5 and 10/300 margins),
-  not measured quota or an assertion about provider window size. An observed closeout/exhaustion warning may trigger
-  earlier. Do not start a new long unit, training/evaluation, expensive review or major edit during WRAP_UP.
-  Complete only in-flight authorized work that fits with validation and records. Unknown usage does not itself stop
-  authorized work; keep progress durable and do not claim a budget check PASS.
-  **User-monitored training exception (2026-12-06):** if the user explicitly asks to start or resume an already
-  prepared and reviewed training run and will monitor it themselves, WRAP_UP does not block that launch solely
-  because usage is 20% or less. Do only the launch and a short 1–2 minute startup observation, then report the
-  actual phase, PID/log, and a measured or clearly qualified duration estimate and hand off monitoring. Existing
-  preregistration/review, source freeze, resource/time caps, kernel checks and durable checkpoint/log requirements
-  still apply. This exception grants no unrelated implementation, extra research budget, push or main merge, and
-  does not imply a quota reset. The final 3⅓% stop-and-handoff threshold remains in force.
-- **Check usage:** run `python3 tools/agent_session.py status` at turn/unit boundaries and before long calls. Update
-  the observation when an actual signal is available. `check --usage-percent <main-work-cost> --verification-percent
-  <closeout-cost>` compares attributed last-observed usage with known cost estimates. Main work must finish before
-  the 20% closeout reserve; the total including verification, review and records must leave the final 1/30.
-  Without the observation or a main-work estimate, the verdict is UNKNOWN.
-  Legacy `--minutes` estimates apply only to a separately explicit current user wall-clock deadline (`--deadline`);
-  durations never become quota estimates. Budget checks grant no run, gate, commit, push or hardware authorization.
-  An explicit current user stop time still applies; there is no automatic five-hour deadline.
-- **Shared continuation:** workers and changed worktrees inherit the root session's usage observation and limits.
-  Use `--worktree <original-root-worktree>`; switching worktrees never resets quota. Record every affected
-  worktree/branch/HEAD in the handoff; the helper's automatic Git snapshot covers the root worktree only.
-- **Make handoff durable throughout:** checkpoint completed units and before long runs in WORKLOG and Beads when
-  editable. During a GPU/guarded-run freeze, write only outside repositories and name the continuation path. Do not
-  depend on chat history, provider login, caches or files under `/tmp` alone. Never store credentials.
-- **Before stopping:** preserve source freeze and unfinished work honestly. Commit verified authorized changes only
-  when allowed, with named files and Git Traceability; never auto-push, merge, revert, delete evidence or mark
-  unfinished work complete. Inventory owned jobs with PID/owner, command, log/output, caps, state, authorization and
-  safe next action. Do not kill another agent's job or an approved training run to make the ending look clean.
-- **Account-neutral closeout:** write an external JSON with `completed`, `remaining`, `running_processes`,
-  `pending_approvals`, `validation` (lists), and exactly one concrete `next_action` (file/command and required gate).
-  Run `python3 tools/agent_session.py close --handoff <summary.json>`. It captures Git state and observed usage,
-  publishes an immutable session handoff and updates the latest pointer. Reflect it in WORKLOG/Beads when editable;
-  no tracked HANDOFF.md or second task tracker. The next account reads these records before the single resume action.
+- At session start, read the latest WORKLOG/Beads and `~/motar_tmp/agent_sessions/latest_handoff.json`, verifying
+  worktree, branch, actual jobs and authorization. Historical usage observations remain historical.
+- Keep continuation durable throughout. Record completed and incomplete work in WORKLOG and Beads. During a GPU
+  or guarded-run freeze, write only outside repositories and name that continuation path.
+- Before stopping, preserve unfinished work honestly. Commit verified authorized changes with named paths and
+  Git Traceability; never auto-push, merge, delete evidence or mark unfinished work complete. Inventory ongoing
+  owned jobs with PID/owner, command, log/output, caps, state and safe next action. Do not stop an approved training
+  run to make a handoff look clean.
+- Write external handoff JSON with `completed`, `remaining`, `running_processes`, `pending_approvals`, `validation`
+  and one concrete `next_action`. The session helper may publish it with
+  `python3 tools/agent_session.py close --handoff <summary.json>`, but its historical usage phase does not gate work.
+- User-monitored training: after launching a prepared reviewed run, observe startup briefly and report actual
+  phase, PID/log and measured or clearly qualified duration; the user can monitor the remaining training.
+  Source freeze, resource/time limits, kernel checks and durable checkpoints/logs remain required.
 
-The helper stores continuation outside Git trees and serializes updates. It does not inspect hidden quota,
-schedule alarms, wake an idle model, stop processes or close applications. Follow the project session-handoff skill
-under these rules, including source freeze, evidence preservation and authorization boundaries.
+The helper is not a quota meter, alarm or process killer. Preserve historical handoffs and do not use its
+`--new-window` flag without an explicit quota reset. Apply the project session-handoff skill subject to this newer
+user instruction; its earlier quota-check workflow is superseded.
 
 ## Plans for broad or destructive changes
 

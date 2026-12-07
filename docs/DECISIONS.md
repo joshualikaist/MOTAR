@@ -1432,3 +1432,15 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   implemented yet).
 - **Reversal.** A user decision.
 
+
+
+## D-2026-12-08-1 — User reports allowance voluntarily; proceed with watch_v1 training
+
+- Source: user explicitly requests reward implementation and training, says to remove usage checks and that they
+  will report allowance themselves. Read the named watch_v1 handoff and follow its committed training plan.
+- Decision: no quota polling, repeated quota questions or blocking approved work on a stale allowance snapshot.
+  Preserve honest process/validation handoff, resource limits and source freeze. AGENTS.md is updated accordingly.
+- Scope: implement the existing watch_v1/simple_v1 plan, CPU controls, short CUDA smoke with resume, one independent
+  pre-launch review including source92c71712, fixes and launch. No additional push or main merge is authorized.
+- Cleanup: the user explicitly approves deleting only t1-student-pin through a fresh dry-run/execute record;
+  the evidence-bound MOTAR-vnext-watch worktree must be retained and locked. Other held NMF data remain held.
