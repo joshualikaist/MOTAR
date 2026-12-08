@@ -3907,3 +3907,66 @@ unchanged); tests 51/51.
   2. Review r2, including the A2 delta; fix any P1 findings.
   3. Commit the review copy.
   4. Production `launch.sh run <reviewed sha>`, about 6.5 h.
+
+## 2026-12-08 — search reward package: smoke r3 of A2, review r2 (GO) and the launch helper's checks; production launch next
+
+- **Smoke r3** from `f3d9279e` (clean), CUDA, `~/motar_tmp/vnext_search_reward_20261208/smoke_r3/`:
+  - leg 1 23:32–23:34, PAUSED_DEV after update_k25_SEARCH;
+  - leg 2 23:34–23:39, COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW; `launch.sh` compared the kernel fault count
+    before the resume (0, equal to `launch_00.before.kernel.log`), the positive control of the P2-1 check below;
+  - kernel faults 0 → 0 in both legs; watchdog peak GPU 1,465 MB, RSS 1.72 GiB; 10.3 GB disk free at the end.
+- **A2 changes no computation** (`compare_smokes.py smoke_r2 smoke_r3`):
+  - all 40 cell records are equal on the P1 keys;
+  - the final KL of all 4 updates is equal;
+  - the label (NO_DETECTED_DIFFERENCE_DEV at smoke scale), primary, per-density, vs-initial and mechanism parts of
+    the decision are equal.
+- **The A2 records are present and agree with the disk** (`check_detect.py`, `analyze_run.py`):
+  - `amendments` (A1 `ecc50103…`, A2 `570a258c…`) in both LAUNCH files, STATE.json and final_test_RESULT.json;
+  - `safety_rule` `absolute_caps_v2`, caps 0.02/0.10, `search_within_caps` true, all three policies `SAFETY_OK`;
+  - the relative test is reported with `relative_safety_decisive` false;
+  - the caps recounted from the per-episode records on disk equal the decision's rates and statuses for every policy
+    and density (16 episodes each; INITIAL and SEARCH have 1 TC at 170 bars);
+  - never-detected counts equal the `None` entries on disk (0 mismatches);
+  - scene digests are equal across arms for all 6 shared cells.
+- **Review r2** (Claude Opus 5.5, fresh context, read-only; `review_r2/` in the unit folder, copy `REVIEW_r2.md`):
+  - `641bdb06`, A1 and the round-1 fixes: **GO**, no P1, three P2, six P3.
+  - A2 delta, `641bdb06..f3d9279e`: **GO**, no P1, one P2, seven P3.
+    - A2 implements D-2026-12-08-3 exactly as the A2 JSON, its Markdown, `DECISIONS.md` and spec §28 state it.
+    - The real tests kill all 12 decision-logic mutants of A2; 4 more defensive ones survive (P3-1).
+    - Smoke r3 equals smoke r2 in all 40 cells and in both final-state SHA-256 values.
+    - The reviewer judged the reading "TC only, CRASH unchanged" reasonable and conservative.
+- **Dispositions** (operator files outside the repository; no driver change):
+
+  | Finding | Disposition |
+  | --- | --- |
+  | P2-1 a fault that kills the driver is absorbed into the next launch's baseline | `launch.sh` resume modes compare the kernel fault count with the newest `launch_NN.before.kernel.log` and refuse (exit 4) if it rose. Negative control: a fake `journalctl` with one segfault line, exit 4. Positive control: smoke r3 leg 2. |
+  | P2-2 an untracked file in the worktree voids the run | Accepted, option (a): nothing is created in the worktree until the run ends. Review copies are committed before the launch in a docs-only commit. `launch.sh` refuses untracked files, and accepts a HEAD after the reviewed commit only if every change since it is `WORKLOG.md`, `docs/EXPERIMENTS.md` or a `REVIEW_rN*.md` copy. |
+  | P2-3 the relative rule misses moderate increases | Superseded as a label condition by A2. For the reported `relative_safety` the wording advice stands: "no significant relative safety increase detected", with counts, `diff` and p, and the detectable size (+3 pp at one density detected with probability 0.51–0.70). |
+  | P3-1 test gaps (M2, M3, M4, M15, VALIDATION.json `detection`) | Open; test-only, to add after the run. |
+  | P3-2 symbolic refs pass the reviewed-commit guard | `launch.sh` requires a full 40-hex SHA. `HEAD` and a short SHA are refused (tested). |
+  | P3-3 a refused resume leaves little record | Accepted for DEV: a reboot voids the run, and a new folder is needed. |
+  | P3-4 time-limit residual | Accepted: the final test is at risk only if the run is at least 40 % slower than 6.5 h. |
+  | P3-5 unrecorded acceptances | Recorded here: B-6c (no hand-computed detection during SCAN), B-6d (no per-step audit on CUDA), B-6e (the 6-term float32 replay runs on CUDA only). The cross-arm `scene_digest` comparison is done by `analyze_run.py` in the results review. |
+  | P3-6 P1 reference hashes are checked late | `launch.sh check` and `run` verify the four records against A1's hashes before any GPU work (`check_p1_refs.py`). Negative control: one altered hash, exit 1. |
+  | A2 P2-1: the label says nothing about safety relative to CTRL, and the caps rarely bind | Reporting duty in the results review and every summary. Write "more successes than CTRL; SEARCH within the user's caps (CRASH ≤ 2 %, TC ≤ 10 % at each density)", never "safer" or "as safe". Give SEARCH's and CTRL's CRASH and TC counts and rates per density, and the reported relative test, beside the label. State that the caps bind only near 10 % TC or 2 % CRASH: a SEARCH with true TC 9 %, 10 % or 11 % is flagged with probability 0.20, 0.47 or 0.75 at one density. |
+  | A2 P3-1: four mutants survive (the restatement check, `id` = file stem, the `decisive` constant, the resume comparison of `amendments`) | Open, with r2 P3-1. Test-only, to add after the run. |
+  | A2 P3-2: the caps test observed rates | If SEARCH's TC is at least 7 % or its CRASH at least 1.5 % at some density, the results review gives the exact 95 % interval beside the status. |
+  | A2 P3-3: the scope of D-2026-12-08-3 beyond this run | Both readings go to the user for an explicit yes in the next report: TC only, and the wider scope (spec §23.3 gates and any plan that gates on TC). This run is not affected. |
+  | A2 P3-4: the density-equality check in `decide()` has no `INVALID_` token | Accepted. It cannot fire: `INVALID_PAIRING` is checked first, and the check passed on the smoke r2 and r3 records. A later version gets an `INVALID_PAIRING` token. |
+  | A2 P3-5: a density with no episodes gives `None` rates | Accepted. It is impossible at 512 episodes per density; k24 had 0 exclusions in 256. |
+  | A2 P3-6: bytecode hygiene | The ignored `tools/__pycache__/vnext_search_train.cpython-38.pyc` came from the coordinator's CPU plan checks run without `-B`. During the run, no Python process imports worktree modules, and any that must uses `-B`. |
+  | A2 P3-7: side CPU work overlapped cores 12-15 | The plan pins the preparation workers to cores 12-15. Side CPU work during the run uses cores 16-23 only. |
+
+- **`analyze_run.py`** now recounts A2's caps from the per-episode records on disk, independently of `decide()`. It uses
+  `evaluated_as` when two policies share an actor.
+- **During the run (about 6.5 h):**
+  - Nothing is created or edited in this worktree or the main checkout until the run has ended and its results are
+    validated (review r2 P2-2). The review copy goes in with this commit, before the launch.
+  - No other GPU job.
+  - Any CPU work: `CUDA_VISIBLE_DEVICES=""`, cores 16-23, `nice -n 10`, a memory cap, and `-B` for anything that
+    imports worktree modules.
+- **Next:**
+  1. `launch.sh check` and `launch.sh run f3d9279e41c58171c1c14a8874e17ce305484e2a` from this docs-only HEAD. The
+     PID, log and start time go in the handoff outside the repository, then in the results entry.
+  2. After the run: `analyze_run.py`, an independent results review with the reporting duties above, and the results
+     record.
