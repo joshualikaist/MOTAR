@@ -5,15 +5,17 @@ A short index of where MOTAR stands now. It is not a log; history lives in [`HIS
 [`EVIDENCE.md`](EVIDENCE.md); what the project is lives in [`PROJECT.md`](../PROJECT.md). Every status
 below names its record. Where this file and a record disagree, the record is right.
 
-**Last verified:** 2026-12-07 KST, `vnext/dev`; GitHub `main` publication through `f5c56265` verified
-on 2026-12-06 13:11:51 KST. Subsequent implementation commits remain local.
-User2026-12-08 authorizes [watch_v1 PPO implementation and launch](evidence/vnext_2026-11-30/student_imitation/IMPLEMENT_WATCH_V1_TRAIN_2026-12-08.md)
-under the existing 48-update plan (latch OFF, simple_v1). CPU/smoke/review precede launch; live status during source
-freeze is `~/motar_tmp/vnext_watch_train_20261208/CONTINUATION.json`. Usage is user-reported voluntarily (D-2026-12-08-1).
-The first watch_v1 launch stopped before k5 optimization after four admitted updates: native float32 versus
-diagnostic float64 sum mismatch. Kernel0→0/source unchanged; no k6 assessment yet. The
-[diagnostic continuation amendment](evidence/vnext_2026-11-30/student_imitation/AMEND_WATCH_V1_ROUNDING_2026-12-08.md)
-preserves that INCOMPLETE_DEV attempt and prepares an explicitly source-bound child run without changing learning.
+**Last verified:** 2026-12-08 KST, `vnext/dev`; GitHub `main` publication through `f5c56265` verified
+on 2026-12-06 13:11:51 KST. Subsequent implementation/result commits remain local.
+[watch_v1 PPO completed the user-capped 24 updates](evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.md):
+fixed validation success 205/512 (40.0%) to 320/512 (62.5%); independent PASS_WITH_LIMITS,
+source unchanged/kernel0 to0. No learner remains; user pause after evaluation24 explains native INCOMPLETE_DEV.
+The original 48-update fresh final test is NOT_RUN. At24, target contacts3.52%/3.91% exceed2% at both densities;
+no safety-admissible best checkpoint. Latest full k24 state is preserved; k18 weights were rotated out.
+Recent18 to24 gain is only1.17pp with contacts10 to19: diagnose near-target contacts before another training unit.
+Original k5 audit abort is preserved; diagnostic-only child continuation and automatic12/18/24 assessments are
+recorded in that result. Scratch-vs-student initialization remains NOT_TESTED. Usage is user-reported voluntarily
+(D-2026-12-08-1). External continuation: `~/motar_tmp/vnext_watch_train_20261208/CONTINUATION.json`.
 Historical research-line rows on 2026-12-04 (repository cleanup).
 The historical-line snapshot below was verified 2026-11-28 on `main` (PUB-2026-11-28).
 Newer state is at the bottom of [`WORKLOG.md`](../WORKLOG.md).
@@ -85,7 +87,7 @@ an explicit local 3D memory, camera and VIO only (D-2026-11-30-1).
 
 | Line | Status | Record |
 | --- | --- | --- |
-| **MOTAR vNext (current, since 2026-11-30)** | Student DEV_FAIL retained; T0 hold diagnosis complete; pre-entry loss and speed interruptions observed; response-lead A/B and student filter decisions remain open. Read the current paragraph above and [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
+| **MOTAR vNext (current, since 2026-11-30)** | Earlier STOP-HOLD failures retained; separate watch_v1 PPO fixed-validation success40.0% to62.5% at user stop24, target-contact safety gate not met. Next recommended step: contact diagnosis; original48 final NOT_RUN. Read the current paragraph above and [`WORKLOG.md`](../WORKLOG.md) | [design spec](plans/vnext_design_spec_2026-11-30.md), [`evidence/vnext_2026-11-30/`](evidence/vnext_2026-11-30/), family `vnext` in [`EXPERIMENTS.md`](EXPERIMENTS.md) |
 | Sensor contract | RGB-D camera + LiDAR governs Policy F and the historical records; the real-vehicle line is camera-only by user decision (D-2026-11-04-3, D-2026-11-06-1) | [`SENSOR_CONTRACT.md`](SENSOR_CONTRACT.md), [`DECISIONS.md`](DECISIONS.md) |
 | Camera-only line, simulation (previous line) | CAM-S3-E: S3-W crash 25.4 %, BAR_NOT_MET_POINT; W − S0 NO_IMPROVEMENT; pointer STRUCTURAL_NEXT; results review PASS_WITH_LIMITS | [`evidence/camonly_2026-11-04/cams3/`](evidence/camonly_2026-11-04/cams3/REVIEW_E_results_r1.md) |
 | Camera-only line, vehicle runtime | RT-S3W: S3-W observation and action match the training-side functions on 7 analytic CPU scenes (built from the runtime's own configuration); review GO for a desk / hand-held shadow test only; no flight approved | [`evidence/camonly_2026-11-04/rt_s3w/`](evidence/camonly_2026-11-04/rt_s3w/REVIEW_r1.md) |

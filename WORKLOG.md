@@ -3410,3 +3410,52 @@ unchanged); tests 51/51.
 - Display-only TensorBoardv3 changed earlier during learner freeze outsideGit: training reward/success/collisions,
   episode length/watch time and fixed-evalsuccess, actual receipt completion walltime; native values HTTPverified.
   Original detailed logs retained. This record is now appended only after learner ended.
+
+## 2026-12-08 — watch_v1 24-update result, automatic assessments and safe closeout
+
+- User requested the completed results and an assessment of further training. The earlier explicit budget was24
+  with automatic12/18 assessments. No extension or new training is launched. All24updates accepted/zero rollbacks;
+  after validation24 the reviewed pidfd guard stopped the owned learner at06:59:30KST. Native INCOMPLETE_DEV/rc1
+  is preserved, externally explained USER_PAUSED_AFTER_K24_EVALUATION; no25admitted, learner/guardgone.
+- Fixed paired validation256episodes/density, same512scenes, watch_v1 whole-target-in-frame0.40–0.80m and1s
+  cumulative, latchOFF/simple_v1. Old STOP-HOLD success is not comparable.
+
+| k | Success170 | Success205 | Pooledsuccess | Targetcontacts170/205 | Obstaclecrashes170/205 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 104/256 | 101/256 | 205/512=40.04% | 8/1 | 0/0 |
+| 6 | 138/256 | 130/256 | 268/512=52.34% | 5/6 | 1/1 |
+| 12 | 149/256 | 134/256 | 283/512=55.27% | 5/7 | 0/2 |
+| 18 | 149/256 | 165/256 | 314/512=61.33% | 7/3 | 1/1 |
+| 24 | 157/256 | 163/256 | 320/512=62.50% | 9/10 | 1/1 |
+
+- Initialto24:+115success/+22.46pp. Last6:+6net/+1.17pp (64gained/58lost), descriptive paired McNemarp.651.
+  Contacts10to19 (13new/4removed); at24 TC3.52%/3.91% exceeds2%bothdensities. No evaluation qualifies forbest,
+  STATE.best=null correct. Complete24partition320success+171timeout+19TC+2crash=512, OOB0. k6OOB1 previously
+  omitted byobserver is included inadditive review; originalreportunchanged. This is not teacher qualification.
+- Detected419to419, watchentry243to348, detected-noentrytimeouts174to67: mainly improved post-acquisition
+  approach; ever-detected counts do not determine search timing. Entry18to24flat349to348. Fixedvalidationreturn
+  13.070to13.362 despite terminalcomponent5.898to5.840; approach6.926to7.193/timepenalty-2.044to-1.967.
+  Hypothesis that increasing totalreturn alone establishes safe-success improvement rejected by this measurement.
+  CollisioncauseNOT_IDENTIFIED; do not claim excessiveclosing speed/rewardexploitation fromaggregatecounts.
+- Recommend bounded contact-trajectory diagnosis before furthertraining, then one measured correction versus
+  unchangedbaseline and freshscenevalidation under a newwritten/reviewedplan. Same-settings extension may help,
+  but last6 evidence weak; no scratch-PPOcomparison, teacher/student necessity remainsNOT_TESTED.
+- Previously deferred sourcefreeze record: originalrun_r1 k5auditabort preserved (fouraccepted, kernel0to0/sourceexact).
+  Diagnosticrepair0a6494e7 smoke246.684src0 sourceexact/kernel0to0; independentGO26nativecells/112episodes.
+  Sourceboundfork restores fullk4 Adam/RNG, repeatedk5 recordedscientificfieldsexact; no reward/PPO/seed changes.
+  User24 externalstopplan beforeexecution, five bounded synthetic controlsPASS and independentGO; observerwrites
+  K12/K18/K24 exactnativeassessments plus TensorBoardStatus; PID/UID/starttick/cmd/group identity guardstops24.
+  Source/preregistered48planunchanged. Resumedproduction16240.215s, fullouterkernel0to0/sourceexact; nofault.
+- Independentresultreview Codex /root/watch_audit_repair_review, modelGPT-6 (backendidentifiernotexposed):
+  PASS_WITH_LIMITS, raw20cells/24updatereceipts/pairing/exclusions/stop/checkpointverified. Original48freshfinalNOT_RUN.
+  Currentfullstate ~/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_state.pth SHA256
+  79cde65546169673649669aa34d0a307db19cef5b2278bf4f1895332849a6972 (9138586bytes). Initialrefsretained;
+  k18actor/fulloptimizerNOT_RETAINED underexistingrotation, cannotpromise immediate rollback18. Oldraw/initial/R0unchanged.
+- New result pair RESULT_WATCH_V1_K24_2026-12-08.{md,json} and verbatim REVIEW_WATCH_V1_K24_2026-12-08.md
+  in existingstudent_imitationfamily bindexternal parent/smoke/fork/reviews/stop/milestones/nativecells/currentCP bySHA.
+  Externalroot ~/motar_tmp/vnext_watch_train_20261208/. Projectstate/index updated; no source or historicalrecordedits.
+  Documentation-only checks recorded below before localcommit; globalPUBLIC_CPU notrerun/relabelled.
+  No push/mainmerge. Sourcefreezeended; TensorBoardread-onlydisplay remainsseparatefromlearner.
+- Closeout validation:39 documentation/index/branch checksPASS (0F/0E), all69 raw/checkpoint SHA bindings reverified;
+  independent review copy byte-identical. First test invocation used a non-package tests.* path and loaded no real
+  tests (3import errors); corrected PYTHONPATH/module invocation passes39. No code changes/newGPU/global-suite claim.

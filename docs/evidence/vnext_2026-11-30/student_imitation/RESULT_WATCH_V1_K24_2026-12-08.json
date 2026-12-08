@@ -1,0 +1,382 @@
+{
+  "schema": "watch_v1_k24_descriptive_result_v1",
+  "recorded_kst": "2026-12-08T09:14:00.854051+09:00",
+  "scope": "Completed user-authorized 24-update DEV unit, descriptive fixed validation; original 48-update final test NOT_RUN",
+  "source_sha": "0a6494e72c680db84d6324cbfff2d316a2312f00",
+  "branch": "vnext/dev",
+  "parent_run": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1",
+  "run": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2",
+  "original_plan": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.json",
+  "original_plan_sha256": "c049cd1cef4ecec4a06ee59de43ef2aaa133a3a59f19d3e1f71df3731267ec88",
+  "budget_amendment": {
+    "source": "Explicit user request: continue to 24 and automatically assess 12 and 18",
+    "updates": 24,
+    "preexecution_external_plan": "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/PLAN_r2.json",
+    "frozen_source_and_original_plan_edited": false,
+    "raw_stop_label": "INCOMPLETE_DEV",
+    "explained_label": "USER_PAUSED_AFTER_K24_EVALUATION"
+  },
+  "review": {
+    "verdict": "PASS_WITH_LIMITS",
+    "reviewer": "Codex /root/watch_audit_repair_review",
+    "model": "GPT-6; backend identifier not exposed",
+    "raw_report": "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/review/RESULTS.json",
+    "committed_report": "REVIEW_WATCH_V1_K24_2026-12-08.md"
+  },
+  "counts": {
+    "0": {
+      "170": {
+        "n": 256,
+        "detected": 207,
+        "entry": 123,
+        "crash": 0,
+        "oob": 0,
+        "success": 104,
+        "timeout": 144,
+        "target_collision": 8,
+        "timeout_after_entry": 12,
+        "timeout_detected_without_entry": 83,
+        "timeout_undetected_without_entry": 49
+      },
+      "205": {
+        "n": 256,
+        "detected": 212,
+        "entry": 120,
+        "crash": 0,
+        "oob": 0,
+        "success": 101,
+        "timeout": 154,
+        "target_collision": 1,
+        "timeout_after_entry": 19,
+        "timeout_detected_without_entry": 91,
+        "timeout_undetected_without_entry": 44
+      }
+    },
+    "6": {
+      "170": {
+        "n": 256,
+        "detected": 209,
+        "entry": 158,
+        "crash": 1,
+        "oob": 0,
+        "success": 138,
+        "timeout": 112,
+        "target_collision": 5,
+        "timeout_after_entry": 15,
+        "timeout_detected_without_entry": 50,
+        "timeout_undetected_without_entry": 47
+      },
+      "205": {
+        "n": 256,
+        "detected": 208,
+        "entry": 151,
+        "crash": 1,
+        "oob": 1,
+        "success": 130,
+        "timeout": 118,
+        "target_collision": 6,
+        "timeout_after_entry": 18,
+        "timeout_detected_without_entry": 55,
+        "timeout_undetected_without_entry": 45
+      }
+    },
+    "12": {
+      "170": {
+        "n": 256,
+        "detected": 213,
+        "entry": 165,
+        "crash": 0,
+        "oob": 0,
+        "success": 149,
+        "timeout": 102,
+        "target_collision": 5,
+        "timeout_after_entry": 11,
+        "timeout_detected_without_entry": 48,
+        "timeout_undetected_without_entry": 43
+      },
+      "205": {
+        "n": 256,
+        "detected": 207,
+        "entry": 161,
+        "crash": 2,
+        "oob": 0,
+        "success": 134,
+        "timeout": 113,
+        "target_collision": 7,
+        "timeout_after_entry": 21,
+        "timeout_detected_without_entry": 43,
+        "timeout_undetected_without_entry": 49
+      }
+    },
+    "18": {
+      "170": {
+        "n": 256,
+        "detected": 210,
+        "entry": 175,
+        "crash": 1,
+        "oob": 0,
+        "success": 149,
+        "timeout": 99,
+        "target_collision": 7,
+        "timeout_after_entry": 20,
+        "timeout_detected_without_entry": 35,
+        "timeout_undetected_without_entry": 44
+      },
+      "205": {
+        "n": 256,
+        "detected": 206,
+        "entry": 174,
+        "crash": 1,
+        "oob": 0,
+        "success": 165,
+        "timeout": 87,
+        "target_collision": 3,
+        "timeout_after_entry": 8,
+        "timeout_detected_without_entry": 30,
+        "timeout_undetected_without_entry": 49
+      }
+    },
+    "24": {
+      "170": {
+        "n": 256,
+        "detected": 208,
+        "entry": 174,
+        "crash": 1,
+        "oob": 0,
+        "success": 157,
+        "timeout": 89,
+        "target_collision": 9,
+        "timeout_after_entry": 8,
+        "timeout_detected_without_entry": 33,
+        "timeout_undetected_without_entry": 48
+      },
+      "205": {
+        "n": 256,
+        "detected": 211,
+        "entry": 174,
+        "crash": 1,
+        "oob": 0,
+        "success": 163,
+        "timeout": 82,
+        "target_collision": 10,
+        "timeout_after_entry": 6,
+        "timeout_detected_without_entry": 34,
+        "timeout_undetected_without_entry": 42
+      }
+    }
+  },
+  "paired18to24": {
+    "success": {
+      "170": {
+        "gained": 36,
+        "lost": 28,
+        "net": 8,
+        "descriptive_exact_mcnemar_p": 0.38173279479333766
+      },
+      "205": {
+        "gained": 28,
+        "lost": 30,
+        "net": -2,
+        "descriptive_exact_mcnemar_p": 0.8956832138895903
+      },
+      "pooled": {
+        "gained": 64,
+        "lost": 58,
+        "net": 6,
+        "descriptive_exact_mcnemar_p": 0.6509598162160707
+      }
+    },
+    "target_collision": {
+      "170": {
+        "gained": 6,
+        "lost": 4,
+        "net": 2,
+        "descriptive_exact_mcnemar_p": 0.75390625
+      },
+      "205": {
+        "gained": 7,
+        "lost": 0,
+        "net": 7,
+        "descriptive_exact_mcnemar_p": 0.015625
+      },
+      "pooled": {
+        "gained": 13,
+        "lost": 4,
+        "net": 9,
+        "descriptive_exact_mcnemar_p": 0.049041748046875
+      }
+    }
+  },
+  "validation_reward_means": {
+    "0": {
+      "episode_return": 8.478521165812708,
+      "approach": 5.266958622843958,
+      "first_sight": 0.99609375,
+      "terminal": 3.828125,
+      "time": -2.4864843194227433,
+      "watch": 0.8738281380210537
+    },
+    "6": {
+      "episode_return": 11.100516032152882,
+      "approach": 6.252791404956952,
+      "first_sight": 0.99609375,
+      "terminal": 4.9609375,
+      "time": -2.231962840736742,
+      "watch": 1.1226562667288817
+    },
+    "12": {
+      "episode_return": 11.908073423090173,
+      "approach": 6.6206222182372585,
+      "first_sight": 0.998046875,
+      "terminal": 5.25390625,
+      "time": -2.1457519051637064,
+      "watch": 1.1812500176019967
+    },
+    "18": {
+      "episode_return": 13.06996699782394,
+      "approach": 6.925582186784595,
+      "first_sight": 0.99609375,
+      "terminal": 5.8984375,
+      "time": -2.0438964386903535,
+      "watch": 1.2937500192783773
+    },
+    "24": {
+      "episode_return": 13.362018508909387,
+      "approach": 7.192702058586292,
+      "first_sight": 0.99609375,
+      "terminal": 5.83984375,
+      "time": -1.967011674783862,
+      "watch": 1.3003906443773303
+    }
+  },
+  "mean_watch_steps": {
+    "0": 4.369140625,
+    "6": 5.61328125,
+    "12": 5.90625,
+    "18": 6.46875,
+    "24": 6.501953125
+  },
+  "updates_accepted": 24,
+  "rollbacks": 0,
+  "safety_eligible": {
+    "0": false,
+    "6": false,
+    "12": false,
+    "18": false,
+    "24": false
+  },
+  "best_admissible_checkpoint": null,
+  "stop": {
+    "label": "USER_PAUSED_AFTER_K24_EVALUATION",
+    "boundary_exact": true,
+    "no_k25_admitted": true,
+    "pid_identity_receipt_matches_plan": true,
+    "learner_absent": true,
+    "kernel0to0": true,
+    "source_exact": true,
+    "current_checkpoint_sha256": "79cde65546169673649669aa34d0a307db19cef5b2278bf4f1895332849a6972",
+    "native_status": "INCOMPLETE_DEV",
+    "duration_continuation_s": 16240.214816570282
+  },
+  "retained_checkpoints": [
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_state.pth",
+      "sha256": "79cde65546169673649669aa34d0a307db19cef5b2278bf4f1895332849a6972",
+      "bytes": 9138586
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/imported_prefix/59618cea83c7a6f9_validation_k00_W_weights.pth",
+      "sha256": "59618cea83c7a6f9e6afa3030f14a3a2d8a8cfc2513874ddf6923324e65699ee",
+      "bytes": 1843245
+    },
+    {
+      "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/imported_prefix/60ad22a6c4149654_initial_state.pth",
+      "sha256": "60ad22a6c4149654449d6ec88b14aa78fe589aa0879e33985c32a6b6c4d99af7",
+      "bytes": 3088274
+    }
+  ],
+  "k18_actor_retained": false,
+  "k18_full_state_retained": false,
+  "formal_original48_final_test": "NOT_RUN",
+  "scratch_vs_student_initialization": "NOT_TESTED",
+  "collision_cause": "NOT_IDENTIFIED",
+  "new_training": "NOT_STARTED",
+  "recommendation": "Preserve k24; diagnose target-contact trajectories and reward contributions, then fix one measured mechanism and compare a bounded continuation against unchanged baseline under a new written reviewed plan; assess fresh scenes before generalization claims.",
+  "limitations": [
+    "One initialization/run, samefixedvalidationreused; finalfreshtestNOT_RUN",
+    "CollisioncauseNOT_IDENTIFIED fromaggregatecounts; no recordedimpacttrajectorycausality",
+    "k18checkpointnotretained; cannot simplyrollback18",
+    "SuccessgainandTCincrease18to24descriptive, notproofmoretrainingharm"
+  ],
+  "bindings_sha256": {
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/validation_k00_W_0/RESULT.json": "45e5de74706adcefeb3b1d205a2817ed9311a4560988f468b9487409661e9f4c",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/validation_k00_W_1/RESULT.json": "3752f2a8b21f5897f32ced9777808dfd3928cac7ba0a8ff8171f4723b9c6b9b4",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/validation_k00_W_2/RESULT.json": "2ee9e5583badad07f774755dd7add460fcd4bc6bb91ef88a42f8f4f21bb62a81",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/validation_k00_W_3/RESULT.json": "231c8d6ebb829d80df805dcf0d8974c3c38be20044183fa8081521c4f3ec7dad",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k06_W_0/RESULT.json": "0ae55c6f36acf72e01e9cb81eb00ef70bbad876ed7a5446f76fdc6e29a6a441a",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k06_W_1/RESULT.json": "e3f660910483c8a2a8fded0bd6402aeb5755878ecdb00ae89787b5104a83bc69",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k06_W_2/RESULT.json": "bc7b062ef69ffffb10985390ef5745dc7ec80974708fb37a5880ac41a5d02a35",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k06_W_3/RESULT.json": "8a6dbad053de987e92b319f1964566a0021edaac96ced9e1474cc487298d0fe5",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k12_W_0/RESULT.json": "0bae7c24ea48bbdd7ab9ce1a19462246c1dd6f0569b650ee9cec34ab9f27b4d4",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k12_W_1/RESULT.json": "a14029d39d19c6e2bad6746f49b8ce7503b4630fb401a1f3e88dacb1f4940f25",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k12_W_2/RESULT.json": "e04081986fb9dabbbeab6653c83486625b03a14966e4ed033114c77d47c9eff8",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k12_W_3/RESULT.json": "6ee940bb0db9d4975359de065374c008b7a954b82fccf1fc1de1c674c8c22fd4",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k18_W_0/RESULT.json": "fdf4583fee666fff3a2a3a6973d433c1dd55eb2adb20219be1d8a68ccaca8f18",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k18_W_1/RESULT.json": "3ed07c68c365651c15459aa336ed1f583a049e366d9276b2c5452ed1dd3b4dac",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k18_W_2/RESULT.json": "bf3c89098ad0e7ee6e0640d5eb34d94f9cd865f4da16f58cb615ce705f9bba0e",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k18_W_3/RESULT.json": "7369707bd17d6a1e844e4fdc32bdd6e9ef6cf45ab38734b838b05d37c1b0711b",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k24_W_0/RESULT.json": "d1f7f42ebb86013282e1dbdba982b153a5d859ec7464534e81f4edb4a2f1861d",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k24_W_1/RESULT.json": "35181306f203f4263d19d7df7ade615cd2bec6632df4cd7daf15aff27bb5619e",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k24_W_2/RESULT.json": "1f43efdff6fef6f95bcc11c2016b048aee45187337dd7d53918e94f95a521090",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k24_W_3/RESULT.json": "31782fc16cbd222b7a7f7e09cd84fbbc3a3cec485beae0390aa75e07fece3ace",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/update_k01_W_UPDATE.json": "d7d98934fd9eb25ea20615cbf9919696f6ba0c203bd49c8161ed54bda9f9f432",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/update_k02_W_UPDATE.json": "48d2c4e8c35612605054531dd52a2ffd6ad1e0eb1d9dc15bc036ef6819737614",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/update_k03_W_UPDATE.json": "f52234c8448f1342a29d40decb71d9a0ff1998c983f634998d37a41616740378",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/W/update_k04_W_UPDATE.json": "6f51577a27ccbdd3ec2a1d22aa031f60739fe9b2a935b611ac2d39cec8e6ed80",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k05_W_UPDATE.json": "bcdfd0ccb48b04084888b1e10cfd3518c49b2ce53b9a15f29c2a76ef23aa093c",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k06_W_UPDATE.json": "520951ef55e28d3e6c77bd749d89b1330310630b5cbe30ea8e94f091e226ca72",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k07_W_UPDATE.json": "9027ce785fd786b1f7ccd81c84b9d72adaf43abe05076e71c14da2a2852920da",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k08_W_UPDATE.json": "11b3a63ed17e08f405bcf0aec8170445746b1100d05736652dbda18d76d1d536",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k09_W_UPDATE.json": "d68470d5e2b5cb7dad943424a106c5f00aa6c2e52c7e7efd73d1f6ab7bbea41d",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k10_W_UPDATE.json": "a94e71ce6a91d6ad0184af0858f39e971b4de8cdbe39ed056fe38f3b47eed2a5",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k11_W_UPDATE.json": "7838ed526b66570b1e2501d30712211cc26e03d76d902442c047f6ab06510058",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k12_W_UPDATE.json": "05d6fc2989565864207fb7a0140c1b6f50436dee34136a360eeddbbc34d5e8bb",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k13_W_UPDATE.json": "d4ecf7899fb4751e40683c9f7a6cc65c03f07f3c9ccc7f37be78a53a37ced94b",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k14_W_UPDATE.json": "19b653e73defd1d54dbbadd848618f608dfa20956efbcca2b15315f35d3eb704",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k15_W_UPDATE.json": "6c11ff5058571f640493745d871e860aff22accdbc15edfae582c652bdb2a32e",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k16_W_UPDATE.json": "a2cfd59c0f87a9a6bcc29aa200f96500875ace2e1f37c1f3c3859873b9f0bfb9",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k17_W_UPDATE.json": "7ada699688945f26dbe2f789524256022ac7f539dc89ca53294ff81a8b13f636",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k18_W_UPDATE.json": "d7ec41cd31246bf76acdd82cc94d0420e4e792487b3d9c89332f07b4c0009906",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k19_W_UPDATE.json": "e88e8034c7f5d4800f2feb6cc2976fccc752975c1f16fa6835b67ee83e488407",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k20_W_UPDATE.json": "f3f6bb2fbb2d00c2c3884f9604301ab23975fb6521ccc8791effad10986a84d6",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k21_W_UPDATE.json": "f78e6e4faa9b0d4b80582dd68b00e51858377511181d5b3debfe305572ab2c01",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k22_W_UPDATE.json": "3ca98096b2032677537b746aeeeaf8a007b7b88637be67e23659a632176f3746",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k23_W_UPDATE.json": "b0f6bb18a6e431ae70926b1c32fe7d56301e4fe9bd6e29ad19cf7912eb736065",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_UPDATE.json": "dfaee5a8a867eb62226ebf0a214427fd014ff88407189d37d29d1ae022110257",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/STATE.json": "2a7ef9a961249805709e4736a7fdb857b5a5621727d9c9e15dff4d1f82d7ac91",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/STOP_DONE.json": "75479d064c1f271ab6217ebc677b58bc7c442ec7c1733e34e38c9da7e7d43986",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/STOP_REQUEST.json": "009d296ef562c9898ada54b17a085ee1126489aee71b35385a9efa4f90338d95",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/production_r2.outer.json": "1dfe0b8152636d44dba112567d9510a575748e61a923966111c29c6ac4dc38c2",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/LAUNCH_00_ABORT.json": "8c14fb300c96e45306f05c5592d63ec2d65841b497eaa91d6358995ca62a1c96",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/PLAN_r2.json": "cd10aa233c52f77b25607ccf23f8b24c4e65404176a492313b766c6489445519",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r1/STATE.json": "dd44ecebd3b36ccabe6584dcbfa72846856095ee8d53b905e61154c75b7d3eb8",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/production_r1.outer.json": "fa785dff0261aa019ae0e632401254995a26b129bc6361dc88fcbb7ee5268445",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/repair_r2_smoke.outer.json": "7ee78d3e5731c444450b7d1dbc1e2e1bc7aa3b2754bd2662eddf84c675dbe425",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/repair_r2/FORK_DONE.json": "ccbdc5131844ac41a9708eeb257d5c1e85551faa7feab247ab13fdc55e847004",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/review_r2/CLOSURE.json": "d2271fca2163e9c86d173efb6de104fd79aaef613521b81fa5bb68cc97b4b6d1",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/repair_r2/K5_REPEAT_CHECK.json": "9a2fda36cfd191e20279370254ab11e1974fbc58ee2a68f92f291ca0e4a763e5",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/repair_r2/K6_ASSESSMENT.json": "cf98ff103ea2cffd0b1bfabd95247e282286a3ebaa01db6a0d43b1cf7274fed3",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/review_r2/K6_RESULTS.json": "4f810632bb729f0a5869369edacc89fc864dfeb4397ba6790755df8087b69830",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/supervise.py": "a3f6cc6d5af60ad530be94411bfb18c56093497c682592b798178f2809d9cdcb",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/CPU_RECEIPT.json": "713244a57c9e77c838c03e9ea7e7330b21be19fa1c3baaf91543be095db47117",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/review/REVIEW_FINAL.json": "04e7e75884de15060e1fc1f1a40e0f37b10a7143290b15533dbdea9fa1d7cdcd",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/K12_ASSESSMENT.json": "70420b7a8fab90bc485ee33bd87b2d28dc903b8d0bdaf194ba5440e0ff58f402",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/K18_ASSESSMENT.json": "7ca966f90b2263b5fd8103347b63e10b1f0ba91127e928780a8a3598358d5900",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/K24_ASSESSMENT.json": "3d97f4738974da7a6745b9bedfd55a03960b815ac5624b54d525dc18cd32a86d",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/review/RESULTS.md": "fc2867650ea8870114144e5d594d9838336435009b55832faca274565f23673a",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/stop24/review/RESULTS.json": "f859725d402825ee048f5fec6c41ed78405460bf7ac22d17e8fd89daac88bf4f",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_state.pth": "79cde65546169673649669aa34d0a307db19cef5b2278bf4f1895332849a6972",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/imported_prefix/59618cea83c7a6f9_validation_k00_W_weights.pth": "59618cea83c7a6f9e6afa3030f14a3a2d8a8cfc2513874ddf6923324e65699ee",
+    "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/imported_prefix/60ad22a6c4149654_initial_state.pth": "60ad22a6c4149654449d6ec88b14aa78fe589aa0879e33985c32a6b6c4d99af7"
+  }
+}
