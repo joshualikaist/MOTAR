@@ -3527,3 +3527,29 @@ unchanged); tests 51/51.
   run_ab.py a3dda1fb…00ce, ab_analyse.py 8cf1bf91…63b5, A_PARITY.json 442a4a01…262c, AB_SUMMARY.json 0cae4057…fafb5,
   AB_ANALYSIS.json 25141016…71e; vnext_search_reward_design_20261208/FABLE_SEARCH_REWARD_DESIGN.md 5053a8f5…ea0d13
   (all under ~/motar_tmp/).
+
+## 2026-12-08 — k24 rule port check (DEV, GPU): repository flags reproduce the native run (OFF) and arm C (ON)
+
+- Run plan `~/motar_tmp/vnext_watch_k24_rule_port_20261208/RUN_PLAN.md` (DEV implementation check, no gate). Source
+  78f32ef4 (clean), k24 actor state 79cde655…6972 / digest 34e306fa…6b27, CUDA, deterministic, caps `timeout -k 30
+  2400`, `prlimit --as=60e9`, `taskset -c 0-3,6-11`, `nice -n 10`; 15:46–16:02 KST, kernel fault count 0 → 0; no CPU
+  work during the run, tree frozen.
+- OFF (cell 0, every new flag at its default) = recorded k24 validation cell 0 on all per_env fields (scene digest
+  equal): the defaults reproduce the native run.
+- ON (grace 5, ramp 3.0 s, target_escape_priority, known_first) vs DEV A/B arm C (in-process wrappers):
+
+| Cell | Seed / bars | per_env equal | Obs digest equal | Success | Timeout | TC | Crash |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 142001 / 170 | yes | yes | 80 | 46 | 1 | 1 |
+| 1 | 142001 / 170 | 127/128 envs | no | 88 | 39 | 1 | 0 |
+| 2 | 142002 / 205 | yes | yes | 90 | 37 | 1 | 0 |
+| 3 | 142002 / 205 | yes | yes | 78 | 45 | 4 | 1 |
+
+  Totals 336 success / 7 TC of 512, as arm C. The one differing episode (cell 1 env 56) is the known SCAN hand-off
+  difference: at step 14 a detection arrived with a clipped box; the wrapper (grace-adjusted clip flag) left SCAN for
+  OBSERVE, the port keeps SCAN strict and left it later. Both runs end in SUCCESS (t_end 29.0 s wrapper, 29.5 s port).
+  Verdict: port reproduces arm C in 511/512 episodes, the remaining one explained by the documented semantic
+  difference, outcome unchanged (DEV).
+- Evidence (SHA-256): PORT_SUMMARY.json 373fa7e2…aba3, run_port.py cf015242…b8, RUN_PLAN.md 51f29d37…a6,
+  run_port.log d5804ff8…34 (cells under cells_OFF/, cells_ON/).
+- Next: search_v1 G0 (preregistration first, user approval 2026-12-08), then the fresh-scene confirmation of C.
