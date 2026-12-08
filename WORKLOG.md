@@ -3553,3 +3553,34 @@ unchanged); tests 51/51.
 - Evidence (SHA-256): PORT_SUMMARY.json 373fa7e2…aba3, run_port.py cf015242…b8, RUN_PLAN.md 51f29d37…a6,
   run_port.log d5804ff8…34 (cells under cells_OFF/, cells_ON/).
 - Next: search_v1 G0 (preregistration first, user approval 2026-12-08), then the fresh-scene confirmation of C.
+
+## 2026-12-08 — search_v1 G0 preregistered (belief calibration / discrimination / ruled-out truth / planner-vs-spin)
+
+- User approval 2026-12-08 ("커밋 승인. … 탐색 보상의 사전 검사(G0)는 … 이것도 승인"). Preregistration
+  `docs/plans/prereg_vnext_search_v1_g0_2026-12-08.md`; driver and analysis in
+  `docs/evidence/vnext_search_v1_g0_2026-12-08/` (run_g0.py, g0_analyse.py, committed before the run).
+- Design: GPU data collection on the k24 validation cells 0-3 with rule set C ON, arms POLICY (k24, deterministic),
+  PLANNER (planner A motion via the requester hook), SPIN (v 0, yaw rate +1.5708 rad/s); a read-only recorder wraps
+  DeterministicPresenceBelief.update in the driver process (pre-update belief and seen mask) and records per step the
+  belief's predicted detection probability (hazard_pre), mass_ruled_out, the belief at / around / above the true cell.
+  Gate: C1 calibration (eta from paid, non-SCAN steps), C2 AUC on paid steps (≥ 0.70, lower bound ≥ 0.60), C3
+  ruled-out truth in never-detected timeouts (median share ≤ 0.5; PC-a step-0 prior, PC-b after two misses), C4
+  planner-vs-spin known-bad (ground-truth precondition: earlier and at least as often; then total G, G_gamma and
+  common-window shaping). Verdicts G0_VOID / G0_STOP_BELIEF / G0_GO_CONDITIONAL / G0_HOLD.
+- Settlement event changed from the design consult's any-range sighting to a sighting within 10 m, from the port
+  check's ON data (recomputed by me and by review r2): all 90 never-detected timeouts were sighted at some range and
+  none within 10 m; 47/90 of those first sightings on SCAN (median step 41); 340/510 any-range settlements and 134/414
+  within-range settlements on SCAN; 158/419 first detections on SCAN.
+- Smokes (CUDA, 32 envs × 60 steps, not evidence): smoke_1796713415 smoke_1796715570 (folders under
+  ~/motar_tmp/vnext_search_v1_g0_20261208/) — first (r1 draft) and second (final driver incl. the p_est == p_true
+  frame assertion) both DONE; recorder checks on smoke 1: hazard_pre == mass_ruled_out (max diff 0.0), GT cell error 0,
+  rho at step 0 = 1.003, spin yaw rate 1.5708 rad/s; smoke 1 showed SPIN sighting at any range in 28/32 episodes
+  within 6 s (reason for the settlement change).
+- Pre-run reviews (Opus 5.5, fresh context): r1 PASS_WITH_FIXES (P1 C4 ground-truth precondition; P1 any-range
+  settlement cannot carry a GO; P2 G with SCAN forfeit, paid-step C1/C2 and time baselines, PC-b required, C4
+  breakdown), all applied; r2 PASS_WITH_FIXES, no P1 (C4 precondition also by-60 s; second smoke), applied; reviewer:
+  no further round needed. Copies REVIEW_prerun_r1.md / REVIEW_prerun_r2.md in the evidence folder. Analysis
+  self-test OK.
+- Correction to the previous entry: the run_port.log SHA-256 suffix is …b736 (d5804ff8…b736), not …34.
+- Next: launch G0 from this commit (launch block in the preregistration §2), then the CPU analysis, an independent
+  results review, the result record, and the user's decision on G1.
