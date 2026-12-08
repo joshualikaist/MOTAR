@@ -1,0 +1,2547 @@
+{
+ "verdict": "G0_HOLD",
+ "reasons": [
+  "C2",
+  "C3 not tested (count or positive control)",
+  "C4 not informative: known-bad control not bad on ground truth"
+ ],
+ "settle": "det_range",
+ "eta_used": 4.0,
+ "eta_for_G1": 4.0,
+ "parity_ok": true,
+ "kernel_ok": true,
+ "kernel_before": "0",
+ "kernel_after": "0",
+ "integrity": {
+  "POLICY": {
+   "alive_mismatch": 0,
+   "hazard_vs_mro_compared": 148804,
+   "hazard_vs_mro_max_abs": 0.0,
+   "gt_in_grid_steps": 197011,
+   "gt_cell_err_bad": 0,
+   "ok": true
+  },
+  "PLANNER": {
+   "alive_mismatch": 0,
+   "hazard_vs_mro_compared": 195047,
+   "hazard_vs_mro_max_abs": 0.0,
+   "gt_in_grid_steps": 286614,
+   "gt_cell_err_bad": 0,
+   "ok": true
+  },
+  "SPIN": {
+   "alive_mismatch": 0,
+   "hazard_vs_mro_compared": 293255,
+   "hazard_vs_mro_max_abs": 0.0,
+   "gt_in_grid_steps": 304369,
+   "gt_cell_err_bad": 0,
+   "ok": true
+  }
+ },
+ "C1_calibration": {
+  "phase": "paid",
+  "observed_events": 261,
+  "expected_events": 69.0946878172969,
+  "eta_star": 3.7774249836709193,
+  "eta_selected": 4.0,
+  "in_range": true,
+  "all_steps": {
+   "phase": "all",
+   "observed_events": 419,
+   "expected_events": 165.89452350528035,
+   "eta_star": 2.5257012175369575,
+   "eta_selected": 2.0,
+   "in_range": true
+  },
+  "scan_steps": {
+   "phase": "scan",
+   "observed_events": 158,
+   "expected_events": 96.79983568798343,
+   "eta_star": 1.6322341755752985,
+   "eta_selected": 2.0,
+   "in_range": true
+  }
+ },
+ "C2_discrimination": {
+  "auc": 0.5502092160783006,
+  "auc_ci95": [
+   0.5137207692923984,
+   0.5876961208826654
+  ],
+  "events": 261,
+  "steps": 103922,
+  "auc_uniform_coverage": 0.4812017850256885,
+  "auc_time_only": 0.5403625382043096,
+  "auc_time_stratified": 0.5391217234816055,
+  "auc_time_stratified_uniform_coverage": 0.4830472354006723,
+  "auc_all_steps": 0.6340624165397987,
+  "events_all_steps": 419,
+  "pass_": false
+ },
+ "C3_belief": {
+  "never_detected": 90,
+  "with_belief_steps": 90,
+  "ruled_out_share_median": 0.0,
+  "ruled_out_share_q": [
+   0.0,
+   0.0035
+  ],
+  "rho_median_of_medians": 1.3501951945671218,
+  "pc_a_step0_share_in_0p8_1p25": 1.0,
+  "pc_a_n": 512,
+  "pc_a_pass": true,
+  "pc_b_n": 577,
+  "pc_b_rho_median": 0.2975301006115756,
+  "pc_b_pass": false,
+  "tested": false,
+  "pass_": false
+ },
+ "C4_known_bad": {
+  "pairs": 512,
+  "gt_discounted_settle_diff": -0.033539968952692734,
+  "gt_discounted_settle_ci95": [
+   -0.04609786663915939,
+   -0.02083467474827505
+  ],
+  "gt_settled_by_60s_diff": -0.060546875,
+  "gt_settled_by_60s_ci95": [
+   -0.087890625,
+   -0.035107421875000266
+  ],
+  "informative": false,
+  "diff_G": -0.0027232571170771203,
+  "diff_G_ci95": [
+   -0.010070621460284321,
+   0.0043425308973968095
+  ],
+  "diff_G_gamma": -0.015599678887040919,
+  "diff_G_gamma_ci95": [
+   -0.023749454821460677,
+   -0.007607033902679761
+  ],
+  "diff_common_window_harvest": 0.02631691325214367,
+  "diff_common_window_harvest_ci95": [
+   0.020537990060900412,
+   0.03144947583193524
+  ],
+  "common_window_zero_length": 0,
+  "pairs_settled_same_scan_step": 134,
+  "breakdown": {
+   "PLANNER": {
+    "mean_G": 0.8899906941651194,
+    "mean_G_gamma": 0.42001161955033794,
+    "mean_harvest": 0.2939476947198977,
+    "mean_settle_pay": 0.5960429994452219,
+    "mean_forfeit": 1.067890344590686,
+    "settled": 411,
+    "settled_on_scan": 134
+   },
+   "SPIN": {
+    "mean_G": 0.8927139512821967,
+    "mean_G_gamma": 0.4356112984373789,
+    "mean_harvest": 0.23784730642836122,
+    "mean_settle_pay": 0.6548666448538354,
+    "mean_forfeit": 1.067890344590686,
+    "settled": 442,
+    "settled_on_scan": 134
+   }
+  },
+  "total_ok": false,
+  "shaping_ok": true,
+  "status": "NOT_INFORMATIVE",
+  "pass_": false
+ },
+ "calibration_by_arm": {
+  "POLICY": {
+   "phase": "paid",
+   "observed_events": 261,
+   "expected_events": 69.0946878172969,
+   "eta_star": 3.7774249836709193,
+   "eta_selected": 4.0,
+   "in_range": true,
+   "all_steps": {
+    "phase": "all",
+    "observed_events": 419,
+    "expected_events": 165.89452350528035,
+    "eta_star": 2.5257012175369575,
+    "eta_selected": 2.0,
+    "in_range": true
+   },
+   "scan_steps": {
+    "phase": "scan",
+    "observed_events": 158,
+    "expected_events": 96.79983568798343,
+    "eta_star": 1.6322341755752985,
+    "eta_selected": 2.0,
+    "in_range": true
+   }
+  },
+  "PLANNER": {
+   "phase": "paid",
+   "observed_events": 257,
+   "expected_events": 71.35813818451976,
+   "eta_star": 3.6015513652478237,
+   "eta_selected": 4.0,
+   "in_range": true,
+   "all_steps": {
+    "phase": "all",
+    "observed_events": 415,
+    "expected_events": 168.15797387250325,
+    "eta_star": 2.4679174614380845,
+    "eta_selected": 2.0,
+    "in_range": true
+   },
+   "scan_steps": {
+    "phase": "scan",
+    "observed_events": 158,
+    "expected_events": 96.79983568798343,
+    "eta_star": 1.6322341755752985,
+    "eta_selected": 2.0,
+    "in_range": true
+   }
+  },
+  "SPIN": {
+   "phase": "paid",
+   "observed_events": 287,
+   "expected_events": 47.522797563826316,
+   "eta_star": 6.039206753654174,
+   "eta_selected": 4.0,
+   "in_range": false,
+   "all_steps": {
+    "phase": "all",
+    "observed_events": 445,
+    "expected_events": 144.32263325180975,
+    "eta_star": 3.08336946169474,
+    "eta_selected": 4.0,
+    "in_range": true
+   },
+   "scan_steps": {
+    "phase": "scan",
+    "observed_events": 158,
+    "expected_events": 96.79983568798343,
+    "eta_star": 1.6322341755752985,
+    "eta_selected": 2.0,
+    "in_range": true
+   }
+  }
+ },
+ "harvest": {
+  "POLICY": {
+   "det_range": {
+    "unsettled": 98,
+    "unsettled_mean_1_minus_S": 0.8821829984600789,
+    "no_settle_mean_1_minus_S_at_s": {
+     "10": 0.6476517687661398,
+     "30": 0.818362432255696,
+     "60": 0.9102861232691616
+    }
+   },
+   "any_range": {
+    "unsettled": 2,
+    "unsettled_mean_1_minus_S": 0.6170396308817796,
+    "no_settle_mean_1_minus_S_at_s": {
+     "10": 0.6476517687661398,
+     "30": 0.818362432255696,
+     "60": 0.9102861232691616
+    }
+   }
+  },
+  "PLANNER": {
+   "det_range": {
+    "unsettled": 101,
+    "unsettled_mean_1_minus_S": 0.8932430289256057,
+    "no_settle_mean_1_minus_S_at_s": {
+     "10": 0.6533148318619795,
+     "30": 0.8490165242942593,
+     "60": 0.9498519357956341
+    }
+   },
+   "any_range": {
+    "unsettled": 0,
+    "unsettled_mean_1_minus_S": null,
+    "no_settle_mean_1_minus_S_at_s": {
+     "10": 0.6533148318619795,
+     "30": 0.8490165242942593,
+     "60": 0.9498519357956341
+    }
+   }
+  },
+  "SPIN": {
+   "det_range": {
+    "unsettled": 70,
+    "unsettled_mean_1_minus_S": 0.8559242820493989,
+    "no_settle_mean_1_minus_S_at_s": {
+     "10": 0.7801534148498283,
+     "30": 0.9122450208653651,
+     "60": 0.9757850015245995
+    }
+   },
+   "any_range": {
+    "unsettled": 0,
+    "unsettled_mean_1_minus_S": null,
+    "no_settle_mean_1_minus_S_at_s": {
+     "10": 0.7801534148498283,
+     "30": 0.9122450208653651,
+     "60": 0.9757850015245995
+    }
+   }
+  }
+ },
+ "describe": {
+  "POLICY": {
+   "det_range": {
+    "settle": "det_range",
+    "episodes": 512,
+    "outcomes": {
+     "timeout": 167,
+     "success": 336,
+     "target_collision": 7,
+     "crash": 2
+    },
+    "detected": 419,
+    "first_detection_on_scan": 158,
+    "sighted_any": 510,
+    "sighted_near": 414,
+    "settled": 414,
+    "settled_on_scan": 134,
+    "never_detected_timeouts": 90,
+    "never_detected_settled": 0,
+    "never_detected_sighted_any": 90,
+    "never_keys": [
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      23
+     ],
+     [
+      0,
+      29
+     ],
+     [
+      0,
+      34
+     ],
+     [
+      0,
+      44
+     ],
+     [
+      0,
+      45
+     ],
+     [
+      0,
+      51
+     ],
+     [
+      0,
+      59
+     ],
+     [
+      0,
+      62
+     ],
+     [
+      0,
+      63
+     ],
+     [
+      0,
+      68
+     ],
+     [
+      0,
+      75
+     ],
+     [
+      0,
+      76
+     ],
+     [
+      0,
+      77
+     ],
+     [
+      0,
+      83
+     ],
+     [
+      0,
+      84
+     ],
+     [
+      0,
+      85
+     ],
+     [
+      0,
+      88
+     ],
+     [
+      0,
+      90
+     ],
+     [
+      0,
+      97
+     ],
+     [
+      0,
+      98
+     ],
+     [
+      0,
+      99
+     ],
+     [
+      0,
+      104
+     ],
+     [
+      0,
+      112
+     ],
+     [
+      0,
+      116
+     ],
+     [
+      0,
+      117
+     ],
+     [
+      0,
+      126
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      15
+     ],
+     [
+      1,
+      18
+     ],
+     [
+      1,
+      21
+     ],
+     [
+      1,
+      27
+     ],
+     [
+      1,
+      30
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      34
+     ],
+     [
+      1,
+      48
+     ],
+     [
+      1,
+      49
+     ],
+     [
+      1,
+      50
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      60
+     ],
+     [
+      1,
+      86
+     ],
+     [
+      1,
+      88
+     ],
+     [
+      1,
+      96
+     ],
+     [
+      1,
+      97
+     ],
+     [
+      1,
+      100
+     ],
+     [
+      1,
+      114
+     ],
+     [
+      1,
+      124
+     ],
+     [
+      1,
+      126
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      2,
+      18
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      25
+     ],
+     [
+      2,
+      29
+     ],
+     [
+      2,
+      35
+     ],
+     [
+      2,
+      49
+     ],
+     [
+      2,
+      61
+     ],
+     [
+      2,
+      66
+     ],
+     [
+      2,
+      75
+     ],
+     [
+      2,
+      83
+     ],
+     [
+      2,
+      85
+     ],
+     [
+      2,
+      95
+     ],
+     [
+      2,
+      101
+     ],
+     [
+      2,
+      102
+     ],
+     [
+      2,
+      104
+     ],
+     [
+      2,
+      106
+     ],
+     [
+      2,
+      117
+     ],
+     [
+      2,
+      124
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      3,
+      15
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      24
+     ],
+     [
+      3,
+      28
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      3,
+      57
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      3,
+      73
+     ],
+     [
+      3,
+      77
+     ],
+     [
+      3,
+      81
+     ],
+     [
+      3,
+      83
+     ],
+     [
+      3,
+      95
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      3,
+      99
+     ],
+     [
+      3,
+      106
+     ],
+     [
+      3,
+      112
+     ]
+    ],
+    "first_detection_without_full_frame_sighting": 97,
+    "median_first_det_s": 7.4,
+    "mean_G": 0.8870078345073131,
+    "mean_G_gamma": 0.41714059298184447,
+    "S_end_never_unsettled_median": 0.12018946003109923,
+    "S_end_never_unsettled_q": [
+     0.08256725475422859,
+     0.13464485526957165
+    ],
+    "S_never_unsettled_median_at_s": {
+     "10": 0.34514003874653965,
+     "30": 0.1994808978446006,
+     "60": 0.12018946003109923
+    },
+    "presettle_stationary_share": 0.47184028159718405
+   },
+   "any_range": {
+    "settle": "any_range",
+    "episodes": 512,
+    "outcomes": {
+     "timeout": 167,
+     "success": 336,
+     "target_collision": 7,
+     "crash": 2
+    },
+    "detected": 419,
+    "first_detection_on_scan": 158,
+    "sighted_any": 510,
+    "sighted_near": 414,
+    "settled": 510,
+    "settled_on_scan": 340,
+    "never_detected_timeouts": 90,
+    "never_detected_settled": 90,
+    "never_detected_sighted_any": 90,
+    "never_keys": [
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      23
+     ],
+     [
+      0,
+      29
+     ],
+     [
+      0,
+      34
+     ],
+     [
+      0,
+      44
+     ],
+     [
+      0,
+      45
+     ],
+     [
+      0,
+      51
+     ],
+     [
+      0,
+      59
+     ],
+     [
+      0,
+      62
+     ],
+     [
+      0,
+      63
+     ],
+     [
+      0,
+      68
+     ],
+     [
+      0,
+      75
+     ],
+     [
+      0,
+      76
+     ],
+     [
+      0,
+      77
+     ],
+     [
+      0,
+      83
+     ],
+     [
+      0,
+      84
+     ],
+     [
+      0,
+      85
+     ],
+     [
+      0,
+      88
+     ],
+     [
+      0,
+      90
+     ],
+     [
+      0,
+      97
+     ],
+     [
+      0,
+      98
+     ],
+     [
+      0,
+      99
+     ],
+     [
+      0,
+      104
+     ],
+     [
+      0,
+      112
+     ],
+     [
+      0,
+      116
+     ],
+     [
+      0,
+      117
+     ],
+     [
+      0,
+      126
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      15
+     ],
+     [
+      1,
+      18
+     ],
+     [
+      1,
+      21
+     ],
+     [
+      1,
+      27
+     ],
+     [
+      1,
+      30
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      34
+     ],
+     [
+      1,
+      48
+     ],
+     [
+      1,
+      49
+     ],
+     [
+      1,
+      50
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      60
+     ],
+     [
+      1,
+      86
+     ],
+     [
+      1,
+      88
+     ],
+     [
+      1,
+      96
+     ],
+     [
+      1,
+      97
+     ],
+     [
+      1,
+      100
+     ],
+     [
+      1,
+      114
+     ],
+     [
+      1,
+      124
+     ],
+     [
+      1,
+      126
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      2,
+      18
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      25
+     ],
+     [
+      2,
+      29
+     ],
+     [
+      2,
+      35
+     ],
+     [
+      2,
+      49
+     ],
+     [
+      2,
+      61
+     ],
+     [
+      2,
+      66
+     ],
+     [
+      2,
+      75
+     ],
+     [
+      2,
+      83
+     ],
+     [
+      2,
+      85
+     ],
+     [
+      2,
+      95
+     ],
+     [
+      2,
+      101
+     ],
+     [
+      2,
+      102
+     ],
+     [
+      2,
+      104
+     ],
+     [
+      2,
+      106
+     ],
+     [
+      2,
+      117
+     ],
+     [
+      2,
+      124
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      3,
+      15
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      24
+     ],
+     [
+      3,
+      28
+     ],
+     [
+      3,
+      42
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      3,
+      57
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      3,
+      73
+     ],
+     [
+      3,
+      77
+     ],
+     [
+      3,
+      81
+     ],
+     [
+      3,
+      83
+     ],
+     [
+      3,
+      95
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      3,
+      99
+     ],
+     [
+      3,
+      106
+     ],
+     [
+      3,
+      112
+     ]
+    ],
+    "first_detection_without_full_frame_sighting": 97,
+    "median_first_det_s": 7.4,
+    "mean_G": 1.0509601123990464,
+    "mean_G_gamma": 0.7373614827990246,
+    "S_end_never_unsettled_median": null,
+    "S_end_never_unsettled_q": null,
+    "S_never_unsettled_median_at_s": {
+     "10": null,
+     "30": null,
+     "60": null
+    },
+    "presettle_stationary_share": 0.7363443943738904
+   }
+  },
+  "PLANNER": {
+   "det_range": {
+    "settle": "det_range",
+    "episodes": 512,
+    "outcomes": {
+     "timeout": 428,
+     "success": 76,
+     "crash": 6,
+     "target_collision": 2
+    },
+    "detected": 415,
+    "first_detection_on_scan": 158,
+    "sighted_any": 512,
+    "sighted_near": 411,
+    "settled": 411,
+    "settled_on_scan": 134,
+    "never_detected_timeouts": 96,
+    "never_detected_settled": 0,
+    "never_detected_sighted_any": 96,
+    "never_keys": [
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      8
+     ],
+     [
+      0,
+      10
+     ],
+     [
+      0,
+      23
+     ],
+     [
+      0,
+      29
+     ],
+     [
+      0,
+      34
+     ],
+     [
+      0,
+      44
+     ],
+     [
+      0,
+      45
+     ],
+     [
+      0,
+      58
+     ],
+     [
+      0,
+      59
+     ],
+     [
+      0,
+      62
+     ],
+     [
+      0,
+      69
+     ],
+     [
+      0,
+      72
+     ],
+     [
+      0,
+      74
+     ],
+     [
+      0,
+      75
+     ],
+     [
+      0,
+      76
+     ],
+     [
+      0,
+      77
+     ],
+     [
+      0,
+      84
+     ],
+     [
+      0,
+      85
+     ],
+     [
+      0,
+      88
+     ],
+     [
+      0,
+      89
+     ],
+     [
+      0,
+      90
+     ],
+     [
+      0,
+      92
+     ],
+     [
+      0,
+      94
+     ],
+     [
+      0,
+      97
+     ],
+     [
+      0,
+      99
+     ],
+     [
+      0,
+      104
+     ],
+     [
+      0,
+      112
+     ],
+     [
+      0,
+      116
+     ],
+     [
+      0,
+      123
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      15
+     ],
+     [
+      1,
+      27
+     ],
+     [
+      1,
+      32
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      38
+     ],
+     [
+      1,
+      48
+     ],
+     [
+      1,
+      49
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      60
+     ],
+     [
+      1,
+      71
+     ],
+     [
+      1,
+      86
+     ],
+     [
+      1,
+      87
+     ],
+     [
+      1,
+      88
+     ],
+     [
+      1,
+      96
+     ],
+     [
+      1,
+      97
+     ],
+     [
+      1,
+      104
+     ],
+     [
+      1,
+      114
+     ],
+     [
+      1,
+      125
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      18
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      25
+     ],
+     [
+      2,
+      27
+     ],
+     [
+      2,
+      29
+     ],
+     [
+      2,
+      32
+     ],
+     [
+      2,
+      42
+     ],
+     [
+      2,
+      49
+     ],
+     [
+      2,
+      66
+     ],
+     [
+      2,
+      73
+     ],
+     [
+      2,
+      75
+     ],
+     [
+      2,
+      83
+     ],
+     [
+      2,
+      85
+     ],
+     [
+      2,
+      94
+     ],
+     [
+      2,
+      95
+     ],
+     [
+      2,
+      98
+     ],
+     [
+      2,
+      101
+     ],
+     [
+      2,
+      102
+     ],
+     [
+      2,
+      106
+     ],
+     [
+      2,
+      124
+     ],
+     [
+      3,
+      2
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      3,
+      15
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      24
+     ],
+     [
+      3,
+      25
+     ],
+     [
+      3,
+      40
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      3,
+      68
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      3,
+      72
+     ],
+     [
+      3,
+      77
+     ],
+     [
+      3,
+      81
+     ],
+     [
+      3,
+      83
+     ],
+     [
+      3,
+      92
+     ],
+     [
+      3,
+      95
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      3,
+      104
+     ],
+     [
+      3,
+      110
+     ],
+     [
+      3,
+      119
+     ],
+     [
+      3,
+      123
+     ]
+    ],
+    "first_detection_without_full_frame_sighting": 104,
+    "median_first_det_s": 7.2,
+    "mean_G": 0.8899906941651194,
+    "mean_G_gamma": 0.42001161955033794,
+    "S_end_never_unsettled_median": 0.1104147650027344,
+    "S_end_never_unsettled_q": [
+     0.07544004758420324,
+     0.13098378466440755
+    ],
+    "S_never_unsettled_median_at_s": {
+     "10": 0.3419863979224145,
+     "30": 0.1945458647169344,
+     "60": 0.1104147650027344
+    },
+    "presettle_stationary_share": 0.48945520514845603
+   },
+   "any_range": {
+    "settle": "any_range",
+    "episodes": 512,
+    "outcomes": {
+     "timeout": 428,
+     "success": 76,
+     "crash": 6,
+     "target_collision": 2
+    },
+    "detected": 415,
+    "first_detection_on_scan": 158,
+    "sighted_any": 512,
+    "sighted_near": 411,
+    "settled": 512,
+    "settled_on_scan": 340,
+    "never_detected_timeouts": 96,
+    "never_detected_settled": 96,
+    "never_detected_sighted_any": 96,
+    "never_keys": [
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      8
+     ],
+     [
+      0,
+      10
+     ],
+     [
+      0,
+      23
+     ],
+     [
+      0,
+      29
+     ],
+     [
+      0,
+      34
+     ],
+     [
+      0,
+      44
+     ],
+     [
+      0,
+      45
+     ],
+     [
+      0,
+      58
+     ],
+     [
+      0,
+      59
+     ],
+     [
+      0,
+      62
+     ],
+     [
+      0,
+      69
+     ],
+     [
+      0,
+      72
+     ],
+     [
+      0,
+      74
+     ],
+     [
+      0,
+      75
+     ],
+     [
+      0,
+      76
+     ],
+     [
+      0,
+      77
+     ],
+     [
+      0,
+      84
+     ],
+     [
+      0,
+      85
+     ],
+     [
+      0,
+      88
+     ],
+     [
+      0,
+      89
+     ],
+     [
+      0,
+      90
+     ],
+     [
+      0,
+      92
+     ],
+     [
+      0,
+      94
+     ],
+     [
+      0,
+      97
+     ],
+     [
+      0,
+      99
+     ],
+     [
+      0,
+      104
+     ],
+     [
+      0,
+      112
+     ],
+     [
+      0,
+      116
+     ],
+     [
+      0,
+      123
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      15
+     ],
+     [
+      1,
+      27
+     ],
+     [
+      1,
+      32
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      38
+     ],
+     [
+      1,
+      48
+     ],
+     [
+      1,
+      49
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      60
+     ],
+     [
+      1,
+      71
+     ],
+     [
+      1,
+      86
+     ],
+     [
+      1,
+      87
+     ],
+     [
+      1,
+      88
+     ],
+     [
+      1,
+      96
+     ],
+     [
+      1,
+      97
+     ],
+     [
+      1,
+      104
+     ],
+     [
+      1,
+      114
+     ],
+     [
+      1,
+      125
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      18
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      25
+     ],
+     [
+      2,
+      27
+     ],
+     [
+      2,
+      29
+     ],
+     [
+      2,
+      32
+     ],
+     [
+      2,
+      42
+     ],
+     [
+      2,
+      49
+     ],
+     [
+      2,
+      66
+     ],
+     [
+      2,
+      73
+     ],
+     [
+      2,
+      75
+     ],
+     [
+      2,
+      83
+     ],
+     [
+      2,
+      85
+     ],
+     [
+      2,
+      94
+     ],
+     [
+      2,
+      95
+     ],
+     [
+      2,
+      98
+     ],
+     [
+      2,
+      101
+     ],
+     [
+      2,
+      102
+     ],
+     [
+      2,
+      106
+     ],
+     [
+      2,
+      124
+     ],
+     [
+      3,
+      2
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      3,
+      15
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      24
+     ],
+     [
+      3,
+      25
+     ],
+     [
+      3,
+      40
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      3,
+      68
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      3,
+      72
+     ],
+     [
+      3,
+      77
+     ],
+     [
+      3,
+      81
+     ],
+     [
+      3,
+      83
+     ],
+     [
+      3,
+      92
+     ],
+     [
+      3,
+      95
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      3,
+      104
+     ],
+     [
+      3,
+      110
+     ],
+     [
+      3,
+      119
+     ],
+     [
+      3,
+      123
+     ]
+    ],
+    "first_detection_without_full_frame_sighting": 104,
+    "median_first_det_s": 7.2,
+    "mean_G": 1.0539519902827825,
+    "mean_G_gamma": 0.7466548461208339,
+    "S_end_never_unsettled_median": null,
+    "S_end_never_unsettled_q": null,
+    "S_never_unsettled_median_at_s": {
+     "10": null,
+     "30": null,
+     "60": null
+    },
+    "presettle_stationary_share": 0.7819543297746144
+   }
+  },
+  "SPIN": {
+   "det_range": {
+    "settle": "det_range",
+    "episodes": 512,
+    "outcomes": {
+     "timeout": 500,
+     "target_collision": 12
+    },
+    "detected": 445,
+    "first_detection_on_scan": 158,
+    "sighted_any": 512,
+    "sighted_near": 442,
+    "settled": 442,
+    "settled_on_scan": 134,
+    "never_detected_timeouts": 67,
+    "never_detected_settled": 1,
+    "never_detected_sighted_any": 67,
+    "never_keys": [
+     [
+      0,
+      1
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      8
+     ],
+     [
+      0,
+      23
+     ],
+     [
+      0,
+      29
+     ],
+     [
+      0,
+      34
+     ],
+     [
+      0,
+      44
+     ],
+     [
+      0,
+      45
+     ],
+     [
+      0,
+      59
+     ],
+     [
+      0,
+      62
+     ],
+     [
+      0,
+      76
+     ],
+     [
+      0,
+      77
+     ],
+     [
+      0,
+      85
+     ],
+     [
+      0,
+      88
+     ],
+     [
+      0,
+      90
+     ],
+     [
+      0,
+      94
+     ],
+     [
+      0,
+      97
+     ],
+     [
+      0,
+      98
+     ],
+     [
+      0,
+      101
+     ],
+     [
+      0,
+      104
+     ],
+     [
+      0,
+      112
+     ],
+     [
+      0,
+      116
+     ],
+     [
+      1,
+      9
+     ],
+     [
+      1,
+      15
+     ],
+     [
+      1,
+      27
+     ],
+     [
+      1,
+      30
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      48
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      60
+     ],
+     [
+      1,
+      86
+     ],
+     [
+      1,
+      88
+     ],
+     [
+      1,
+      89
+     ],
+     [
+      1,
+      104
+     ],
+     [
+      1,
+      114
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      25
+     ],
+     [
+      2,
+      42
+     ],
+     [
+      2,
+      49
+     ],
+     [
+      2,
+      66
+     ],
+     [
+      2,
+      75
+     ],
+     [
+      2,
+      83
+     ],
+     [
+      2,
+      95
+     ],
+     [
+      2,
+      101
+     ],
+     [
+      2,
+      102
+     ],
+     [
+      2,
+      106
+     ],
+     [
+      2,
+      117
+     ],
+     [
+      2,
+      124
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      3,
+      15
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      24
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      3,
+      68
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      3,
+      72
+     ],
+     [
+      3,
+      73
+     ],
+     [
+      3,
+      81
+     ],
+     [
+      3,
+      83
+     ],
+     [
+      3,
+      95
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      3,
+      110
+     ]
+    ],
+    "first_detection_without_full_frame_sighting": 97,
+    "median_first_det_s": 6.8,
+    "mean_G": 0.8927139512821967,
+    "mean_G_gamma": 0.4356112984373789,
+    "S_end_never_unsettled_median": 0.14573039651574649,
+    "S_end_never_unsettled_q": [
+     0.14305774671339472,
+     0.1489619677055644
+    ],
+    "S_never_unsettled_median_at_s": {
+     "10": 0.3463316156428591,
+     "30": 0.23167381330735082,
+     "60": 0.14573039651574649
+    },
+    "presettle_stationary_share": 0.9998304615906272
+   },
+   "any_range": {
+    "settle": "any_range",
+    "episodes": 512,
+    "outcomes": {
+     "timeout": 500,
+     "target_collision": 12
+    },
+    "detected": 445,
+    "first_detection_on_scan": 158,
+    "sighted_any": 512,
+    "sighted_near": 442,
+    "settled": 512,
+    "settled_on_scan": 340,
+    "never_detected_timeouts": 67,
+    "never_detected_settled": 67,
+    "never_detected_sighted_any": 67,
+    "never_keys": [
+     [
+      0,
+      1
+     ],
+     [
+      0,
+      7
+     ],
+     [
+      0,
+      8
+     ],
+     [
+      0,
+      23
+     ],
+     [
+      0,
+      29
+     ],
+     [
+      0,
+      34
+     ],
+     [
+      0,
+      44
+     ],
+     [
+      0,
+      45
+     ],
+     [
+      0,
+      59
+     ],
+     [
+      0,
+      62
+     ],
+     [
+      0,
+      76
+     ],
+     [
+      0,
+      77
+     ],
+     [
+      0,
+      85
+     ],
+     [
+      0,
+      88
+     ],
+     [
+      0,
+      90
+     ],
+     [
+      0,
+      94
+     ],
+     [
+      0,
+      97
+     ],
+     [
+      0,
+      98
+     ],
+     [
+      0,
+      101
+     ],
+     [
+      0,
+      104
+     ],
+     [
+      0,
+      112
+     ],
+     [
+      0,
+      116
+     ],
+     [
+      1,
+      9
+     ],
+     [
+      1,
+      15
+     ],
+     [
+      1,
+      27
+     ],
+     [
+      1,
+      30
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      48
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      60
+     ],
+     [
+      1,
+      86
+     ],
+     [
+      1,
+      88
+     ],
+     [
+      1,
+      89
+     ],
+     [
+      1,
+      104
+     ],
+     [
+      1,
+      114
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      25
+     ],
+     [
+      2,
+      42
+     ],
+     [
+      2,
+      49
+     ],
+     [
+      2,
+      66
+     ],
+     [
+      2,
+      75
+     ],
+     [
+      2,
+      83
+     ],
+     [
+      2,
+      95
+     ],
+     [
+      2,
+      101
+     ],
+     [
+      2,
+      102
+     ],
+     [
+      2,
+      106
+     ],
+     [
+      2,
+      117
+     ],
+     [
+      2,
+      124
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      3,
+      15
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      21
+     ],
+     [
+      3,
+      24
+     ],
+     [
+      3,
+      49
+     ],
+     [
+      3,
+      56
+     ],
+     [
+      3,
+      68
+     ],
+     [
+      3,
+      69
+     ],
+     [
+      3,
+      72
+     ],
+     [
+      3,
+      73
+     ],
+     [
+      3,
+      81
+     ],
+     [
+      3,
+      83
+     ],
+     [
+      3,
+      95
+     ],
+     [
+      3,
+      98
+     ],
+     [
+      3,
+      110
+     ]
+    ],
+    "first_detection_without_full_frame_sighting": 97,
+    "median_first_det_s": 6.8,
+    "mean_G": 1.0539519902827825,
+    "mean_G_gamma": 0.7699950611422355,
+    "S_end_never_unsettled_median": null,
+    "S_end_never_unsettled_q": null,
+    "S_never_unsettled_median_at_s": {
+     "10": null,
+     "30": null,
+     "60": null
+    },
+    "presettle_stationary_share": 0.9992395437262357
+   }
+  }
+ },
+ "constants": {
+  "eta_grid": [
+   0.25,
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "k_s": 2.0,
+  "gamma": 0.99,
+  "B": 2000,
+  "seed": 20261208,
+  "auc_min": 0.7,
+  "auc_lo_min": 0.6,
+  "rho_ruled_out": 0.1,
+  "ruled_out_share_max": 0.5,
+  "t_belief0": 100,
+  "min_never": 30,
+  "pc_b_min_n": 30,
+  "det_range_m": 10.0,
+  "time_bin": 100
+ }
+}

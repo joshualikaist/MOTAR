@@ -3584,3 +3584,22 @@ unchanged); tests 51/51.
 - Correction to the previous entry: the run_port.log SHA-256 suffix is …b736 (d5804ff8…b736), not …34.
 - Next: launch G0 from this commit (launch block in the preregistration §2), then the CPU analysis, an independent
   results review, the result record, and the user's decision on G1.
+
+## 2026-12-08 — search_v1 G0 run: G0_HOLD (belief hazard uninformative; spinning in place out-detects the searchers)
+
+- Run from d6dc13df (clean), CUDA, 16:40–17:16 KST, 12 cells, kernel faults 0 → 0, launch block of the
+  preregistration; V1–V4 PASS (POLICY = port ON cells on per_env and observation digest; hazard_pre = mass_ruled_out
+  exactly). Analysis self-test OK, 34 s.
+- Verdict **G0_HOLD**: C1 eta* 3.78 (261 vs 69.1 predicted, in range); **C2 FAIL** AUC 0.550 [0.514, 0.588] (time-only
+  0.540, coverage 0.481); **C3 NOT TESTED** (ruled-out share median 0.0, but PC-b median rho 0.30 after two misses,
+  n 577, needs < 0.1); **C4 NOT_INFORMATIVE** (SPIN settled 442 vs PLANNER 411, earlier; precondition CIs below 0).
+- Descriptive: never-detected timeouts POLICY 90 / PLANNER 96 / SPIN 67; all sighted at some range, none within
+  10 m; success POLICY 336, PLANNER 76, SPIN 0; first detections on the start-up SCAN 158 in every arm.
+- Hypothesis "a belief-survival search reward (search_v1) would carry useful search signal" not supported here: the
+  belief hazard does not discriminate detection steps (AUC 0.55) and under-predicts fourfold. search_v1 is not
+  trained (G1 not entered). Independent results review NOT_RUN (not required for a non-GO verdict).
+- Record: `docs/evidence/vnext_search_v1_g0_2026-12-08/RESULT_G0_2026-12-08.md`, `G0_ANALYSIS.json` (b094e422…bd0),
+  `G0_RUN_SUMMARY.json` (e925bc60…7b07); raw under ~/motar_tmp/vnext_search_v1_g0_20261208/run (91 MB), run_g0.log
+  4f3327c2…224f.
+- Next (user decision): yaw-coverage search (spin out-detects the searchers), detection-range sensitivity, or belief
+  repair; fresh-scene confirmation of rule set C still pending.
