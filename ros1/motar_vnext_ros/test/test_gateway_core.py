@@ -61,7 +61,7 @@ check("rerotate_latest_yaw", close(o[0], 0.0, 1e-12) and close(o[1], -1.0), str(
 c = core()
 c.set_command([0.0, 3.0, 4.0, 2.0, math.radians(120), gw.VEL3D, 0.0])
 o = c.step(0.1)
-check("clamp_vxy_direction", close(math.hypot(o[0], o[1]), 1.5) and close(o[1] / o[0], 4.0 / 3.0)
+check("clamp_vxy_direction", close(math.hypot(o[0], o[1]), 2.0) and close(o[1] / o[0], 4.0 / 3.0)
       and o[4] & gw.F_CLAMP_VXY, str(o[:2]))
 check("clamp_vz", close(o[2], 0.5) and o[4] & gw.F_CLAMP_VZ, str(o[2]))
 check("clamp_yaw_rate", close(o[3], math.radians(90)) and o[4] & gw.F_CLAMP_YAW, str(math.degrees(o[3])))
@@ -72,9 +72,9 @@ check("clamp_counts_nonzero", c.counts["clamp_vxy"] == 1 and c.counts["clamp_vz"
       and c.counts["clamp_yaw_rate"] == 2, str(c.counts))
 # boundary: exactly at the limit is not clamped (positive control for the clamp)
 c = core()
-c.set_command([0.0, 1.5, 0.0, 0.5, math.radians(90), gw.VEL3D, 0.0])
+c.set_command([0.0, 2.0, 0.0, 0.5, math.radians(90), gw.VEL3D, 0.0])
 o = c.step(0.1)
-check("at_limit_not_clamped", o[4] == 0 and close(o[0], 1.5), str(o[:5]))
+check("at_limit_not_clamped", o[4] == 0 and close(o[0], 2.0), str(o[:5]))
 
 # 5 stale: fresh at age 0.29 s, hover at 0.31 s, one stale event, recovers on a new command
 c = core()

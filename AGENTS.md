@@ -5,20 +5,21 @@ Codex, Cursor). `CLAUDE.md` imports it. When a rule here conflicts with an older
 (root `OPERATIONS.md`, `VERIFICATION.md`, `CLAUDE.md`, a skill or an earlier exception), this file
 wins; tell the user about the conflict. The user's current instructions and the decisions in
 [`docs/DECISIONS.md`](docs/DECISIONS.md) are not such notes: they stand unless superseded there.
-Rules last reviewed against current practice on 2026-12-04 (branch, publication, worktree and skill text).
+Rules last reviewed against current practice on 2026-12-09 (session start, DEV runs, commit and test wording, skills).
 Expired exceptions are removed here and remain in git history.
 
-## Before changing anything, read
+## At session start
 
-1. [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md): where the work stands now, and on which branch.
-   Check its *Last verified* date; newer state is at the bottom of [`WORKLOG.md`](WORKLOG.md).
-2. [`README.md`](README.md) and [`PROJECT.md`](PROJECT.md): what MOTAR is, its intent and scope.
-3. [`ARCHITECTURE.md`](ARCHITECTURE.md): how the system connects, and which directories may change.
-4. [`docs/EVIDENCE.md`](docs/EVIDENCE.md): what is established, with its limits.
-5. [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md): which experiments belong together, the file to
-   read first for each, and which can be compared.
-6. [`docs/DECISIONS.md`](docs/DECISIONS.md): the user's standing decisions and their reasons.
-7. [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md): if the site or any figure is involved.
+Read three things (D-2026-12-09-3); read the rest on demand.
+
+1. The newest [`WORKLOG.md`](WORKLOG.md) entry (at the bottom) and the run handoff it names. If a run is active,
+   the freeze in "While a GPU run or a guarded runner is active" applies before anything else.
+2. [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) (line, branch, rules in force; at most 140 lines), plus the
+   [`docs/DECISIONS.md`](docs/DECISIONS.md) index rows dated after its *Last verified*.
+3. On demand: `bd ready` when choosing work; [`README.md`](README.md) and [`PROJECT.md`](PROJECT.md) (scope);
+   [`ARCHITECTURE.md`](ARCHITECTURE.md) (Policy F structure) and [`docs/CODE_MAP.md`](docs/CODE_MAP.md) (vNext
+   code); [`docs/EVIDENCE.md`](docs/EVIDENCE.md) (claims); [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md)
+   (comparisons; required when adding a record); [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) (site, figures).
 
 For operations and commands see [`docs/OPERATIONS.md`](docs/OPERATIONS.md); for history,
 [`docs/HISTORY.md`](docs/HISTORY.md) and the bottom of [`WORKLOG.md`](WORKLOG.md).
@@ -92,7 +93,8 @@ or a host fault.
   - Give it the code and the gate criteria, not your conclusion.
   - In Claude Code, reviewers run on Opus 5.5 (Agent `model: "opus"`).
   - Record the reviewer and the model in the report.
-  - Fix the findings and review again, or report them as open.
+  - Fix the findings and review again, or report them as open. DEV runs: after a code change only the diff
+    is re-reviewed (*DEV runs: minimum process*).
 - **Checks must be non-vacuous.** A safety or rejection check passes only if it also accepts the
   valid cases. Pair every negative test with a positive control and assert a non-zero count. A
   guard that passes by rejecting every valid input is a FAIL.
@@ -118,16 +120,30 @@ or a host fault.
   - There is no real-flight claim and no state-of-the-art claim.
   - Class A matched external comparisons = 0.
 
+### DEV runs: minimum process (D-2026-12-09-3)
+
+For DEV runs only; judgement runs keep every rule above.
+
+- (a) The run plan stays an uncommitted draft under `~/motar_tmp` until the pre-launch review returns GO. It is then
+  committed with the launch commit, so changes before launch are edits, not amendments. This is how a DEV run meets
+  "Commit the approved source and preregistration before launch" (*While a GPU run or a guarded runner is active*).
+- (b) One pre-launch review. After a code change, only the diff is re-reviewed (narrows "Fix the findings and review
+  again", *Independent review before GO*).
+- (c) One CUDA smoke with resume per code version. A change only to the decision rule is checked offline on the
+  saved smoke records.
+- (d) `python -B tools/run_tests.py --family vnext` runs once, before the launch commit (narrows "Confirm a new test
+  file with the full suite", *Known pitfalls*). The full PUBLIC_CPU suite stays the check before a publication.
+
 ## Git rules
 
 - No force-push, no `reset --hard`, no rebase of published history, no history rewrite.
-- **Show the diff, review it, stage only explicitly named approved files, and make a local commit
-  when approved work is complete and verified.**
-  - No second per-commit approval is needed inside the approved scope.
+- **Show the diff in the completion report, review it yourself, stage only explicitly named approved files, and
+  make a local commit when approved work is complete and verified.**
+  - No second per-commit approval is needed inside the approved scope (D-2026-12-09-3).
   - Separate independent research units into separate commits.
   - The user's 2026-10-17 [Git Commit & Research Traceability Protocol](docs/research_git_traceability_protocol.md)
-    sets the sequence. It supersedes older per-commit approval language in `CLAUDE.md`, root
-    `OPERATIONS.md` and skills, whose frozen text stays intact.
+    sets the sequence. It supersedes older per-commit approval language in root `OPERATIONS.md` and skills, whose
+    frozen text stays intact.
 - **Push and merge into `main` need separate explicit approval.** GitHub `main` is published only when the
   user asks (D-2026-12-02-10): the guarded checks of `tools/daily_publish.sh` with `MOTAR_PUBLISH_BRANCH=vnext/dev`,
   then a plain fast-forward push ([`docs/OPERATIONS.md`](docs/OPERATIONS.md) §2). The committed script keeps a
@@ -196,7 +212,7 @@ or a host fault.
 | `docs/reference_platform_proposal_2026-08.md` | Cited by the provenance-frozen `navrl_ref5in_quad_config.py`; one changed byte makes `eval_navrl_v2_density_sweep.sh` exit 2 (`tests/test_navrl_ref5in_provenance_freeze.py`) |
 | `docs/prereg_2026-08-13_detector_coupling.md` | Stub whose path five sources cite; the original is in `docs/archive/` |
 | `CRASH_TUNING_LOG.md` | Frozen 2026-08-05; three source files cite it |
-| `VERIFICATION.md`, `OPERATIONS.md`, `RESEARCH_PLAN.md`, `CLAUDE.md` | Parsed by tests or cited by receipts (for example, `RESEARCH_PLAN.md` §8.8). Exception: the commit-rule line of `CLAUDE.md` was rewritten on 2026-12-04 by user decision D-2026-12-04-5 (D1); it must keep `커밋/푸시 전` and `main`, which `tests/test_branch_policy.py` now matches as the publishing branch, not as a shared working branch |
+| `VERIFICATION.md`, `OPERATIONS.md`, `RESEARCH_PLAN.md`, `CLAUDE.md` | Parsed by tests or cited by receipts (for example, `RESEARCH_PLAN.md` §8.8). Exception: the commit-rule line of `CLAUDE.md` was rewritten by user decisions D-2026-12-04-5 (D1, 2026-12-04) and D-2026-12-09-3 (2026-12-09); it must keep `커밋/푸시 전` and `main`, which `tests/test_branch_policy.py` now matches as the publishing branch, not as a shared working branch |
 | `docs/status/archive-2026-09-13.html`, `docs/assets/paper/manifest.json`, `docs/assets/paper/motar-paper-block-diagrams.zip` | SHA-256 pinned by tests |
 | Dated figure packages in `docs/assets/paper/*-2026-09-1*/` | Hash-checked against their own manifests |
 | `docs/status/arena*.js`, `viewer.js`, `research_task_contract.json` | Frozen browser preview `GT_BROWSER_EPISODE_V1` |
@@ -207,7 +223,8 @@ The full list, with the checks that enforce it, is in
 ## While a GPU run or a guarded runner is active
 
 - **Freeze the tree.**
-  - Commit the approved source and preregistration before launch.
+  - Commit the approved source and preregistration before launch. DEV runs: the plan goes in with the launch
+    commit (*DEV runs: minimum process*).
   - During the run, **do not edit or commit any tracked file, including WORKLOG, docs or tests**.
   - Do not create runtime files under `aerial_gym/`, `tools/` or `resources/robots/`. Use only the
     run's designated output or scratch.
@@ -220,10 +237,11 @@ The full list, with the checks that enforce it, is in
     - writing the run's worktree or the main checkout (the freeze above), or the run's output or scratch;
     - any CUDA use by another job (start CPU jobs with `CUDA_VISIBLE_DEVICES=""`);
     - a job without a memory cap;
-    - the offlined cores (cpu4/5).
+    - work on cpu4/5 (machine-check history; they are online, so pin every job around them).
   - Always allowed: reading, the web, and writing outside the repositories (`~/motar_tmp`, scratch).
-  - CPU compute during PPO training: allowed on cores disjoint from the runner (6,7,12,13 when the
-    runner is pinned to 0-3,8-11,14-23), `nice -n 10`, under the conditions above. Record its window
+  - CPU compute during PPO training: only on the cores the run's plan or pre-launch WORKLOG entry names for
+    side work (the 2026-12-08 search-reward run: 16-23), with `CUDA_VISIBLE_DEVICES=""`, `nice -n 10`, a memory
+    cap and `python -B`, under the conditions above. A run that names no side cores allows none. Record its window
     in the WORKLOG.
   - CPU compute during an evaluation:
     - allowed only once the load-invariance test T-LOAD (`docs/plans/prereg_tload_v1.md`) reads
@@ -318,8 +336,9 @@ when relevant. This replaces the previous periodic usage checks and quota-confir
 approved work without waiting for an allowance report; a stale historical report is not a reason to block work.
 Never infer or invent a current allowance, reset or exhaustion. Explicit user stop/closeout instructions still apply.
 
-- At session start, read the latest WORKLOG/Beads and `~/motar_tmp/agent_sessions/latest_handoff.json`, verifying
-  worktree, branch, actual jobs and authorization. Historical usage observations remain historical.
+- At session start, follow *At session start* above and verify worktree, branch, actual jobs and authorization.
+  The shared `~/motar_tmp/agent_sessions/latest_handoff.json` is stale when its `head` differs from the worktree
+  HEAD; the newest WORKLOG entry and the run handoff it names win. Historical usage observations remain historical.
 - Keep continuation durable throughout. Record completed and incomplete work in WORKLOG and Beads. During a GPU
   or guarded-run freeze, write only outside repositories and name that continuation path.
 - Before stopping, preserve unfinished work honestly. Commit verified authorized changes with named paths and
@@ -329,13 +348,15 @@ Never infer or invent a current allowance, reset or exhaustion. Explicit user st
 - Write external handoff JSON with `completed`, `remaining`, `running_processes`, `pending_approvals`, `validation`
   and one concrete `next_action`. The session helper may publish it with
   `python3 tools/agent_session.py close --handoff <summary.json>`, but its historical usage phase does not gate work.
+- A launch that freezes the tree also refreshes `~/motar_tmp/agent_sessions/latest_handoff.json` with the run's PID,
+  log, freeze state and handoff path (`close --handoff`); the pre-launch WORKLOG entry names that path.
 - User-monitored training: after launching a prepared reviewed run, observe startup briefly and report actual
   phase, PID/log and measured or clearly qualified duration; the user can monitor the remaining training.
   Source freeze, resource/time limits, kernel checks and durable checkpoints/logs remain required.
 
 The helper is not a quota meter, alarm or process killer. Preserve historical handoffs and do not use its
-`--new-window` flag without an explicit quota reset. Apply the project session-handoff skill subject to this newer
-user instruction; its earlier quota-check workflow is superseded.
+`--new-window` flag without an explicit quota reset. The project session-handoff skill
+(`.claude/skills/session-handoff/`) follows this section.
 
 ## Plans for broad or destructive changes
 
@@ -351,7 +372,8 @@ after a crash. Example: the 2026-10-31 repository cleanup (`WORKLOG.md`).
 ## Commands
 
 ```bash
-python -B tools/run_tests.py                            # PUBLIC_CPU: must end with 0 failures, 0 errors
+python -B tools/run_tests.py                            # PUBLIC_CPU: no failure/error id beyond PROJECT_STATE's
+python -B tools/run_tests.py --family vnext             # vNext tests and guards, one thread per process
 python -B tools/run_tests.py --profile GPU_REQUIRED     # CUDA-only tests; reports SKIPPED_NO_CUDA without a GPU
 python -B tools/check_public_docs.py
 python tools/build_paper_figures.py --check
@@ -383,7 +405,8 @@ shadows the pinned one. More commands are in [`docs/OPERATIONS.md`](docs/OPERATI
   - A helper that stubs `aerial_gym` in `sys.modules` or copies `NAVRL_*` variables into
     `os.environ` leaks into every later test.
   - Run production code inside `tools/audits/eq1_common.production(env)`.
-  - Confirm a new test file with the full suite, not only in isolation.
+  - Confirm a new test file with the full suite, not only in isolation. DEV runs: the vnext family before the
+    launch commit (*DEV runs: minimum process*).
 - Evaluate a density-curriculum run with `last_gen_ppo_ep_XXXX.pth`. `gen_ppo.pth` is the
   best-reward (low-density) policy and reads as about 15 % at high density.
 - Warm-start with `--checkpoint <path> --max_epochs <N>`.
@@ -408,20 +431,21 @@ shadows the pinned one. More commands are in [`docs/OPERATIONS.md`](docs/OPERATI
   rewrite them.
 - Delegate heavy reading (many files, `runs/**/*.csv`, long logs) to subagents and bring back short
   structured reports. Never load `nn/*.pth` or long logs into the main context.
-- Prefer the project skill `.claude/skills/session-handoff/`. The 2026-09 navrl training-loop skill was retired
-  on 2026-12-04 to [`docs/archive/agents/claude-navrl/`](docs/archive/agents/claude-navrl/SKILL.md) (D6 of the
-  cleanup record); it is history, and the `VERIFICATION.md` it treats as execution authority is not an approval.
+- The project skill `.claude/skills/session-handoff/` applies *Session continuation and handoff* (no usage
+  checks). The 2026-09 navrl training-loop skill was retired on 2026-12-04 to
+  [`docs/archive/agents/claude-navrl/`](docs/archive/agents/claude-navrl/SKILL.md) (D6 of the cleanup record); it
+  is history, and the `VERIFICATION.md` it treats as execution authority is not an approval.
 
 ## Task tracking, memory and state documents
 
 - **Beads (`bd`) holds actionable work.**
-  - At session start, read the `bd prime` hook output and `bd ready`.
+  - Read the `bd prime` hook output or run `bd ready` when choosing work (*At session start*).
   - Claim an issue before working on it.
   - Close it only when its acceptance criteria are met and the evidence exists.
   - File new work as an issue under the matching epic.
   - Commands are in [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §9.
 - **[`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) is the short current-state index.** Update it only
-  when the state really changes, and keep it near 120 lines.
+  when the state really changes, and keep it at most 140 lines (D-2026-12-09-3).
 - **[`docs/ROADMAP.md`](docs/ROADMAP.md) holds direction.** Update it only when a milestone or the
   direction changes.
 - **[`docs/DECISIONS.md`](docs/DECISIONS.md) holds decisions.** Add important decisions there, and mark

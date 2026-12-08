@@ -1,13 +1,14 @@
 # Code map (vNext line, 2026-12-08)
 
 What code exists, what the current research line actually runs, and what is history. Read this before reviewing a
-vNext change: it replaces re-deriving the call chain from the sources. Counts are tracked files at `4b68ff48`
-(read-only inventory, 2026-12-08). Status labels:
+vNext change: it replaces re-deriving the call chain from the sources. File and line counts in sections 1–3 are
+tracked files at `3906587a` (2026-12-09); the transitive-load estimate in section 1, section 6 and the folder counts
+come from the read-only inventory at `4b68ff48` (2026-12-08). Status labels:
 
 - **CURRENT**: run by the watch_v1 line now.
 - **LIBRARY**: a module whose own `main()` belongs to a finished experiment, but whose functions the current line
   imports. Do not delete.
-- **IDLE**: the Isaac Gym / rl_games C1 path; not run now, still wired into `train_vnext_c.sh` and
+- **IDLE**: the Isaac Gym / rl_games C1 path; not run now, still wired into `tools/train_vnext_c.sh` and
   `aerial_gym/.../navrl_vnext`.
 - **FINISHED**: used by one completed experiment; kept because receipts or tests cite it.
 - **FROZEN / HOLD** (outside vNext): pinned by tests, receipts or a user decision; never move.
@@ -16,14 +17,15 @@ vNext change: it replaces re-deriving the call chain from the sources. Counts ar
 
 | Place | Python files | Lines | vNext part |
 | --- | --- | --- | --- |
-| `motar_vnext/` | 36 | 15,042 | all |
-| `tools/` | 437 | 152,216 | 25 `vnext_*` files, 13,250 lines |
-| `tests/` | 377 | 109,590 | 55 `test_vnext_*` files, 18,212 lines |
+| `motar_vnext/` | 36 | 15,096 | all |
+| `tools/` | 444 | 153,906 | 27 `vnext_*` files, 14,694 lines; `vnext_lab_specs/` 5 files, 210 lines |
+| `tests/` | 380 | 111,100 | 58 `test_vnext_*` files, 19,714 lines |
 | `aerial_gym/` | 255 | 62,132 | simulator fork; vNext loads 4 files by path |
 | `~/motar_tmp/vnext_*` (outside Git) | 59 folders | — | one driver script per experiment |
 
-- Full `PUBLIC_CPU` suite: about 5,100 tests, 1,400–1,930 s, with 25–27 pre-existing failures (WORKLOG). The 713
-  `test_vnext_*` tests alone: 775 s (2026-12-08).
+- Full `PUBLIC_CPU` suite at `7dcf34f2`: 5,413 tests, 1,841 s, 31 failures and 15 errors (45 ids), the recorded
+  baseline in [`PROJECT_STATE.md`](PROJECT_STATE.md), *Known problems*. `--family vnext` at `641bdb06`: 895 tests,
+  894 s (WORKLOG).
 - A vNext experiment driver transitively loads about 19,500 lines (40 files), listed in section 2.
 
 ## 2. What a vNext experiment runs
@@ -64,13 +66,13 @@ the requester (the actor; its command replaced for scripted arms), `SRD.cell(pla
 | Scene and sensors | `scene` (211), `geometry` (141), `detector_emulator` (244), `realism` (112), `moving_target` (1308) | CURRENT |
 | Per-step pipeline | `pipeline` (643), `local_map` (274), `belief` (384), `obs_builder` (307) | CURRENT |
 | Decisions | `planner_a` (1089: ModeMachine D, LocalMotionA E, teacher A), `safety_filter` (1016: S0…R6) | CURRENT |
-| Episode loop and judge | `bench` (927, CPU reference), `bench_batched` (960, GPU), `outcome_reward` (782) | CURRENT |
+| Episode loop and judge | `bench` (930, CPU reference), `bench_batched` (961, GPU), `outcome_reward` (832) | CURRENT |
 | GPU port | `gpu_port` (919, subclasses without host syncs), `rng` (115, counter RNG) | CURRENT |
 | Learning | `imitation/success_replay` (586, native PPO), `imitation/student` (233), `imitation/actions` (57), `imitation/reward_diagnostics` (45) | CURRENT |
 | Imitation (BC/DAgger) | `imitation/{bc, dagger, dagger_batched, dataset, privilege, teacher}` (1,223) | LIBRARY (student T1 lineage) |
 | Infra | `diag` (21), `segment_certificate` (345) | CURRENT |
 | Isaac C1 | `warp_integrate` (252), `x1_memory` (1165; navrl_vnext uses its drift model) | IDLE |
-| Finished | `x2f` (515), `imitation/hold_diagnostic` (169), `imitation/nmf_belief` (571, needs untracked `motar_vnext.wm`), `imitation/opt_belief` (398) | FINISHED |
+| Finished | `x2f` (515), `imitation/hold_diagnostic` (169), `imitation/nmf_belief` (571, needs `motar_vnext.wm`, which was never committed; the reviewed source copy is `~/motar_tmp/vnext_nmf_repair_20261202/source/`), `imitation/opt_belief` (398) | FINISHED |
 
 Pairs to keep in step (equivalence is held by tests only): `bench` ↔ `bench_batched`, `pipeline` ↔ `gpu_port`
 (`test_vnext_gpu_port`).
@@ -113,7 +115,7 @@ Pairs to keep in step (equivalence is held by tests only): `bench` ↔ `bench_ba
 | Unreferenced (tier A: no test, receipt, doc, code or launcher names them) | 11 | 1,684 | 08–10 | archive candidates |
 
 `motar_eval/` (58 files) and `ros2/` are not used by vNext; `ros1/motar_vnext_ros` is (gateway, tested by
-`test_vnext_gateway_core`). Details and pins: `docs/cleanup/preserved_contract_paths.md`, `tools/README.md`.
+`test_vnext_gateway_core`; `test_vnext_gateway_caps` ties its defaults to the simulation caps). Details and pins: `docs/cleanup/preserved_contract_paths.md`, `tools/README.md`.
 
 ## 7. Tests
 

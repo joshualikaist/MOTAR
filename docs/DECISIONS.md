@@ -15,9 +15,10 @@ first recorded, and that source stays authoritative.
 
 ## Index
 
-All 61 decisions in date order (the entries below are not in one order: the first block is newest first,
-the block after *Earlier decisions* oldest first). *Superseded or amended* lists only what a later entry states
-explicitly; the entry text is authoritative. Add a row when you add a decision.
+All decisions in date order. The entries below come in two blocks: first 2026-10-19 back to 2026-10-14 (newest
+first), then, after *Earlier decisions*, oldest first from 2026-10-19 on. **The newest decision is at the bottom of
+this file.** *Superseded or amended* lists only what a later entry states explicitly; the entry text is
+authoritative. Add a row when you add a decision.
 
 | Decision | Title | Superseded or amended |
 | --- | --- | --- |
@@ -25,7 +26,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-10-16-0 | The E1/E2 collision cause is TF32 in `torch.cdist`; `direct_l2_v1` is adopted |  |
 | D-2026-10-17-0 | The 30 GPU-h budget is lifted |  |
 | D-2026-10-17-1 | Git traceability protocol |  |
-| D-2026-10-18-0 | The sensor contract is RGB-D camera + LiDAR fusion | stands; camera-only exceptions D-2026-11-04-3, D-2026-11-06-1 |
+| D-2026-10-18-0 | The sensor contract is RGB-D camera + LiDAR fusion | stands for Policy F and its records; camera-only exceptions D-2026-11-04-3, D-2026-11-06-1; vNext is camera + VIO (D-2026-11-30-1) |
 | D-2026-10-18-1 | The environment is LIMITED_VALIDITY; correction lineage order is fixed |  |
 | D-2026-10-18-2 | S-L1 accepted; C-v2 scoped GO |  |
 | D-2026-10-18-3 | H-R3 P01 is exploratory only |  |
@@ -42,7 +43,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-11-05-1 | Concurrent CPU work alongside GPU runs: a definition replaces the blanket ban |  |
 | D-2026-11-05-2 | Dev08 skip/late tolerance fixed at 0.15 s |  |
 | D-2026-11-05-3 | Complete dev08 through main measurement in a new five-hour session |  |
-| D-2026-11-05-SESSION | All-agent five-hour closeout and account-neutral handoff | superseded by the usage-based closeout rule of 2026-11-11 (AGENTS.md, Session usage and handoff) |
+| D-2026-11-05-SESSION | All-agent five-hour closeout and account-neutral handoff | superseded by the usage-based closeout rule of 2026-11-11 (then in AGENTS.md), itself replaced by D-2026-12-08-1 (no usage checks; AGENTS.md, *Session continuation and handoff*) |
 | D-2026-11-06-0 | Diagnose existing failures and repair formal-validation preparation |  |
 | D-2026-11-06-1 | Real vehicle without LiDAR: camera-only lineage on the OAK-D Pro, FOV-keeping reward | partly superseded: "about 0.5 kg" by D-2026-11-08-1 |
 | D-2026-11-08-1 | The real vehicle: 1.1 kg, 5-inch props, T-Motor Velox 2550KV (replaces "about 0.5 kg") | partly superseded: wheelbase by D-2026-11-18-1 |
@@ -54,20 +55,20 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-11-23-2 | Stop CAM-S1 run 1; retrain only after the full vehicle information |  |
 | D-2026-11-23-3 | CAM-S2a tonight; simulated target is the same quadrotor; capture rule; runtime on ROS 1 |  |
 | D-2026-11-29-1 | Daily automatic publish to GitHub main; field-data package public | partly superseded: cron publish switched off by D-2026-12-02-10 |
-| D-2026-11-30-1 | MOTAR vNext lineage: hidden-drone search and non-contact observation, local branch, Gazebo stack | partly superseded: 0.5 m terminal radius by D-2026-11-30-2; scripted-or-hovering target by D-2026-12-01-5 (moving target) |
+| D-2026-11-30-1 | MOTAR vNext lineage: hidden-drone search and non-contact observation, local branch, Gazebo stack | partly superseded: 0.5 m terminal radius by D-2026-11-30-2; scripted-or-hovering target by D-2026-12-01-5 (moving target); contact as a failure by D-2026-12-04-2/-3 (failure only at ≤ 0.30 m); GPU preregistration clause by D-2026-12-01-4 (judgement runs only) and D-2026-12-03-1 |
 | D-2026-11-30-2 | vNext final approach: stop within 0.7 m centre distance, keep more than 0.3 m | amended: minimum distance 0.40 m by D-2026-11-30-3; 2.0 s hold to 1 s by D-2026-12-02-2; hold speed 0.15 to 0.30 m/s by D-2026-12-04-2 |
 | D-2026-11-30-3 | vNext final approach: minimum centre distance 0.4 m (amends D-2026-11-30-2) | amended: 2.0 s hold to 1 s by D-2026-12-02-2; contact no longer a failure by D-2026-12-04-2, collision failure at 0.30 m by D-2026-12-04-3 |
-| D-2026-11-30-4 | vNext stop target 0.60 m; a miss is a miss of the target drone only |  |
+| D-2026-11-30-4 | vNext stop target 0.60 m; a miss is a miss of the target drone only | stop target and SAFE_MISS not part of watch_v1 (D-2026-12-07-2); latch OFF in watch_v1 runs (D-2026-12-07-3) |
 | D-2026-11-30-5 | Correction: the vehicle runs PX4 v1.17.0, not v1.18.0 |  |
 | D-2026-11-30-6 | vNext yaw-rate cap 90 deg/s (correction of 60) |  |
-| D-2026-11-30-7 | vNext STOP-HOLD latch; the target must be visible (no "0.6 m through a wall") |  |
+| D-2026-11-30-7 | vNext STOP-HOLD latch; the target must be visible (no "0.6 m through a wall") | latch OFF in watch_v1 runs by D-2026-12-07-3; code default stays ON |
 | D-2026-12-01-1 | WITHDRAWN (not a user decision): vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan | withdrawn; replaced by D-2026-12-01-2 |
 | D-2026-12-01-2 | vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan (approved) |  |
 | D-2026-12-01-3 | vNext GPU runs approved: B0 smoke and the Isaac reward-ordering check; map size M-c |  |
 | D-2026-12-01-4 | Two classes of experiment: preregistration only for judgement runs; development runs need approval only | partly superseded: per-run GPU approval by D-2026-12-03-1 |
 | D-2026-12-01-5 | vNext target is a MOVING drone (1.0–1.5 m/s, GT-planned collision-free flight); our max speed 2.0 m/s; the static-target design is withdrawn | amended: "Contact (≤ 0.40 m) … failures" by D-2026-12-04-2 and D-2026-12-04-3 |
 | D-2026-12-02-1 | The world model includes imitation: real-drone motion imitation (ETH ds5) and expert-flight imitation (teacher-student) |  |
-| D-2026-12-02-2 | Central claim W, C1′ (expert imitation → PPO), 1 s success hold, items to add before C1′ (from the gap audit) |  |
+| D-2026-12-02-2 | Central claim W, C1′ (expert imitation → PPO), 1 s success hold, items to add before C1′ (from the gap audit) | amended for new runs: success item by D-2026-12-07-2 (watch_v1); target-contact item by D-2026-12-04-3/-4 (TARGET_COLLISION ≤ 0.30 m) and D-2026-12-09-1 (CRASH + TARGET_COLLISION ≤ 10 %); gateway item carried out by D-2026-12-09-2; moving obstacles removed by D-2026-12-09-4 |
 | D-2026-12-02-3 | Target appearance motion: virtual (kinematic) target with computed tilt and about 5° wobble |  |
 | D-2026-12-02-4 | Claim framing: self-built map in an unknown environment; how unknown space enters the target belief; no prior on obstacle density or its uniformity |  |
 | D-2026-12-02-5 | Target motion limits: turn rate ≤ 45 °/s, total acceleration ≤ 1.0 m/s² including corners, visible tilt ≈ acceleration tilt + 5° wobble |  |
@@ -78,21 +79,25 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-02-10 | Publication only on the user's request; the cron daily publish is switched off |  |
 | D-2026-12-03-1 | GPU runs no longer need a per-run user approval |  |
 | D-2026-12-04-1 | Target generator v5 = WM-0 v4 + H1 data repair, scope-limited acceptance; H11 becomes a disclosed limit |  |
-| D-2026-12-04-2 | vNext success hold uses relative speed ≤ 0.3 m/s; contact is reported, not a failure; target flies smooth pre-planned routes; v5 adopted for the NMF | amended by D-2026-12-04-3 |
+| D-2026-12-04-2 | vNext success hold uses relative speed ≤ 0.3 m/s; contact is reported, not a failure; target flies smooth pre-planned routes; v5 adopted for the NMF | amended by D-2026-12-04-3; relative-speed hold not used by new runs (D-2026-12-07-2) |
 | D-2026-12-04-3 | Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size) |  |
-| D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m | partly superseded: the 2 % gate value by D-2026-12-08-3 (TARGET_COLLISION ≤ 10 %) |
+| D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m | partly superseded: the 2 % gate value by D-2026-12-08-3 (TARGET_COLLISION ≤ 10 %), read as CRASH + TARGET_COLLISION ≤ 10 % for new plans (D-2026-12-09-1); item 1 (hold restart) applies to the follow rule only (D-2026-12-07-2) |
 | D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
 | D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path | amended the same day: evaluation also defaults to the GPU (note below) |
-| D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target |  |
+| D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target | not applicable to watch_v1 (no SAFE_MISS, D-2026-12-07-2) |
 | D-2026-12-05-1 | GPU port adopted for training despite Level B LIMITED; breadcrumb variant deferred |  |
-| D-2026-12-05-2 | Safety-filter fixes (a)+(b) merged opt-in; teacher default only after a preregistered confirmatory A/B |  |
-| D-2026-12-06-1 | Publish iterative-success-replay plan, then run separate student PPO DEV |  |
-| D-2026-12-07-1 | Stop after eighth-batch assessment; redesign reward before further learning |  |
-| D-2026-12-07-2 | New vNext success rule watch_v1 (GT, whole target body in frame, 0.40–0.80 m, cumulative 1 s; no relative-speed rule) and a simplified reward; old STOP-HOLD line stopped; latch use decided after evaluation | amends D-2026-12-04-2 and D-2026-12-02-2 for new runs |
+| D-2026-12-05-2 | Safety-filter fixes (a)+(b) merged opt-in; teacher default only after a preregistered confirmatory A/B | outcome: confirmatory A/B CONFIRMED; teacher default ON in `6fd6afe2` |
+| D-2026-12-06-1 | Publish iterative-success-replay plan, then run separate student PPO DEV | usage clause superseded by D-2026-12-08-1 (no usage checks); ended by D-2026-12-07-1 |
+| D-2026-12-07-1 | Stop after eighth-batch assessment; redesign reward before further learning | carried out by D-2026-12-07-2 (watch_v1 and a simplified reward) |
+| D-2026-12-07-2 | New vNext success rule watch_v1 (GT, whole target body in frame, 0.40–0.80 m, cumulative 1 s; no relative-speed rule) and a simplified reward; old STOP-HOLD line stopped; latch use decided after evaluation | amends D-2026-12-04-2 and D-2026-12-02-2 for new runs; latch question closed by D-2026-12-07-3 |
 | D-2026-12-07-3 | STOP-HOLD latch OFF for watch_v1 training (`PlannerConfig.stop_hold_latch=False`); global default unchanged | completes the latch question left open by D-2026-12-07-2 |
 | D-2026-12-08-1 | User reports allowance voluntarily; proceed with watch_v1 training |  |
 | D-2026-12-08-2 | Publish vnext/dev to main; add a search reward and run one simple DEV experiment |  |
-| D-2026-12-08-3 | TARGET_COLLISION bar raised from 2 % to 10 %, the hard last line; obstacle bars unchanged | supersedes the 2 % value of D-2026-12-04-4 item 2 |
+| D-2026-12-08-3 | TARGET_COLLISION bar raised from 2 % to 10 %, the hard last line; obstacle bars unchanged | supersedes the 2 % value of D-2026-12-04-4 item 2; reading corrected by D-2026-12-09-1 (CRASH + TARGET_COLLISION ≤ 10 %) |
+| D-2026-12-09-1 | Collision bar: obstacle and target collisions together ≤ 10 %, classified by what was hit | corrects the recorded reading of D-2026-12-08-3 |
+| D-2026-12-09-2 | Real-vehicle gateway horizontal clamp 2.0 m/s, matching training |  |
+| D-2026-12-09-3 | Faster DEV-run process, short session start, aligned rule wording |  |
+| D-2026-12-09-4 | Training environment: fixed bars + density only; the two moving obstacles are removed |  |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -700,6 +705,9 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     - Measurement-dependent values (dynamics, latency, intrinsics) are randomised around the current DECLARED values
       and revalidated once measured.
 - **Spec:** `docs/plans/vnext_design_spec_2026-11-30.md`; evidence `docs/evidence/vnext_2026-11-30/`.
+- **Superseded in part (2026-12-01 to 2026-12-04).** Contact is not a failure; TARGET_COLLISION at centre distance
+  ≤ 0.30 m is (D-2026-12-04-2, D-2026-12-04-3). Only judgement runs need a preregistration (D-2026-12-01-4), and GPU
+  runs need no per-run approval (D-2026-12-03-1).
 
 ## D-2026-11-30-2 — vNext final approach: stop within 0.7 m centre distance, keep more than 0.3 m
 
@@ -746,6 +754,8 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     SUCCESS and SAFE_MISS both require zero obstacle collisions over the episode. The stop target never reduces obstacle
     margins or overrides the safety filter.
 - **Spec:** §20.13 (calculation), §21 (detailed design: outcome priority, perception, control, reward).
+- **Scope (2026-12-07).** Governs the follow rule and its records; under watch_v1, d* is not a success condition and
+  there is no SAFE_MISS (D-2026-12-07-2).
 
 ## D-2026-11-30-5 — Correction: the vehicle runs PX4 v1.17.0, not v1.18.0
 
@@ -783,6 +793,8 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
     through a wall or bar is neither.
 - **Spec:** §21.1 and §21.6. Code: `motar_vnext/outcome_reward.py` (`target_visible`), the latch in the Isaac-port stage-1
   work (ModeMachine / pipeline).
+- **Amended (2026-12-07).** watch_v1 training and evaluation run with the latch OFF (D-2026-12-07-3); the code default
+  stays ON.
 
 ## D-2026-12-01-1 — WITHDRAWN (not a user decision): vNext filter v2 (R6) free sphere 0.20 m, with a start-up scan
 
@@ -967,6 +979,10 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   - the public site's target and speed text.
 - **Open, for the user or the vehicle team:** RC-loss action (the user suggested landing; the vehicle team kept RTL with a
   30 m climb); a camera+LiDAR comparison arm; daily publish deferred for disk.
+- **Amended (2026-12-04 to 2026-12-09).** For new runs, the success item is judged under watch_v1 (D-2026-12-07-2); the
+  target-contact item reads TARGET_COLLISION, centre distance ≤ 0.30 m (D-2026-12-04-3, D-2026-12-04-4); the collision
+  bar of new plans is CRASH plus TARGET_COLLISION ≤ 10 % at each density (D-2026-12-09-1); the gateway item is carried
+  out by D-2026-12-09-2.
 
 ## D-2026-12-02-3 — Target appearance motion: virtual (kinematic) target with computed tilt and about 5° wobble
 
@@ -1227,6 +1243,8 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Impact.** `motar_vnext/outcome_reward.py` and the teacher bench use 0.30 m/s and a CONTACT flag instead of a
   contact failure for new runs; earlier DEV numbers are not re-labelled in place.
 - **Reversal.** A user decision.
+- **Amended (2026-12-07).** New runs use watch_v1, which has no relative-speed hold (D-2026-12-07-2). The contact
+  report stays.
 
 ## D-2026-12-04-3 — Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size)
 
@@ -1341,6 +1359,7 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Scope.** New runs only; recorded results keep the rule they were measured under. Comparisons across the change are
   labelled as such. Implemented as the default of `OutcomeConfig`, with a flag that replays the previous rule.
 - **Reversal.** A user decision.
+- **Scope (2026-12-07).** Applies to the follow rule only; watch_v1 has no SAFE_MISS (D-2026-12-07-2).
 
 ## D-2026-12-05-1 — GPU port adopted for training despite Level B LIMITED; breadcrumb variant deferred
 
@@ -1371,6 +1390,10 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Limits carried.** (b) was measured on the teacher's GT-derived target state only; under the deployable track it is
   NOT_TESTED, so this decision covers the teacher, not the deployed filter.
 - **Reversal.** A user decision.
+- **Outcome (2026-12-05).** The preregistered confirmatory A/B read CONFIRMED (WORKLOG, 2026-12-05 entry "Confirmatory
+  A/B of safety-filter fixes (a)+(b) as teacher default"): of 1,024 episodes per arm, OFF 701 successes, 2 CRASH and
+  6 TARGET_COLLISION versus (a)+(b) 724, 0 and 4. (a)+(b) became the teacher default in `6fd6afe2`; the student filter
+  is unchanged.
 
 
 ## D-2026-12-06-1 — Publish iterative-success-replay plan, then run separate student PPO DEV
@@ -1381,6 +1404,7 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Publication.** This request authorizes the guarded fast-forward publication of the plan/current work only. Later training/source/result changes are local until separately requested. A failed publication check is preserved and not manually bypassed. Cron remains retired.
 - **Usage.** Explicit80%remaining is the current observation, not live telemetry; preserve final20%closeout. The five-hour account allowance is not an invented task deadline or proof of a quota reset. Helper's stale20% increase rejection stays recorded externally; actual explicit80% is authoritative.
 - **Reversal.** A user decision; historical negative evidence is never rewritten.
+- **Ended (2026-12-07)** by D-2026-12-07-1; the usage clause is superseded by D-2026-12-08-1 (no usage checks).
 
 
 ## D-2026-12-07-1 — Stop after eighth-batch assessment; redesign reward before further learning
@@ -1390,6 +1414,7 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Assessment.** Both four-batch candidates were not promoted. The first failed safety; the second was safe but did not improve the original fixed-cohort success. This is descriptive, not a statistical proof of harm. The B replay comparison and final tests were NOT_RUN. Read `student_imitation/RESULT_SUCCESS_REPLAY_DENSE_A8_STOP_2026-12-07.md` and its bound JSON.
 - **Next scope.** Draft a continuous joint distance/relative-speed and safe-hold progress reward, diagnose entry/hold failures, and expose reward components/returns/losses. Existing shaping already includes continuous terms; reward causality is not established. Formulas, coefficients, units, caps, anti-farming controls, new budget and criteria must be fixed in a new reviewed committed plan before any GPU. No task outcome, actor-observation/GT contract, Frozen Policy F, historical checkpoint or recorded failure changes.
 - **Reversal.** A user decision for continuation/new scope; historical records are never rewritten.
+- **Followed by** D-2026-12-07-2 (the redesign: watch_v1 and a simplified reward).
 
 
 ## D-2026-12-07-2 — New success rule watch_v1 and a simplified reward; the STOP-HOLD student line stops
@@ -1497,3 +1522,75 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
 - **Supersedes** the 2 % value in D-2026-12-04-4 item 2; its definition stays. The design spec records it in an
   appended note (§28).
 - **Reversal.** A user decision.
+- **Reading corrected (2026-12-09)** by D-2026-12-09-1: the user meant obstacle and target collisions together. New
+  vNext plans use CRASH plus TARGET_COLLISION ≤ 10 % at each density, split by what was hit; committed plans, the
+  search-reward run's A2 label included, keep their recorded bars.
+
+## D-2026-12-09-1 — Collision bar: obstacle and target collisions together ≤ 10 %, classified by what was hit
+
+- Source (user, 2026-12-09, asked whether the 10 % TARGET_COLLISION bar of D-2026-12-08-3 applies beyond the
+  search-reward run): "장애물 + 표적 10% 로 말한거였어. 왜냐면 어차피 다 충돌 아니야? 대신 분류는 해줘. 뭐가 뭐랑 부딪히는지는"
+  (I meant obstacle + target 10 %. They are all collisions anyway, aren't they? But do classify them: what collides
+  with what.)
+- Decision: this corrects the recorded reading of D-2026-12-08-3, which kept the obstacle bar at 2 %. The hard last
+  line for new vNext plans is the combined collision rate, CRASH plus TARGET_COLLISION, ≤ 10 % at each density; a rate
+  equal to the bar passes. Every result reports collisions split by what was hit: the target, static obstacles, the
+  floor or ceiling, and moving obstacles, as far as the records distinguish them. Each split gets counts and rates.
+- Committed plans keep their recorded bars. The running search-reward DEV run keeps its A2 label (SEARCH CRASH ≤ 2 %
+  and TC ≤ 10 % per density). Its results record also reports the combined-rate reading and the split.
+- Code follow-up, before the next GPU run, with tests and review:
+  - the shared helpers that hard-code 2 % (audit C-01, `~/motar_tmp/cleanup_audit_20261209/C_code.md`) take their
+    caps from the plan;
+  - the bench records which obstacle class gave the crash clearance. Today `crash = clr < vehicle_r_m` with `clr` the
+    minimum over static surfaces and moving obstacles, so the class is lost.
+
+## D-2026-12-09-2 — Real-vehicle gateway horizontal clamp 2.0 m/s, matching training
+
+- Source: user, 2026-12-09, chose "게이트웨이 기본값 2.0 m/s". The question reported that cmd_gateway clamped |v_xy| at
+  1.5 m/s while training and simulation use 2.0 m/s (D-2026-12-01-5), leaving no speed margin over a 1.0–1.5 m/s
+  target.
+- Decision: the cmd_gateway `vxy_max` default and ROS parameter default become 2.0 m/s. Slower flights lower it at
+  launch with `~vxy_max`. The design record follows, and a test ties the gateway defaults to the simulation caps.
+
+## D-2026-12-09-3 — Faster DEV-run process, short session start, aligned rule wording
+
+- Source: user, 2026-12-09. In a question dialog the user selected:
+  - all four process options: the plan is committed only after the review passes; one pre-launch review; one smoke;
+    the session start reads three files;
+  - three wording options: the commit-approval wording; the test criterion "no new failure"; relaxing the
+    experiment-index test.
+- Decision, process (DEV runs only; judgement runs unchanged):
+  - (a) The run plan stays an uncommitted draft under ~/motar_tmp until the pre-launch review returns GO. It is then
+    committed with the launch commit, so pre-launch changes are edits, not amendments.
+  - (b) There is one pre-launch review. After a code change, only the diff is re-reviewed.
+  - (c) There is one CUDA smoke with resume per code version. A change only to the decision rule is checked offline on
+    the saved smoke records.
+  - (d) The vnext family suite runs once, before the launch commit.
+- Decision, session start: read the newest WORKLOG entry and the run handoff it names, then docs/PROJECT_STATE.md
+  (≤ 140 lines). Read the rest on demand.
+- Decision, wording:
+  - The CLAUDE.md commit line follows the 2026-10-17 protocol. Local commits inside an approved scope need no extra
+    approval; push and merges into main do.
+  - PUBLIC_CPU passes when it adds no failure or error id to the recorded baseline.
+  - The experiment-index test also counts untracked record files and lists them separately.
+
+## D-2026-12-09-4 — Training environment: fixed bars + density only; the two moving obstacles are removed
+
+- Source: user, 2026-12-09. Told that every watch_v1 and search-reward training scene contained two moving obstacles
+  (`BenchConfig.moving_obstacles = 2`, `motar_vnext/realism.py` `MovingObstacles`, code default since `b643a89b`,
+  2026-12-02), the user said they had asked only for fixed bars at a density: "없애줘. 고정기둥 + 밀도만 남아."
+  (Remove them. Only fixed bars + density remain.)
+- Provenance: D-2026-12-02-2 records the bundled option "하늘 가짜 depth + 동적 장애물" (false sky depth + dynamic
+  obstacles) chosen in the 2026-12-02 gap-audit dialog. The count, shape and motion (two cylinders of radius 0.3 m and
+  height 3 m, ±0.6 m sine along x at 0.25 rad/s, at most 0.15 m/s) were implementation priors (spec §23 table). No
+  later run plan listed them.
+- Decision: new training plans set `moving_obstacles = 0`. Every new run plan lists each environment element and its
+  value; nothing enters from an unlisted code default. False sky depth is not part of this decision.
+- The target route is planned around the moving obstacles, so `moving_obstacles = 0` alone also changes some target
+  routes. Comparisons against records made with moving obstacles may use a draw-only mode that keeps those routes
+  and every other scene element bit-identical; new training uses plain `moving_obstacles = 0`.
+- Records made with moving obstacles keep them and are labelled as such. The need to retrain is measured, not
+  assumed: a paired evaluation of the same policy and scenes with moving obstacles 2 vs 0 (N1 unit).
+- Code follow-up, before the next training run, with tests: the plan loader refuses a plan without an explicit
+  environment section.
+- Reversal: a user decision.

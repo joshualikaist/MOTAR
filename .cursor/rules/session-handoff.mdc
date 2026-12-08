@@ -1,11 +1,7 @@
 ---
-description: All-agent usage-based session closeout and account-neutral handoff
+description: MOTAR agent entry point
 alwaysApply: true
 ---
-Read AGENTS.md, especially "Session usage and handoff", before working. This standing rule applies to all
-agents and delegated workers. Closeout follows observed account usage, not elapsed wall-clock time (user,
-2026-11-11): WRAP_UP at 20 % or less observed quota remaining, hand off and stop at 3⅓ % or less. Record usage
-only from a provider-visible signal or a user report, with its source; otherwise report USAGE_UNKNOWN. Never
-infer a quota reset from a reconnect, compaction, login or elapsed time. Read the shared latest handoff
-(~/motar_tmp/agent_sessions/latest_handoff.json) before resuming under another account. Never infer
-GPU/gate/push/merge authorization from a timer or a budget check. Follow source-freeze and evidence rules.
+Read AGENTS.md (src/MOTAR-vnext/AGENTS.md) before working; it is the single rule source. Do not ask about or
+check the usage allowance (D-2026-12-08-1). While a GPU or guarded run is active, change nothing in the run's
+worktree or the main checkout. Never infer GPU, gate, push or merge authority from a timer.

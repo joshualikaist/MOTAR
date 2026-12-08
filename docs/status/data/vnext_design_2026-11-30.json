@@ -1142,11 +1142,12 @@
    ]
   },
   "gw_vxy_max_mps": {
-   "value": 1.5,
-   "display": "1.5",
+   "value": 2.0,
+   "display": "2.0",
    "unit": "m/s",
-   "label": "IMPLEMENTED",
+   "label": "DECIDED",
    "decimals": 1,
+   "note": "D-2026-12-09-2",
    "source": {
     "kind": "py_default",
     "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
@@ -1448,9 +1449,9 @@
    "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
    "source": {
     "kind": "text",
-    "path": "WORKLOG.md",
-    "line_at_base": 28279,
-    "base_commit": "c946b2d",
+    "path": "docs/worklog/WORKLOG_2026-11.md",
+    "line_at_base": 4772,
+    "base_commit": "072c3692",
     "quote": "yaw clamp test -120 deg/s",
     "regex": "test (-?\\d+) deg"
    },
@@ -1474,9 +1475,9 @@
    "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
    "source": {
     "kind": "text",
-    "path": "WORKLOG.md",
-    "line_at_base": 28281,
-    "base_commit": "c946b2d",
+    "path": "docs/worklog/WORKLOG_2026-11.md",
+    "line_at_base": 4774,
+    "base_commit": "072c3692",
     "quote": "gateway sent -88.0 deg/s mean (cap 90)",
     "regex": "sent (-?[\\d.]+) deg"
    },
@@ -1500,9 +1501,9 @@
    "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
    "source": {
     "kind": "text",
-    "path": "WORKLOG.md",
-    "line_at_base": 28282,
-    "base_commit": "c946b2d",
+    "path": "docs/worklog/WORKLOG_2026-11.md",
+    "line_at_base": 4775,
+    "base_commit": "072c3692",
     "quote": "stale -> hover 0.324 s after the last command",
     "regex": "hover ([\\d.]+) s"
    },
@@ -1526,9 +1527,9 @@
    "note": "PX4 v1.17.0 SITL smoke 5 (Gazebo Classic, sim time); not a flight",
    "source": {
     "kind": "text",
-    "path": "WORKLOG.md",
-    "line_at_base": 28283,
-    "base_commit": "c946b2d",
+    "path": "docs/worklog/WORKLOG_2026-11.md",
+    "line_at_base": 4776,
+    "base_commit": "072c3692",
     "quote": "EKF-vs-GT position error max 4.8 cm",
     "regex": "max ([\\d.]+) cm"
    },

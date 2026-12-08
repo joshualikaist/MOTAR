@@ -7,6 +7,10 @@ This page says what the project is for and what it is trying to establish. What 
 is in [`docs/EVIDENCE.md`](docs/EVIDENCE.md); how the system works is in
 [`ARCHITECTURE.md`](ARCHITECTURE.md); what happened when is in [`docs/HISTORY.md`](docs/HISTORY.md).
 
+> **Scope.** This page defines the Policy F programme and its evidence. Since 2026-11-30 the active line is
+> MOTAR vNext (D-2026-11-30-1): a camera + VIO vehicle searches for a hidden, moving drone and watches it at a
+> standoff without contact. Its current state is in [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md).
+
 ## Purpose
 
 A simulated UAV has to find, follow and closely approach a moving object while flying through a
@@ -31,7 +35,9 @@ measurement fusion and the existing 898-D Policy F baseline. Improving this fusi
 research objective. Camera-only and LiDAR-free final goals were unsupported assistant assumptions,
 withdrawn in the [`sensor-contract amendment`](docs/plans/sensor_contract_amendment_2026-10-18.md).
 The [`current sensor contract`](docs/SENSOR_CONTRACT.md) fixes the scope and provisional Recovery
-hypotheses; historical evidence and preregistrations retain their original bytes.
+hypotheses; historical evidence and preregistrations retain their original bytes. Later user decisions
+narrow this for two lines without LiDAR: the camera-only real-vehicle line (D-2026-11-06-1) and MOTAR vNext, which
+uses the camera and VIO (D-2026-11-30-1; [`docs/SENSOR_CONTRACT.md`](docs/SENSOR_CONTRACT.md), *vNext line*).
 
 ## Research problem
 
@@ -124,9 +130,12 @@ Out of scope:
 
 ## Current phase
 
-**Evidence consolidation and paper writing (2026-09-26).** The measurement programme behind
-contributions 1–6 is complete, including the target-motion replication. No GPU evaluation or PPO
-training is authorised.
+The phase changes faster than this page: the current line, run and next decision are in
+[`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md). Since 2026-11-30 the active line is MOTAR vNext (camera + VIO,
+D-2026-11-30-1).
+
+**Policy F programme, 2026-09-26: evidence consolidation and paper writing.** The measurement programme behind
+contributions 1–6 was complete, including the target-motion replication. Its tracks at that date:
 
 | Track | State |
 | --- | --- |
@@ -136,8 +145,9 @@ training is authorised.
 | Perception | D8c read-only audit COMPLETED ([`docs/d8c_perception_path_audit_2026-09-24.md`](docs/d8c_perception_path_audit_2026-09-24.md)). Mesh-shaded rendering is not the final policy observation for the current contract, so D8b stays sensitivity evidence (causality NOT_TESTED) and no retraining is required for the current claim. D9 (shortcut remeasurement) is PLANNED |
 | Target behaviour | The independent bias-corrected seven-seed replication of H / E0 / E1 / E2 is complete and replicated all three contrasts ([`results/target_motion_replication_7seed/README.md`](results/target_motion_replication_7seed/README.md)); it is closed at seeds 4104–4110. TM-E3 / TM-E4 are PLANNED |
 
-Any new experiment requires, in this order: a question that one of the tables above leaves open, a
-preregistration, and explicit approval from the user. Rules for agents are in [`AGENTS.md`](AGENTS.md).
+Experiments are DEV runs (a run plan, labelled DEV) or judgement runs (a committed preregistration and an
+independent review) (D-2026-12-01-4, D-2026-12-03-1). GPU runs need no per-run user approval (D-2026-12-03-1).
+Rules for agents are in [`AGENTS.md`](AGENTS.md).
 
 ## Relationship to earlier plans
 

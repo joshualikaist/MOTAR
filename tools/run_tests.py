@@ -7,8 +7,8 @@
     python -B tools/run_tests.py --family vnext           # fast check: vNext tests plus their guards
 
 --family imports only that family's test files (FAMILIES below) and applies the profile to them. It is a
-quick check while working on one line, not the gate: "0 failures" for a commit to main or a publication
-still means the whole PUBLIC_CPU suite.
+quick check while working on one line, not the gate: a commit to main or a publication still needs the whole
+PUBLIC_CPU suite, which passes when it adds no failure or error id to the recorded baseline.
 
 PUBLIC_CPU hides the CUDA device and runs every test except those listed in GPU_REQUIRED, which are
 reported as excluded rather than failed. No test or assertion is changed. The profile only chooses
@@ -42,6 +42,8 @@ GPU_REQUIRED = {
         "the child process imports isaacgym, which needs a CUDA device",
     "test_vnext_student_batched_isolation.BatchedIsolationTest":
         "N1 of the student run plan (2026-12-05): batched perturbation twin of the imitation collector on CUDA",
+    "test_vnext_outcome_reward.TestDecision20261204_7.test_cpu_cuda_identical_outcomes":
+        "compares the outcome codes of the CPU and the CUDA outcome judge; needs a CUDA device",
 }
 PROFILES = ("PUBLIC_CPU", "GPU_REQUIRED", "FULL_RESEARCH")
 
@@ -127,6 +129,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     wanted = required_env(args.profile)
+    if args.family:
+        # Default BLAS/OpenMP threading oversubscribes the side cores; one thread per process keeps the family run short.
+        wanted.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
     if any(os.environ.get(k) != v for k, v in wanted.items()):
         # CUDA visibility and the user-site switch must be set before the interpreter imports torch.
         env = dict(os.environ, **wanted)
@@ -164,7 +169,8 @@ def main(argv=None):
     ok = result.wasSuccessful()
     report.update(status="PASS" if ok else "FAIL", ran=result.testsRun, failures=len(result.failures),
                   errors=len(result.errors), skipped=len(result.skipped), excluded=len(excluded),
-                  excluded_reasons={e: GPU_REQUIRED[e] for e in GPU_REQUIRED} if excluded else {})
+                  excluded_reasons={e: GPU_REQUIRED[e] for e in GPU_REQUIRED
+                                    if any(matches(t, e) for t in excluded)})
     print(json.dumps(report, indent=2))
     return 0 if ok else 1
 

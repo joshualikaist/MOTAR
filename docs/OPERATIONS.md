@@ -54,10 +54,10 @@ are **not** approvals to run again.
   ```
 
   The verdict is in `$MOTAR_PUBLISH_STATE/last.json`; anything other than PUSHED / UP_TO_DATE needs a person. The
-  2026-12-02 publication of `c063d0b0` is recorded in `~/motar_tmp/vnext_20261202_claude/publish_state_c063d0b0/`;
-  `origin/main` moved to `c445453c` on 2026-12-03. The default state folder `~/motar_tmp/daily_publish/` still
-  holds the last cron result (2026-12-02, camonly). The hourly cron mode (D-2026-11-29-1) is retired: its crontab
-  line was commented out on 2026-12-02 and is kept in `~/motar_tmp/daily_publish/crontab_line_disabled_20261202.txt`.
+  current published SHA is in [`PROJECT_STATE.md`](PROJECT_STATE.md) (*Branch*); each publication is a WORKLOG
+  entry. The default state folder `~/motar_tmp/daily_publish/` still holds the last cron result (2026-12-02,
+  camonly). The hourly cron mode (D-2026-11-29-1) is retired: its crontab line was commented out on 2026-12-02 and
+  is kept in `~/motar_tmp/daily_publish/crontab_line_disabled_20261202.txt`.
   Do not re-enable it without the user.
 
 ## 3. Environments
@@ -80,13 +80,13 @@ Run from the repository root. None of these start a simulator or touch a GPU.
 
 ```bash
 # Whole Python suite, default profile PUBLIC_CPU: hides the GPU and excludes the listed CUDA-only tests.
-# It must end with 0 failures and 0 errors.
+# It passes when it adds no failure or error id to the recorded baseline (PROJECT_STATE.md, Known problems).
 python -B tools/run_tests.py
 # The CUDA-only tests (GPU_REQUIRED), and everything at once (FULL_RESEARCH, which refuses without a GPU)
 python -B tools/run_tests.py --profile GPU_REQUIRED
 python -B tools/run_tests.py --profile FULL_RESEARCH
 # Fast check while working on the vNext line: only test_vnext_* plus the guard tests named in
-# tools/run_tests.py FAMILIES (about 13 min instead of about 30). Not the gate: a commit to main or a
+# tools/run_tests.py FAMILIES (about 13 min instead of about 30 on an idle host). Not the gate: a commit to main or a
 # publication still needs the whole PUBLIC_CPU run above.
 python -B tools/run_tests.py --family vnext
 
@@ -154,10 +154,7 @@ These rules exist because breaking them has voided runs before (see `results/VOI
   do **not** modify or commit any tracked file, including `WORKLOG.md`, docs or tests. Keep HEAD
   and the tracked tree frozen; write only designated run outputs or scratch files. Do not create
   runtime files under `aerial_gym/`, `tools/` or `resources/robots/`.
-- Concurrent work follows [`AGENTS.md`](../AGENTS.md) "Concurrent work" (D-2026-11-05-1):
-  - Never write the run's tree, never use CUDA from another job, never run uncapped jobs.
-  - CPU compute is allowed during PPO training on disjoint cores.
-  - During an evaluation it is allowed only after the load-invariance test T-LOAD reads LOAD_INVARIANT.
+- Concurrent work: [`AGENTS.md`](../AGENTS.md), *Concurrent work* (D-2026-11-05-1).
 - Evaluate a frozen policy only through its recorded contract; `tools/audits/check_eval_condition_contract.py`
   refuses a mismatched condition. HEAD defaults do **not** reproduce the ep25000 training contract of policy F.
 - vNext evaluation experiments on a trained actor run through one runner, with one spec file per experiment in
@@ -165,7 +162,10 @@ These rules exist because breaking them has voided runs before (see `results/VOI
   Git worktree; the launcher adds the caps (`timeout -k`, `prlimit`, `taskset`, `nice`):
   `PYTHONPATH=$PWD python -B tools/vnext_lab.py <spec> --out ~/motar_tmp/<unit>/run --head $(git rev-parse HEAD)`.
   `--smoke` (32 envs, 60 steps, folder `smoke*`) checks a new spec and is never evidence.
-- TensorBoard for this repository: `tensorboard --logdir aerial_gym/rl_training/rl_games/runs --port 6009`.
+- TensorBoard: a vNext run plan names its log folder (for example `tb` in
+  `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json`); serve it CPU-only
+  (`CUDA_VISIBLE_DEVICES=""`) under the concurrent-work rule. Policy F's rl_games runs:
+  `tensorboard --logdir aerial_gym/rl_training/rl_games/runs --port 6009`.
 - After the run ends and its results are validated, record its numbers and paths in
   [`WORKLOG.md`](../WORKLOG.md) and make a separate local result commit.
 
@@ -211,11 +211,8 @@ not in this repository.
   opted out.
 - Never copy its database or logs into the repository.
 
-**Session start:**
-1. Check the Git state.
-2. Read the `bd prime` output (a SessionStart hook prints it) and run `bd ready`.
-3. Read `PROJECT_STATE.md` and only the documents the task needs.
-4. Search memory only when past reasons matter.
+**Session start:** [`AGENTS.md`](../AGENTS.md), *At session start* (D-2026-12-09-3). Search memory only when past
+reasons matter.
 
 **Session end:**
 1. Close only issues whose acceptance criteria are met.

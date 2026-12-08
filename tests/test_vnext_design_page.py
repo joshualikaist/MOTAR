@@ -159,7 +159,10 @@ def resolve(src, values, errors, key):
         raw = re.search(src['regex'], path.read_text(encoding='utf-8')).group(1)
         return int(raw) if raw.isdigit() else raw
     if kind == 'text':
-        if norm(src['quote']) not in norm(path.read_text(encoding='utf-8')):
+        texts = [path]
+        if src['path'] == 'WORKLOG.md':
+            texts += sorted((ROOT / 'docs/worklog').glob('WORKLOG_*.md'))
+        if not any(norm(src['quote']) in norm(p.read_text(encoding='utf-8')) for p in texts):
             errors.append(f'{key}: quote not found in {src["path"]}')
         old = git_file_at(src['base_commit'], src['path'])
         if old is not None:
@@ -348,6 +351,15 @@ class VnextDesignPageTest(unittest.TestCase):
         bad = copy.deepcopy(self.rec)
         bad['values']['box_width_ref_m']['source']['quote'] = 'W_ref = 0.28 m'
         self.assertTrue(verify_record(bad))
+
+    def test_worklog_quotes_also_resolve_in_the_monthly_files(self):
+        src = {'kind': 'text', 'path': 'WORKLOG.md', 'base_commit': 'c946b2d', 'line_at_base': 28281,
+               'quote': 'gateway sent -88.0 deg/s mean (cap 90)', 'regex': r'sent (-?[\d.]+) deg'}
+        errors = []
+        self.assertEqual(resolve(src, {}, errors, 'k'), -88.0)
+        self.assertEqual(errors, [])
+        resolve(dict(src, quote='gateway sent -89.0 deg/s mean (cap 90)'), {}, errors, 'k')
+        self.assertIn('k: quote not found in WORKLOG.md', errors)
 
     def test_x1_sealed_values_from_the_reading_and_summary(self):
         v = self.rec['values']

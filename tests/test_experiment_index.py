@@ -38,6 +38,10 @@ def tracked_files():
     return [p for p in git("ls-files", "-z").split("\0") if p]
 
 
+def untracked_record_files():
+    return sorted(p for p in git("ls-files", "-z", "--others", "--exclude-standard").split("\0") if p and unit_of(p))
+
+
 def unit_of(path):
     """The record unit a tracked path belongs to, or None when it is outside the index's scope."""
     parts = path.split("/")
@@ -109,7 +113,10 @@ def parse_index():
 class ExperimentIndexTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.files = tracked_files()
+        cls.untracked = untracked_record_files()
+        if cls.untracked:
+            print("\nexperiment index: untracked record files counted:", *cls.untracked, sep="\n  ", file=sys.stderr)
+        cls.files = tracked_files() + cls.untracked
         cls.units = record_units(cls.files)
         cls.families, cls.headings = parse_index()
 

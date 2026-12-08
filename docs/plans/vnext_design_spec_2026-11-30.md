@@ -1645,3 +1645,77 @@ Appended note; §23.3 and §26 above stay as written. Authority: user decision D
 - **Recorded bars.** Committed plans, preregistrations and results keep the bars they recorded. The search-reward DEV
   run adopts the new bar through its pre-data amendment A2
   (`docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.md`).
+
+## 29. Amendment 2026-12-09: success rule `watch_v1`, latch OFF, collision bar and outcome terms (D-2026-12-07-2, D-2026-12-07-3, D-2026-12-09-1)
+
+Appended note; §21.1 and §23–§28 above stay as written and keep governing the records made under them. Authority:
+user decisions D-2026-12-07-2, D-2026-12-07-3 and D-2026-12-09-1 (`docs/DECISIONS.md`). This note collects rules
+already decided there and adds none. New runs and new plans only. The *Current contract* line at the top of this
+file predates §24–§29: read §23 as amended by §24–§29.
+
+### 29.1 Success rule
+
+| Item | `follow` (STOP-HOLD; records before 2026-12-07) | `watch_v1` (new runs) |
+|---|---|---|
+| SUCCESS | rule-stop entry ≤0.60 m, then a 1 s FINAL, latched, visible hold in (0.40, 0.70] m, relative speed ≤0.30 m/s (§24), detection share ≥80 % | 1 s of watching steps, cumulative, not necessarily consecutive |
+| Watching step | — | the vehicle is safe; the target centre distance is 0.40–0.80 m, both ends inclusive; every corner of the target's oriented body box projects inside the image at least `watch_margin_px` (8) pixels from the edge; the line of sight is clear (`watch_los="corners"`: the centre ray and the 8 corner rays). Judged on simulator GT only; never an actor or latch input |
+| SAFE_MISS | (0.70, 0.85] m hold, only when not closing (§27) | none |
+| Relative speed, FINAL mode, latch, detection share | part of the rule | not part of the rule |
+| CRASH, TARGET_COLLISION (centre ≤0.30 m), OUT_OF_BOUNDS, TIMEOUT | §21.1, §25 | unchanged |
+| Contact flag, centre distance in (0.30, 0.40] m | reported only (§24, §25) | unchanged |
+| STOP-HOLD latch | ON | OFF: `PlannerConfig(stop_hold_latch=False)` |
+| Rule stop d* = 0.60 m | the success entry distance | not a success condition |
+| Reward | `legacy` | `simple_v1`; the SEARCH arm of the search-reward DEV run uses `simple_search_v1` (D-2026-12-08-2) |
+
+- **Code defaults are unchanged on purpose** (D-2026-12-07-3), so recorded runs and their reproduction tests keep
+  their meaning: `OutcomeConfig.success_rule="follow"`, `RewardConfig.reward_version="legacy"`,
+  `PlannerConfig.stop_hold_latch=True`. A new run therefore sets `success_rule="watch_v1"`, `watch_los="corners"`,
+  its `reward_version` and `stop_hold_latch=False` explicitly, as the committed plans do
+  (`docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.md`, *Arm W*;
+  `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json`, `common` and `arms`).
+- **Comparisons.** watch_v1 success rates are not compared with STOP-HOLD success rates. Comparisons across the
+  change use the same episodes re-judged under both rules, or CRASH and TARGET_COLLISION only (D-2026-12-07-2).
+- **Formulas and evidence.** Rule and reward formulas: the watch_v1 training plan above. Latch ON/OFF paired
+  evaluation: `docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_EVAL_2026-12-07.md`. The old line:
+  `POSTMORTEM_STOP_HOLD_TASK_2026-12-07.md` in the same folder.
+
+### 29.2 Collision bar (D-2026-12-09-1)
+
+- **New vNext plans.** The hard last line is the combined collision rate, CRASH plus TARGET_COLLISION, ≤10 % at each
+  density; a rate equal to the bar passes. This corrects the reading of D-2026-12-08-3 recorded in §28, which changed
+  only the TARGET_COLLISION bar and kept the obstacle bars.
+- **Reporting.** Every result reports collisions split by what was hit: the target, static obstacles, the floor or
+  ceiling, and moving obstacles, as far as the records distinguish them, each with counts and rates. The bench
+  computes one crash clearance, the minimum over static surfaces and moving obstacles, so the class is lost; recording
+  it is a code follow-up of D-2026-12-09-1, due before the next GPU run.
+- **Recorded bars.** Committed plans, preregistrations and results keep the bars they recorded. The search-reward DEV
+  run keeps its A2 label (SEARCH CRASH ≤2 % and TARGET_COLLISION ≤10 % per density); its results record also reports
+  the combined reading and the split.
+- **Open.** Whether the per-class obstacle criteria listed under *Unchanged* in §28 still apply next to the combined
+  bar is a user question. Until it is answered, a new plan states every bar it uses.
+
+### 29.3 Outcome terms
+
+| Term | Meaning in vNext | Not to be confused with |
+|---|---|---|
+| TARGET_COLLISION (TC) | centre distance ≤0.30 m to the target drone; a failure that ends the episode (§25) | "target contact(s)" in some records, which means TC (for example the k24 result) |
+| contact flag | centre distance in (0.30, 0.40] m; reported only, never a failure (§24, §25) | TC; the 0.40 m CONTACT outcome of §21.1, which §24 retired |
+| CRASH | an obstacle collision: bars, trees, floor, ceiling, walls (§21.1), and the moving obstacles the bench includes | Policy F's crash, which also counted leaving the arena |
+| SAFE_MISS | `follow` only (§27) | absent under watch_v1 |
+| capture | not a vNext term | Policy F's capture, a distance below 0.5 m that ended the episode |
+| DEV run | a run under a run plan, labelled DEV; no gate claim (D-2026-12-01-4) | a judgement run, which needs a committed preregistration and an independent review (D-2026-12-01-4) |
+
+### 29.4 Path aliases of this spec
+
+`WT` (header) named the `camonly/s2b` worktree, removed on 2026-12-04 (`docs/cleanup/repo_cleanup_2026-12-04.md`).
+The tracked files it cites are read at `b2b2c64`, the commit `vnext/dev` was created from (D-2026-11-30-1):
+`git show b2b2c64:<path>`. Its untracked run folders moved to
+`/home/fair/workspaces/aerial_gym_ws/worktree_preserved_20261204/MOTAR-camonly-s2b/`. `FD` is
+`field_data/oakd_2026-11-26` in this worktree.
+
+### 29.5 Gateway horizontal clamp (D-2026-12-09-2)
+
+The ROS 1 gateway (§21.8, `ros1/motar_vnext_ros/scripts/cmd_gateway.py`) clamps |v_xy| at 2.0 m/s by default, the
+simulation cap; a launch lowers it with `~vxy_max` (`launch/sitl_r250.launch` sets 1.5 m/s).
+`tests/test_vnext_gateway_caps.py` ties the gateway defaults to the simulation caps. This note does not authorise
+flight.

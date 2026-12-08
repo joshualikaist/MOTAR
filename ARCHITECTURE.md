@@ -3,6 +3,10 @@
 How the MOTAR system fits together, and where each part lives. The purpose and research questions
 are in [`PROJECT.md`](PROJECT.md); the rules for changing anything are in [`AGENTS.md`](AGENTS.md).
 
+> **Scope.** This page describes the Policy F system (RGB-D camera + LiDAR, historical line). The active vNext line
+> (camera + VIO, from 2026-11-30) is mapped in [`docs/CODE_MAP.md`](docs/CODE_MAP.md); its current state is in
+> [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md).
+
 ![Verified Policy F closed loop and control ownership](docs/assets/paper/redesign-2026-10-22/fig01-system.svg)
 
 ## The closed loop

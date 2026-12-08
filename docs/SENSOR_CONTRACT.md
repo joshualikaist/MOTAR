@@ -4,6 +4,9 @@ Authority: the user's official sensor correction, 2026-10-18. Applies to current
 research until another explicit user instruction changes it. This corrects an assistant's
 unsupported interpretation; the user did not request a change to a camera-only research goal.
 
+> Later user decisions narrow "current and subsequent research": the camera-only real-vehicle line and the
+> MOTAR vNext line have their own sections below. The RGB-D + LiDAR contract governs Policy F and its records.
+
 ## Required sensing and information boundary
 
 | Component | Required role |
@@ -35,6 +38,14 @@ the text above is unchanged. It does not alter Policy F, its 898-D actor or the 
 governs the historical records and comparisons. The information boundary applies unchanged: ground-truth target
 state never enters a camera-only actor. Records: [`DECISIONS.md`](DECISIONS.md),
 [`evidence/camonly_2026-11-04/`](evidence/camonly_2026-11-04/README.md).
+
+## vNext line (D-2026-11-30-1)
+
+The MOTAR vNext line (branch `vnext/dev`, from 2026-11-30) uses the real vehicle's OAK-D RGB-D camera and VIO only
+(the VIO shares the OAK-D, D-2026-11-18-2); the vehicle carries no LiDAR (D-2026-11-06-1). Actor samples come from
+the camera/VIO-derived observation; ground-truth target information never enters the actor observation. The privileged imitation teacher's
+limited ground-truth use is fixed in §23 of the [design spec](plans/vnext_design_spec_2026-11-30.md). This section
+is added on 2026-12-09; the text above is unchanged.
 
 ## S-L1 scope
 
