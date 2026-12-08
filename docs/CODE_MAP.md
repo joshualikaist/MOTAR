@@ -34,7 +34,9 @@ experiment spec  tools/vnext_lab_specs/<name>.py (20-110 lines: actor, arms, ref
    │                                cell loop, parity, kernel counts, LAB_SUMMARY.json
    │  (before 2026-12-08 each experiment had its own driver calling the chain below directly, e.g.
    │   ~/motar_tmp/.../run_port.py, docs/evidence/.../run_g0.py; those records are unchanged)
-└─ tools/vnext_watch_train.py      623   plan, reward/outcome/planner config, NativeBackend    CURRENT
+└─ tools/vnext_watch_train.py      625   plan, reward/outcome/planner config, NativeBackend    CURRENT
+   (tools/vnext_search_train.py   795   two arms CTRL/SEARCH from the k24 state; subclasses its
+    NativeBackend per arm and reuses its reward audit and watch metrics; D-2026-12-08-2)        CURRENT
    ├─ tools/vnext_reward_contrast.py 999 load_full, configure_resources, NativeBackend base    LIBRARY
    ├─ tools/vnext_success_replay.py 1233 cell() = one evaluation cell, PPORequester, guards    LIBRARY
    │   └─ tools/vnext_student_imitation.py 1481 source_state, determinism, bench_cfg        LIBRARY
@@ -77,7 +79,7 @@ Pairs to keep in step (equivalence is held by tests only): `bench` ↔ `bench_ba
 
 | Status | Files |
 | --- | --- |
-| CURRENT drivers | `vnext_lab` (+ `vnext_lab_specs/`: `k24_port_check`, `k24_rule_ab`, `k24_contact_replay`, `search_v1_g0`), `vnext_watch_train` (train), `vnext_watch_eval` (evaluate), `vnext_training_dashboard` |
+| CURRENT drivers | `vnext_lab` (+ `vnext_lab_specs/`: `k24_port_check`, `k24_rule_ab`, `k24_contact_replay`, `search_v1_g0`), `vnext_watch_train` (train), `vnext_search_train` (train, two reward arms), `vnext_watch_eval` (evaluate), `vnext_training_dashboard` |
 | LIBRARY | `vnext_reward_contrast`, `vnext_success_replay`, `vnext_student_imitation`, `vnext_scene_preparation` (+ `tools/runtime_fingerprint.py`) |
 | IDLE (Isaac C1) | `vnext_entry`, `vnext_run_guard`, `vnext_bc_check_ckpt`, `vnext_display_budget` |
 | FINISHED | `vnext_x1_run`; `vnext_x2f_run`, `vnext_x2f_analyse`; `vnext_b0_run`, `vnext_b0_warp_gpu`, `vnext_tgt3_compare`; `vnext_filter_v2_bench`; `vnext_reward_order_check`; `vnext_order_run`, `vnext_order_analyse` (tests load it by path); `vnext_bc_bench_validate` (hash-pinned by `vnext_entry`); `vnext_wm0_factorial_analyse`; `vnext_nmf_collision_gate`; `vnext_hold_diagnosis` |
@@ -87,8 +89,8 @@ Pairs to keep in step (equivalence is held by tests only): `bench` ↔ `bench_ba
 | What | Copies |
 | --- | --- |
 | Evaluation-cell loops | 5: `success_replay.cell` (the shared one), `watch_eval.run_cell`/`teacher_cell`, `hold_diagnosis.run_cell`, `student_imitation.run_eval_arm` |
-| Training loops | 3: `reward_contrast.Runner`, `watch_train.Runner`, `success_replay.run` |
-| Plan/config helpers | `check_plan` ×3, `plan_for_mode` ×3, `new_updater` ×4, `reward_config` ×3, `decide` ×3, `paired` ×3 |
+| Training loops | 4: `reward_contrast.Runner`, `watch_train.Runner`, `search_train.Runner` (two arms; reuses `watch_train`'s cell path and audit), `success_replay.run` |
+| Plan/config helpers | `check_plan` ×4, `plan_for_mode` ×4, `new_updater` ×5, `reward_config` ×4, `decide` ×4, `paired` ×3 (+ `train_spec` ×2: `search_train`'s list starts at its first update) |
 | Provenance/IO helpers | sha256 ×7, exclusive write ×7, git state ×6, kernel-fault count ×7 (+ `compact_kernel_log`) |
 | Statistics | `wilson` ×4, `mcnemar_exact` ×2 |
 | Resource guards | 4 mechanisms (`vnext_run_guard`, `order_run`, `Watchdog`, `StrictWatchdog`) |

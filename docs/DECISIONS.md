@@ -1444,3 +1444,21 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   pre-launch review including source92c71712, fixes and launch. No additional push or main merge is authorized.
 - Cleanup: the user explicitly approves deleting only t1-student-pin through a fresh dry-run/execute record;
   the evidence-bound MOTAR-vnext-watch worktree must be retained and locked. Other held NMF data remain held.
+
+## D-2026-12-08-2 — Publish vnext/dev to main; add a search reward and run one simple DEV experiment
+
+- Source: user message of 2026-12-08 after search_v1 G0 ended G0_HOLD (Korean, translated): delete the temporary
+  files, merge the branches as far as possible, then send to main; approved; add the search reward and try one simple
+  experiment; a day's delay does not matter, but build it precisely.
+- Decision, publication: the temporary vnext_lab check worktree is removed (archive ref
+  `refs/archive/2026-12-08/vnext-lab-check` → `44a2cbed`); every branch is already merged into `vnext/dev`, and refs
+  pinned by locked worktrees stay. `vnext/dev` at `7dcf34f2` goes to GitHub `main` through the guarded
+  `daily_publish.sh` checks (operator copy, `MOTAR_PUBLISH_BRANCH=vnext/dev`) as a plain fast-forward. This approval
+  covers that publication only.
+- Decision, experiment: the search reward enters as the opt-in reward version `simple_search_v1` (`simple_v1` plus a
+  capped pre-detection term, 5 × belief mass ruled out by the camera, start-up SCAN excluded, at most 5 per episode);
+  `simple_v1` is unchanged. One DEV two-arm continuation from the k24 watch_v1 state, CTRL `simple_v1` vs SEARCH
+  `simple_search_v1`, 12 updates each on the parent plan's scenes and seeds, final test on fresh seeds:
+  `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.md` (+ `.json`).
+- Scope: DEV (D-2026-12-03-1): CPU tests, CUDA smoke with resume, one Opus 5.5 pre-launch review, launch; results
+  labelled DEV and reviewed independently. Not a gate; rule set C stays off; no further push or main merge.

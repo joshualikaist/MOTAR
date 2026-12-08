@@ -1,0 +1,716 @@
+{
+ "g0_run": "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run",
+ "hfov_rad": 1.1646628040072673,
+ "inputs_sha256": {
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_0/G0_REC.npz": "cd4c41307e3fa11657566b456868570e1bde41a29d29d065a0a822c2647c11cc",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_0/telemetry.npz": "1138d5627796db52f6bedce736ecd4ccf481f621ba656dd04789648364b5099e",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_1/G0_REC.npz": "8523b5c91df054087a5a6c56a74ae6275df886c783338d7f20c9dc54eed5e883",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_1/telemetry.npz": "1e9d2edfdec5e5e5c53ceee698b4c3046227f1d2c4364b4111127d18c59a2a87",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_2/G0_REC.npz": "648709fc76e5a57adc1b256eee1227923b4dd64b3c7bbcebfd8052fb7a27a847",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_2/telemetry.npz": "8d0b3d8149a611cf7d7ee88da607c5de85842eaba7e6310b6d79563b11565fc7",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_3/G0_REC.npz": "613665209390a0fd0016efafc5dfe97f60b64ec64b789ad6f8190a4dc79a09f1",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_PLANNER/PLANNER_3/telemetry.npz": "554bc2f1f5806c08562017b8fe003257d74f260eccf4b169927512973494d5a6",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_0/G0_REC.npz": "78f756f568612e76ec71f83a6dac8d1fbf7b6235e035392e9ff514b4a131adb0",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_0/telemetry.npz": "53080979ab97109fade04dba35c3b6f1acc2dd1e2e792d73f8d2155bbaf6ede6",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_1/G0_REC.npz": "1cfe3af66331553907a098daf947222c20c12f74574c6da819b209bac0ea0d41",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_1/telemetry.npz": "8145074abc229704519ed0e963880af8658ade6d322c72240ce390776d1c19af",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_2/G0_REC.npz": "f73b9eeb162a294b8bf764e3e57a1057f2ed822cb4c745d31c4771541036720d",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_2/telemetry.npz": "fd236f695a68e9eb645748134f3502c09401343cee15c38048a12e06cc2a06ed",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_3/G0_REC.npz": "7c35ffa66fd183eeff25b67626c635124c4b2af1035afad83c3a92e2cc673e0d",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_POLICY/POLICY_3/telemetry.npz": "cd038b1a24fd15958de28a0a9a36abcd48b2d61efa49616ba9e42ce16bc08b4c",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_0/G0_REC.npz": "c18e04a2588de71f98472da66ab52650f61f95026b764b824334dfb7072feba7",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_0/telemetry.npz": "32f1b5dd52477d9842219c2e47f768bb8303d739668042e12928bea79609ece7",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_1/G0_REC.npz": "80103a86053a46adb7e61d1be509ea3b02253bc4983d4fcc03e34f1b7e7f34b0",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_1/telemetry.npz": "ce8b6cd37f9f7012c4f741644f3b7a76f111f4a97c059202d9389ff262f723ef",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_2/G0_REC.npz": "f6f4a0a930184c9ec6c94edbe02efab43e44f53c5aa25d1eb99dfa6683d32777",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_2/telemetry.npz": "6e0ca43daa491e2dc13db87a2c059e826002097cd16336f7a0d0946ddef604c8",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_3/G0_REC.npz": "c69ed41c565de5fe41d926666ac731e1318c6d31e8121046dd8f27a88d1b058b",
+  "/home/fair/motar_tmp/vnext_search_v1_g0_20261208/run/cells_SPIN/SPIN_3/telemetry.npz": "89633bd2d3441c4919696c5685751a484d3778766a8a6d332c1c04520af7d9e4"
+ },
+ "label": "DESCRIPTIVE_DESIGN_INPUT",
+ "result": {
+  "PLANNER": {
+   "A0_never_detected_timeouts": {
+    "ever_visible_any_range": 96,
+    "mean_dist": {
+     "max": 26.6173,
+     "mean": 17.2606,
+     "median": 16.9641,
+     "n": 96,
+     "p10": 14.7327,
+     "p90": 20.7347
+    },
+    "min_dist": {
+     "max": 14.7449,
+     "mean": 10.0799,
+     "median": 10.467,
+     "n": 96,
+     "p10": 6.7085,
+     "p90": 12.8763
+    },
+    "n": 96,
+    "never_within_10m": 54,
+    "path_m": {
+     "max": 48.1792,
+     "mean": 39.8371,
+     "median": 39.8425,
+     "n": 96,
+     "p10": 34.6309,
+     "p90": 44.4451
+    },
+    "within10": {
+     "max": 0.3067,
+     "mean": 0.0439,
+     "median": 0.0,
+     "n": 96,
+     "p10": 0.0,
+     "p90": 0.1467
+    },
+    "within10_in_fov": {
+     "max": 0.0133,
+     "mean": 0.001,
+     "median": 0.0,
+     "n": 96,
+     "p10": 0.0,
+     "p90": 0.0
+    },
+    "within10_out_fov": {
+     "max": 0.3067,
+     "mean": 0.0429,
+     "median": 0.0,
+     "n": 96,
+     "p10": 0.0,
+     "p90": 0.1467
+    },
+    "within10_visible": {
+     "max": 0.0017,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 96,
+     "p10": 0.0,
+     "p90": 0.0
+    },
+    "within_10m_in_fov_any": 9,
+    "within_10m_visible_any": 1,
+    "yaw_total_rad": {
+     "max": 51.8493,
+     "mean": 40.6028,
+     "median": 40.4251,
+     "n": 96,
+     "p10": 33.0979,
+     "p90": 47.4723
+    }
+   },
+   "A1_before_first_detection": {
+    "detected": {
+     "mean_r": {
+      "max": 8.4582,
+      "mean": 1.1128,
+      "median": 0.1528,
+      "n": 415,
+      "p10": 0.0,
+      "p90": 3.3181
+     },
+     "n": 415,
+     "speed": {
+      "max": 0.7664,
+      "mean": 0.2675,
+      "median": 0.168,
+      "n": 415,
+      "p10": 0.0,
+      "p90": 0.6541
+     },
+     "start_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 415,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "target_mean_r": {
+      "max": 18.7613,
+      "mean": 10.7575,
+      "median": 10.1825,
+      "n": 415,
+      "p10": 6.5833,
+      "p90": 15.672
+     },
+     "yaw_rate": {
+      "max": 1.505,
+      "mean": 1.0761,
+      "median": 1.1136,
+      "n": 415,
+      "p10": 0.656,
+      "p90": 1.4621
+     }
+    },
+    "first_detection_s": {
+     "max": 59.6,
+     "mean": 15.7272,
+     "median": 7.2,
+     "n": 415,
+     "p10": 1.4,
+     "p90": 40.82
+    },
+    "never_detected": {
+     "mean_r": {
+      "max": 10.2732,
+      "mean": 3.398,
+      "median": 2.6633,
+      "n": 97,
+      "p10": 1.2067,
+      "p90": 6.1217
+     },
+     "n": 97,
+     "speed": {
+      "max": 0.8043,
+      "mean": 0.6616,
+      "median": 0.6645,
+      "n": 97,
+      "p10": 0.574,
+      "p90": 0.742
+     },
+     "start_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 97,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "target_mean_r": {
+      "max": 19.1806,
+      "mean": 15.9602,
+      "median": 16.2451,
+      "n": 97,
+      "p10": 13.9095,
+      "p90": 18.1488
+     },
+     "yaw_rate": {
+      "max": 1.1095,
+      "mean": 0.6823,
+      "median": 0.6762,
+      "n": 97,
+      "p10": 0.5531,
+      "p90": 0.7955
+     }
+    },
+    "share_first_detection_after_10s": 0.4506,
+    "share_first_detection_after_30s": 0.2217
+   },
+   "A2_mass_ruled_out": {
+    "detected": {
+     "n": 415,
+     "paid": {
+      "max": 0.524,
+      "mean": 0.0883,
+      "median": 0.0236,
+      "n": 415,
+      "p10": 0.0,
+      "p90": 0.2522
+     },
+     "paid_max_step": {
+      "max": 0.007,
+      "mean": 0.0016,
+      "median": 0.0019,
+      "n": 415,
+      "p10": 0.0,
+      "p90": 0.0034
+     },
+     "scan": {
+      "max": 0.2248,
+      "mean": 0.1816,
+      "median": 0.21,
+      "n": 415,
+      "p10": 0.0821,
+      "p90": 0.2185
+     }
+    },
+    "never_detected": {
+     "n": 97,
+     "paid": {
+      "max": 0.56,
+      "mean": 0.3559,
+      "median": 0.3374,
+      "n": 97,
+      "p10": 0.2638,
+      "p90": 0.468
+     },
+     "paid_max_step": {
+      "max": 0.0063,
+      "mean": 0.0035,
+      "median": 0.0034,
+      "n": 97,
+      "p10": 0.0025,
+      "p90": 0.0047
+     },
+     "scan": {
+      "max": 0.2238,
+      "mean": 0.213,
+      "median": 0.2127,
+      "n": 97,
+      "p10": 0.2057,
+      "p90": 0.2205
+     }
+    }
+   }
+  },
+  "POLICY": {
+   "A0_never_detected_timeouts": {
+    "ever_visible_any_range": 90,
+    "mean_dist": {
+     "max": 23.406,
+     "mean": 16.6261,
+     "median": 16.5439,
+     "n": 90,
+     "p10": 13.9278,
+     "p90": 18.878
+    },
+    "min_dist": {
+     "max": 14.7354,
+     "mean": 9.8132,
+     "median": 10.0832,
+     "n": 90,
+     "p10": 6.4857,
+     "p90": 12.8848
+    },
+    "n": 90,
+    "never_within_10m": 46,
+    "path_m": {
+     "max": 47.2015,
+     "mean": 39.0325,
+     "median": 38.7313,
+     "n": 90,
+     "p10": 33.4565,
+     "p90": 43.9283
+    },
+    "within10": {
+     "max": 0.4133,
+     "mean": 0.0563,
+     "median": 0.0,
+     "n": 90,
+     "p10": 0.0,
+     "p90": 0.17
+    },
+    "within10_in_fov": {
+     "max": 0.0133,
+     "mean": 0.0011,
+     "median": 0.0,
+     "n": 90,
+     "p10": 0.0,
+     "p90": 0.0005
+    },
+    "within10_out_fov": {
+     "max": 0.4133,
+     "mean": 0.0552,
+     "median": 0.0,
+     "n": 90,
+     "p10": 0.0,
+     "p90": 0.17
+    },
+    "within10_visible": {
+     "max": 0.0,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 90,
+     "p10": 0.0,
+     "p90": 0.0
+    },
+    "within_10m_in_fov_any": 9,
+    "within_10m_visible_any": 0,
+    "yaw_total_rad": {
+     "max": 51.2322,
+     "mean": 41.4256,
+     "median": 41.366,
+     "n": 90,
+     "p10": 34.823,
+     "p90": 49.0407
+    }
+   },
+   "A1_before_first_detection": {
+    "detected": {
+     "mean_r": {
+      "max": 8.8611,
+      "mean": 1.0106,
+      "median": 0.13,
+      "n": 419,
+      "p10": 0.0,
+      "p90": 2.9236
+     },
+     "n": 419,
+     "speed": {
+      "max": 0.7929,
+      "mean": 0.2708,
+      "median": 0.168,
+      "n": 419,
+      "p10": 0.0,
+      "p90": 0.6445
+     },
+     "start_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 419,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "target_mean_r": {
+      "max": 18.5846,
+      "mean": 10.9189,
+      "median": 10.5285,
+      "n": 419,
+      "p10": 6.7314,
+      "p90": 15.9787
+     },
+     "yaw_rate": {
+      "max": 1.505,
+      "mean": 1.0695,
+      "median": 1.0822,
+      "n": 419,
+      "p10": 0.6723,
+      "p90": 1.4621
+     }
+    },
+    "first_detection_s": {
+     "max": 59.1,
+     "mean": 16.178,
+     "median": 7.4,
+     "n": 419,
+     "p10": 1.4,
+     "p90": 44.2
+    },
+    "never_detected": {
+     "mean_r": {
+      "max": 8.6253,
+      "mean": 2.8706,
+      "median": 2.1127,
+      "n": 93,
+      "p10": 1.1166,
+      "p90": 6.0392
+     },
+     "n": 93,
+     "speed": {
+      "max": 0.788,
+      "mean": 0.6421,
+      "median": 0.645,
+      "n": 93,
+      "p10": 0.554,
+      "p90": 0.7325
+     },
+     "start_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 93,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "target_mean_r": {
+      "max": 19.1806,
+      "mean": 15.6925,
+      "median": 16.293,
+      "n": 93,
+      "p10": 13.088,
+      "p90": 18.1548
+     },
+     "yaw_rate": {
+      "max": 1.3692,
+      "mean": 0.7013,
+      "median": 0.6929,
+      "n": 93,
+      "p10": 0.5825,
+      "p90": 0.8281
+     }
+    },
+    "share_first_detection_after_10s": 0.4535,
+    "share_first_detection_after_30s": 0.2315
+   },
+   "A2_mass_ruled_out": {
+    "detected": {
+     "n": 419,
+     "paid": {
+      "max": 0.4726,
+      "mean": 0.0891,
+      "median": 0.0258,
+      "n": 419,
+      "p10": 0.0,
+      "p90": 0.2516
+     },
+     "paid_max_step": {
+      "max": 0.0055,
+      "mean": 0.0016,
+      "median": 0.0018,
+      "n": 419,
+      "p10": 0.0,
+      "p90": 0.0033
+     },
+     "scan": {
+      "max": 0.2248,
+      "mean": 0.182,
+      "median": 0.2102,
+      "n": 419,
+      "p10": 0.0829,
+      "p90": 0.2187
+     }
+    },
+    "never_detected": {
+     "n": 93,
+     "paid": {
+      "max": 0.5569,
+      "mean": 0.3394,
+      "median": 0.3108,
+      "n": 93,
+      "p10": 0.2708,
+      "p90": 0.4651
+     },
+     "paid_max_step": {
+      "max": 0.0063,
+      "mean": 0.0031,
+      "median": 0.0031,
+      "n": 93,
+      "p10": 0.0023,
+      "p90": 0.004
+     },
+     "scan": {
+      "max": 0.2235,
+      "mean": 0.2124,
+      "median": 0.2122,
+      "n": 93,
+      "p10": 0.2058,
+      "p90": 0.2192
+     }
+    }
+   }
+  },
+  "SPIN": {
+   "A0_never_detected_timeouts": {
+    "ever_visible_any_range": 67,
+    "mean_dist": {
+     "max": 19.1806,
+     "mean": 16.8045,
+     "median": 16.7198,
+     "n": 67,
+     "p10": 15.1296,
+     "p90": 18.428
+    },
+    "min_dist": {
+     "max": 14.7449,
+     "mean": 11.0516,
+     "median": 10.9607,
+     "n": 67,
+     "p10": 9.5043,
+     "p90": 13.0389
+    },
+    "n": 67,
+    "never_within_10m": 49,
+    "path_m": {
+     "max": 0.0,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 67,
+     "p10": 0.0,
+     "p90": 0.0
+    },
+    "within10": {
+     "max": 0.09,
+     "mean": 0.0099,
+     "median": 0.0,
+     "n": 67,
+     "p10": 0.0,
+     "p90": 0.04
+    },
+    "within10_in_fov": {
+     "max": 0.0133,
+     "mean": 0.0011,
+     "median": 0.0,
+     "n": 67,
+     "p10": 0.0,
+     "p90": 0.0
+    },
+    "within10_out_fov": {
+     "max": 0.0783,
+     "mean": 0.0088,
+     "median": 0.0,
+     "n": 67,
+     "p10": 0.0,
+     "p90": 0.0327
+    },
+    "within10_visible": {
+     "max": 0.0033,
+     "mean": 0.0001,
+     "median": 0.0,
+     "n": 67,
+     "p10": 0.0,
+     "p90": 0.0
+    },
+    "within_10m_in_fov_any": 6,
+    "within_10m_visible_any": 2,
+    "yaw_total_rad": {
+     "max": 93.8081,
+     "mean": 93.7236,
+     "median": 93.651,
+     "n": 67,
+     "p10": 93.651,
+     "p90": 93.808
+    }
+   },
+   "A1_before_first_detection": {
+    "detected": {
+     "mean_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 445,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "n": 445,
+     "speed": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 445,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "start_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 445,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "target_mean_r": {
+      "max": 18.3552,
+      "mean": 11.2262,
+      "median": 11.0146,
+      "n": 445,
+      "p10": 6.882,
+      "p90": 16.1258
+     },
+     "yaw_rate": {
+      "max": 1.566,
+      "mean": 1.4522,
+      "median": 1.5208,
+      "n": 445,
+      "p10": 1.3121,
+      "p90": 1.5625
+     }
+    },
+    "first_detection_s": {
+     "max": 59.4,
+     "mean": 15.0888,
+     "median": 6.8,
+     "n": 445,
+     "p10": 1.5,
+     "p90": 42.66
+    },
+    "never_detected": {
+     "mean_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 67,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "n": 67,
+     "speed": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 67,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "start_r": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 67,
+      "p10": 0.0,
+      "p90": 0.0
+     },
+     "target_mean_r": {
+      "max": 19.1806,
+      "mean": 16.8045,
+      "median": 16.7198,
+      "n": 67,
+      "p10": 15.1296,
+      "p90": 18.428
+     },
+     "yaw_rate": {
+      "max": 1.5661,
+      "mean": 1.5647,
+      "median": 1.5635,
+      "n": 67,
+      "p10": 1.5635,
+      "p90": 1.5661
+     }
+    },
+    "share_first_detection_after_10s": 0.4135,
+    "share_first_detection_after_30s": 0.2135
+   },
+   "A2_mass_ruled_out": {
+    "detected": {
+     "n": 445,
+     "paid": {
+      "max": 0.2613,
+      "mean": 0.0665,
+      "median": 0.0254,
+      "n": 445,
+      "p10": 0.0,
+      "p90": 0.1999
+     },
+     "paid_max_step": {
+      "max": 0.003,
+      "mean": 0.0011,
+      "median": 0.0015,
+      "n": 445,
+      "p10": 0.0,
+      "p90": 0.002
+     },
+     "scan": {
+      "max": 0.2248,
+      "mean": 0.1838,
+      "median": 0.2105,
+      "n": 445,
+      "p10": 0.0853,
+      "p90": 0.2188
+     }
+    },
+    "never_detected": {
+     "n": 67,
+     "paid": {
+      "max": 0.2753,
+      "mean": 0.2648,
+      "median": 0.2657,
+      "n": 67,
+      "p10": 0.2572,
+      "p90": 0.2708
+     },
+     "paid_max_step": {
+      "max": 0.0028,
+      "mean": 0.0017,
+      "median": 0.0018,
+      "n": 67,
+      "p10": 0.0014,
+      "p90": 0.002
+     },
+     "scan": {
+      "max": 0.2235,
+      "mean": 0.2126,
+      "median": 0.2124,
+      "n": 67,
+      "p10": 0.2057,
+      "p90": 0.2186
+     }
+    }
+   }
+  }
+ },
+ "scope": "G0 cells (k24 POLICY / PLANNER / SPIN, rule set C on, k24 validation scenes 0-3, prior-route exclusions removed); ground truth for analysis only; no verdict",
+ "script_sha256": "62195de899c50c51052f6b4bb8ace363e35fbd028df0fbde761d335b61ebe0f4"
+}

@@ -1221,6 +1221,7 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.md` (with `RESULT_WATCH_V1_K24_2026-12-08.json` and `REVIEW_WATCH_V1_K24_2026-12-08.md`: reviewed diagnostic continuation, pre-execution user24 budget/automatic12/18/24 assessments, fixed success40.0% to62.5% but contact safety not met; exact24 user stop, no learner, current checkpoint retained, original48 fresh final NOT_RUN; independent PASS_WITH_LIMITS)
   - → `docs/evidence/vnext_2026-11-30/gpu_port/README.md` (GPU port of the bench / teacher / DAgger path under D-2026-12-04-6, local branch vnext/gpu-port, DEV engineering: Level A every result field equal, Level B LIMITED (known-bad FAIL, positive/repeat PASS), review r2 PASS_WITH_LIMITS; not adopted for training, user decision open)
   - → `docs/plans/prereg_vnext_search_v1_g0_2026-12-08.md` (with `docs/evidence/vnext_search_v1_g0_2026-12-08/`: search_v1 gate G0, user-approved 2026-12-08; belief calibration and discrimination on paid (non-SCAN) steps, ruled-out truth in never-detected k24 episodes, planner vs spin known-bad with a ground-truth precondition, within-range settlement; GPU data collection (POLICY/PLANNER/SPIN, rule set C on, k24 validation cells) plus CPU analysis; pre-run reviews in the folder; RUN 2026-12-08: **G0_HOLD** (C2 FAIL AUC 0.55, C3 not tested, C4 not informative: spin found the target more often than the planner); read `RESULT_G0_2026-12-08.md`)
+  - → `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.md` (with `PLAN_SEARCH_REWARD_2026-12-08.json`, `DESIGN_ANALYSIS.json`/`design_analysis.py` and `P1_CONTROL.json`/`p1_control.py`: DEV two-arm PPO continuation from the k24 watch_v1 state, D-2026-12-08-2; CTRL `simple_v1` vs SEARCH `simple_search_v1` (capped pre-detection search term, k 5, cap 5), 12 updates per arm on the parent's scenes and seeds, parity P1/P2/P3, final test 1,024 paired episodes on fresh seeds; PLANNED_NOT_RUN at commit; driver `tools/vnext_search_train.py`)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,
@@ -1229,7 +1230,8 @@ family that is in the test's scope.
   `docs/plans/prereg_vnext_isaac_order_v3_2026-12-01.md`
   `docs/plans/prereg_vnext_route_cpu_v1_2026-12-02.md`,
   `docs/plans/prereg_vnext_route_cpu_v1_amendment1_2026-12-02.md`,
-  `docs/plans/prereg_vnext_search_v1_g0_2026-12-08.md`, `docs/evidence/vnext_search_v1_g0_2026-12-08/`
+  `docs/plans/prereg_vnext_search_v1_g0_2026-12-08.md`, `docs/evidence/vnext_search_v1_g0_2026-12-08/`,
+  `docs/evidence/vnext_search_reward_2026-12-08/`
 
 ## Not yet in the repository
 

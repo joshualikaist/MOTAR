@@ -215,12 +215,14 @@ def watch_geometry_cfg(cfg: "BenchConfig", cam_full, cam_origin, R_O_C, scene, t
 
 def check_watch_config(cfg: "BenchConfig") -> bool:
     """Returns True for the watch_v1 rule. simple_v1 needs watch_v1 (its watch / first-sight terms are the outcome's
-    own predicate) and cannot be combined with end_at_final (FINAL_REACHED has no simple_v1 terminal value)."""
+    own predicate) and cannot be combined with end_at_final (FINAL_REACHED has no simple_v1 terminal value).
+    simple_search_v1 (simple_v1 plus a search term, D-2026-12-08-2) has the same two requirements."""
     watch = cfg.outcome_cfg.success_rule == "watch_v1"
-    if cfg.reward_cfg.reward_version == "simple_v1" and not watch:
-        raise ValueError("reward_version simple_v1 requires outcome_cfg.success_rule watch_v1")
-    if cfg.reward_cfg.reward_version == "simple_v1" and cfg.end_at_final:
-        raise ValueError("reward_version simple_v1 cannot be combined with end_at_final")
+    version = cfg.reward_cfg.reward_version
+    if version in ("simple_v1", "simple_search_v1") and not watch:
+        raise ValueError("reward_version %s requires outcome_cfg.success_rule watch_v1" % version)
+    if version in ("simple_v1", "simple_search_v1") and cfg.end_at_final:
+        raise ValueError("reward_version %s cannot be combined with end_at_final" % version)
     return watch
 
 
@@ -800,7 +802,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                             hold_fraction=outc.hold.float() / outc.hold_steps_needed,
                             shaping_safe=alive & ~crash & ~contact & ~oob,
                             watching=outc.watching_now if watch_rule else None,
-                            sighted=outc.sighted_now if watch_rule else None)
+                            sighted=outc.sighted_now if watch_rule else None,
+                            scan_override=finfo["d_scan"])
         ep_return += r * alive
         for k_, v_ in terms.items():
             term_sums[k_] = term_sums.get(k_, torch.zeros(N, device=dev)) + v_ * alive

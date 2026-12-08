@@ -45,6 +45,10 @@ are unchanged (priority CRASH > TARGET_COLLISION > OUT_OF_BOUNDS > SUCCESS > TIM
 (bench.gt_target_watch_geometry); WatchJudge holds the predicate and the per-episode counters. RewardConfig
 reward_version='simple_v1' (approach after first sight, first_sight, watch, terminal, time) goes with it.
 
+simple_search_v1 (D-2026-12-08-2, DEV, opt-in): simple_v1 unchanged plus one deployable search term (RewardConfig
+comments). It needs the step's belief mass_ruled_out, the pipeline detection flag and the start-up SCAN override flag
+(RewardComputer.step scan_override); it uses no ground truth.
+
 Ground truth may be used here (judgement and reward only). Nothing in this module is an actor input.
 All tensors are batched over environments [N]. Pure torch, CPU or CUDA.
 """
@@ -539,6 +543,9 @@ SIMPLE_TERMINAL_FIELDS = {SUCCESS: "simple_r_success", CRASH: "simple_r_crash",
                           TARGET_COLLISION: "simple_r_target_collision", OUT_OF_BOUNDS: "simple_r_oob",
                           TIMEOUT: "simple_r_timeout"}
 SIMPLE_TERMS = ("approach", "first_sight", "watch", "terminal", "time")
+SIMPLE_SEARCH_FIELDS = ("simple_k_search", "simple_search_cap")
+SIMPLE_SEARCH_TERMS = SIMPLE_TERMS + ("search",)
+REWARD_VERSIONS = ("legacy", "band_v1", "potential_v1", "simple_v1", "simple_search_v1")
 
 
 @dataclass(frozen=True)
@@ -609,15 +616,28 @@ class RewardConfig:
     simple_r_oob: float = -10.0
     simple_r_timeout: float = 0.0
     simple_r_time: float = -0.005
+    # simple_search_v1 (D-2026-12-08-2, DEV): the five simple_v1 terms, computed exactly as above, plus
+    #   search = min(simple_k_search * max(mass_ruled_out, 0) * e, simple_search_cap - search paid so far), >= 0
+    # with e = 1 only while the pipeline has not detected the target on this or any earlier step of the episode and
+    # the step is not a start-up SCAN override (the D layer's command, not the policy's). mass_ruled_out is the
+    # pipeline's p_detect x belief mass in the cells seen this step (0 on a detection frame): deployable, no GT.
+    # k 5 and cap 5 are the legacy search-information coefficients (k_info, cap_info); the cap keeps the episode
+    # total at half the success reward. Unused (and ignored) under every other reward_version.
+    simple_k_search: float = 5.0
+    simple_search_cap: float = 5.0
 
     def __post_init__(self):
-        if self.reward_version not in ("legacy", "band_v1", "potential_v1", "simple_v1"):
+        if self.reward_version not in REWARD_VERSIONS:
             raise ValueError("unknown reward_version")
         if not math.isfinite(self.shaping_gamma) or not 0 < self.shaping_gamma <= 1:
             raise ValueError("shaping_gamma must be finite and in (0, 1]")
         simple = [getattr(self, f) for f in SIMPLE_FIELDS]
         if not all(isinstance(x, (int, float)) and math.isfinite(float(x)) for x in simple):
             raise ValueError("simple_v1 coefficients must be finite numbers")
+        search = [getattr(self, f) for f in SIMPLE_SEARCH_FIELDS]
+        if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+                   and float(x) >= 0.0 for x in search):
+            raise ValueError("simple_search_v1 coefficients must be finite non-negative numbers")
 
     def positive_step_upper_bound(self, final_start_m: float = 2.6) -> float:   # planner_a final_start_d_m
         """Analytic bound on the summed positive step reward of one episode (spec 21.9 ordering check 3). The approach
@@ -626,7 +646,7 @@ class RewardConfig:
         positive-only sum is not bounded, so the legacy ordering check must not be applied to potential_v1.
         simple_v1's signed approach telescopes too (its positive-only sum is not bounded either).
         """
-        if self.reward_version in ("potential_v1", "simple_v1"):
+        if self.reward_version in ("potential_v1", "simple_v1", "simple_search_v1"):
             raise ValueError("%s has no episode-length-independent positive-only reward bound" % self.reward_version)
         return self.cap_info + self.r_first_detect + self.cap_observe + self.k_approach * (final_start_m - self.d_star_m)
 
@@ -647,6 +667,8 @@ class RewardComputer:
         self.d_best = torch.full((num_envs,), float("inf"), device=device)   # closest FINAL distance paid so far
         self.potential_prev = torch.zeros(num_envs, device=device)
         self.sight_seen = torch.zeros(num_envs, dtype=torch.bool, device=device)   # simple_v1: sighted before
+        self.search_sum = torch.zeros(num_envs, device=device)                        # simple_search_v1: paid so far
+        self.search_found = torch.zeros(num_envs, dtype=torch.bool, device=device)   # simple_search_v1: detected before
 
     def reset(self, env_ids):
         self.info_sum[env_ids] = 0.0
@@ -656,17 +678,29 @@ class RewardComputer:
         self.d_best[env_ids] = float("inf")
         self.potential_prev[env_ids] = 0.0
         self.sight_seen[env_ids] = False
+        self.search_sum[env_ids] = 0.0
+        self.search_found[env_ids] = False
 
-    def _step_simple(self, *, outcome, target_dist, target_dist_prev, watching, sighted):
-        """simple_v1 (RewardConfig comments). Inputs are validated before any state changes."""
+    def _step_simple(self, *, outcome, target_dist, target_dist_prev, watching, sighted, search=None):
+        """simple_v1 (RewardConfig comments). Inputs are validated before any state changes.
+
+        search=None is simple_v1 exactly. simple_search_v1 passes search=(mass_ruled_out, detected, scan_override):
+        the five simple_v1 terms are computed by the same arithmetic and the search term is added to their total."""
         c = self.cfg
-        for name, value, dtype in (("watching", watching, torch.bool), ("sighted", sighted, torch.bool),
-                                   ("outcome", outcome, None), ("target_dist", target_dist, None),
-                                   ("target_dist_prev", target_dist_prev, None)):
+        checks = [("watching", watching, torch.bool), ("sighted", sighted, torch.bool), ("outcome", outcome, None),
+                  ("target_dist", target_dist, None), ("target_dist_prev", target_dist_prev, None)]
+        if search is not None:
+            if not isinstance(search, tuple) or len(search) != 3:
+                raise ValueError("simple_search_v1 requires (mass_ruled_out, detected, scan_override)")
+            checks += [("mass_ruled_out", search[0], None), ("detected", search[1], torch.bool),
+                       ("scan_override", search[2], torch.bool)]
+        for name, value, dtype in checks:
             if not isinstance(value, torch.Tensor) or value.shape != (self.N,) \
                     or value.device != self.sight_seen.device or (dtype is not None and value.dtype != dtype):
-                raise ValueError("simple_v1 requires %s: a tensor of shape (%d,) on the reward device%s"
-                                 % (name, self.N, "" if dtype is None else " with dtype bool"))
+                raise ValueError("%s requires %s: a tensor of shape (%d,) on the reward device%s"
+                                 % (c.reward_version, name, self.N, "" if dtype is None else " with dtype bool"))
+        if search is not None and (not search[0].is_floating_point() or not bool(torch.isfinite(search[0]).all())):
+            raise ValueError("simple_search_v1 requires a finite floating mass_ruled_out")
         floor = c.simple_approach_floor_m
         gain = c.simple_k_approach * (torch.clamp(target_dist_prev, min=floor) - torch.clamp(target_dist, min=floor))
         z = torch.zeros(self.N, device=target_dist.device, dtype=target_dist.dtype)
@@ -681,6 +715,16 @@ class RewardComputer:
         terms["terminal"] = term_r
         terms["time"] = torch.full_like(z, c.simple_r_time)
         total = terms["approach"] + terms["first_sight"] + terms["watch"] + terms["terminal"] + terms["time"]
+        if search is not None:
+            mass, detected, scan = search
+            found = self.search_found | detected                    # a detection on this step already ends the term
+            eligible = ~found & ~scan
+            raw = torch.where(eligible, c.simple_k_search * mass.to(z.dtype).clamp(min=0.0), z)
+            pay = torch.minimum(raw, (c.simple_search_cap - self.search_sum).clamp(min=0.0))
+            self.search_sum = self.search_sum + pay
+            self.search_found = found
+            terms["search"] = pay
+            total = total + pay
         return total, terms
 
     def _potential(self, *, outcome, target_dist, final_mode, rel_speed, target_visible, hold_fraction, shaping_safe):
@@ -713,13 +757,19 @@ class RewardComputer:
     def step(self, *, outcome, mass_ruled_out, confirmed_track, track_gt_err_m, observe_mode, detected, target_dist,
              final_mode, target_dist_prev, obstacle_clear_m, speed_xy, move_angle_from_cam_rad, unknown_frac,
              u_policy, u_filtered, du, rel_speed=None, target_visible=None, hold_fraction=None, shaping_safe=None,
-             watching=None, sighted=None):
+             watching=None, sighted=None, scan_override=None):
         c, terms = self.cfg, {}
         if c.reward_version == "simple_v1":
             # watching / sighted: OutcomeTracker.watching_now / sighted_now of this step (watch_v1); the other inputs
             # are accepted for the callers' common signature and not used
             return self._step_simple(outcome=outcome, target_dist=target_dist, target_dist_prev=target_dist_prev,
                                      watching=watching, sighted=sighted)
+        if c.reward_version == "simple_search_v1":
+            # simple_v1 plus the search term: mass_ruled_out (pipeline), detected (pipeline det_valid) and
+            # scan_override (this step's start-up SCAN override, finfo["d_scan"]); all three are required
+            return self._step_simple(outcome=outcome, target_dist=target_dist, target_dist_prev=target_dist_prev,
+                                     watching=watching, sighted=sighted,
+                                     search=(mass_ruled_out, detected, scan_override))
         potential_next = None
         if c.reward_version == "potential_v1":
             potential_next = self._potential(outcome=outcome, target_dist=target_dist, final_mode=final_mode,

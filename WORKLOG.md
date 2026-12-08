@@ -3653,3 +3653,96 @@ unchanged); tests 51/51.
 - Next (user decision): the check worktree (624 MB, receipts cite its path) — lock or remove; the open P3 items;
   archiving the 11 unreferenced tools (reviewed plan); `~/motar_tmp` disk proposal (/ at 92 %); the design-page
   test failure.
+
+## 2026-12-08 — vnext/dev published to main; search reward `simple_search_v1` and a two-arm DEV experiment package
+
+- **Request** (D-2026-12-08-2; the Korean message is quoted in translation in `docs/DECISIONS.md`):
+  1. Remove the temporary files.
+  2. Merge the branches as far as possible.
+  3. Publish to main (approved).
+  4. Add the search reward and run one simple experiment, built precisely; a day's delay is fine.
+- **Cleanup and merge:**
+  - The temporary lab-check worktree `~/motar_tmp/vnext_lab_check_20261208/src` was removed after an archive ref
+    `refs/archive/2026-12-08/vnext-lab-check` → `44a2cbed` (local, never pushed).
+  - Every local branch is already contained in `vnext/dev`.
+  - Refs pinned by locked worktrees stay.
+- **Publication:** operator copy of `daily_publish.sh`, `MOTAR_PUBLISH_BRANCH=vnext/dev`, 7,200 s suite limit, state
+  `~/motar_tmp/publish_20261208/publish_state_7dcf34f2/`.
+  - Dry run:
+    - candidate `7dcf34f2`: PUBLIC_CPU 5,413 tests, 31 failures + 15 errors, 1,841 s;
+    - origin/main `b5da757c`: 5,357 tests, 31 failures + 15 errors, 1,791 s;
+    - new failures versus origin/main: 0 (the two failure-id lists are identical, 45 ids, sha256 `6ebdc19f…`);
+    - checks (public docs, field data, field page, site): PASS;
+    - verdict DRY_RUN_PASS (20:59).
+  - `--now`: PUSHED (21:09), fast-forward `b5da757..7dcf34f`, 12 commits; `git rev-parse origin/main` = `7dcf34f2`.
+- **Search term** (`motar_vnext/outcome_reward.py`, `reward_version='simple_search_v1'`, `simple_v1` unchanged):
+  - Formula: `search_t = min(5 · max(m_t,0) · e_t, 5 − paid so far)`.
+  - `m_t` = `mass_ruled_out` (p_detect × belief mass in the cells seen this step, 0 on a detection frame).
+  - `e_t` = no `det_valid` up to and including t, and t is not a start-up SCAN override (`finfo['d_scan']`, now passed
+    by `bench.py` and `bench_batched.py`).
+  - `tests/test_vnext_search_reward.py` (7 tests, 81 s):
+    - a hand-computed sequence with reset;
+    - k = 0 equals `simple_v1` bit for bit (positive control);
+    - fail-closed without state change;
+    - config validation;
+    - on the bench, dynamics and the five simple terms are bit-identical;
+    - the search term is 0 on SCAN rows and after the first detection, and at most the cap (non-vacuous);
+    - the CPU bench equals the batched bench.
+- **Design input** (descriptive; `docs/evidence/vnext_search_reward_2026-12-08/DESIGN_ANALYSIS.json`, POLICY arm of
+  the 12 G0 cells):
+  - 93 never-detected episodes, of which 90 are timeouts;
+  - 46 of the 90 never came within 10 m (minimum distance, median 10.08 m);
+  - the drone's mean distance from its start, median 2.11 m, while the target's is 16.29 m;
+  - eligible mass ruled out per episode, median 0.311 (p90 0.465).
+- **Experiment package** (`PLAN_SEARCH_REWARD_2026-12-08.md` + `.json`, SHA-256 bound in `tools/vnext_search_train.py`):
+  - Arms: CTRL `simple_v1` vs SEARCH `simple_search_v1`, both from the k24 full PPO state `79cde655…6972`.
+  - Data: 12 updates each on the parent plan's k25–k36 scenes, action seeds and event seeds; validation at k30 and
+    k36.
+  - Final test: 1,024 paired episodes on fresh seeds 147001/147002; primary SEARCH vs CTRL, exact McNemar.
+  - Parity P1 (CTRL k24 validation = recorded), P2 (SEARCH k25 collection = CTRL's) and P3 (term sets and bounds).
+  - The safety stop applies per arm.
+  - Each event starts from a fresh updater holding the arm's durable state, built before the event seed is set.
+  - `tests/test_vnext_search_train.py` has 14 CPU tests with real PPO updates. They cover:
+    - the plan contract and the parent's seeds;
+    - both arms collecting k25 with the identical full state;
+    - the event seed in force in every cell;
+    - prepared scenes never crossing arms;
+    - exact resume at the arm switch;
+    - P1 and P2 rejections with positive controls;
+    - a per-arm stop;
+    - the pairing check and the labels.
+  - `p1_control.py` → `P1_CONTROL.json` PASS on real records:
+    - two independent re-runs of k24 cell 0 compare equal;
+    - two rule-C-ON cells and six perturbed copies compare unequal.
+- **Defects found while checking the draft against the code, all fixed before any run:**
+  1. The new `reward_audit` parameter was shadowed by an existing local of the same name, so the term-set check was
+     vacuous. It is renamed `term_names` and tested both ways.
+  2. `build_actor_model(seed)` calls `torch.manual_seed`, so an updater built after `seed_globals` would replace the
+     event seed. The updater is now built first, and a test asserts the seed in every cell.
+  3. `RC.NativeBackend` keys prefetched scenes without the arm, so after a per-arm stop a CTRL scene could reach
+     SEARCH. Keys now carry the arm, and an arm switch drops prefetches.
+  4. `RC.train_spec` indexes training scenes from k = 1, which is an IndexError for a k25–k36 list. A local
+     `train_spec` indexes from the first update.
+
+  Test-design note: a reward on the SCAN row t = 0 cannot move the actor, because of the actor mask and because GAE
+  runs backwards.
+- **Tests before commit** (CPU, `CUDA_VISIBLE_DEVICES=""`, kernel faults 0 → 0):
+  - `tools/run_tests.py --family vnext` on the working tree (same bytes as this commit except this WORKLOG entry):
+    891 tests, 842 s, 3 failures. One is the pre-existing design-page test. The other two are experiment-index
+    cases that need the new files tracked.
+  - `tests/test_experiment_index.py` with the files staged: 9 tests OK.
+- **Pre-launch review r1** (Claude Opus 5.5, fresh context, read-only, two reviewers in parallel by scope):
+  - A: plan, driver, isolation, durability and smoke;
+  - B: the term, its wiring and the tests.
+
+  Both started on the uncommitted working tree before this commit (file hashes at start:
+  `~/motar_tmp/vnext_search_reward_20261208/review_r1/FILES_AT_REVIEW_START.sha256`) and were still running at
+  this commit. Their findings, the fixes and the copied reviews go into the next entry.
+- **Next:**
+  1. Commit.
+  2. CUDA smoke: `~/motar_tmp/vnext_search_reward_20261208/launch.sh smoke`, then `smoke-resume`.
+  3. Launch: `launch.sh run`, about 6.3 h.
+  4. Results analysis and an independent results review.
+
+  Open items: vnext_lab P3-G/H, compare.py preparation mask, rule C fresh-scene confirmation, the design-page test,
+  the Tier A archive plan, and the `~/motar_tmp` disk proposal.

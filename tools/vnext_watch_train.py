@@ -120,9 +120,11 @@ def events(plan):
     return out
 
 
-def reward_audit(record):
+def reward_audit(record, term_names=OR.SIMPLE_TERMS):
     """Native per-step accounting already checked by cell; recheck episode sums
-    and emit term means by actual outcome *before* the first optimizer call."""
+    and emit term means by actual outcome *before* the first optimizer call.
+    term_names: the exact term set of the reward version (simple_v1 here;
+    tools/vnext_search_train.py passes OR.SIMPLE_SEARCH_TERMS for its SEARCH arm)."""
     diag = record['reward_diagnostics']
     valid = ~np.asarray(record['per_env']['prior_route_excluded'], bool)
     outcome = np.asarray(record['per_env']['native_outcome'])
@@ -149,7 +151,7 @@ def reward_audit(record):
         return np.array_equal(a[valid], b[valid]) if replay is not None else np.allclose(
             a[valid], b[valid], rtol=1e-5, atol=1e-4)
     if (not diag.get('terms_sum_matches_total') or not np.isfinite(returns[valid]).all()
-            or set(terms) != {'approach', 'first_sight', 'watch', 'terminal', 'time'}
+            or set(terms) != set(term_names)
             or not np.allclose(sum(terms.values())[valid], returns[valid], rtol=1e-5, atol=1e-4)
             or native_returns.shape != returns.shape
             or discounted.shape != returns.shape or not np.isfinite(discounted[valid]).all()

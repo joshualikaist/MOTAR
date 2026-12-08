@@ -866,7 +866,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                             hold_fraction=outc.hold.float() / outc.hold_steps_needed,
                             shaping_safe=alive & ~crash & ~contact & ~oob,
                             watching=outc.watching_now if watch_rule else None,
-                            sighted=outc.sighted_now if watch_rule else None)
+                            sighted=outc.sighted_now if watch_rule else None,
+                            scan_override=finfo["d_scan"])
         # Optional DEV learning recorder. Every tensor is detached and cloned: the callback cannot change
         # native dynamics, reward, D/F or outcome state. Critic is the PRE-transition privileged training input;
         # reward/outcome/hold are POST-transition. The actor observation is owned by the requester, never here.

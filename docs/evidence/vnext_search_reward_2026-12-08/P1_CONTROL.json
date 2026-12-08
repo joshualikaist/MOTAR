@@ -1,0 +1,224 @@
+{
+ "diagnostic_keys": [
+  "per_env_terms",
+  "per_env_return"
+ ],
+ "driver_sha256": "262819d64e144006c0cc6e65a21bd7587553fbcfe69570356864bf2150d246f2",
+ "keys": [
+  "per_env",
+  "scene_digest",
+  "observation_digest",
+  "critic_digest",
+  "native_episode_return",
+  "native_reward_terms"
+ ],
+ "reference": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k24_W_0/RESULT.json",
+ "reference_sha256": "d1f7f42ebb86013282e1dbdba982b153a5d859ec7464534e81f4edb4a2f1861d",
+ "rows": [
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [],
+   "equal": true,
+   "kind": "must_be_equal",
+   "missing": [],
+   "path": "/home/fair/motar_tmp/vnext_watch_k24_rule_port_20261208/cells_OFF/OFF_0/RESULT.json",
+   "sha256": "8987695bf5de3aaf78771c8bcbc654ffdb6b94832829d3074bce8b214869659a"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [],
+   "equal": true,
+   "kind": "must_be_equal",
+   "missing": [],
+   "path": "/home/fair/motar_tmp/vnext_lab_check_20261208/v1_port_r3/cells_OFF/OFF_0/RESULT.json",
+   "sha256": "e6ce0160a1de5866382b2e1543e994ff1b94538fa53c64a5acba6bba7735faba"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "per_env",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "equal": false,
+   "kind": "must_differ",
+   "missing": [],
+   "path": "/home/fair/motar_tmp/vnext_watch_k24_rule_port_20261208/cells_ON/ON_0/RESULT.json",
+   "sha256": "0031a62906ff5b4fe68af023134d3ae70ed0edfe12aea4e8d56c2b41f78a5cad"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "per_env",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "equal": false,
+   "kind": "must_differ",
+   "missing": [],
+   "path": "/home/fair/motar_tmp/vnext_lab_check_20261208/v1_port_r3/cells_ON/ON_0/RESULT.json",
+   "sha256": "0ed654c200d6402fb1a17e229f1f61b56c5256f1c4c9a57462124010e7e16409"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "per_env"
+   ],
+   "equal": false,
+   "kind": "perturbed_reference_must_differ",
+   "missing": [],
+   "perturbation": "per_env.outcome[0]"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "per_env"
+   ],
+   "equal": false,
+   "kind": "perturbed_reference_must_differ",
+   "missing": [],
+   "perturbation": "per_env.t_first_det[0]"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "observation_digest"
+   ],
+   "equal": false,
+   "kind": "perturbed_reference_must_differ",
+   "missing": [],
+   "perturbation": "observation_digest"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [],
+   "equal": false,
+   "kind": "perturbed_reference_must_differ",
+   "missing": [
+    "critic_digest"
+   ],
+   "perturbation": "critic_digest removed"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "native_episode_return"
+   ],
+   "equal": false,
+   "kind": "perturbed_reference_must_differ",
+   "missing": [],
+   "perturbation": "native_episode_return[0] + 1e-6"
+  },
+  {
+   "checked": [
+    "per_env",
+    "scene_digest",
+    "observation_digest",
+    "critic_digest",
+    "native_episode_return",
+    "native_reward_terms",
+    "reward_diagnostics.per_env_terms",
+    "reward_diagnostics.per_env_return"
+   ],
+   "differ": [
+    "reward_diagnostics.per_env_terms"
+   ],
+   "equal": false,
+   "kind": "perturbed_reference_must_differ",
+   "missing": [],
+   "perturbation": "reward_diagnostics.per_env_terms.time[0] + 1e-6"
+  }
+ ],
+ "scope": "the P1 comparison function on real records; not a run of the driver",
+ "script_sha256": "e08353ca36e5cfd213a527c3057246fbe26e09533cc1cf088532ad156666d338",
+ "verdict": "PASS"
+}

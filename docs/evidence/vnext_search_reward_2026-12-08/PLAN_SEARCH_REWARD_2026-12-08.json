@@ -1,0 +1,434 @@
+{
+ "schema": "vnext_search_reward_plan_v1",
+ "label": "DEV",
+ "status": "PLANNED_NOT_RUN",
+ "date": "2026-12-08",
+ "branch": "vnext/dev",
+ "human_plan": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.md",
+ "authorisation": "user 2026-12-08 (after G0_HOLD): add the search reward and run one simple experiment, a day's delay accepted, built precisely (D-2026-12-08-2)",
+ "decisions": [
+  "D-2026-12-07-2",
+  "D-2026-12-07-3",
+  "D-2026-12-03-1",
+  "D-2026-12-04-6",
+  "D-2026-12-08-2"
+ ],
+ "question": "Starting from the same k24 watch_v1 PPO state, does adding a capped pre-detection search term (5 x belief mass ruled out by the camera, before the first detection, start-up SCAN steps excluded, at most 5 per episode) to simple_v1 reduce never-detected timeouts and raise watch_v1 success compared with continuing simple_v1 alone, for the same seeds and 12 updates?",
+ "design_input": {
+  "path": "docs/evidence/vnext_search_reward_2026-12-08/DESIGN_ANALYSIS.json",
+  "script": "docs/evidence/vnext_search_reward_2026-12-08/design_analysis.py",
+  "source": "search_v1 G0 cells (descriptive; ground truth for analysis only)"
+ },
+ "parent_plan": {
+  "path": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.json",
+  "sha256": "c049cd1cef4ecec4a06ee59de43ef2aaa133a3a59f19d3e1f71df3731267ec88",
+  "use": "PPO hyper-parameters, resources, validation cells and the k25..k36 training scenes, action seeds and event seeds are the parent's, so CTRL is the continuation the parent plan would have run (new folder; the parent run is not resumed)"
+ },
+ "initial_state": {
+  "path": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_state.pth",
+  "sha256": "79cde65546169673649669aa34d0a307db19cef5b2278bf4f1895332849a6972",
+  "actor_digest": "34e306fac7cc79e70b5aa7a29d754dafe087f048e0e6864ce0ddcb33b8416b27",
+  "k": 24,
+  "content": "full PPO state (actor, critic, both Adam states, updater RNG), loaded by tools.vnext_reward_contrast.load_full into both arms"
+ },
+ "k24_reference": {
+  "validation": "/home/fair/motar_tmp/vnext_watch_train_20261208/run_r2/W/validation_k24_W_%d/RESULT.json",
+  "cells": [
+   0,
+   1,
+   2,
+   3
+  ]
+ },
+ "common": {
+  "outcome": {
+   "success_rule": "watch_v1",
+   "watch_los": "corners"
+  },
+  "planner": {
+   "stop_hold_latch": false
+  },
+  "filter_level": "R6",
+  "scan": true,
+  "recover": false,
+  "rule_set_c": false,
+  "teacher_rows": 0,
+  "note": "the k1..k24 training environment; rule set C (78f32ef4) stays OFF in every cell"
+ },
+ "arms": {
+  "CTRL": {
+   "reward": {
+    "reward_version": "simple_v1"
+   }
+  },
+  "SEARCH": {
+   "reward": {
+    "reward_version": "simple_search_v1",
+    "simple_k_search": 5.0,
+    "simple_search_cap": 5.0
+   }
+  }
+ },
+ "arm_order": [
+  "CTRL",
+  "SEARCH"
+ ],
+ "search_term": {
+  "formula": "search_t = min(k * max(m_t, 0) * e_t, cap - sum_{s<t} search_s), floored at 0; total reward = simple_v1 total + search_t",
+  "m_t": "pipeline mass_ruled_out of step t = p_detect (0.85) x belief mass in the cells seen this step (in view, <= 10 m, not occluded), 0 on a detection frame; deployable, no ground truth",
+  "e_t": "1 if the pipeline detection flag (det_valid) was false on every step of the episode up to and including t AND step t is not a start-up SCAN override (finfo d_scan); else 0",
+  "k": 5.0,
+  "cap": 5.0,
+  "coefficients_source": "the legacy reward's search-information term (RewardConfig.k_info 5, cap_info 5, spec 21.9); not tuned on any data of this unit",
+  "not_used": "no survival weighting and no eta: search_v1 G0 found the belief hazard does not predict when detection happens (AUC 0.55); the belief is used only as a record of where the camera has looked",
+  "unchanged": "simple_v1 (CTRL) arithmetic, the belief, the actor observation, the critic input, outcome, D/F layers"
+ },
+ "ppo": {
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "actor_lr": 3e-05,
+  "critic_lr": 0.0001,
+  "clip": 0.2,
+  "epochs": 4,
+  "minibatch": 2624,
+  "max_grad_norm": 1.0,
+  "entropy_coef": 0.0,
+  "max_mean_behavior_kl": 0.04,
+  "kl_action": "rollback whole update",
+  "actor_mask_overridden": true,
+  "success_replay": false,
+  "note": "hyper-parameters as PLAN_REWARD_CONTRAST_2026-12-07 (motar_vnext/imitation/success_replay.PPOUpdate); with the latch OFF the actor mask covers d_scan|d_enforced rows (d_latch is always False); masked rows stay in GAE and critic"
+ },
+ "seeds": {
+  "collection_seed_base": 144000,
+  "event_seed_base": 145000,
+  "event_index": {
+   "update_k25": 29,
+   "update_k26": 30,
+   "update_k27": 31,
+   "update_k28": 32,
+   "update_k29": 33,
+   "update_k30": 34,
+   "update_k31": 36,
+   "update_k32": 37,
+   "update_k33": 38,
+   "update_k34": 39,
+   "update_k35": 40,
+   "update_k36": 41,
+   "validation_k24": 28,
+   "validation_k30": 35,
+   "validation_k36": 42
+  },
+  "final_test_event_seed": 145900,
+  "rule": "action seed of update k = collection_seed_base + k; seed_globals(event_seed_base + event_index[event]) before each update/validation, the same in both arms; final test: seed_globals(final_test_event_seed) before each policy's test cells, so every policy starts from the same global RNG state",
+  "updater_construction": {
+   "actor_and_critic_seed": 87003,
+   "optimizer_seed": 89001,
+   "note": "constructor seeds only (the parent's); every weight, both Adam states, the shuffle RNG and the update CPU/CUDA RNG are then replaced by load_full of the arm's current full state"
+  },
+  "smoke": {
+   "train_scene_base": 149201,
+   "validation_base": 149250,
+   "test_base": 149270,
+   "collection_seed_base": 149300,
+   "event_seed_base": 149400,
+   "final_test_event_seed": 149499
+  }
+ },
+ "schedule": {
+  "first_update": 25,
+  "last_update": 36,
+  "validate_at": [
+   30,
+   36
+  ],
+  "steps": 600,
+  "order": "CTRL: validation k24 (parity P1), updates 25..36, validation 30 and 36; SEARCH: updates 25..36 (parity P2 at k25), validation 30 and 36; then the final test",
+  "continuous": "no incumbent restore; a KL rollback discards only that update",
+  "event_start": "every update and validation starts from a fresh updater holding the arm's durable full state (constructor seeds of seeds.updater_construction, then load_full), built before seed_globals(event seed) because the actor constructor reseeds torch; the parent driver's exact resume semantics, so an arm switch or a resume point changes no computation",
+  "arm_stop": "the safety_stop rule (the parent's) applies per arm: the stopping arm makes no update for that batch, its remaining updates and validations are recorded as skipped, and its final policy is its state before the stopping batch; the other arm and the final test still run"
+ },
+ "population": {
+  "train": [
+   {
+    "k": 25,
+    "seed": 141025,
+    "bars": 202,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 26,
+    "seed": 141026,
+    "bars": 188,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 27,
+    "seed": 141027,
+    "bars": 197,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 28,
+    "seed": 141028,
+    "bars": 170,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 29,
+    "seed": 141029,
+    "bars": 177,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 30,
+    "seed": 141030,
+    "bars": 193,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 31,
+    "seed": 141031,
+    "bars": 165,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 32,
+    "seed": 141032,
+    "bars": 191,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 33,
+    "seed": 141033,
+    "bars": 173,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 34,
+    "seed": 141034,
+    "bars": 174,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 35,
+    "seed": 141035,
+    "bars": 169,
+    "n": 656,
+    "offset": 0
+   },
+   {
+    "k": 36,
+    "seed": 141036,
+    "bars": 201,
+    "n": 656,
+    "offset": 0
+   }
+  ],
+  "validation": [
+   {
+    "seed": 142001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 142001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 142002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 142002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   }
+  ],
+  "test": [
+   {
+    "seed": 147001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 147001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 147001,
+    "bars": 170,
+    "n": 128,
+    "offset": 256
+   },
+   {
+    "seed": 147001,
+    "bars": 170,
+    "n": 128,
+    "offset": 384
+   },
+   {
+    "seed": 147002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 147002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 147002,
+    "bars": 205,
+    "n": 128,
+    "offset": 256
+   },
+   {
+    "seed": 147002,
+    "bars": 205,
+    "n": 128,
+    "offset": 384
+   }
+  ],
+  "test_note": "fresh seeds 147001/147002, never used before (parent test seeds 143001/143002 stay reserved)"
+ },
+ "parity": {
+  "P1": "CTRL validation k24 equals the k24 reference in all 4 cells: per_env, scene_digest, observation_digest, critic_digest, native_episode_return, native_reward_terms, reward_diagnostics per_env_terms and per_env_return (exact); else INVALID_PARITY and stop",
+  "P2": "SEARCH collection k25 equals CTRL collection k25 in per_env, scene_digest, observation_digest and critic_digest (same state and seeds; only the reward differs); else INVALID_PARITY and stop",
+  "P3": "every SEARCH cell: reward terms = simple_v1 terms + search, terms sum to the total (native float32 replay), 0 <= per-episode search sum <= cap + 1e-4; every CTRL and test cell: exactly the five simple_v1 terms"
+ },
+ "safety_stop": {
+  "training_batch_fraction": 0.1,
+  "rule": "a training batch with CRASH >= ceil(0.10 n) or TARGET_COLLISION >= ceil(0.10 n) stops the run before its update; final policy = state before that batch"
+ },
+ "decision": {
+  "primary": "final test, SEARCH_k36 vs CTRL_k36, pooled 1,024 paired episodes (170 and 205 bars, prior-route exclusions removed)",
+  "SEARCH_BETTER_DEV": "SEARCH-only successes > CTRL-only successes, exact two-sided McNemar p < 0.05, and SEARCH CRASH <= 2 % and TC <= 2 % at each density",
+  "SEARCH_UNSAFE_DEV": "the success condition of SEARCH_BETTER_DEV holds but its safety condition fails",
+  "SEARCH_WORSE_DEV": "CTRL-only successes > SEARCH-only successes, exact two-sided McNemar p < 0.05",
+  "NO_DETECTED_DIFFERENCE_DEV": "otherwise",
+  "mechanism_reported_not_decisive": [
+   "never-detected episodes (t_first_det null), SEARCH vs CTRL, paired exact McNemar",
+   "time to first detection (censored at 60 s), median and mean",
+   "never-detected timeouts",
+   "TIMEOUT, CRASH, TC, OOB counts per density"
+  ],
+  "also_reported": [
+   "each final vs INITIAL (k24) on the same test episodes (paired McNemar)",
+   "validation k30/k36 per arm",
+   "training curves and reward terms by outcome",
+   "search term per episode by outcome",
+   "intervention share"
+  ],
+  "safety_stopped_arm": "if an arm stops early its final policy is the state before the stopping batch, and the label carries the stop"
+ },
+ "resources": {
+  "GPU_jobs": 1,
+  "GPU_watchdog_MiB": 7900,
+  "RSS_GiB": 15,
+  "VM_bytes": 60000000000,
+  "min_available_RAM_GiB": 3,
+  "min_free_disk_GB": 2,
+  "affinity": "0-3,6-11 main; preparation 12-15; never 4/5",
+  "threads": 1,
+  "nice": 10,
+  "kill_grace_s": 30,
+  "gpu_preflight_timeout_s": 300,
+  "per_batch_timeout_s": 1800,
+  "source_freeze": "alltracked bytes +HEAD fixed duringownedGPU; no mutation/commit",
+  "TF32": false,
+  "kernel": "readablefulljournals and faultcount0increase atallstages",
+  "tape_workers": 4,
+  "consume_rollout": true,
+  "preparation_mode": "owned_cache",
+  "preparation_timeout_s": 1200,
+  "compute_timeout_s": 1800,
+  "tape_chunk_size": 4,
+  "preparation_cpu_cores": [
+   12,
+   13,
+   14,
+   15
+  ],
+  "prepare_progress": true,
+  "preparation_vm_gib": 8,
+  "geometry_cache_entries": 2048,
+  "native_segment_certificate": true,
+  "cuda_empty_cache_on_flush": true,
+  "release_cell_memory": true,
+  "cuda_allocator_fraction": 0.82,
+  "cuda_cache_pressure_mib": 6144,
+  "search_heading_chunk_size": 1,
+  "critic_occupancy_chunk_size": 256,
+  "los_element_budget": 2097152,
+  "cpu_compaction_chunk_rows": 4096,
+  "cpu_memory_phase_trace": true,
+  "whole_unit_timeout_s": 108000,
+  "prefetch": "driver-owned, at most one pending scene (next training scene during the P collection); joined before any validation/test preparation"
+ },
+ "disk": {
+  "guard_GB": 2.0,
+  "launch_requires_free_GB": 3.5,
+  "forecast_GB": "about 0.3 (two arms, rotated states, compact cells)"
+ },
+ "duration": {
+  "estimate_h": 6.3,
+  "source": "run_r2 timings: update 655 s, validation 578 s (4 cells); 24 updates + 5 validations + 24 test cells of ~145 s"
+ },
+ "outputs": {
+  "out": "/home/fair/motar_tmp/vnext_search_reward_20261208/run",
+  "tb": "/home/fair/motar_tmp/vnext_search_reward_20261208/tb"
+ },
+ "launch": {
+  "command": "timeout -k 30 32400 nice -n 10 taskset -c 0-3,6-11 prlimit --as=60000000000 env PYTHONPATH=<worktree> PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_search_train.py --out <out> --tb-root <tb> --expected-sha <committed HEAD>",
+  "resume": "same command plus --resume",
+  "authorisation": "DEV (D-2026-12-03-1, D-2026-12-08-2); CPU tests, CUDA smoke and one Opus 5.5 pre-launch review of plan, code and smoke before launch",
+  "hard_limit_s": 32400,
+  "internal_limit_s": 31800,
+  "limits": "timeout -k 30 32400 is the hard bound; the driver itself stops at the first event boundary after 31,800 s (INCOMPLETE_DEV, resumable with --resume)"
+ },
+ "smoke": {
+  "purpose": "CUDA engineering smoke of every event type, parity P2/P3, the final test and resume; not evidence",
+  "overrides": {
+   "schedule.last_update": 26,
+   "schedule.validate_at": [
+    26
+   ],
+   "schedule.steps": 120,
+   "train n": 8,
+   "validation n": 4,
+   "test n": 4
+  },
+  "seeds": "fresh, see seeds.smoke; seeds.event_index is replaced by the smoke's own (kind, k) order from 0 (validation_k24, update_k25, update_k26, validation_k26)",
+  "P1": "SKIPPED_SMOKE: the k24 reference exists only at production scale (600 steps, 128 environments); the comparison function is checked on CPU against real records instead (the vnext_lab k24 port check cell OFF_0 against validation_k24_W_0, which must be equal, and a perturbed copy, which must not)",
+  "note": "minibatch stays 2624: the k24 full state binds it (PPOUpdate.load_state_dict refuses another value)"
+ },
+ "limits": [
+  "DEV, one seed, one starting state, 12 updates per arm",
+  "the critic does not see the belief, so the search term is partly unpredictable for it (more advantage variance, no bias)",
+  "the term pays for ruling out belief mass, not for finding the target; the belief's random-walk motion model is known to be miscalibrated (G0)",
+  "rule set C is OFF; a later main training with rule set C ON is a different environment",
+  "the final test uses the simple_v1 reward for every policy; rewards do not change outcomes"
+ ]
+}
