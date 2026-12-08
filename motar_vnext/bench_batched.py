@@ -17,6 +17,7 @@ per-step decision record (`record=True`), no det_hook / f_io digests.
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import replace
 import math
 import time
@@ -238,7 +239,7 @@ def target_tape(cfg, scene, t_sup, speed_u, steps, seed, env_gids, workers: int 
 
 
 def _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, proposal_u):
-    """bench.run_batch's moving-obstacle placement loop (reset time), then the obstacles join the bar arrays."""
+    """bench.run_batch's moving-obstacle placement loop (reset time), then BB.join_dynobs (returns the route bars)."""
     N = start.shape[0]
     dev = start.device
     ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
@@ -259,9 +260,7 @@ def _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, proposal_u):
             raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
         proposal = -ah[:, None, :] + 2 + proposal_u(attempt) * (2 * ah - 4)[:, None, :]
         dynobs.centre = torch.where(bad[..., None], proposal, dynobs.centre)
-    scene.bar_xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
-    scene.bar_r = torch.cat([scene.bar_r, torch.full((N, cfg.moving_obstacles), .95, device=dev)], 1)
-    scene.bar_h = torch.cat([scene.bar_h, torch.full((N, cfg.moving_obstacles), 3., device=dev)], 1)
+    return BB.join_dynobs(cfg, scene, dynobs.centre)
 
 
 def support_bound(cfg: BB.BenchConfig) -> float:
@@ -303,9 +302,7 @@ def _place_dynobs_per_env(cfg, scene, start, dynobs, t_sup, moving, proposal_u):
             raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
         proposal = -ah[:, None, :] + 2 + proposal_u(attempt) * (2 * ah - 4)[:, None, :]
         dynobs.centre = torch.where(redraw[..., None], proposal, dynobs.centre)
-    scene.bar_xy = torch.cat([scene.bar_xy, dynobs.centre], 1)
-    scene.bar_r = torch.cat([scene.bar_r, torch.full((N, cfg.moving_obstacles), .95)], 1)
-    scene.bar_h = torch.cat([scene.bar_h, torch.full((N, cfg.moving_obstacles), 3.)], 1)
+    return BB.join_dynobs(cfg, scene, dynobs.centre)
 
 
 def scene_digest(prep: dict) -> list:
@@ -357,19 +354,25 @@ def prepare_counter_scene(cfg: BB.BenchConfig, env_offset: int = 0, steps: int |
     moving = cfg.target_motion == "route"
     t_sup = support_bound(cfg)
     dyn = None
-    if cfg.moving_obstacles:
+    n_dyn = BB.dynobs_count(cfg)
+    route = scene
+    if n_dyn:
         ah = torch.full((N, 2), cfg.arena_half_m)
         d = REAL.MovingObstacles.__new__(REAL.MovingObstacles)
-        d.count = cfg.moving_obstacles
-        d.centre = -ah[:, None, :] + 2 + C.uniform("dynobs_u", 0, (cfg.moving_obstacles, 2)) * (2 * ah - 4)[:, None, :]
-        d.phase = C.uniform("dynobs_phase", 0, (cfg.moving_obstacles,)) * 2 * math.pi
+        d.count = n_dyn
+        d.centre = -ah[:, None, :] + 2 + C.uniform("dynobs_u", 0, (n_dyn, 2)) * (2 * ah - 4)[:, None, :]
+        d.phase = C.uniform("dynobs_phase", 0, (n_dyn,)) * 2 * math.pi
         d.half = torch.full_like(d.centre, .3)
-        _place_dynobs_per_env(cfg, scene, start, d, t_sup, moving,
-                              lambda attempt: C.uniform("dynobs_retry", attempt, (cfg.moving_obstacles, 2)))
-        dyn = {"centre": d.centre, "phase": d.phase, "half": d.half}
+        route_xy, route_r = _place_dynobs_per_env(cfg, scene, start, d, t_sup, moving,
+                                                  lambda attempt: C.uniform("dynobs_retry", attempt, (n_dyn, 2)))
+        if cfg.moving_obstacles:
+            dyn = {"centre": d.centre, "phase": d.phase, "half": d.half}
+        else:
+            route = copy.copy(scene)
+            route.bar_xy, route.bar_r = route_xy, route_r
     tape = records = None
     if moving:
-        P, V, fail, records = target_tape(cfg, scene, t_sup, C.uniform("target_speed", 0), steps, cfg.seed,
+        P, V, fail, records = target_tape(cfg, route, t_sup, C.uniform("target_speed", 0), steps, cfg.seed,
                                           list(range(env_offset, env_offset + N)), workers=tape_workers,
                                           chunk_size=tape_chunk_size, progress_dir=tape_progress_dir,
                                           geometry_cache_entries=geometry_cache_entries,
@@ -395,7 +398,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
                        bad_control: str | None = None, tape_workers: int = 0, route_fail: str = "raise",
                        prepared: dict | None = None, hold_diagnostic=None, transition_hook=None,
                        search_heading_chunk_size: int = 0, critic_occupancy_chunk_size: int = 0,
-                       los_element_budget: int | None = None):
+                       los_element_budget: int | None = None, search_speed_floor_mps=None):
+    BB.check_speed_floor(search_speed_floor_mps)
     if type(search_heading_chunk_size) is not int or search_heading_chunk_size < 0:
         raise ValueError('search_heading_chunk_size must be a nonnegative integer')
     if type(critic_occupancy_chunk_size) is not int or critic_occupancy_chunk_size < 0:
@@ -448,19 +452,23 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         if scene_hook is not None:
             scene_hook(scene)
         t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
-        if cfg.moving_obstacles:
+        n_dyn = BB.dynobs_count(cfg)
+        route_xy, route_r = scene.bar_xy, scene.bar_r
+        if n_dyn:
             ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
-            dynobs = REAL.MovingObstacles(N, cfg.moving_obstacles, -ah, ah, L.g_real, dev)
-            _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, lambda attempt: torch.rand(
-                N, cfg.moving_obstacles, 2, generator=L.g_real, device=dev))
+            dynobs = REAL.MovingObstacles(N, n_dyn, -ah, ah, L.g_real, dev)
+            route_xy, route_r = _place_dynobs(cfg, scene, start, dynobs, t_sup, moving, lambda attempt: torch.rand(
+                N, n_dyn, 2, generator=L.g_real, device=dev))
+            if not cfg.moving_obstacles:
+                dynobs = None
         if moving:
             g_tgt = torch.Generator(device=dev)
             g_tgt.manual_seed(int(cfg.seed) + BB.STREAM_TARGET)
             mtgt = MT.GTRouteTarget(N, cfg.moving_target_cfg, device=dev, seed=int(cfg.seed) + BB.STREAM_TARGET)
             cfg.moving_target_cfg.validate(cfg.dt)
             ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
-            mtgt.reset(torch.arange(N, device=dev), scene.target_p, scene.bar_xy,
-                       scene.bar_r[..., None].expand(-1, -1, 2), -ah, ah, t_sup, generator=g_tgt)
+            mtgt.reset(torch.arange(N, device=dev), scene.target_p, route_xy,
+                       route_r[..., None].expand(-1, -1, 2), -ah, ah, t_sup, generator=g_tgt)
     else:
         prep = prepared if prepared is not None else prepare_counter_scene(
             cfg, env_offset, steps_total, tape_workers=tape_workers, scene_hook=scene_hook)
@@ -569,6 +577,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
     end_mode = torch.full((N,), -1, dtype=torch.long, device=dev)
     pre_search_steps, pre_search_interv, pre_track_steps, pre_track_interv = zl(), zl(), zl(), zl()
     t_first_move = torch.full((N,), float("nan"), device=dev)
+    crash_class = torch.full((N,), BB.CRASH_CLASS_NONE, dtype=torch.long, device=dev)
+    path_m = torch.zeros(N, device=dev)
     D_COUNTERS = ("recover_entries", "recover_exits", "recover_timeouts", "scan_entries", "scan_done", "scan_timeouts",
                   "scan_handoffs")
     d_snap = {k: getattr(pipe.modes, k).clone() for k in D_COUNTERS}
@@ -696,6 +706,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
             tgt_yaw = yaw0 if cfg.behaviour == "strafe_blind" else mdir
             dy = torch.atan2(torch.sin(tgt_yaw - yaw), torch.cos(tgt_yaw - yaw))
             yaw_rate_des = (2.0 * dy).clamp(-cfg.planner_cfg.yaw_rate_max, cfg.planner_cfg.yaw_rate_max)
+        v_des = BB.search_speed_floor(v_des, mode, out.yaw, search_speed_floor_mps)
         if fcfg.level in SF.GT_LEVELS:
             oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p}
         elif fcfg.level == "R6_ORACLE_L":
@@ -811,6 +822,8 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         tdist = (p - scene.target_p).norm(dim=-1)
         min_clear = torch.where(alive, torch.minimum(min_clear, clr), min_clear)
         min_tdist = torch.where(alive, torch.minimum(min_tdist, tdist), min_tdist)
+        path_m += alive * v[:, :2].norm(dim=-1) * cfg.dt
+        surf_cls = BB.surface_class(scene, p, cfg.moving_obstacles if dynobs is not None else 0, dyn_clear)
         standoff_viol += (alive & (mode == PA.OBSERVE) & (tdist < cfg.d_min_m) & pl_mask_b).long()
         cls_here = PL.query_classes(pipe.lmap, out.cls, p[:, None, :])[:, 0]
         false_free += (alive & (cls_here == LM.FREE) & (clr < 0.0)).long()
@@ -899,6 +912,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         end_mode = torch.where(newly, mode, end_mode)
         tdist_end = torch.where(newly, tdist, tdist_end)
         rel_speed_end = torch.where(newly, rel_speed, rel_speed_end)
+        crash_class = torch.where(newly & (oc == OR.CRASH), surf_cls, crash_class)
         outcome = torch.where(newly, oc, outcome)
         t_end = torch.where(newly, torch.full_like(t_end, t + cfg.dt), t_end)
         alive = alive & ~newly
@@ -955,6 +969,7 @@ def _run_batch_batched(cfg: BB.BenchConfig, device="cpu", rng: str = "counter", 
         "route_failed": route_failed.cpu(),
         "scene_digest": None if legacy else digest0, "support_m": float(t_sup),
         **({"success_rule": cfg.outcome_cfg.success_rule, **outc.watch_records()} if watch_rule else {}),
+        "crash_class": crash_class.cpu(), "path_m": path_m.cpu(),
     }
     if record:
         res["decisions"] = {k: torch.stack(v_).cpu() for k, v_ in rec.items()}

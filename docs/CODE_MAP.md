@@ -81,7 +81,7 @@ Pairs to keep in step (equivalence is held by tests only): `bench` ↔ `bench_ba
 
 | Status | Files |
 | --- | --- |
-| CURRENT drivers | `vnext_lab` (+ `vnext_lab_specs/`: `k24_port_check`, `k24_rule_ab`, `k24_contact_replay`, `search_v1_g0`), `vnext_watch_train` (train), `vnext_search_train` (train, two reward arms), `vnext_watch_eval` (evaluate), `vnext_training_dashboard` |
+| CURRENT drivers | `vnext_lab` (+ `vnext_lab_specs/`: `k24_port_check`, `k24_rule_ab`, `k24_contact_replay`, `search_v1_g0`, `n1_episode_length`), `vnext_watch_train` (train), `vnext_search_train` (train, two reward arms), `vnext_watch_eval` (evaluate), `vnext_training_dashboard`, `vnext_n1_analyse` (reads `n1_episode_length` runs) |
 | LIBRARY | `vnext_reward_contrast`, `vnext_success_replay`, `vnext_student_imitation`, `vnext_scene_preparation` (+ `tools/runtime_fingerprint.py`) |
 | IDLE (Isaac C1) | `vnext_entry`, `vnext_run_guard`, `vnext_bc_check_ckpt`, `vnext_display_budget` |
 | FINISHED | `vnext_x1_run`; `vnext_x2f_run`, `vnext_x2f_analyse`; `vnext_b0_run`, `vnext_b0_warp_gpu`, `vnext_tgt3_compare`; `vnext_filter_v2_bench`; `vnext_reward_order_check`; `vnext_order_run`, `vnext_order_analyse` (tests load it by path); `vnext_bc_bench_validate` (hash-pinned by `vnext_entry`); `vnext_wm0_factorial_analyse`; `vnext_nmf_collision_gate`; `vnext_hold_diagnosis` |
@@ -94,7 +94,7 @@ Pairs to keep in step (equivalence is held by tests only): `bench` ↔ `bench_ba
 | Training loops | 4: `reward_contrast.Runner`, `watch_train.Runner`, `search_train.Runner` (two arms; reuses `watch_train`'s cell path and audit), `success_replay.run` |
 | Plan/config helpers | `check_plan` ×4, `plan_for_mode` ×4, `new_updater` ×5, `reward_config` ×4, `decide` ×4, `paired` ×3 (+ `train_spec` ×2: `search_train`'s list starts at its first update) |
 | Provenance/IO helpers | sha256 ×7, exclusive write ×7, git state ×6, kernel-fault count ×7 (+ `compact_kernel_log`) |
-| Statistics | `wilson` ×4, `mcnemar_exact` ×2 |
+| Statistics | `wilson` ×5, `mcnemar_exact` ×3 |
 | Resource guards | 4 mechanisms (`vnext_run_guard`, `order_run`, `Watchdog`, `StrictWatchdog`) |
 | External experiment drivers | k24 harness family (4 drivers, about 70 % identical) → 4 specs for `vnext_lab` (2026-12-08). Not ported: teacher-cohort runner copied 13× (65–95 % identical), GPU unit launchers about 15×, NMF runner packages |
 

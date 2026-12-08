@@ -46,6 +46,9 @@ class FilterCfg:
 @dataclasses.dataclass(frozen=True)
 class BenchCfg:
     filter_cfg: FilterCfg = FilterCfg()
+    episode_s: float = 60.0
+    moving_obstacles: int = 2
+    moving_obstacle_draws: int = 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -93,7 +96,7 @@ class Harness:
     def __init__(self, kernel=(0, 0), raise_on=(), per_env_by_tag=None, sources=None):
         self.kernel, self.raise_on, self.per_env_by_tag = list(kernel), set(raise_on), per_env_by_tag or {}
         self.sources = list(sources or [dict(sha="abc", clean=True, repo=str(ROOT))])
-        self.log, self.calls = [], []
+        self.log, self.calls, self.resources = [], [], []
 
     def orig_bench_cfg(self, *a, **kw):
         return BenchCfg()
@@ -117,7 +120,12 @@ class Harness:
         def cell(updater, spec, device, cdir, tag, **kw):
             result = SRD.PPORequester(updater, stochastic=False)(0, "out", Pipe(), {})
             harness.calls.append(dict(tag=tag, result=result, filter=SI.bench_cfg(1, 1, 4).filter_cfg,
-                                      planner=kw["planner_cfg"], steps=kw["steps"], n=spec["n"]))
+                                      planner=kw["planner_cfg"], steps=kw["steps"], n=spec["n"],
+                                      episode_s=SI.bench_cfg(1, 1, 4).episode_s,
+                                      moving=(SI.bench_cfg(1, 1, 4).moving_obstacles,
+                                              SI.bench_cfg(1, 1, 4).moving_obstacle_draws),
+                                      extra={k: kw[k] for k in ("search_speed_floor_mps", "episode_extras")
+                                             if k in kw}))
             if tag in harness.raise_on:
                 raise RuntimeError("cell failed")
             (cdir / tag).mkdir(parents=True)
@@ -149,7 +157,7 @@ class Harness:
             (WT, "new_updater", lambda plan, device: SimpleNamespace(actor=SimpleNamespace(state_dict=dict))),
             (WT, "NativeBackend", lambda plan, out, device, steps: SimpleNamespace(
                 steps=steps, scene=lambda spec: (None, 0.0, None))),
-            (RC, "configure_resources", lambda res: None), (RC, "load_full", lambda updater, ref: {}),
+            (RC, "configure_resources", lambda res: harness.resources.append(dict(res))), (RC, "load_full", lambda updater, ref: {}),
             (RC, "tensor_digest", lambda state: "dig"), (RC, "compact_kernel_log", kernel_log),
             (PREP, "PreparedSceneStore", lambda *a, **kw: None),
             (LAB, "spec_problem", lambda path: None),
@@ -408,7 +416,8 @@ class RunTest(unittest.TestCase):
 class SpecsTest(unittest.TestCase):
     def test_every_spec_loads_and_lists(self):
         names = sorted(p.stem for p in LAB.SPECS.glob("*.py") if not p.stem.startswith("_"))
-        self.assertEqual(names, ["k24_contact_replay", "k24_port_check", "k24_rule_ab", "search_v1_g0"])
+        self.assertEqual(names, ["k24_contact_replay", "k24_port_check", "k24_rule_ab", "n1_episode_length",
+                                 "search_v1_g0"])
         for name in names:
             exp, path = LAB.load_spec(name)
             self.assertIsInstance(exp, LAB.Experiment, name)
@@ -524,6 +533,258 @@ class CommandTest(unittest.TestCase):
         self.assertGreater(float(AC.YAW_RATE_MAX), 0.0)
         with self.assertRaises(ValueError):
             LAB.command("hover", request, None, None)
+
+
+# ---------------------------------------------------------------------------------------------- N1 additions
+
+N1_PARAMS = dict(run_dir="/runs/sr", ctrl_weights="/runs/sr/c.pth", ctrl_sha256="c" * 64, ctrl_digest="cd",
+                 search_weights="/runs/sr/s.pth", search_sha256="s" * 64, search_digest="sd")
+
+
+class LaunchParameterTest(unittest.TestCase):
+    def test_unset_and_set(self):
+        exp, _ = LAB.load_spec("n1_episode_length")
+        self.assertEqual(LAB.unset_parameters(exp), sorted(N1_PARAMS))
+        exp, _ = LAB.load_spec("n1_episode_length", N1_PARAMS)
+        self.assertEqual(LAB.unset_parameters(exp), [])
+        with self.assertRaises(ValueError):
+            LAB.load_spec("n1_episode_length", dict(N1_PARAMS, other="1"))
+        with self.assertRaises(ValueError):
+            LAB.load_spec("k24_port_check", dict(x="1"))
+        port, _ = LAB.load_spec("k24_port_check")
+        self.assertEqual(LAB.unset_parameters(port), [])
+
+    def test_n1_spec_contents(self):
+        exp, _ = LAB.load_spec("n1_episode_length", N1_PARAMS)
+        self.assertEqual((exp.plan, exp.episode_extras, exp.actor), ("search_reward_v1", True, None))
+        self.assertEqual([a.name for a in exp.arms], ["CTRL_60_M2", "SEARCH_60_M2", "CTRL_60", "CTRL_120",
+                                                      "SEARCH_120", "CTRL_120_F12", "SEARCH_120_F12", "K24_120"])
+        arms = {a.name: a for a in exp.arms}
+        self.assertTrue(all(a.cells == (0, 1, 2, 3) and a.command == "policy" and not a.planner and not a.filter
+                            for a in exp.arms))
+        c60 = arms["CTRL_60_M2"]
+        self.assertTrue(c60.must_match)
+        self.assertEqual((c60.reference.path, c60.reference.tag), ("/runs/sr/CTRL", "validation_k36_CTRL_{i}"))
+        self.assertEqual((c60.episode_s, c60.search_speed_floor_mps), (None, None))
+        self.assertEqual(c60.actor, LAB.Actor("/runs/sr/c.pth", "c" * 64, "cd", kind="weights"))
+        self.assertEqual(arms["SEARCH_60_M2"].reference.tag, "validation_k36_SEARCH_{i}")
+        for name, arm in arms.items():
+            want = (2, None) if name.endswith("_M2") else (0, 2)
+            self.assertEqual((arm.moving_obstacles, arm.moving_obstacle_draws), want, name)
+        self.assertEqual((arms["CTRL_60"].actor, arms["CTRL_60"].episode_s, arms["CTRL_60"].must_match),
+                         (c60.actor, None, False))
+        self.assertEqual(arms["SEARCH_120"].actor, LAB.Actor("/runs/sr/s.pth", "s" * 64, "sd", kind="weights"))
+        for name in ("CTRL_120", "SEARCH_120", "K24_120"):
+            self.assertEqual((arms[name].episode_s, arms[name].search_speed_floor_mps), (120.0, None))
+        for name in ("CTRL_120_F12", "SEARCH_120_F12"):
+            self.assertEqual((arms[name].episode_s, arms[name].search_speed_floor_mps), (120.0, 1.2))
+        self.assertEqual(arms["K24_120"].actor.kind, "full")
+        self.assertIn("obs_sha256", exp.telemetry_keys)
+        described = LAB.describe(exp)
+        self.assertEqual(described["arms"][5]["search_speed_floor_mps"], 1.2)
+        self.assertEqual((described["arms"][2]["moving_obstacles"], described["arms"][2]["moving_obstacle_draws"]),
+                         (0, 2))
+        self.assertEqual(described["plan"], "search_reward_v1")
+        self.assertEqual(described["resources"], dict(preparation_timeout_s=2400))
+
+    def test_run_refuses_unset_parameters(self):
+        exp, path = LAB.load_spec("n1_episode_length")
+        with tempfile.TemporaryDirectory() as tmp, Harness():
+            out = Path(tmp) / "out"
+            with self.assertRaisesRegex(ValueError, "launch parameters not set"):
+                LAB.run(exp, path, out, "abc", smoke=False)
+            self.assertFalse(out.exists())
+
+    def test_cli_parameters(self):
+        for argv in (["n1_episode_length", "--param", "run_dir"], ["n1_episode_length", "--smoke-steps", "5"],
+                     ["n1_episode_length", "--param", "run_dir=a", "--param", "run_dir=b", "--list"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                LAB.main(argv)
+        argv = ["n1_episode_length", "--list"] + sum((["--param", "%s=%s" % kv] for kv in N1_PARAMS.items()), [])
+        with contextlib.redirect_stdout(io.StringIO()) as listed:
+            self.assertEqual(LAB.main(argv), 0)
+        self.assertEqual(json.loads(listed.getvalue())["arms"][0]["actor"]["path"], "/runs/sr/c.pth")
+
+
+ACTOR_A, ACTOR_B = LAB.Actor("a", "sha", "dig"), LAB.Actor("b", "sha", "dig")
+
+
+class ArmOptionsTest(unittest.TestCase):
+    def test_validation(self):
+        for kw in (dict(episode_s=0.0), dict(episode_s=float("nan")), dict(search_speed_floor_mps=0.0),
+                   dict(search_speed_floor_mps=-1.0), dict(moving_obstacles=-1), dict(moving_obstacles=1.0),
+                   dict(moving_obstacle_draws=2), dict(moving_obstacles=2, moving_obstacle_draws=2)):
+            with self.assertRaises(ValueError):
+                LAB.Arm("X", (0,), **kw)
+        with self.assertRaises(ValueError):
+            LAB.Actor("p", "s", "d", kind="other")
+        with self.assertRaises(ValueError):
+            LAB.Experiment("e", "q", None, (LAB.Arm("X", (0,), actor=ACTOR_A), LAB.Arm("Y", (0,))))
+        with self.assertRaises(ValueError):
+            LAB.Experiment("e", "q", ACTOR, (LAB.Arm("X", (0,)),), plan="other")
+        LAB.Experiment("e", "q", None, (LAB.Arm("X", (0,), actor=ACTOR_A),))            # positive control
+
+    def test_run_per_arm_actor_length_and_floor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            write_refs(tmp / "ref")
+            ref = LAB.Reference(str(tmp / "ref"), "R_{i}")
+            exp = LAB.Experiment("t", "q", None, (
+                LAB.Arm("P", (0,), actor=ACTOR_A, reference=ref, must_match=True),
+                LAB.Arm("L", (0, 1), actor=ACTOR_B, episode_s=120.0, search_speed_floor_mps=1.2),
+                LAB.Arm("M", (0,), actor=ACTOR_A, episode_s=90.0, moving_obstacles=0, moving_obstacle_draws=2)),
+                episode_extras=True)
+            spec = tmp / "spec.py"
+            spec.write_text("# spec\n")
+            loaded = []
+            with Harness() as h:
+                RC.load_full = lambda updater, ref: loaded.append(ref["path"]) or {}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(LAB.run(exp, spec, tmp / "out", "abc", smoke=False), 0)
+                self.assertEqual(SI.bench_cfg, h.orig_bench_cfg)
+            summary = json.loads((tmp / "out" / "LAB_SUMMARY.json").read_text())
+        self.assertEqual(loaded, ["a", "b", "a"])
+        self.assertEqual([(c["tag"], c["steps"], c["episode_s"]) for c in h.calls],
+                         [("P_0", 10, 60.0), ("L_0", 1200, 120.0), ("L_1", 1200, 120.0), ("M_0", 900, 90.0)])
+        self.assertEqual(h.calls[0]["extra"], dict(episode_extras=True))
+        self.assertEqual(h.calls[1]["extra"], dict(search_speed_floor_mps=1.2, episode_extras=True))
+        self.assertEqual([c["moving"] for c in h.calls], [(2, 0), (2, 0), (2, 0), (0, 2)])
+        self.assertEqual((summary["cells"][3]["moving_obstacles"], summary["cells"][3]["moving_obstacle_draws"]), (0, 2))
+        self.assertNotIn("moving_obstacles", summary["cells"][0])
+        self.assertEqual(summary["status"], "COMPLETE")
+        self.assertEqual(summary["cells"][1]["search_speed_floor_mps"], 1.2)
+        self.assertEqual(sorted(summary["arm_actors"]), ["L", "M", "P"])
+        self.assertNotIn("meta", summary)
+
+    def test_resource_overrides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            spec = tmp / "spec.py"
+            spec.write_text("# spec\n")
+            bad = LAB.Experiment("t", "q", ACTOR, (LAB.Arm("L", (0,)),), resources=dict(no_such_key=1))
+            with Harness(), self.assertRaisesRegex(ValueError, "unknown resource overrides"):
+                LAB.run(bad, spec, tmp / "smoke_bad", None, smoke=True)
+            self.assertFalse((tmp / "smoke_bad").exists())
+            exp = LAB.Experiment("t", "q", ACTOR, (LAB.Arm("L", (0,)),), resources=dict(preparation_timeout_s=2400))
+            with Harness() as h, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(LAB.run(exp, spec, tmp / "smoke_a", None, smoke=True), 0)
+        self.assertEqual(h.resources[0]["preparation_timeout_s"], 2400)
+        self.assertEqual(h.resources[0]["tape_workers"], 0)
+        self.assertEqual(PLAN["resources"]["preparation_timeout_s"], 1)
+        self.assertNotIn("resources", LAB.describe(LAB.Experiment("t", "q", ACTOR, (LAB.Arm("L", (0,)),))))
+
+    def test_smoke_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            spec = tmp / "spec.py"
+            spec.write_text("# spec\n")
+            exp = LAB.Experiment("t", "q", ACTOR, (LAB.Arm("L", (0, 1), episode_s=120.0),))
+            with Harness() as h, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(LAB.run(exp, spec, tmp / "smoke_a", None, smoke=True, smoke_steps=1200), 0)
+            summary = json.loads((tmp / "smoke_a" / "LAB_SUMMARY.json").read_text())
+        self.assertEqual([(c["tag"], c["steps"], c["n"]) for c in h.calls], [("L_0", 1200, LAB.SMOKE_ENVS)])
+        self.assertEqual((summary["status"], summary["smoke_steps"]), ("SMOKE_DONE", 1200))
+
+
+class ResumeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.out = self.tmp / "out"
+        self.spec = self.tmp / "spec.py"
+        self.spec.write_text("# spec\n")
+        write_refs(self.tmp / "ref")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_quiet(self, exp, **kw):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return LAB.run(exp, self.spec, self.out, "abc", smoke=False, **kw)
+
+    def summary(self):
+        return json.loads((self.out / "LAB_SUMMARY.json").read_text())
+
+    def interrupted(self):
+        exp = experiment(self.tmp / "ref")
+        with Harness(raise_on={"P_1"}):
+            with self.assertRaisesRegex(RuntimeError, "cell failed"):
+                self.run_quiet(exp)
+        (self.out / "cells_P" / "P_1").mkdir()                       # a partial cell folder of the killed attempt
+        return exp
+
+    def test_resume_continues_after_the_last_completed_cell(self):
+        exp = self.interrupted()
+        self.assertEqual(self.summary()["status"], "ERROR")
+        with self.assertRaises(FileExistsError), Harness():
+            self.run_quiet(exp)
+        with Harness(kernel=(0, 0)) as h:
+            self.assertEqual(self.run_quiet(exp, resume=True), 0)
+        s = self.summary()
+        self.assertEqual(s["status"], "COMPLETE")
+        self.assertEqual([c["tag"] for c in s["cells"]], ["P_0", "P_1", "S_0"])
+        self.assertEqual([c["tag"] for c in h.calls], ["P_1", "S_0"])
+        self.assertEqual(s["resumes"][0]["completed_cells"], ["P_0"])
+        self.assertEqual(s["kernel_before"], 0)
+        self.assertEqual(len(list((self.out / "cells_P").glob("P_1.aborted_*"))), 1)
+        self.assertNotIn("error", s)
+        with Harness(), self.assertRaisesRegex(RuntimeError, "cannot be resumed"):
+            self.run_quiet(exp, resume=True)
+
+    def test_resume_refusals(self):
+        exp = self.interrupted()
+        other = dataclasses.replace(exp, arms=exp.arms[:1])
+        with Harness(), self.assertRaisesRegex(RuntimeError, "same experiment"):
+            self.run_quiet(other, resume=True)
+        with Harness(sources=[dict(sha="def", clean=True, repo="r")]):
+            with self.assertRaisesRegex(RuntimeError, "clean expected source"):
+                self.run_quiet(exp, resume=True)
+        result = self.out / "cells_P" / "P_0" / "RESULT.json"
+        result.write_text(result.read_text() + " ")
+        with Harness(), self.assertRaisesRegex(RuntimeError, "changed on disk"):
+            self.run_quiet(exp, resume=True)
+        shutil.rmtree(self.out)
+        with Harness(), self.assertRaises(FileNotFoundError):
+            self.run_quiet(exp, resume=True)
+
+
+class LoadActorTest(unittest.TestCase):
+    def test_weights_kind(self):
+        from motar_vnext.imitation import student as ST
+        source, target = ST.build_actor_model(seed=1), ST.build_actor_model(seed=2)
+        digest = RC.tensor_digest(source.state_dict())
+        self.assertNotEqual(digest, RC.tensor_digest(target.state_dict()))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.pth"
+            ST.save_checkpoint(source, str(path), dict(arm="CTRL", k=36))
+            sha = SI.sha_file(path)
+            updater = SimpleNamespace(actor=target)
+            with self.assertRaisesRegex(RuntimeError, "hash mismatch"):
+                LAB.load_actor(updater, LAB.Actor(str(path), "0" * 64, digest, kind="weights"))
+            with self.assertRaisesRegex(RuntimeError, "digest mismatch"):
+                LAB.load_actor(updater, LAB.Actor(str(path), sha, "x", kind="weights"))
+            loaded = LAB.load_actor(updater, LAB.Actor(str(path), sha, digest, kind="weights"))
+        self.assertEqual(loaded["digest"], digest)
+        self.assertEqual(loaded["meta"]["arm"], "CTRL")
+        self.assertEqual(RC.tensor_digest(target.state_dict()), digest)
+
+
+class PlanApiTest(unittest.TestCase):
+    def test_search_reward_plan(self):
+        api = LAB.plan_api("search_reward_v1")
+        plan = api.plan()
+        self.assertEqual([(c["seed"], c["bars"], c["n"], c["offset"]) for c in plan["population"]["validation"]],
+                         [(142001, 170, 128, 0), (142001, 170, 128, 128), (142002, 205, 128, 0),
+                          (142002, 205, 128, 128)])
+        self.assertEqual(api.reward_config(plan).reward_version, "simple_v1")
+        self.assertEqual(api.outcome_config(plan).success_rule, "watch_v1")
+        self.assertFalse(api.planner_config(plan).stop_hold_latch)
+        with tempfile.TemporaryDirectory() as tmp:
+            backend = api.backend(plan, Path(tmp), "cpu", 1200)
+        self.assertEqual((backend.arm, backend.steps), ("CTRL", 1200))
+        self.assertEqual(backend.base_cfg(plan["population"]["validation"][0]).reward_cfg.reward_version, "simple_v1")
+        self.assertEqual(LAB.plan_api("watch_v1").name, "watch_v1")
+        with self.assertRaises(ValueError):
+            LAB.plan_api("other")
 
 
 if __name__ == "__main__":

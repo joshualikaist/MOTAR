@@ -4,9 +4,12 @@
 An experiment is a short spec (`Experiment` in a file under tools/vnext_lab_specs/), not a driver script. The spec
 says only what is particular to the experiment:
 
-- the actor (checkpoint path, file SHA-256, loaded-state digest);
-- the arms: which validation cells, planner and safety-filter overrides, and who commands the vehicle
-  (`policy`, `planner` = planner A motion, `spin` = hover and yaw at the maximum rate);
+- the actor (checkpoint path, file SHA-256, loaded-state digest; kind 'full' = a full PPO state of
+  vnext_reward_contrast.save_full, 'weights' = an actor file of student.save_checkpoint), per experiment or per arm;
+- the plan whose validation population, rules and resources it uses (`watch_v1` or `search_reward_v1`);
+- the arms: which validation cells, planner and safety-filter overrides, episode length, an evaluation-only search
+  speed floor, and who commands the vehicle (`policy`, `planner` = planner A motion, `spin` = hover and yaw at the
+  maximum rate);
 - optional read-only recorders (per-step observers that write their own files);
 - what each arm must reproduce (a reference record or cell folder), and whether a mismatch stops the run.
 
@@ -17,6 +20,10 @@ the references, kernel fault counts and one summary (LAB_SUMMARY.json) rewritten
     PYTHONPATH=$PWD python -B tools/vnext_lab.py k24_port_check --list             # show the spec, run nothing
     PYTHONPATH=$PWD python -B tools/vnext_lab.py k24_port_check --out DIR --head SHA
     PYTHONPATH=$PWD python -B tools/vnext_lab.py search_v1_g0 --out DIR/smoke_x --smoke  # 32 envs, 60 steps
+
+A spec may define build(params) instead of EXPERIMENT; its launch parameters come from --param KEY=VALUE and a run
+refuses any left unset. --resume continues an unfinished run in the same folder after its last completed cell (same
+spec bytes, description and source).
 
 A run (not --smoke) needs a clean tree at --head, a spec committed under tools/vnext_lab_specs/, an output folder
 outside every Git worktree, and every must-match arm with at least one cell. A smoke run writes only to a folder whose
@@ -44,6 +51,10 @@ SPECS = REPO / "tools" / "vnext_lab_specs"
 COMMANDS = ("policy", "planner", "spin")
 SMOKE_ENVS, SMOKE_STEPS = 32, 60
 OK_STATUS = ("COMPLETE", "SMOKE_DONE")
+ACTOR_KINDS = ("full", "weights")
+PLANS = ("watch_v1", "search_reward_v1")
+UNSET = "<unset:%s>"
+BENCH_OVERRIDES = ("moving_obstacles", "moving_obstacle_draws")
 
 
 # ---------------------------------------------------------------------------------------------- spec objects
@@ -53,6 +64,11 @@ class Actor:
     path: str
     sha256: str        # of the checkpoint file
     digest: str        # vnext_reward_contrast.tensor_digest of the loaded actor state
+    kind: str = "full"
+
+    def __post_init__(self):
+        if self.kind not in ACTOR_KINDS:
+            raise ValueError("actor kind must be one of %s" % (ACTOR_KINDS,))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -90,10 +106,26 @@ class Arm:
     command: str = "policy"                              # policy | planner | spin
     reference: Optional[Reference] = None
     must_match: bool = False                             # stop the run if a cell differs from the reference
+    actor: Optional[Actor] = None                        # None = the experiment's actor
+    episode_s: Optional[float] = None                    # None = the plan's schedule steps
+    search_speed_floor_mps: Optional[float] = None       # evaluation only (bench.search_speed_floor); None = off
+    moving_obstacles: Optional[int] = None               # BenchConfig override; None = the plan's bench config
+    moving_obstacle_draws: Optional[int] = None          # BenchConfig override (needs moving_obstacles 0)
 
     def __post_init__(self):
         if self.command not in COMMANDS:
             raise ValueError("arm %s: command must be one of %s" % (self.name, COMMANDS))
+        if self.episode_s is not None and not (math.isfinite(self.episode_s) and self.episode_s > 0):
+            raise ValueError("arm %s: episode_s must be positive" % self.name)
+        if self.search_speed_floor_mps is not None and not (
+                math.isfinite(self.search_speed_floor_mps) and self.search_speed_floor_mps > 0):
+            raise ValueError("arm %s: search_speed_floor_mps must be None or positive" % self.name)
+        for key in ("moving_obstacles", "moving_obstacle_draws"):
+            value = getattr(self, key)
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError("arm %s: %s must be None or a nonnegative integer" % (self.name, key))
+        if self.moving_obstacle_draws and self.moving_obstacles != 0:
+            raise ValueError("arm %s: moving_obstacle_draws needs moving_obstacles 0" % self.name)
         if self.must_match and self.reference is None:
             raise ValueError("arm %s: must_match needs a reference" % self.name)
         if not self.cells:
@@ -124,16 +156,23 @@ class Recorder:
 class Experiment:
     name: str
     question: str
-    actor: Actor
+    actor: Optional[Actor]
     arms: tuple
     telemetry_keys: Optional[tuple] = None       # None saves every telemetry column (vnext_success_replay.cell)
     recorders: tuple = ()
     parameters: dict = dataclasses.field(default_factory=dict)   # experiment constants, copied into the summary
+    plan: str = "watch_v1"
+    episode_extras: bool = False                 # vnext_success_replay.cell per_env_extra and crash classes
+    resources: dict = dataclasses.field(default_factory=dict)    # overrides of existing plan["resources"] keys
 
     def __post_init__(self):
         names = [a.name for a in self.arms]
         if len(set(names)) != len(names):
             raise ValueError("duplicate arm names %s" % names)
+        if self.plan not in PLANS:
+            raise ValueError("plan must be one of %s" % (PLANS,))
+        if self.actor is None and any(a.actor is None for a in self.arms):
+            raise ValueError("every arm needs an actor when the experiment has none")
 
 
 # ---------------------------------------------------------------------------------------------- helpers
@@ -183,14 +222,33 @@ def compare(saved: dict, ref: dict) -> dict:
                 match=per_env and scene and obs is not False)
 
 
-def load_spec(name_or_path: str):
+def launch_parameter(params: dict, name: str) -> str:
+    """A spec's launch parameter; a missing one becomes a placeholder that run() refuses."""
+    return str(params[name]) if name in params else UNSET % name
+
+
+def unset_parameters(exp: Experiment) -> list:
+    text = json.dumps(describe(exp))
+    return sorted(set(part.split(">")[0] for part in text.split("<unset:")[1:]))
+
+
+def load_spec(name_or_path: str, params: Optional[dict] = None):
     path = Path(name_or_path)
     if not path.suffix:
         path = SPECS / (name_or_path + ".py")
     spec = importlib.util.spec_from_file_location("vnext_lab_spec_" + path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    experiment = getattr(module, "EXPERIMENT", None)
+    params = dict(params or {})
+    if hasattr(module, "build"):
+        unknown = sorted(set(params) - set(getattr(module, "PARAMETERS", ())))
+        if unknown:
+            raise ValueError("%s has no launch parameters %s" % (path, unknown))
+        experiment = module.build(params)
+    elif params:
+        raise ValueError("%s takes no launch parameters" % path)
+    else:
+        experiment = getattr(module, "EXPERIMENT", None)
     if not isinstance(experiment, Experiment):
         raise ValueError("%s defines no EXPERIMENT" % path)
     return experiment, path.resolve()
@@ -206,13 +264,94 @@ def spec_problem(path: Path) -> Optional[str]:
     return None if tracked.returncode == 0 else "spec is not tracked by Git"
 
 
+def bench_overrides(arm: Arm) -> dict:
+    """The BenchConfig fields an arm sets (SI.bench_cfg is patched with them for the arm's scenes and cells)."""
+    d = {} if arm.episode_s is None else dict(episode_s=arm.episode_s)
+    d.update({k: getattr(arm, k) for k in BENCH_OVERRIDES if getattr(arm, k) is not None})
+    return d
+
+
 def describe(exp: Experiment) -> dict:
-    return dict(name=exp.name, question=exp.question, actor=dataclasses.asdict(exp.actor),
-                telemetry_keys=exp.telemetry_keys, recorders=[r.name for r in exp.recorders],
-                parameters=exp.parameters,
-                arms=[dict(name=a.name, cells=list(a.cells), command=a.command, planner=a.planner, filter=a.filter,
-                           reference=None if a.reference is None else dataclasses.asdict(a.reference),
-                           must_match=a.must_match) for a in exp.arms])
+    d = dict(name=exp.name, question=exp.question, actor=None if exp.actor is None else dataclasses.asdict(exp.actor),
+             telemetry_keys=exp.telemetry_keys, recorders=[r.name for r in exp.recorders],
+             parameters=exp.parameters,
+             arms=[dict(name=a.name, cells=list(a.cells), command=a.command, planner=a.planner, filter=a.filter,
+                        reference=None if a.reference is None else dataclasses.asdict(a.reference),
+                        must_match=a.must_match) for a in exp.arms])
+    if exp.plan != "watch_v1" or exp.episode_extras:
+        d.update(plan=exp.plan, episode_extras=exp.episode_extras)
+    if exp.resources:
+        d["resources"] = exp.resources
+    for a, row in zip(exp.arms, d["arms"]):
+        for key in ("actor", "episode_s", "search_speed_floor_mps") + BENCH_OVERRIDES:
+            value = getattr(a, key)
+            if value is not None:
+                row[key] = dataclasses.asdict(value) if key == "actor" else value
+    return d
+
+
+class _PlanAPI:
+    """The plan-bound pieces run() needs, looked up at call time."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def _module(self):
+        if self.name == "watch_v1":
+            from tools import vnext_watch_train as module
+        else:
+            from tools import vnext_search_train as module
+        return module
+
+    def plan(self):
+        m = self._module()
+        return m.check_plan(m.plan_for_mode(m.canonical_plan(), False), False)
+
+    def planner_config(self, plan):
+        return self._module().planner_config(plan)
+
+    def reward_config(self, plan):
+        m = self._module()
+        return m.reward_config(plan) if self.name == "watch_v1" else m.reward_config(plan, "CTRL")
+
+    def outcome_config(self, plan):
+        return self._module().outcome_config(plan)
+
+    def new_updater(self, plan, device):
+        return self._module().new_updater(plan, device)
+
+    def backend(self, plan, out_dir, device, steps):
+        m = self._module()
+        if self.name == "watch_v1":
+            return m.NativeBackend(plan, out_dir, device, steps)
+        backend = m.Backend(plan, out_dir, device, steps)
+        backend.set_arm("CTRL")                     # the final test's rule: one reward for every policy
+        return backend
+
+
+def plan_api(name: str) -> _PlanAPI:
+    if name not in PLANS:
+        raise ValueError(name)
+    return _PlanAPI(name)
+
+
+def load_actor(updater, actor: Actor) -> dict:
+    """Loads the actor into the updater after the file SHA-256 check; the loaded actor digest must match."""
+    import torch
+    from tools import vnext_reward_contrast as RC
+    from tools import vnext_student_imitation as SI
+    if actor.kind == "full":
+        meta = RC.load_full(updater, dict(path=actor.path, sha256=actor.sha256))
+    else:
+        if SI.sha_file(actor.path) != actor.sha256:
+            raise RuntimeError("weights hash mismatch: " + actor.path)
+        state = torch.load(actor.path, map_location="cpu")
+        updater.actor.load_state_dict(state["model"], strict=True)
+        meta = state.get("vnext_imitation", {})
+    digest = RC.tensor_digest(updater.actor.state_dict())
+    if digest != actor.digest:
+        raise RuntimeError("actor digest mismatch %s" % digest)
+    return dict(meta=meta, digest=digest)
 
 
 def select(exp: Experiment, only_arms, only_cells, smoke: bool):
@@ -255,8 +394,10 @@ def command(kind: str, request, out, pipe):
 # ---------------------------------------------------------------------------------------------- the run
 
 def run(exp: Experiment, spec_path: Path, out_dir: Path, head: Optional[str], smoke: bool,
-        only_arms=None, only_cells=None, device: str = "cuda:0") -> int:
+        only_arms=None, only_cells=None, device: str = "cuda:0", resume: bool = False,
+        smoke_steps: int = SMOKE_STEPS) -> int:
     import torch
+    from motar_vnext import bench as BB
     from motar_vnext.imitation import actions as AC
     from tools import vnext_reward_contrast as RC
     from tools import vnext_scene_preparation as PREP
@@ -272,40 +413,55 @@ def run(exp: Experiment, spec_path: Path, out_dir: Path, head: Optional[str], sm
         raise RuntimeError("%s: %s" % (spec_path, spec_problem(spec_path)))
     if smoke and not out_dir.name.startswith("smoke"):
         raise ValueError("a smoke run writes only to a folder named smoke*: %s" % out_dir)
+    unset = unset_parameters(exp)
+    if unset:
+        raise ValueError("launch parameters not set: %s" % unset)
     chosen = select(exp, only_arms, only_cells, smoke)
     out_dir = SRD.outside_git_worktrees(out_dir)
-    if out_dir.exists():
-        raise FileExistsError(out_dir)
-    modules = {m.__name__: str(Path(m.__file__).resolve()) for m in (RC, PREP, SI, SRD, WT, sys.modules[__name__])}
+    api = plan_api(exp.plan)
+    plan_modules = (RC, PREP, SI, SRD, WT, BB, SRD.BBB, api._module(), sys.modules[__name__])
+    modules = {m.__name__: str(Path(m.__file__).resolve()) for m in plan_modules}
     outside = {k: v for k, v in modules.items() if not v.startswith(str(REPO) + "/")}
     if outside:
         raise RuntimeError("modules resolved outside %s: %s" % (REPO, outside))
 
-    plan = WT.check_plan(WT.plan_for_mode(WT.canonical_plan(), False), False)
+    plan = api.plan()
+    unknown = sorted(set(exp.resources) - set(plan["resources"]))
+    if unknown:
+        raise ValueError("unknown resource overrides %s" % unknown)
     SI.guard_schema()
     imports = SI.imports_inside_repo()
     SI.determinism()
-    base_filter, base_planner = SI.pipeline_filter("R6"), WT.planner_config(plan)
+    base_filter, base_planner = SI.pipeline_filter("R6"), api.planner_config(plan)
     for arm, _ in chosen:                         # override names are checked before any cell runs
         dataclasses.replace(base_planner, **arm.planner)
         dataclasses.replace(base_filter, **arm.filter)
 
-    out_dir.mkdir(parents=True)
-    summary = dict(experiment=describe(exp), spec=str(spec_path), spec_sha256=sha256(spec_path),
-                   spec_files={p.name: sha256(p) for p in sorted(SPECS.glob("*.py"))},
-                   lab_sha256=sha256(__file__), modules=modules, source=source, smoke=smoke, imports=imports,
-                   spin_yaw_rate=float(AC.YAW_RATE_MAX), selected=[[a.name, c] for a, c in chosen],
-                   status="RUNNING", cells=[], report_only_mismatches=[])
+    fresh = dict(experiment=describe(exp), spec=str(spec_path), spec_sha256=sha256(spec_path),
+                 spec_files={p.name: sha256(p) for p in sorted(SPECS.glob("*.py"))},
+                 lab_sha256=sha256(__file__), modules=modules, source=source, smoke=smoke, imports=imports,
+                 spin_yaw_rate=float(AC.YAW_RATE_MAX), selected=[[a.name, c] for a, c in chosen],
+                 status="RUNNING", cells=[], report_only_mismatches=[])
+    if resume:
+        summary, done = resume_state(out_dir, fresh, smoke_steps if smoke else None)
+    else:
+        if out_dir.exists():
+            raise FileExistsError(out_dir)
+        out_dir.mkdir(parents=True)
+        summary, done = fresh, set()
+        if smoke and smoke_steps != SMOKE_STEPS:
+            summary["smoke_steps"] = smoke_steps
     write_json(out_dir / "LAB_SUMMARY.json", summary)
 
-    state = dict(command="policy", filter={})
+    state = dict(command="policy", filter={}, bench={})
     orig_bench_cfg, orig_requester = SI.bench_cfg, SRD.PPORequester
     recorders, installed, stop = exp.recorders, [], None
 
     def bench_cfg(*a, **kw):
         cfg = orig_bench_cfg(*a, **kw)
         f = state["filter"]
-        return dataclasses.replace(cfg, filter_cfg=dataclasses.replace(cfg.filter_cfg, **f)) if f else cfg
+        cfg = dataclasses.replace(cfg, filter_cfg=dataclasses.replace(cfg.filter_cfg, **f)) if f else cfg
+        return dataclasses.replace(cfg, **state["bench"]) if state["bench"] else cfg
 
     class LabRequester(orig_requester):
         @torch.no_grad()
@@ -316,10 +472,16 @@ def run(exp: Experiment, spec_path: Path, out_dir: Path, head: Optional[str], sm
             return command(state["command"], request, out, pipe)
 
     try:
-        summary["kernel_before"] = RC.compact_kernel_log(out_dir / "KERNEL_BEFORE.json")
+        if resume:
+            summary.setdefault("resumes", []).append(dict(
+                time=time.time(), kernel_before=RC.compact_kernel_log(
+                    out_dir / ("KERNEL_BEFORE_RESUME_%d.json" % len(summary.get("resumes", [])))),
+                completed_cells=sorted(done)))
+        else:
+            summary["kernel_before"] = RC.compact_kernel_log(out_dir / "KERNEL_BEFORE.json")
         write_json(out_dir / "LAB_SUMMARY.json", summary)
         torch.set_num_threads(1)
-        res = plan["resources"]
+        res = dict(plan["resources"], **exp.resources)
         RC.configure_resources(res)
         store = PREP.PreparedSceneStore(
             REPO, out_dir, timeout_s=res["preparation_timeout_s"], tape_workers=res["tape_workers"],
@@ -329,28 +491,46 @@ def run(exp: Experiment, spec_path: Path, out_dir: Path, head: Optional[str], sm
             native_segment_certificate=res["native_segment_certificate"])
         SRD.ACTIVE_PREFETCH_STORE = SRD.ACTIVE_PREPARATION = store
         summary["allocator"] = SRD.configure_cuda_allocator(res, device)
-        updater = WT.new_updater(plan, device)
-        summary["meta"] = RC.load_full(updater, dict(path=exp.actor.path, sha256=exp.actor.sha256))
-        summary["actor_digest"] = RC.tensor_digest(updater.actor.state_dict())
-        if summary["actor_digest"] != exp.actor.digest:
-            raise RuntimeError("actor digest mismatch %s" % summary["actor_digest"])
-        backend = WT.NativeBackend(plan, out_dir, device, plan["schedule"]["steps"])
+        updater = api.new_updater(plan, device)
+        loaded = None
+        if exp.actor is not None:
+            first = load_actor(updater, exp.actor)
+            summary["meta"], summary["actor_digest"], loaded = first["meta"], first["digest"], exp.actor
         specs = plan["population"]["validation"]
+        backends = {}
 
         SI.bench_cfg, SRD.PPORequester = bench_cfg, LabRequester
         for r in recorders:
             r.install()
             installed.append(r)
         for arm, cells in chosen:
-            state.update(command=arm.command, filter=dict(arm.filter))
-            pcfg = dataclasses.replace(base_planner, **arm.planner) if arm.planner else WT.planner_config(plan)
+            if all("%s_%d" % (arm.name, i) in done for i in cells):
+                continue
+            actor = arm.actor or exp.actor
+            if actor != loaded:
+                summary.setdefault("arm_actors", {})[arm.name] = load_actor(updater, actor)["digest"]
+                loaded = actor
+            state.update(command=arm.command, filter=dict(arm.filter), bench=bench_overrides(arm))
+            pcfg = dataclasses.replace(base_planner, **arm.planner) if arm.planner else api.planner_config(plan)
+            arm_steps = (plan["schedule"]["steps"] if arm.episode_s is None
+                         else int(round(arm.episode_s / BB.BenchConfig.dt)))
+            bkey = (arm_steps, json.dumps(state["bench"], sort_keys=True))
+            if bkey not in backends:
+                backends[bkey] = api.backend(plan, out_dir, device, arm_steps)
+            backend = backends[bkey]
+            extra = {} if arm.search_speed_floor_mps is None else dict(
+                search_speed_floor_mps=arm.search_speed_floor_mps)
+            if exp.episode_extras:
+                extra["episode_extras"] = True
             cdir = out_dir / ("cells_" + arm.name)
-            cdir.mkdir()
+            cdir.mkdir(exist_ok=resume)
             for i in cells:
+                tag = "%s_%d" % (arm.name, i)
+                if tag in done:
+                    continue
                 spec, steps = dict(specs[i]), backend.steps
                 if smoke:
-                    spec["n"], steps = SMOKE_ENVS, SMOKE_STEPS
-                tag = "%s_%d" % (arm.name, i)
+                    spec["n"], steps = SMOKE_ENVS, smoke_steps
                 started = time.monotonic()
                 prepared, wait, info = (None, 0.0, None) if smoke else backend.scene(spec)
                 for r in recorders:
@@ -358,15 +538,22 @@ def run(exp: Experiment, spec_path: Path, out_dir: Path, head: Optional[str], sm
                 record, _, _, _ = SRD.cell(updater, spec, device, cdir, tag, stochastic=False, steps=steps,
                                            prepared=prepared, preparation_wait=wait, preparation_info=info,
                                            timeout_s=SRD.ACTIVE_COMPUTE_TIMEOUT_S,
-                                           reward_cfg=WT.reward_config(plan), outcome_cfg=WT.outcome_config(plan),
+                                           reward_cfg=api.reward_config(plan), outcome_cfg=api.outcome_config(plan),
                                            planner_cfg=pcfg, telemetry_keys=exp.telemetry_keys,
-                                           kernel_log=RC.compact_kernel_log)
+                                           kernel_log=RC.compact_kernel_log, **extra)
                 result_path = cdir / tag / "RESULT.json"
                 saved = json.loads(result_path.read_text())
                 cell = dict(tag=tag, arm=arm.name, index=i, smoke=smoke, spec=spec, steps=steps,
                             command=arm.command, scene_digest=record["scene_digest"],
                             observation_digest=saved.get("observation_digest"), result_sha256=sha256(result_path),
                             wall_s=time.monotonic() - started, table=record["table"])
+                if arm.search_speed_floor_mps is not None:
+                    cell["search_speed_floor_mps"] = arm.search_speed_floor_mps
+                for key in BENCH_OVERRIDES:
+                    if getattr(arm, key) is not None:
+                        cell[key] = getattr(arm, key)
+                if arm.actor is not None:
+                    cell["actor_digest"] = arm.actor.digest
                 if (cdir / tag / "telemetry.npz").exists():
                     cell["telemetry_sha256"] = sha256(cdir / tag / "telemetry.npz")
                 for r in recorders:
@@ -408,6 +595,47 @@ def run(exp: Experiment, spec_path: Path, out_dir: Path, head: Optional[str], sm
         write_json(out_dir / "LAB_SUMMARY.json", summary)
     print(summary["status"], flush=True)
     return 0 if summary["status"] in OK_STATUS else 3
+
+
+RESUMABLE = ("RUNNING", "ERROR")
+
+
+def resume_state(out_dir: Path, fresh: dict, smoke_steps) -> tuple:
+    """(summary, completed cell tags) of an unfinished run in out_dir. The description, spec bytes, source, mode and
+    selection must equal this launch; completed cells must still hash as recorded. Partial cell folders and the
+    last attempt's KERNEL_AFTER.json are renamed aside."""
+    path = out_dir / "LAB_SUMMARY.json"
+    if not path.exists():
+        raise FileNotFoundError(path)
+    old = json.loads(path.read_text())
+    if old.get("status") not in RESUMABLE:
+        raise RuntimeError("status %s cannot be resumed" % old.get("status"))
+    for key in ("experiment", "spec_sha256", "smoke", "selected", "lab_sha256"):
+        if json.dumps(old.get(key), sort_keys=True) != json.dumps(fresh[key], sort_keys=True):
+            raise RuntimeError("resume requires the same %s" % key)
+    if old["source"].get("sha") != fresh["source"].get("sha"):
+        raise RuntimeError("resume requires the same source SHA")
+    if old.get("smoke_steps", SMOKE_STEPS) != (SMOKE_STEPS if smoke_steps is None else smoke_steps):
+        raise RuntimeError("resume requires the same smoke steps")
+    if "kernel_before" not in old:
+        raise RuntimeError("the first attempt has no kernel count")
+    done = set()
+    for cell in old["cells"]:
+        result = out_dir / ("cells_" + cell["arm"]) / cell["tag"] / "RESULT.json"
+        if sha256(result) != cell["result_sha256"]:
+            raise RuntimeError("completed cell %s changed on disk" % cell["tag"])
+        done.add(cell["tag"])
+    stamp = time.time_ns()
+    for cdir in sorted(out_dir.glob("cells_*")):
+        for partial in sorted(cdir.iterdir()):
+            if partial.is_dir() and partial.name not in done and ".aborted_" not in partial.name:
+                partial.rename(partial.with_name("%s.aborted_%d" % (partial.name, stamp)))
+    if (out_dir / "KERNEL_AFTER.json").exists():
+        (out_dir / "KERNEL_AFTER.json").rename(out_dir / ("KERNEL_AFTER.aborted_%d.json" % stamp))
+    old.update(status="RUNNING", source=fresh["source"], imports=fresh["imports"])
+    for key in ("error", "kernel_after", "kernel_after_error", "restore_errors", "source_end_error"):
+        old.pop(key, None)
+    return old, done
 
 
 def final_status(summary, restore_errors, stop, smoke, source, source_end):
@@ -486,8 +714,20 @@ def main(argv=None) -> int:
     parser.add_argument("--smoke", action="store_true", help="first cell of each arm, 32 envs, 60 steps; not evidence")
     parser.add_argument("--arms", help="comma-separated subset of arms (must-match arms cannot be left out)")
     parser.add_argument("--cells", help="comma-separated subset of cell indices")
+    parser.add_argument("--param", action="append", default=[], metavar="KEY=VALUE",
+                        help="launch parameter of a spec that defines build(params); repeatable")
+    parser.add_argument("--resume", action="store_true", help="continue an unfinished run in --out")
+    parser.add_argument("--smoke-steps", type=int, default=SMOKE_STEPS, help="episode steps of a smoke run")
     args = parser.parse_args(argv)
-    exp, path = load_spec(args.spec)
+    params = {}
+    for item in args.param:
+        key, sep, value = item.partition("=")
+        if not sep or not key or key in params:
+            parser.error("--param needs distinct KEY=VALUE items: %r" % item)
+        params[key] = value
+    if args.smoke_steps != SMOKE_STEPS and not args.smoke:
+        parser.error("--smoke-steps needs --smoke")
+    exp, path = load_spec(args.spec, params)
     if args.list:
         print(json.dumps(describe(exp), indent=1))
         return 0
@@ -495,7 +735,8 @@ def main(argv=None) -> int:
         parser.error("--out and --head (or --smoke) are required to run")
     only_arms = set(args.arms.split(",")) if args.arms else None
     only_cells = [int(c) for c in args.cells.split(",")] if args.cells else None
-    return run(exp, path, args.out.resolve(), args.head, args.smoke, only_arms, only_cells)
+    return run(exp, path, args.out.resolve(), args.head, args.smoke, only_arms, only_cells, resume=args.resume,
+               smoke_steps=args.smoke_steps)
 
 
 if __name__ == "__main__":

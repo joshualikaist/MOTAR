@@ -32,6 +32,7 @@ import torch
 from tools import vnext_student_imitation as SI
 from tools import vnext_scene_preparation as PREP
 from tools.runtime_fingerprint import runtime_fingerprint
+from motar_vnext import bench as BB
 from motar_vnext import bench_batched as BBB
 from motar_vnext import obs_builder as OB
 from motar_vnext.imitation import actions as AC
@@ -465,12 +466,15 @@ class PPORequester:
 
 def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps=600, n=None,
          prepared=None, preparation_wait=0.0, preparation_info=None, timeout_s=None,
-         reward_cfg=None, telemetry_keys=None, kernel_log=None, outcome_cfg=None, planner_cfg=None):
+         reward_cfg=None, telemetry_keys=None, kernel_log=None, outcome_cfg=None, planner_cfg=None,
+         search_speed_floor_mps=None, episode_extras=False):
     """One native batch. The trailing options default to the original A8 behaviour:
     reward_cfg=None keeps SI.bench_cfg's legacy reward; telemetry_keys=None saves every telemetry column
     (an empty tuple saves no per-step telemetry file); kernel_log=None writes full journal snapshots;
     outcome_cfg=None keeps the default OutcomeConfig ('follow' rule); planner_cfg=None keeps the default PlannerConfig
-    (e.g. replace(PA.PlannerConfig(), stop_hold_latch=False) switches the STOP-HOLD latch off, 2026-12-07)."""
+    (e.g. replace(PA.PlannerConfig(), stop_hold_latch=False) switches the STOP-HOLD latch off, 2026-12-07).
+    search_speed_floor_mps: evaluation-only bench option (None = off). episode_extras adds per_env_extra
+    (path_m, crash_class, route_fail_step, t_success) and the table's crash_class_counts."""
     if ACTIVE_WATCHDOG is not None:
         ACTIVE_WATCHDOG.assert_healthy()
     if ACTIVE_RELEASE_CELL_MEMORY:
@@ -511,12 +515,13 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
                                                  prior_excluded=prior_excluded.tolist(), action_seed=action_seed))
         if int(prior_excluded.sum()) > .02 * n:
             raise RuntimeError('INVALID_EXCLUSIONS: fullhorizon route mask exceeds2%')
+        floor = {} if search_speed_floor_mps is None else dict(search_speed_floor_mps=search_speed_floor_mps)
         native = BBB.run_batch_batched(cfg, device=device, prepared=prepared, env_offset=offset,
                                       max_steps=steps, requester_hook=req, transition_hook=req.transition,
                                       route_fail='exclude', sync_every=50,
                                       search_heading_chunk_size=ACTIVE_SEARCH_HEADING_CHUNK_SIZE,
                                       critic_occupancy_chunk_size=ACTIVE_CRITIC_OCCUPANCY_CHUNK_SIZE,
-                                      los_element_budget=ACTIVE_LOS_ELEMENT_BUDGET)
+                                      los_element_budget=ACTIVE_LOS_ELEMENT_BUDGET, **floor)
         rollout, small = req.finish(prior_excluded)
     if bool((native['outcome'] == SI.OR.NONE).any()):
         raise RuntimeError('INCOMPLETE_DEV: native outcomes missing')
@@ -569,10 +574,47 @@ def cell(updater, spec, device, out, tag, *, stochastic, action_seed=None, steps
                   compute_wall_s=time.monotonic()-compute_started,
                   attempted_env_steps=n * int(native['steps']), valid_env_steps=int(
                       (small['alive'] & valid[None, :]).sum()), native_wall_s=native['wall_s'])
+    if episode_extras:
+        record.update(episode_extra_fields(native, prepared, valid, search_speed_floor_mps))
+        record['table']['crash_class_counts'] = record['crash_class_counts']
     write_x(directory / 'RESULT.json', record)
     if ACTIVE_WATCHDOG is not None:
         ACTIVE_WATCHDOG.assert_healthy()
     return record, rollout, small, rng_before
+
+
+TAPE_PREFIX_STEPS = 600
+
+
+def tape_digests(tape, steps=None):
+    """Per-env SHA-256 (16 hex) of the target tape (P, V, fail step). With steps: of its first steps + 1 points, the
+    fail step read as that shorter tape would record it, so a longer tape's prefix digest equals the short tape's."""
+    P, V, fail = (x.detach().cpu() for x in tape)
+    if steps is not None:
+        P, V = P[:steps + 1], V[:steps + 1]
+        fail = torch.where(fail < steps, fail, torch.full_like(fail, steps + 1))
+    out = []
+    for e in range(P.shape[1]):
+        h = hashlib.sha256()
+        for part in (P[:, e], V[:, e], fail[e:e + 1].long()):
+            h.update(part.contiguous().numpy().tobytes())
+        out.append(h.hexdigest()[:16])
+    return out
+
+
+def episode_extra_fields(native, prepared, valid, search_speed_floor_mps):
+    outcome = native['outcome']
+    t_success = torch.where(outcome == SI.OR.SUCCESS, native['t_end'], torch.full_like(native['t_end'], float('nan')))
+    valid_t = torch.as_tensor(valid, dtype=torch.bool)
+    tape = prepared['tape']
+    long_enough = tape is not None and tape[0].shape[0] > TAPE_PREFIX_STEPS
+    extra = dict(path_m=native['path_m'].tolist(), crash_class=native['crash_class'].tolist(),
+                 route_fail_step=tape[2].tolist(), t_success=t_success.tolist(), tape_sha256=tape_digests(tape),
+                 tape_prefix_sha256=tape_digests(tape, TAPE_PREFIX_STEPS) if long_enough else None)
+    return dict(per_env_extra=extra, tape_prefix_steps=TAPE_PREFIX_STEPS,
+                crash_class_names=list(BB.CRASH_CLASS_NAMES),
+                crash_class_counts=BB.crash_class_counts(native, valid_t),
+                search_speed_floor_mps=search_speed_floor_mps)
 
 
 def rng_state():

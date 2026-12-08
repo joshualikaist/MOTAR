@@ -85,6 +85,74 @@ PLANNER_BEHAVIOURS = ("teacher", "planner", "blind_search")
 
 STREAM_DEPTH, STREAM_DET, STREAM_EGO, STREAM_TARGET = 1_000_003, 2_000_003, 3_000_003, 9_000_003
 TARGET_MOTIONS = ("route", "static")
+# crash_class codes; the arena has no wall surfaces (leaving it is OUT_OF_BOUNDS)
+CRASH_CLASS_NAMES = ("pillar", "floor", "ceiling", "moving_obstacle")
+CRASH_CLASS_NONE = -1
+SPEED_FLOOR_ZERO_MPS = 1e-3
+
+
+def surface_class(scene, p, n_moving: int, dyn_clear=None) -> torch.Tensor:
+    """Index into CRASH_CLASS_NAMES of the surface class nearest to p [N, 3] (the last n_moving bars and dyn_clear
+    are moving obstacles), with nearest_surface_distance's per-bar arithmetic over every bar."""
+    dxy = (p[:, None, :2] - scene.bar_xy).norm(dim=-1) - scene.bar_r
+    above = (p[:, 2:3] - scene.bar_h).clamp(min=0)
+    d = torch.sqrt(dxy.clamp(min=0) ** 2 + above ** 2)
+    d = torch.where((dxy < 0) & (above == 0), dxy, d)
+    d = torch.where(scene.bar_r > 0, d, torch.full_like(d, float("inf")))
+    inf = torch.full_like(p[:, 0], float("inf"))
+    k = d.shape[1] - int(n_moving)
+    pillar = d[:, :k].amin(-1) if k > 0 else inf
+    moving = d[:, k:].amin(-1) if n_moving else inf
+    if dyn_clear is not None:
+        moving = torch.minimum(moving, dyn_clear)
+    floor = p[:, 2] if scene.floor else inf
+    ceiling = scene.ceiling_z - p[:, 2] if scene.ceiling_z is not None else inf
+    return torch.stack([pillar, floor, ceiling, moving], -1).argmin(-1)
+
+
+def crash_class_counts(res: dict, valid=None) -> dict:
+    cc = res["crash_class"] if valid is None else res["crash_class"][valid]
+    return {name: int((cc == i).sum()) for i, name in enumerate(CRASH_CLASS_NAMES)}
+
+
+def dynobs_count(cfg) -> int:
+    """Moving obstacles placed at reset: the simulated ones, or moving_obstacle_draws draw-only ones."""
+    if cfg.moving_obstacles < 0 or cfg.moving_obstacle_draws < 0:
+        raise ValueError("moving obstacle counts must be nonnegative")
+    if cfg.moving_obstacle_draws and cfg.moving_obstacles:
+        raise ValueError("moving_obstacle_draws needs moving_obstacles == 0")
+    return cfg.moving_obstacles or cfg.moving_obstacle_draws
+
+
+def join_dynobs(cfg, scene, centre):
+    """(bar xy, bar r) the target route avoids: the bars plus the moving obstacles' swept boxes. The obstacles join the
+    scene only when simulated (cfg.moving_obstacles)."""
+    xy = torch.cat([scene.bar_xy, centre], 1)
+    r = torch.cat([scene.bar_r, torch.full(centre.shape[:2], .95, device=centre.device)], 1)
+    if cfg.moving_obstacles:
+        scene.bar_xy, scene.bar_r = xy, r
+        scene.bar_h = torch.cat([scene.bar_h, torch.full(centre.shape[:2], 3., device=centre.device)], 1)
+    return xy, r
+
+
+def check_speed_floor(floor_mps):
+    if floor_mps is not None and not (math.isfinite(float(floor_mps)) and float(floor_mps) > 0):
+        raise ValueError("search_speed_floor_mps must be None or a positive finite speed")
+
+
+def search_speed_floor(v_des: torch.Tensor, mode: torch.Tensor, yaw: torch.Tensor, floor_mps) -> torch.Tensor:
+    """Evaluation-only: in SEARCH / RE_SEARCH a horizontal request [N, 3] (O-frame) slower than floor_mps is scaled up
+    to it along its own direction (heading-forward if about zero). None returns v_des itself."""
+    if floor_mps is None:
+        return v_des
+    floor = float(floor_mps)
+    sp = v_des[:, :2].norm(dim=-1)
+    fwd = torch.stack([torch.cos(yaw), torch.sin(yaw)], -1).to(v_des.dtype)
+    direction = torch.where((sp > SPEED_FLOOR_ZERO_MPS)[:, None], v_des[:, :2] / sp.clamp(min=1e-12)[:, None], fwd)
+    apply = PA.mode_in(mode, PA.SEARCHING_MODES) & (sp < floor)
+    out = v_des.clone()
+    out[:, :2] = torch.where(apply[:, None], direction * floor, v_des[:, :2])
+    return out
 
 
 @dataclass(frozen=True)
@@ -142,6 +210,8 @@ class BenchConfig:
     target_wobble_deg: float = 5.0
     sky_false_p: float = .027
     moving_obstacles: int = 2
+    # with moving_obstacles 0 only: place this many as if on (same draws), keep them out of the target route only
+    moving_obstacle_draws: int = 0
     seed: int = 0
 
 
@@ -361,7 +431,7 @@ def _place_target(cfg, scene, start_p, yaw0, cam, g, dev):
 
 def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, max_steps: int | None = None,
               log_every: int = 0, scene_hook=None, det_hook=None, trace: dict | None = None, requester_hook=None,
-              simulation_hook=None, teacher_belief=None, teacher_cfg=None):
+              simulation_hook=None, teacher_belief=None, teacher_cfg=None, search_speed_floor_mps=None):
     """Play cfg.num_envs episodes. requester_hook(step, out, pipe, sim) may return a
     (velocity, yaw-rate) tuple or BenchRequest before the D/F layer. Simulation-side sim is private
     teacher context; students receive only out.actor. Optional
@@ -373,7 +443,9 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     detected), 'target_in_depth' (a valid depth pixel's first hit is the target), 'p' (true position).
     teacher_belief (default None = unchanged teacher): factory (N, pipe) -> SEARCH belief provider for behaviour
     'teacher' (imitation/nmf_belief.NMFSearchBelief; deployable inputs only). teacher_cfg (default None = TeacherConfig())
-    configures behaviour 'teacher' (e.g. the opt-in search_yaw_scan, DEV 2026-12-04)."""
+    configures behaviour 'teacher' (e.g. the opt-in search_yaw_scan, DEV 2026-12-04). search_speed_floor_mps
+    (evaluation only, default None = off): search_speed_floor on every request before the D/F layer."""
+    check_speed_floor(search_speed_floor_mps)
     dev = torch.device(device)
     g = torch.Generator(device=dev)
     g.manual_seed(int(cfg.seed))
@@ -407,9 +479,11 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     moving = cfg.target_motion == "route"
     dynobs = None
     t_sup = MT.xy_support_from_half(scene.target_half.amax(0).tolist())
-    if cfg.moving_obstacles:
+    n_dyn = dynobs_count(cfg)
+    route_xy, route_r = scene.bar_xy, scene.bar_r
+    if n_dyn:
         ah = torch.full((N,2),cfg.arena_half_m,device=dev)
-        dynobs = REAL.MovingObstacles(N,cfg.moving_obstacles,-ah,ah,g_real,dev)
+        dynobs = REAL.MovingObstacles(N,n_dyn,-ah,ah,g_real,dev)
         # Route initialization checks inflated AABBs, including their corners. A radial
         # 2m rejection alone admits centres at (1.5,1.5) that violate that certificate.
         target_extent = .95 + t_sup + (cfg.moving_target_cfg.tracking_margin_m if moving else 0.)
@@ -430,11 +504,11 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
                 break
             if attempt == 128:
                 raise RuntimeError("moving obstacle placement exhausted candidates; deletion forbidden")
-            proposal = -ah[:,None,:] + 2 + torch.rand(N,cfg.moving_obstacles,2,generator=g_real,device=dev)*(2*ah-4)[:,None,:]
+            proposal = -ah[:,None,:] + 2 + torch.rand(N,n_dyn,2,generator=g_real,device=dev)*(2*ah-4)[:,None,:]
             dynobs.centre = torch.where(bad[...,None],proposal,dynobs.centre)
-        scene.bar_xy = torch.cat([scene.bar_xy,dynobs.centre],1)
-        scene.bar_r = torch.cat([scene.bar_r,torch.full((N,cfg.moving_obstacles),.95,device=dev)],1)
-        scene.bar_h = torch.cat([scene.bar_h,torch.full((N,cfg.moving_obstacles),3.,device=dev)],1)
+        route_xy, route_r = join_dynobs(cfg, scene, dynobs.centre)
+        if not cfg.moving_obstacles:
+            dynobs = None
     t_vel = torch.zeros(N, 3, device=dev)
     mtgt = None
     if moving:                               # simulation side: GT bars drive only the target's own route
@@ -443,7 +517,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         mtgt = MT.GTRouteTarget(N, cfg.moving_target_cfg, device=dev, seed=int(cfg.seed) + STREAM_TARGET)
         cfg.moving_target_cfg.validate(cfg.dt)
         ah = torch.full((N, 2), cfg.arena_half_m, device=dev)
-        mtgt.reset(torch.arange(N, device=dev), scene.target_p, scene.bar_xy, scene.bar_r[..., None].expand(-1, -1, 2),
+        mtgt.reset(torch.arange(N, device=dev), scene.target_p, route_xy, route_r[..., None].expand(-1, -1, 2),
                    -ah, ah, t_sup, generator=g_tgt)
     if simulation_hook is not None:
         simulation_hook(scene, mtgt, dynobs)
@@ -541,6 +615,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
     pre_track_steps = torch.zeros(N, dtype=torch.long, device=dev)
     pre_track_interv = torch.zeros(N, dtype=torch.long, device=dev)
     t_first_move = torch.full((N,), float("nan"), device=dev)
+    crash_class = torch.full((N,), CRASH_CLASS_NONE, dtype=torch.long, device=dev)
+    path_m = torch.zeros(N, device=dev)
     # D counters at the episode end (the mode machine keeps running for ended envs, which no longer move or turn)
     D_COUNTERS = ("recover_entries", "recover_exits", "recover_timeouts", "scan_entries", "scan_done", "scan_timeouts", "scan_handoffs")
     d_snap = {k: getattr(pipe.modes, k).clone() for k in D_COUNTERS}
@@ -642,6 +718,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
             tgt_yaw = yaw0 if cfg.behaviour == "strafe_blind" else mdir
             dy = torch.atan2(torch.sin(tgt_yaw - yaw), torch.cos(tgt_yaw - yaw))
             yaw_rate_des = (2.0 * dy).clamp(-cfg.planner_cfg.yaw_rate_max, cfg.planner_cfg.yaw_rate_max)
+        v_des = search_speed_floor(v_des, mode, out.yaw, search_speed_floor_mps)
         # ---- non-learned D/F layer: STOP-HOLD latch, caps, filter, ALT_HOLD ----------------------------------------
         if fcfg.level in SF.GT_LEVELS:
             oracle = {"scene": scene, "latency_s": k_delay.float() * cfg.dt, "p_true": p}
@@ -742,6 +819,8 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         tdist = (p - scene.target_p).norm(dim=-1)
         min_clear = torch.where(alive, torch.minimum(min_clear, clr), min_clear)
         min_tdist = torch.where(alive, torch.minimum(min_tdist, tdist), min_tdist)
+        path_m += alive * v[:, :2].norm(dim=-1) * cfg.dt
+        surf_cls = surface_class(scene, p, cfg.moving_obstacles if dynobs is not None else 0, dyn_clear)
         standoff_viol += (alive & (mode == PA.OBSERVE) & (tdist < cfg.d_min_m)
                           & torch.full_like(alive, planner_like)).long()
         # false-free: memory says FREE at the vehicle's own true position while GT says inside an obstacle envelope
@@ -815,6 +894,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         end_mode = torch.where(newly, mode, end_mode)
         tdist_end = torch.where(newly, tdist, tdist_end)
         rel_speed_end = torch.where(newly, rel_speed, rel_speed_end)
+        crash_class = torch.where(newly & (oc == OR.CRASH), surf_cls, crash_class)
         outcome = torch.where(newly, oc, outcome)
         t_end = torch.where(newly, torch.full_like(t_end, t + cfg.dt), t_end)
         alive = alive & ~newly
@@ -860,6 +940,7 @@ def run_batch(cfg: BenchConfig, device="cpu", filter_level: str | None = None, m
         "safe_miss_closing_gate": bool(cfg.outcome_cfg.safe_miss_closing_gate),   # D-2026-12-04-7
         **contact_rec.records(),
         **({"success_rule": cfg.outcome_cfg.success_rule, **outc.watch_records()} if watch_rule else {}),
+        "crash_class": crash_class.cpu(), "path_m": path_m.cpu(),
     }
 
 
