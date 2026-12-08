@@ -327,6 +327,19 @@ class RunAnalysisTest(unittest.TestCase):
         self.assertNotIn("CTRL_60_M2", result["reading"]["per_policy"])
         self.assertEqual(sorted(result["prefix"]), ["CTRL_60_vs_CTRL_120"])
 
+    def test_short_smoke_run_skips_the_length_rules(self):
+        n = 20
+        rows = [ep(S, 50.0, 10.0, steps=700) if i < 8 else ep(T, 70.0, steps=700) for i in range(n)]
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            entries = write_arm(run, "CTRL_120", cells_of(rows, rows), 700)
+            entries += write_arm(run, "CTRL_120_F12", cells_of(rows, rows), 700)
+            (run / "LAB_SUMMARY.json").write_text(json.dumps(dict(cells=entries)))
+            result = NA.analyse(run)
+        self.assertEqual(set(result["arms"]["CTRL_120"]["success_by_T"]), {"60"})
+        self.assertEqual(result["reading"]["per_policy"]["CTRL"],
+                         dict(gain_60_to_120=None, length="NOT_EVALUATED_SHORT_EPISODES", speed=None))
+
     def test_prefix_route_mismatch_invalidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             run = Path(tmp)

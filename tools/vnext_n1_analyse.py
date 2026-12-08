@@ -402,6 +402,9 @@ def reading(result: dict) -> dict:
         if p is None or p[1] != 120 or p[2] is not None or p[3] is not None:
             continue
         curve = {int(T): v["pooled"]["rate"] for T, v in arm["success_by_T"].items()}
+        if 120 not in curve:
+            out[p[0]] = dict(gain_60_to_120=None, length="NOT_EVALUATED_SHORT_EPISODES", speed=None)
+            continue
         gain = curve[120] - curve[60]
         if gain < READING["length_min_gain"]:
             length = "LENGTH_NO_GAIN_KEEP_60S"
