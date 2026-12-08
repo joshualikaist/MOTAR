@@ -473,7 +473,8 @@ class BatchedPipeline(PL.VNextPipeline):
                              half_fov=self.cam.hfov_rad * 0.5, target_p=self.track.x[:, :3],
                              target_v=self.track.x[:, 3:], target_sigma=self.track.pos_sigma(),
                              target_active=self.track.active & trk_mode & latch_enabled,
-                             final_approach=fin, yaw_rate_cmd=yaw_rate_des, sent_cmds_H=self.sent_H)
+                             final_approach=fin, yaw_rate_cmd=yaw_rate_des, sent_cmds_H=self.sent_H,
+                             target_keepout_frac=self.modes.keepout_frac)   # None unless the keep-out ramp is on
         lvl = fcfg.level
         if teacher_mask is None and oracle is not None and "teacher_target" in oracle:
             if lvl != "R6_ORACLE" or not fcfg.r6_target_keepout:

@@ -43,6 +43,13 @@ Isaac port stage 1 (2026-11-30, docs/evidence/vnext_2026-11-30/07_isaac_port_pla
   F's NO_FEASIBLE does not start
   RECOVER during SCAN. The non-learned layer (pipeline.command) applies the scan to every requester, so a learned or
   scripted command is overridden while the mode is SCAN (like the STOP-HOLD latch).
+  Opt-in FINAL refinements (2026-12-08, DEV rule A/B ~/motar_tmp/vnext_watch_k24_rule_ab_20261208; defaults = the rules
+  above exactly): `final_clip_grace_frames` n > 1: a clipped box aborts FINAL only on its n-th consecutive clipped frame
+  (a frame without a clipped box restarts the count; 0.3 s without detection still aborts as before); FINAL entry and the
+  SCAN hand-off keep requiring an unclipped box. `final_exit_keepout_ramp_s` > 0: after a FINAL exit (FINAL -> any
+  non-FINAL mode) `keepout_frac` [N] rises linearly from 0 to 1 over that time and resets to 1 in FINAL and in SEARCH /
+  RE_SEARCH; the pipeline passes it to F (FilterInputs.target_keepout_frac), whose non-FINAL target keep-out radius then
+  grows from final_keepout_m (0.52 m) to d_min_target_m (2.0 m) instead of jumping (safety_filter docstring, (c)).
 - `LocalMotionA` (E_A): the scripted local motion. SEARCH / RE_SEARCH pick a viewpoint (position candidate x heading) by
   expected revealed belief mass per unit time on a 1 m pooled belief, recomputed every `search_every_steps` steps (the
   choice is held in between, with a per-step reachability check of the held move); motion is only along the camera
@@ -182,6 +189,11 @@ class PlannerConfig:
     reseed_on_research_entry: bool = True   # interpretation (see module docstring of pipeline.py)
     reseed_on_research_exit: bool = True
     abort_on_no_feasible: bool = False  # spec 21.5 FINAL abort on F's NO_FEASIBLE; off = the previous rules
+    # opt-in FINAL refinements of 2026-12-08 (module docstring; defaults = the previous rules exactly)
+    final_clip_grace_frames: int = 0    # > 1: FINAL -> OBSERVE on a clipped box only on its n-th consecutive clipped
+                                        # frame (5 = 0.5 s at 10 Hz, the DEV A/B setting); entry stays strict
+    final_exit_keepout_ramp_s: float = 0.0   # > 0: keepout_frac ramps 0 -> 1 over this time after a FINAL exit (3.0 in
+                                        # the DEV A/B); 0 = None, F's non-FINAL keep-out jumps to d_min_target_m
     stop_hold_latch: bool = True        # D/F STOP-HOLD latch (port plan risk 4); False = command passes
     hysteresis: float = 1.1
     fov_move_half_deg: float = 28.0     # move only along the camera heading (HFOV/2 - 5 deg, spec 21.6)
@@ -254,6 +266,11 @@ class ModeMachine:
         self.scan_handoffs = torch.zeros(num_envs, dtype=torch.long, device=device)
         self._t_prev = None
         self.final_entry_gates = None  # per-step deployable gate masks, diagnostic only
+        # opt-in FINAL refinements (final_clip_grace_frames, final_exit_keepout_ramp_s)
+        self.clip_run = torch.zeros(num_envs, dtype=torch.long, device=device)      # consecutive clipped frames
+        self.clip_abort_deferred = torch.zeros(num_envs, dtype=torch.long, device=device)  # FINAL steps kept by grace
+        self.final_exit_t = torch.full((num_envs,), -float("inf"), device=device)   # last FINAL exit (-inf: none)
+        self.keepout_frac = None       # [N] in [0, 1] with final_exit_keepout_ramp_s > 0, else None
 
     def reset(self, env_ids, t: float = 0.0):
         """Fresh D state for env_ids at time t (the pipeline's internal, rebased time; 0 at a batch start)."""
@@ -286,10 +303,15 @@ class ModeMachine:
         self.scan_done[env_ids] = 0
         self.scan_timeouts[env_ids] = 0
         self.scan_handoffs[env_ids] = 0
+        self.clip_run[env_ids] = 0
+        self.clip_abort_deferred[env_ids] = 0
+        self.final_exit_t[env_ids] = -float("inf")
+        if self.keepout_frac is not None:
+            self.keepout_frac[env_ids] = 1.0
 
     def shift_time(self, dt_s: float):
         """Time rebase (pipeline.VNextPipeline): subtract dt_s from every stored absolute time (sentinels kept)."""
-        for name in ("mode_since", "t_last_det"):
+        for name in ("mode_since", "t_last_det", "final_exit_t"):
             x = getattr(self, name)
             setattr(self, name, torch.where(x > -1e8, x - float(dt_s), x))
         if self._t_prev is not None:
@@ -431,6 +453,14 @@ class ModeMachine:
         dt = 0.0 if self._t_prev is None else max(0.0, t - self._t_prev)
         self._t_prev = t
         self.entered = torch.zeros_like(self.entered)
+        mode_before = self.mode
+        grace = int(cfg.final_clip_grace_frames)
+        if grace > 1:                          # opt-in: a clipped box aborts FINAL only on its grace-th clipped frame
+            self.clip_run = torch.where(clipped, self.clip_run + 1, torch.zeros_like(self.clip_run))
+            clipped_abort = clipped & (self.clip_run >= grace)
+            self.clip_abort_deferred = self.clip_abort_deferred + ((self.mode == FINAL) & clipped & ~clipped_abort).long()
+        else:
+            clipped_abort = clipped
         self.det_hist = torch.cat([self.det_hist[:, 1:], det_now[:, None]], 1)
         self.t_last_det = torch.where(det_now, torch.full_like(self.t_last_det, t), self.t_last_det)
         confirmed = self.det_hist.sum(1) >= cfg.confirm_hits
@@ -470,7 +500,7 @@ class ModeMachine:
         self._set(go_final, FINAL, t)
         # FINAL -> OBSERVE (spec 20.1, 21.5, 22.3)
         nf = no_feasible if (no_feasible is not None and cfg.abort_on_no_feasible) else torch.zeros_like(clipped)
-        abort = (self.mode == FINAL) & ((since_det > cfg.lost_final_s + TIME_EPS) | clipped | ~slow | nf)
+        abort = (self.mode == FINAL) & ((since_det > cfg.lost_final_s + TIME_EPS) | clipped_abort | ~slow | nf)
         self._set(abort, OBSERVE, t)
         # RE_SEARCH -> SEARCH after research_s, belief re-seeded again
         expired = (self.mode == RE_SEARCH) & ((t - self.mode_since) >= cfg.research_s - TIME_EPS)
@@ -483,6 +513,16 @@ class ModeMachine:
             self._scan_update(t, dt, yaw, filter_clear, track_active,
                               confirmed_visible=confirmed & det_now & ~clipped)
         self.latched = self.latched & (self.mode == FINAL)
+        ramp = float(cfg.final_exit_keepout_ramp_s or 0.0)
+        if ramp > 0.0:                         # opt-in keep-out ramp after a FINAL exit (module docstring)
+            now_final = self.mode == FINAL
+            exit_now = (mode_before == FINAL) & ~now_final
+            self.final_exit_t = torch.where(exit_now, torch.full_like(self.final_exit_t, t), self.final_exit_t)
+            off = now_final | mode_in(self.mode, SEARCHING_MODES)
+            self.final_exit_t = torch.where(off, torch.full_like(self.final_exit_t, -float("inf")), self.final_exit_t)
+            self.keepout_frac = ((t - self.final_exit_t) / ramp).clamp(0.0, 1.0)
+        else:
+            self.keepout_frac = None
         return {"confirmed": confirmed, "since_det": since_det}
 
     def stop_hold(self, v_des, yaw_rate, *, p_est, v_est, yaw, track_p, det_now, clipped, r_now, track_v=None):

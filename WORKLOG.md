@@ -3459,3 +3459,71 @@ unchanged); tests 51/51.
 - Closeout validation:39 documentation/index/branch checksPASS (0F/0E), all69 raw/checkpoint SHA bindings reverified;
   independent review copy byte-identical. First test invocation used a non-package tests.* path and loaded no real
   tests (3import errors); corrected PYTHONPATH/module invocation passes39. No code changes/newGPU/global-suite claim.
+
+## 2026-12-08 — k24 contact/timeout diagnosis, DEV rule A/B, and opt-in port of the FINAL rule refinements
+
+- User asked why k24 collides and times out, whether F makes the policy worse, and to start with "1번" (rule-layer
+  A/B), then to port the result. All runs below are **DEV** (descriptive; no gate, no checkpoint selection). Source
+  vnext/dev 04a0b74a, clean; k24 actor state SHA-256 79cde655…6972, actor digest 34e306fa…6b27 checked in every run.
+- Contact diagnosis (GPU replay of the 4 k24 validation cells, ~12 min, kernel 0→0): **REPRODUCED**, all 30 per_env
+  fields of 512/512 episodes equal validation_k24. 19 TARGET_COLLISION, 19/19 by the target's own motion (our closing
+  component median 0.00 m/s): 14 "frozen by F" (OBSERVE/FINAL, the policy requested a retreat in the last 5 steps in
+  every case, R6's target keep-out blocked every candidate → NO_FEASIBLE = zero velocity, median 8.5 steps from
+  d = 1.27 m) and 5 "blind" (SEARCH, all at 205 bars). Hypothesis "the policy closes too fast" rejected for these 19:
+  measured own closing ≈ 0 with retreat requested. Which constraint made each NO_FEASIBLE (map vs target) is
+  NOT_RECORDED in this telemetry.
+- Timeout analysis (CPU, recorded telemetry): detected-but-timed-out episodes 205 (k0) → 81 (k24), never-detected
+  timeouts 93 → 90; PPO improved approach/watch after acquisition, not search. Rule-layer causes seen in k24: FINAL
+  aborts on a clipped box (391 FINAL→OBSERVE aborts), the non-FINAL keep-out jumping 0.52 → 2.0 m at a FINAL exit,
+  and the 3 s OBSERVE re-dwell after each abort.
+- Rule A/B (plan ~/motar_tmp/vnext_watch_k24_rule_ab_20261208/RUN_PLAN.md; in-process wrappers rule_patches.py,
+  repository unchanged; same 4 cells/512 scenes as validation_k24, deterministic; kernel 0→0). Arms: A = native
+  (cell 0 re-run: per_env equal to the record; full A = the record); B = clipped-box FINAL abort only after 0.5 s
+  clipped (entry strict) + non-FINAL keep-out ramp 0.52 → 2.0 m over 3 s after a FINAL exit; C0 = B +
+  target_escape_priority in the student F; C = C0 + escape known-first (prefer escapes whose rollout stays out of
+  unknown map space).
+
+| Arm | Success | TO never det. | TO no watch | TO partial | Target coll. 170/205 | Crash 170/205 | FINAL aborts | Paired vs A gain/loss (exact McNemar p) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| A | 320 (157/163) | 90 | 67 | 14 | 9/10 (3.52 %/3.91 %) | 1/1 | 391 | — |
+| B | 335 (166/169) | 90 | 55 | 12 | 9/9 (3.52 %/3.52 %) | 1/1 | 73 | 17/2 (0.0007) |
+| C0 | 333 (167/166) | 90 | 62 | 18 | 2/5 (0.78 %/1.95 %) | 1/1 | 78 | 25/12 (0.047) |
+| C | 336 (168/168) | 90 | 62 | 15 | 2/5 (0.78 %/1.95 %) | 1/1 | 77 | 25/9 (0.009) |
+
+  NO_FEASIBLE steps A/B/C0/C 9,902/9,220/9,446/9,045; ESCAPE steps 5,139/4,925/6,401/6,314; median time to success
+  26.6/24.3/24.8/24.8 s. Limits: the cells are the validation cells already used for the diagnosis (fresh scenes
+  needed before any claim); p values descriptive; C at 205 bars is 5/256 = 1.95 %, at the 2 % line. Remaining
+  contacts matched to the diagnosis (same cell/env): C and C0 = the 5 blind k24 contacts (all at 205) + 2 of the 14
+  frozen ones (cell 0 env 56, cell 1 env 38; 170 bars), no new contact episode; B = 5 blind + 13 frozen. C vs C0
+  differs by 3 successes (not separable here).
+  Never-detected timeouts (90) are unchanged in every arm: not addressable by the rule layer.
+- Attempts: 1 aborted at scene preparation (copied prepared-scene cache embeds the certificate kernel's absolute path;
+  cache rebuilt in place, scene digests equal); 2 = arm A cell 0 parity, saved RESULT.json equal on all 30 fields but
+  the in-driver comparison failed on NaN vs JSON null (driver fixed to compare the saved JSON; A_PARITY.json); 3 = B,
+  C0, C (DONE, no traceback).
+- Search reward (user request: Fable 5.2 only, read-only consult): proposal `search_v1` = survival-weighted detection
+  reward from the belief's ruled-out mass (S_t = S_{t-1}(1 − m_t), pay k_s(S_{t-1} − S_t) before the first sighting,
+  settle k_s·S_{t-1} at it, SCAN steps 0; k_s = 2, first-sight 1, critic inputs added), behind a CPU gate G0
+  (calibration, belief value at the true target cell in the 90 never-detected episodes, spin-in-place control), then
+  G1 arms. Not implemented; G0 not run.
+- Port (this commit, default OFF): planner_a `final_clip_grace_frames` (FINAL abort on the n-th consecutive clipped
+  frame; FINAL entry and the SCAN hand-off stay strict) and `final_exit_keepout_ramp_s` (ModeMachine.keepout_frac);
+  safety_filter (c) `FilterInputs.target_keepout_frac` and (d) `target_escape_known_first`; pipeline / gpu_port pass
+  keepout_frac to F; bench f_io_digest includes it when set. Known difference from the wrappers: they passed the
+  grace-adjusted clip flag to the whole update, so a clipped box could satisfy the SCAN hand-off during the first 4
+  clipped frames; the port keeps it strict. New tests/test_vnext_final_rules.py (18): ModeMachine traces and R6/R4/R5
+  outputs equal the 04a0b74a sources (loaded from git) with defaults, positive controls for each option, scripted
+  grace/ramp semantics, known-first choice checked by an independent slab computation, pipeline wiring.
+  Tests (CPU): all test_vnext_* (713) → 712 pass / 3 skipped / 1 FAIL pre-existing at HEAD
+  (test_vnext_design_page.test_record_values_equal_their_sources: its three SITL quotes moved to
+  docs/worklog/WORKLOG_2026-11.md in the 12-04 split); after the last docstring edit the new + filter tests (48) OK.
+  Global PUBLIC_CPU not run.
+- Next: DEV port check on GPU (~/motar_tmp/vnext_watch_k24_rule_port_20261208/RUN_PLAN.md: OFF cell 0 = record, ON
+  cells 0-3 vs arm C); then search_v1 G0 (CPU, preregistered first; user approved this commit and the G0 start on
+  2026-12-08: "커밋 승인 … 이것도 승인"); a preregistered confirmation of C on fresh scenes; search_v1 G1 training
+  (with C on) only after G0 and that confirmation, as a new gate approval.
+- External evidence (SHA-256): contact_diag DIAGNOSIS.md 518e971a…32f1, ANALYSIS.json 818616a3…8ddb8f,
+  REPRODUCTION_CHECK.json 050ff54d…5d91e3; rule_ab RUN_PLAN.md 3d06b9ef…4807c, rule_patches.py 80ee65f0…6ed54c,
+  run_ab.py a3dda1fb…00ce, ab_analyse.py 8cf1bf91…63b5, A_PARITY.json 442a4a01…262c, AB_SUMMARY.json 0cae4057…fafb5,
+  AB_ANALYSIS.json 25141016…71e; vnext_search_reward_design_20261208/FABLE_SEARCH_REWARD_DESIGN.md 5053a8f5…ea0d13
+  (all under ~/motar_tmp/).

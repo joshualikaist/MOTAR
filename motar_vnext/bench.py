@@ -280,7 +280,7 @@ def f_io_digest(fx: SF.FilterInputs, v_out: torch.Tensor, info: dict) -> list:
     parts = []
     for name in ("p", "v", "yaw", "v_des", "yaw_rate_cmd", "corridor_clearance", "frame_blocked",
                  "frame_blocked_invalid", "memory_blocked", "target_p", "target_v", "target_sigma", "target_active",
-                 "final_approach", "oracle_latency_s", "map_classes"):
+                 "final_approach", "oracle_latency_s", "map_classes", "target_keepout_frac"):   # last: None = skipped
         val = getattr(fx, name)
         if isinstance(val, torch.Tensor) and val.dim() >= 1 and val.shape[0] == N:
             parts.append(val.detach().cpu().contiguous())

@@ -109,6 +109,16 @@ arithmetic, tests/test_vnext_safety_fixes.py):
        An extra ring (escape_dirs x target_escape_speeds) is added and is admissible only through this rule. The target
        state is FilterInputs' (the measured track in deployment; the privileged teacher's own F receives its GT-derived
        target from pipeline.command, as before): the rule reads no ground-truth field.
+Opt-in refinements (2026-12-08, DEV rule A/B ~/motar_tmp/vnext_watch_k24_rule_ab_20261208; default OFF, OFF = the
+previous arithmetic, tests/test_vnext_final_rules.py):
+  (c) FilterInputs.target_keepout_frac [N] in [0, 1] (planner_a final_exit_keepout_ramp_s, set by pipeline.command):
+       the non-FINAL target keep-out radius is final_keepout_m + frac (d_min_target_m - final_keepout_m) instead of
+       d_min_target_m, so after a FINAL exit it grows from 0.52 m to 2.0 m instead of jumping. None = d_min_target_m.
+  (d) target_escape_known_first (with target_escape_priority): among admitted target escapes, those whose escape-hold
+       rollout (the continuation (b) checks against OCCUPIED) stays out of SOFT unknown / stale-free space, with the
+       same free-sphere shift as the standard check, rank first; the largest separation decides within each group. It
+       changes only which admitted escape is chosen, never whether one is admitted: when every admitted escape enters
+       unknown space the choice is (b)'s. R6_ORACLE has no unknown space, so the choice is (b)'s.
 (R6 of the spec ladder, intervention feedback to learning, changes nothing for a non-learned planner and is an output
 here; the level name "R6" above is the filter v2 of 2026-11-30, not that ladder step.)
 Every level returns the intervention magnitude |v_out - v_des| and the reason code (spec 6 ExecutionFeedback).
@@ -213,6 +223,7 @@ class FilterConfig:
     target_escape_vmax_mps: float = 1.0       # admitted target escapes are limited to this speed (= blind_mps)
     target_escape_speeds: tuple = (0.5, 1.0)  # extra O-frame ring (escape_dirs directions), target escapes only
     target_escape_gain_m: float = 0.05        # admitted only if its minimum predicted separation beats braking by this
+    target_escape_known_first: bool = False   # (d): prefer admitted escapes that stay out of SOFT unknown (docstring)
     # D-2026-12-05-2 (confirmatory A/B CONFIRMED, SAFETY_CONFIRM_2026-12-05): the privileged teacher's own expert F
     # (pipeline / gpu_port: replace(fcfg, level='R6', r6_target_keepout=True)) also sets brake_model='first_order' and
     # target_escape_priority=True. Teacher only: the deployed (student) F keeps the fields above. False replays the
@@ -415,8 +426,10 @@ def target_keepout_blocked(cfg: FilterConfig, x, cand: torch.Tensor, pts_brake: 
     if mode not in ("either", "hold", "brake"):
         raise ValueError("unknown target_keepout_rollout %r" % mode)
     tt = (torch.arange(M, device=dev).float() + 1) * cfg.check_dt_s
-    r = torch.where(x.final_approach, torch.full((N,), cfg.final_keepout_m, device=dev),
-                    torch.full((N,), cfg.d_min_target_m, device=dev))
+    r_far = torch.full((N,), cfg.d_min_target_m, device=dev)
+    if x.target_keepout_frac is not None:      # (c) opt-in ramp after a FINAL exit
+        r_far = cfg.final_keepout_m + (cfg.d_min_target_m - cfg.final_keepout_m) * x.target_keepout_frac.to(dev).float()
+    r = torch.where(x.final_approach, torch.full((N,), cfg.final_keepout_m, device=dev), r_far)
     tp = x.target_p[:, None, None, :] + x.target_v[:, None, None, :] * tt[None, None, :, None]
     rr = (r + 2.0 * x.target_sigma)[:, None, None]
 
@@ -487,6 +500,7 @@ class FilterInputs:
     yaw_rate_cmd: torch.Tensor | None = None         # [N] commanded yaw rate (C-H arc rollouts; None = straight)
     sent_cmds_H: torch.Tensor | None = None          # [N, J, 3] commands already sent, most recent first: vx_H, vy_H,
                                                      # yaw rate (in flight during the latency; None = held velocity)
+    target_keepout_frac: torch.Tensor | None = None  # [N] in [0, 1] (docstring (c)); None = non-FINAL radius d_min_target_m
 
 
 # ---- R6 (filter v2) geometry ------------------------------------------------------------------------------------------
@@ -641,7 +655,8 @@ def r6_select(cfg: FilterConfig, cand: torch.Tensor, v_des_xy: torch.Tensor, p0:
     idx = torch.where(override, best, idx)
     if target_escape is not None:               # a target escape replaces a brake selection
         tok = target_escape["ok"]
-        best_t = torch.where(tok, target_escape["sep"], torch.full_like(target_escape["sep"], -float("inf"))).argmax(-1)
+        key = target_escape.get("key", target_escape["sep"])     # (d) known-first key when set
+        best_t = torch.where(tok, key, torch.full_like(key, -float("inf"))).argmax(-1)
         override_t = is_brake[ar, idx] & tok.any(-1)
         idx = torch.where(override_t, best_t, idx)
     sel_normal = normal_ok[ar, idx]
@@ -876,6 +891,11 @@ def _apply_r6(cfg: FilterConfig, x: FilterInputs, v_des_xy: torch.Tensor):
         only[C - 1 - cfg.escape_dirs * len(cfg.target_escape_speeds):C - 1] = True
         if te_on:
             te = target_escape_admission(cfg, x, cand, only, pts_n, pts_e, d_occ_n, d_occ_e)
+            if cfg.target_escape_known_first and cfg.level != "R6_ORACLE":
+                # (d): escape-hold points outside SOFT unknown (shifted d_u, as the standard check) rank first;
+                # separations are far below 100 m, so the key orders by (known, separation)
+                known = (d_u[:, i1:i2].reshape(N, C, M) >= cap - 1e-6).all(-1)
+                te["key"] = te["sep"] + 100.0 * known.to(te["sep"].dtype)
         else:                                  # no keep-out / no target: nothing is admitted
             z = torch.zeros(N, C, dtype=torch.bool, device=dev)
             te = {"ok": z, "sep": torch.zeros(N, C, device=dev, dtype=x.p.dtype), "only": only,
