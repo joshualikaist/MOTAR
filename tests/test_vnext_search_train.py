@@ -51,7 +51,9 @@ def record(spec, outcomes, reward_cfg, rewards, obs_digest, critic_digest, tag):
                 per_env=dict(outcome=outcomes, native_outcome=outcomes, prior_route_excluded=[False] * n,
                              admissible_hold_entry=success, watch_steps=[10 if x else 0 for x in success],
                              watch_lost_frame=[2] * n, watch_lost_occlusion=[1] * n, watch_lost_distance=[3] * n,
-                             t_first_det=[None if (i % 4 == 0 and not s) else 3. + i for i, s in enumerate(success)]),
+                             # Never detected is NaN in memory, as in the bench; write_x stores it as None.
+                             t_first_det=[float('nan') if (i % 4 == 0 and not s) else 3. + i
+                                          for i, s in enumerate(success)]),
                 scene_digest=digest('scene', spec['seed'], spec['bars'], spec['offset']),
                 observation_digest=obs_digest, critic_digest=critic_digest,
                 config=dict(reward_cfg=dataclasses.asdict(reward_cfg)),
@@ -194,12 +196,20 @@ class SearchTrainTest(unittest.TestCase):
             bad = copy.deepcopy(plan); bad[key] = None
             with self.subTest(key=key), self.assertRaises(ValueError):
                 S.check_plan(bad)
-        for section in ('ppo', 'resources', 'seeds', 'schedule', 'arms', 'common', 'search_term', 'launch'):
+        for section in ('ppo', 'resources', 'seeds', 'schedule', 'arms', 'common', 'search_term', 'launch',
+                        'decision', 'k24_reference', 'amendment'):
             for key in plan[section]:
                 bad = copy.deepcopy(plan); bad[section][key] = None
                 with self.subTest(section=section, key=key), self.assertRaises(ValueError):
                     S.check_plan(bad)
         self.assertIs(S.check_plan(self.plan, True), self.plan)
+        # Amendment A1 is merged at load and bound by SHA-256; the plan bytes themselves are unchanged.
+        self.assertEqual(plan['amendment']['sha256'], S.AMENDMENT_SHA256)
+        self.assertEqual(plan['decision']['safety_condition']['id'], 'relative_paired_mcnemar_v1')
+        self.assertEqual(len(plan['k24_reference']['sha256']), 4)
+        self.assertNotIn('amendment', json.loads(S.PLAN.read_text()))
+        with patch.object(S, 'AMENDMENT_SHA256', '0' * 64), self.assertRaisesRegex(ValueError, 'amendment'):
+            S.canonical_plan()
         with self.assertRaises(ValueError):
             S.check_plan(self.plan, False)
         smoke_seeds = {c['seed'] for name in ('train', 'validation', 'test') for c in self.plan['population'][name]}
@@ -340,13 +350,34 @@ class SearchTrainTest(unittest.TestCase):
         self.assertEqual(set(mechanism['first_detection']), {'INITIAL', 'CTRL', 'SEARCH'})
         self.assertGreater(mechanism['first_detection']['SEARCH']['never_detected'], 0)
         self.assertGreater(mechanism['never_detected_timeouts']['SEARCH'], 0)
+        # The decision reads records in memory (NaN = never detected); its counts equal the None entries on disk.
+        for name in ('INITIAL', 'CTRL', 'SEARCH'):
+            pers = [json.loads(p.read_text())['per_env']
+                    for p in sorted((out / 'final').glob('final_test_%s_*/RESULT.json' % name))]
+            never = sum(t is None for per in pers for t, x in zip(per['t_first_det'], per['prior_route_excluded'])
+                        if not x)
+            self.assertGreater(never, 0)
+            self.assertEqual(mechanism['first_detection'][name]['never_detected'], never, name)
         self.assertEqual(final_record['policies']['SEARCH']['weights']['actor_digest'],
                          state['arms']['SEARCH']['checkpoint']['actor_digest'])
-        # Rotation: superseded own states removed, current states and the borrowed initial state kept.
+        # Amendment A1 decision fields: relative safety per density and event, absolute status per policy.
+        self.assertEqual(final_record['amendment']['sha256'], S.AMENDMENT_SHA256)
+        self.assertEqual(decision['safety_rule'], 'relative_paired_mcnemar_v1')
+        self.assertEqual(set(decision['absolute_safety']), {'INITIAL', 'CTRL', 'SEARCH'})
+        self.assertEqual({d: set(v) for d, v in decision['relative_safety'].items()},
+                         {d: {'crash', 'target_collision'} for d in decision['per_density']})
+        # Both arms start from a SHA-checked copy of the initial state inside the run folder.
+        copy_ref = state['initial']['state']
+        self.assertEqual(copy_ref['path'], str(out / 'initial_k24_state.pth'))
+        self.assertEqual(RC.SI.sha_file(copy_ref['path']), self.initial['sha256'])
+        self.assertEqual(state['initial']['copied_from'], self.initial['path'])
+        self.assertEqual(state['amendment'], self.plan['amendment'])
+        # Rotation: superseded own states removed, current states and the initial copy kept.
         for arm in S.ARMS:
             self.assertFalse((out / arm / ('update_k25_%s_state.pth' % arm)).exists())
             self.assertTrue(Path(state['arms'][arm]['checkpoint']['path']).is_file())
             self.assertEqual(state['arms'][arm]['k'], 26)
+        self.assertTrue(Path(copy_ref['path']).is_file())
         self.assertEqual(RC.SI.sha_file(self.initial['path']), self.initial['sha256'])
 
     def test_resume_at_the_arm_switch_is_exact(self):
@@ -355,6 +386,8 @@ class SearchTrainTest(unittest.TestCase):
         paused = self.runner(part_out, FakeBackend(self.plan)).run(pause_after_event='validation_k26_CTRL')
         self.assertEqual(paused['verdict'], 'PAUSED_DEV')
         stray = part_out / 'SEARCH/update_k25_SEARCH'; stray.mkdir()
+        # Positive control for the resume refusal: a resumable abort does not block the resume.
+        RC.write_x(part_out / 'LAUNCH_00_ABORT.json', dict(verdict='INCOMPLETE_DEV'))
         self.runner(part_out, FakeBackend(self.plan)).run(resume=True)
         self.assertTrue(list((part_out / 'SEARCH').glob('update_k25_SEARCH.aborted_*')))
         full = json.loads((full_out / 'STATE.json').read_text())
@@ -379,8 +412,15 @@ class SearchTrainTest(unittest.TestCase):
         self.assertEqual(state['arms']['SEARCH']['k'], 24)               # no SEARCH update was made
         self.assertNotIn('update_k25_SEARCH', state['completed'])
         RC.write_x(out / 'LAUNCH_00_ABORT.json', dict(verdict='INVALID_PARITY'))
-        with self.assertRaisesRegex(RuntimeError, 'automatic resume is forbidden'):
+        with self.assertRaisesRegex(RuntimeError, 'INVALID_PARITY .*automatic resume is forbidden'):
             self.runner(out, FakeBackend(self.plan)).start(True)
+        # Every INVALID_* verdict forbids resume, not only host, source and parity.
+        for verdict in ('INVALID_RULE', 'INVALID_PAIRING', 'INVALID_EXCLUSIONS'):
+            other = self.tmp / verdict
+            other.mkdir()
+            RC.write_x(other / 'LAUNCH_00_ABORT.json', dict(verdict=verdict))
+            with self.subTest(verdict=verdict), self.assertRaisesRegex(RuntimeError, verdict + ' .*forbidden'):
+                self.runner(other, FakeBackend(self.plan)).start(True)
 
     def test_parity_p1_reproduction_and_rejections(self):
         first = self.tmp / 'first'
@@ -392,12 +432,21 @@ class SearchTrainTest(unittest.TestCase):
             shutil.copyfile(first / ('CTRL/validation_k24_CTRL_%d/RESULT.json' % i),
                             reference / ('cell_%d/RESULT.json' % i))
         pattern = str(reference / 'cell_%d/RESULT.json')
+        hashes = lambda root: [RC.SI.sha_file(root / ('cell_%d/RESULT.json' % i)) for i in range(count)]
         ok = self.tmp / 'ok'
-        self.runner(ok, FakeBackend(self.plan), k24_reference=pattern).run(pause_after_event='validation_k24_CTRL')
+        self.runner(ok, FakeBackend(self.plan), k24_reference=pattern,
+                    k24_reference_sha256=hashes(reference)).run(pause_after_event='validation_k24_CTRL')
         check = json.loads((ok / 'STATE.json').read_text())['parity']['P1']
         self.assertEqual(check['verdict'], 'REPRODUCED')
         self.assertEqual(len(check['cells']), count)
+        self.assertEqual([c['reference_sha256'] for c in check['cells']], hashes(reference))
         self.assertIn('reward_diagnostics.per_env_terms', check['cells'][0]['checked'])
+        # The reference records must be the ones bound by SHA-256 (a wrong or missing binding fails closed).
+        for name, bound in (('wrong', hashes(reference)[:1] + ['0' * 64] * (count - 1)), ('missing', None)):
+            out = self.tmp / ('unbound_' + name)
+            with self.subTest(binding=name), self.assertRaisesRegex(RuntimeError, 'INVALID_PARITY: P1 reference cell'):
+                self.runner(out, FakeBackend(self.plan), k24_reference=pattern,
+                            k24_reference_sha256=bound).run(pause_after_event='validation_k24_CTRL')
         for name, change in (('per_env', lambda r: r['per_env']['outcome'].__setitem__(0, OR.CRASH)),
                              ('critic_digest', lambda r: r.pop('critic_digest')),
                              ('reward_diagnostics.per_env_return',
@@ -407,12 +456,36 @@ class SearchTrainTest(unittest.TestCase):
             path = bad_reference / 'cell_1/RESULT.json'
             data = json.loads(path.read_text()); change(data); path.write_text(json.dumps(data))
             out = self.tmp / ('run_' + name)
-            with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, 'INVALID_PARITY: P1'):
-                self.runner(out, FakeBackend(self.plan), k24_reference=str(bad_reference / 'cell_%d/RESULT.json')).run()
+            with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, 'INVALID_PARITY: P1 CTRL'):
+                self.runner(out, FakeBackend(self.plan), k24_reference=str(bad_reference / 'cell_%d/RESULT.json'),
+                            k24_reference_sha256=hashes(bad_reference)).run()
             check = json.loads((out / 'STATE.json').read_text())['parity']['P1']
             self.assertEqual(check['verdict'], 'DIFFERS')
             self.assertEqual([c['cell'] for c in check['cells'] if not c['equal']], [1])
             self.assertIn(name, check['cells'][1]['differ'] + check['cells'][1]['missing'])
+
+    def test_episodes_count_nan_and_none_as_never_detected(self):
+        """The bench returns NaN for never detected (in memory); RESULT.json holds None. Same episodes either way."""
+        spec = S.train_spec(self.plan, 25)
+        outcomes = [OR.TIMEOUT] * 6 + [OR.SUCCESS] * 2                  # NaN at envs 0 and 4
+        memory = record(spec, outcomes, S.reward_config(self.plan, 'CTRL'), np.ones((4, 8)), 'o', 'c', 'x')
+        RC.write_x(self.tmp / 'cell.json', memory)
+        disk = json.loads((self.tmp / 'cell.json').read_text())
+        self.assertEqual(sum(t != t for t in memory['per_env']['t_first_det']), 2)
+        self.assertEqual(disk['per_env']['t_first_det'].count(None), 2)
+        for rec in (memory, disk):
+            got = S.episodes([rec])[str(spec['bars'])]
+            self.assertEqual(got['detected'], [False, True, True, True, False, True, True, True])
+            self.assertEqual(got['t_first_det'][:2], [None, 4.])
+            times = S.detection_times(got['t_first_det'], 60.)
+            self.assertEqual((times['detected'], times['never_detected']), (6, 2))
+            self.assertEqual(times['detected_median_s'], 7.)                # of 4, 5, 6, 8, 9, 10
+            self.assertEqual(times['censored_median_s'], 8.5)
+        self.assertEqual(S.episodes([memory]), S.episodes([disk]))
+        # Positive control: all detected.
+        found = record(spec, [OR.SUCCESS] * 8, S.reward_config(self.plan, 'CTRL'), np.ones((4, 8)), 'o', 'c', 'x')
+        self.assertEqual(S.detection_times(S.episodes([found])[str(spec['bars'])]['t_first_det'], 60.)
+                         ['never_detected'], 0)
 
     def test_parity_function_on_identical_and_altered_records(self):
         spec = S.train_spec(self.plan, 25)
@@ -460,32 +533,113 @@ class SearchTrainTest(unittest.TestCase):
 
     # ------------------------------------------------------------------------------------------- decision
     def test_decision_labels(self):
-        def policy(success, crash=0., detected=True):
-            n = len(success)
-            return dict(summary={'170': dict(crash_rate=crash, target_collision_rate=0.)},
-                        episodes={'170': dict(success=success, outcome=[OR.SUCCESS if s else OR.TIMEOUT
-                                                                         for s in success],
-                                              detected=[detected or s for s in success],
-                                              t_first_det=[2. if (detected or s) else None for s in success])})
+        rule = self.plan['decision']
+
+        def policy(success, crash=0., tc=0., detected=True, events=None):
+            """events: {episode index: outcome code}, e.g. a CRASH in place of a timeout."""
+            outcome = [OR.SUCCESS if s else OR.TIMEOUT for s in success]
+            for i, code in (events or {}).items():
+                outcome[i] = code
+            ok = [o == OR.SUCCESS for o in outcome]
+            return dict(summary={'170': dict(crash_rate=crash, target_collision_rate=tc)},
+                        episodes={'170': dict(success=ok, outcome=outcome, detected=[detected or s for s in ok],
+                                              t_first_det=[2. if (detected or s) else None for s in ok])})
         win, lose = [True] * 20, [False] * 20
         final = dict(INITIAL=policy(lose, detected=False), CTRL=policy(lose, detected=False), SEARCH=policy(win))
         stops = dict(CTRL=None, SEARCH=None)
-        result = S.decide(final, stops, 60.)
+        result = S.decide(final, stops, 60., rule)
         self.assertEqual(result['label'], 'SEARCH_BETTER_DEV')
         self.assertAlmostEqual(result['primary']['mcnemar_exact_p'], 2. ** -19)
         self.assertEqual(result['mechanism']['never_detected_timeouts'], dict(INITIAL=20, CTRL=20, SEARCH=0))
         self.assertEqual(result['mechanism']['first_detection']['CTRL']['censored_median_s'], 60.)
         self.assertEqual(result['mechanism']['outcome_counts']['SEARCH'], {'170': {'success': 20}})
-        final['SEARCH']['summary']['170']['crash_rate'] = .03
-        self.assertEqual(S.decide(final, stops, 60.)['label'], 'SEARCH_UNSAFE_DEV')
-        final['SEARCH'], final['CTRL'] = policy(lose), policy(win)
-        self.assertEqual(S.decide(final, stops, 60.)['label'], 'SEARCH_WORSE_DEV')
+        self.assertEqual(result['absolute_safety'], dict(INITIAL='SAFETY_OK', CTRL='SAFETY_OK', SEARCH='SAFETY_OK'))
+        self.assertFalse(result['search_less_safe_than_ctrl'])
+        # A1: the absolute 2 % bar alone no longer decides. Above 2 % but no more events than CTRL: still better.
+        final['SEARCH']['summary']['170']['target_collision_rate'] = .03
+        final['CTRL']['summary']['170']['target_collision_rate'] = .03
+        result = S.decide(final, stops, 60., rule)
+        self.assertEqual(result['label'], 'SEARCH_BETTER_DEV')
+        self.assertEqual(result['absolute_safety']['SEARCH'], 'SAFETY_ABOVE_2PCT')
+        self.assertEqual(result['absolute_safety']['CTRL'], 'SAFETY_ABOVE_2PCT')
+        # Significantly more crashes or target collisions than CTRL (10 vs 0 discordant, p = 0.002): unsafe.
+        more_s, more_c = [True] * 20 + [False] * 20, [False] * 40
+        for event, code in (('crash', OR.CRASH), ('target_collision', OR.TARGET_COLLISION)):
+            final = dict(INITIAL=policy(more_c), CTRL=policy(more_c),
+                         SEARCH=policy(more_s, events={i: code for i in range(20, 30)}))
+            result = S.decide(final, stops, 60., rule)
+            with self.subTest(event=event):
+                self.assertEqual(result['label'], 'SEARCH_UNSAFE_DEV')
+                test = result['relative_safety']['170'][event]
+                self.assertEqual((test['only_a'], test['only_b']), (10, 0))
+                self.assertAlmostEqual(test['mcnemar_exact_p'], 2. ** -9)
+                self.assertTrue(test['search_less_safe'])
+                self.assertEqual((test['search_rate'], test['ctrl_rate']), (.25, 0.))
+        # A non-significant excess (3 vs 0 discordant, p = 0.25) does not make SEARCH less safe.
+        final['SEARCH'] = policy(more_s, events={i: OR.TARGET_COLLISION for i in range(20, 23)})
+        result = S.decide(final, stops, 60., rule)
+        self.assertEqual(result['label'], 'SEARCH_BETTER_DEV')
+        self.assertFalse(result['relative_safety']['170']['target_collision']['search_less_safe'])
+        # Fewer events than CTRL is never "less safe" (the test is directional).
+        final['SEARCH'], final['CTRL'] = policy(more_s), policy(more_c, events={i: OR.CRASH for i in range(20, 30)})
+        self.assertEqual(S.decide(final, stops, 60., rule)['label'], 'SEARCH_BETTER_DEV')
+        # The unchanged labels.
+        final = dict(INITIAL=policy(lose), CTRL=policy(win), SEARCH=policy(lose))
+        self.assertEqual(S.decide(final, stops, 60., rule)['label'], 'SEARCH_WORSE_DEV')
         final['SEARCH'] = policy(win)
-        self.assertEqual(S.decide(final, dict(CTRL=dict(k=27), SEARCH=None), 60.)['label'],
+        self.assertEqual(S.decide(final, dict(CTRL=dict(k=27), SEARCH=None), 60., rule)['label'],
                          'NO_DETECTED_DIFFERENCE_DEV+CTRL_STOPPED_K27')
         final['SEARCH'] = policy([True] * 3 + [False] * 17)              # 3 vs 0 discordant: p = 0.25
         final['CTRL'] = policy(lose)
-        self.assertEqual(S.decide(final, stops, 60.)['label'], 'NO_DETECTED_DIFFERENCE_DEV')
+        self.assertEqual(S.decide(final, stops, 60., rule)['label'], 'NO_DETECTED_DIFFERENCE_DEV')
+
+    def test_abort_verdicts_and_boot_check(self):
+        cases = (('RuntimeError("INVALID_RULE: latch row")', False, True, 'INVALID_RULE'),
+                 ('ValueError("INVALID_PARITY: P3 term set")', False, True, 'INVALID_PARITY'),
+                 ('RuntimeError("INVALID_PAIRING: test scenes differ")', False, True, 'INVALID_PAIRING'),
+                 ('TimeoutError("INCOMPLETE_DEV: launch time limit")', False, True, 'INCOMPLETE_DEV'),
+                 ('SystemExit("INCOMPLETE_DEV: SIGTERM")', False, True, 'INCOMPLETE_DEV'),
+                 ('TimeoutError("INCOMPLETE_DEV")', True, True, 'INVALID_HOST'),
+                 ('TimeoutError("INCOMPLETE_DEV")', 'UNVERIFIED', True, 'INVALID_HOST'),
+                 ('RuntimeError("INVALID_RULE")', False, False, 'INVALID_SOURCE'),
+                 ('TimeoutError("INCOMPLETE_DEV")', False, 'UNVERIFIED', 'INVALID_SOURCE'))
+        for error, host, source, verdict in cases:
+            with self.subTest(error=error, host=host, source=source):
+                self.assertEqual(S.abort_verdict(error, host, source), verdict)
+        # P3 failures carry INVALID_PARITY (positive control: a valid record passes the audit).
+        spec = S.train_spec(self.plan, 25)
+        search = S.reward_config(self.plan, 'SEARCH')
+        good = record(spec, [OR.TIMEOUT] * 8, search, np.ones((4, 8)), 'o', 'c', 't')
+        self.assertEqual(S.audit(good, search)['verdict'], 'PASS')
+        bad = copy.deepcopy(good)
+        bad['reward_diagnostics']['per_env_terms']['search'][0] = -1.
+        with self.assertRaisesRegex(ValueError, 'INVALID_PARITY: P3'):
+            S.audit(bad, search)
+        # A launch after the first must run in the same boot as the one before it.
+        out = self.tmp / 'boot'
+        out.mkdir()
+        S.check_boot(out, 0, 'boot-a')                                      # first launch: nothing to compare
+        RC.write_x(out / 'LAUNCH_00.json', dict(boot_id='boot-a'))
+        S.check_boot(out, 1, 'boot-a')                                      # positive control: same boot
+        with self.assertRaisesRegex(RuntimeError, 'INVALID_HOST: the host rebooted'):
+            S.check_boot(out, 1, 'boot-b')
+        RC.write_x(out / 'LAUNCH_01.json', dict())                            # no boot id recorded: fail closed
+        with self.assertRaisesRegex(RuntimeError, 'INVALID_HOST'):
+            S.check_boot(out, 2, 'boot-a')
+
+    def test_time_limit_stops_before_an_event_and_resume_finishes(self):
+        out = self.tmp / 'limited'
+
+        def limit(eid):
+            if eid == 'update_k26_SEARCH':
+                raise TimeoutError('INCOMPLETE_DEV: launch time limit reached before %s (resumable)' % eid)
+        with self.assertRaisesRegex(TimeoutError, 'before update_k26_SEARCH'):
+            self.runner(out, FakeBackend(self.plan), before_event=limit).run()
+        state = json.loads((out / 'STATE.json').read_text())
+        self.assertEqual(state['completed'][-1], 'update_k25_SEARCH')          # the event before the limit is kept
+        self.assertFalse((out / 'SEARCH/update_k26_SEARCH').exists())          # the next one never started
+        result = self.runner(out, FakeBackend(self.plan), before_event=lambda eid: None).run(resume=True)
+        self.assertEqual(result['verdict'], 'COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW')
 
 
 if __name__ == '__main__':

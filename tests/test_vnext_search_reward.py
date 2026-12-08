@@ -8,6 +8,7 @@ the CPU bench and the batched bench agree; the term is zero on SCAN rows and fro
 """
 from dataclasses import replace
 import unittest
+from unittest.mock import patch
 
 import torch
 
@@ -207,6 +208,31 @@ class BenchSearchTest(unittest.TestCase):
         self.assertGreater(int((s > 0).sum()), 0)
         self.assertGreater(int(rows["detected"].any(0).sum()), 0)
         self.assertGreater(int((~rows["detected"].any(0)).sum()), 0)
+
+    def test_term_magnitude_on_bench_rows(self):
+        """Every row: pay = min(k * max(mass, 0) if eligible else 0, cap - paid before), with the mass the bench
+        passed to the reward; the zero rows (SCAN, after a detection) do have mass, so the zero checks bite."""
+        masses, original = [], OR.RewardComputer.step
+
+        def step(computer, *args, **kwargs):
+            masses.append(kwargs["mass_ruled_out"].detach().clone())
+            return original(computer, *args, **kwargs)
+        with patch.object(OR.RewardComputer, "step", step):
+            _, rows = self.run_batched(SEARCH)
+        mass, s = torch.stack(masses), rows["reward_term_search"]
+        self.assertEqual(mass.shape, s.shape)
+        found = torch.cumsum(rows["detected"].long(), 0) > 0
+        eligible = ~found & ~rows["d_scan"]
+        paid_before = torch.cumsum(s, 0) - s
+        raw = torch.where(eligible, SEARCH.simple_k_search * mass.clamp(min=0.0), torch.zeros_like(s))
+        expected = torch.minimum(raw, (SEARCH.simple_search_cap - paid_before).clamp(min=0.0))
+        self.assertTrue(torch.allclose(s, expected, atol=1e-5))
+        self.assertGreater(int(((mass > 0) & rows["d_scan"]).sum()), 0)        # SCAN rows with mass, paid 0
+        self.assertGreater(int(((mass > 0) & found).sum()), 0)                 # rows after a detection with mass, paid 0
+        self.assertGreater(int(((mass > 0) & eligible).sum()), 0)              # paying rows
+        # Negative control: a wrong scale does not match.
+        self.assertFalse(torch.allclose(s, torch.minimum(2.0 * raw, (SEARCH.simple_search_cap - paid_before)
+                                                         .clamp(min=0.0)), atol=1e-5))
 
     def test_cpu_bench_equals_batched_with_search(self):
         cfg = self.cfg(SEARCH)

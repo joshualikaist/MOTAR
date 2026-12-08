@@ -3746,3 +3746,91 @@ unchanged); tests 51/51.
 
   Open items: vnext_lab P3-G/H, compare.py preparation mask, rule C fresh-scene confirmation, the design-page test,
   the Tier A archive plan, and the `~/motar_tmp` disk proposal.
+
+## 2026-12-08 — search reward package: CUDA smoke r1, a mechanism-metric fix and pre-launch review r1 fixes
+
+- **Smoke r1** from `567e2728` (clean), CUDA, `~/motar_tmp/vnext_search_reward_20261208/smoke/` (34 MB):
+  - leg 1 21:23–21:25, `--pause-after-event update_k25_SEARCH`, PAUSED_DEV;
+  - leg 2 21:25–21:30, `--resume`, COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW;
+  - kernel faults 0 → 0 in both legs; watchdog peak GPU 1,157 MB, RSS 1.71 GiB.
+
+  | event | wall s | event | wall s |
+  | --- | --- | --- | --- |
+  | validation_k24_CTRL | 40.9 | update_k25_SEARCH | 13.3 |
+  | update_k25_CTRL | 13.7 | update_k26_SEARCH | 11.9 |
+  | update_k26_CTRL | 9.2 | validation_k26_SEARCH | 42.8 |
+  | validation_k26_CTRL | 39.6 | final_test (3 policies) | 232.9 |
+
+  - P1 SKIPPED_SMOKE (by plan). P2 equal: SEARCH's k25 collection equals CTRL's in per_env and in the scene,
+    observation and critic digests.
+  - P3: first-batch audits PASS in both arms. All five simple terms are identical between the arms (approach 0.537,
+    first_sight 0.875, time −0.600). SEARCH also pays `search`: per-episode sums 0 to 0.388, mean 0.174, 5 of 8
+    positive, none at the cap.
+  - PPO: final mean KL k25 CTRL 0.01016 / SEARCH 0.01013, k26 0.00668 / 0.00599; no rollback.
+  - Final test (32 paired episodes, smoke scale, not evidence): NO_DETECTED_DIFFERENCE_DEV.
+- **Defect found in the smoke output, fixed:**
+  - `decision.mechanism.first_detection` reported 32 of 32 episodes detected with null medians, while the cell
+    RESULT.json files hold `None` for many.
+  - Cause: the bench returns NaN for "never detected" in memory, and `write_x` (clean_nan) stores it as `None`.
+    `episodes()` tested `is not None`, so in-memory NaN counted as detected. The same applied to the validation
+    detection summaries.
+  - The primary decision (success, paired McNemar) and the parity checks (which read RESULT.json from disk on both
+    sides) were not affected.
+  - Fix: `episodes()` treats NaN and `None` as never detected and stores `None`.
+  - Tests:
+    - the fake record now uses NaN in memory, like the bench;
+    - new `test_episodes_count_nan_and_none_as_never_detected` (counts, medians, positive control);
+    - the full-run test asserts that the decision's never-detected counts equal the `None` entries on disk.
+
+    15 tests OK. Negative control: with the old `episodes()` patched back in, both affected tests fail.
+- **Pre-launch review r1** (Claude Opus 5.5, fresh context, read-only; reports copied byte for byte into
+  `docs/evidence/vnext_search_reward_2026-12-08/REVIEW_r1.md`):
+
+  | Reviewer | Scope | Verdict | Time / tool uses |
+  | --- | --- | --- | --- |
+  | A | plan, driver, isolation, durability, smoke | GO_WITH_FIXES | 75 min / 114 |
+  | B | term, wiring, tests | GO_WITH_FIXES | 64 min / 116 |
+
+  - Both P1 findings of B and the first of A are the never-detected bug above.
+  - A's second P1: the plan's SEARCH_BETTER_DEV needed SEARCH CRASH and TC ≤ 2 % at each density. The k24 starting
+    policy already has TC 3.5 % / 3.9 % in validation, so a SEARCH success gain would almost surely be labelled
+    SEARCH_UNSAFE_DEV whatever its safety relative to CTRL. A estimates P(TC ≤ 10 of 512 at both densities) ≈ 3e-4.
+  - B: the term matches the plan formula and is wired identically in both benches; no change to the reward.
+- **Pre-data amendment A1** (`PLAN_SEARCH_REWARD_A1_2026-12-08.json` + `.md`; plan bytes unchanged; the driver binds
+  both SHA-256 values):
+  - SEARCH_BETTER_DEV now needs SEARCH not less safe than CTRL: at each density, for CRASH and TC separately, not
+    (SEARCH-only > CTRL-only with exact two-sided McNemar p < 0.05). The absolute 2 % status is reported per policy
+    (SAFETY_OK / SAFETY_ABOVE_2PCT), never decisive.
+  - The four P1 reference records are bound by SHA-256.
+  - Limits added: spinning earns about 85 % of the policy's median term in G0 (SPIN 0.266, POLICY 0.311, PLANNER
+    0.337); yaw rate and path length NOT_RECORDED; the SCAN-end offset (0.010–0.016 per episode); wall times not
+    comparable; 43 vs 45 reward-config keys.
+- **Driver fixes for the P3 findings** (A-3 to A-8):
+  - the time limit is checked before an event starts (an event that ends after it is admitted);
+  - the k24 state is copied into the run folder and SHA-checked;
+  - every `INVALID_*` keeps its verdict and blocks resume; P3 failures raise INVALID_PARITY; an unreadable fault count
+    gives INVALID_HOST;
+  - the boot id is recorded and a resume in another boot is refused;
+  - the launch helper takes the reviewed SHA (outside the repository).
+- **Tests** (CPU, `CUDA_VISIBLE_DEVICES=""`):
+  - `tests/test_vnext_search_train.py`: 17 tests OK, 15.8 s. New or extended:
+    - the A1 labels: above 2 % but equal to CTRL → BETTER; 10 vs 0 extra crashes or TCs → UNSAFE; 3 vs 0 → BETTER;
+      fewer events than CTRL → BETTER;
+    - abort verdicts (9 cases) and the boot check with a positive control;
+    - the time limit stops before an event and resume finishes;
+    - resume refused for INVALID_RULE, INVALID_PAIRING and INVALID_EXCLUSIONS, allowed after INCOMPLETE_DEV;
+    - P1 refuses a wrong or missing reference hash;
+    - the plan contract covers the amended sections and a changed amendment file.
+  - `tests/test_vnext_search_reward.py`: 8 tests OK, 80 s. New (B-6): on every bench row the term equals
+    min(k·max(mass, 0) if eligible else 0, cap − paid before). There are rows with mass > 0 on SCAN and after a
+    detection, and a doubled scale does not match.
+  - `P1_CONTROL.json` still binds the `567e2728` driver. P1 uses `parity()` and `load_record()`, which are
+    unchanged, so its PASS stands. The new hash binding is tested above.
+  - With the files staged: `tests/test_experiment_index.py` 9 OK; `tests/test_vnext_watch_train.py` 11 OK.
+- **Next:**
+  1. Commit.
+  2. Smoke r2 (`launch.sh smoke smoke_r2 <sha>`, then `smoke-resume smoke_r2 <sha>`). Each `never_detected` count
+     must equal the `None` entries on disk.
+  3. Review r2 of the amendment and fixes, in parallel with the smoke.
+  4. `--family vnext`.
+  5. Production `launch.sh run <sha>`, about 6.5 h.

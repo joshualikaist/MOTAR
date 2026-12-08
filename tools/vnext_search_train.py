@@ -3,7 +3,8 @@
 
 CTRL = simple_v1; SEARCH = simple_search_v1 (simple_v1 plus a capped pre-detection search term,
 motar_vnext/outcome_reward.py). Plan, bound by SHA-256:
-docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json (human plan beside it).
+docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json (human plan beside it), with its
+pre-data amendment PLAN_SEARCH_REWARD_A1_2026-12-08.json (relative safety condition, P1 reference hashes).
 
 One launch runs every event in order:
   CTRL validation k24 (parity P1: equals the recorded k24 validation), CTRL updates 25..36 with validation 30 and 36,
@@ -29,6 +30,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -51,6 +53,11 @@ from motar_vnext.imitation import success_replay as SR
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / 'docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json'
 PLAN_SHA256 = '3ae2fd58b0d8ad86b080cda7b663979a6fffab55dd8e5e1becf736c5cf26662f'
+# Pre-data amendment A1 (review r1): relative safety condition, P1 reference hashes. The plan bytes are unchanged.
+AMENDMENT = ROOT / 'docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A1_2026-12-08.json'
+AMENDMENT_SHA256 = 'ecc50103bb693c49dcc1a63520baf860172105e3d3c8ee74db7b8d79114da341'
+SAFETY_RULE = 'relative_paired_mcnemar_v1'
+BOOT_ID = Path('/proc/sys/kernel/random/boot_id')
 STATE_FORMAT = 'vnext-search-reward-state-v1'
 ARMS = ('CTRL', 'SEARCH')
 P1_KEYS = ('per_env', 'scene_digest', 'observation_digest', 'critic_digest', 'native_episode_return',
@@ -63,9 +70,18 @@ write_x = RC.write_x
 
 # ----------------------------------------------------------------------------------------------- plan
 def canonical_plan():
+    """The committed plan with the pre-data amendment A1 merged: its decision fields and the P1 reference hashes."""
     if SI.sha_file(PLAN) != PLAN_SHA256:
         raise ValueError('canonical plan bytes changed; a dated amendment is required')
-    return json.loads(PLAN.read_text())
+    if SI.sha_file(AMENDMENT) != AMENDMENT_SHA256:
+        raise ValueError('amendment A1 bytes changed')
+    plan, amendment = json.loads(PLAN.read_text()), json.loads(AMENDMENT.read_text())
+    if (amendment['amends']['path'], amendment['amends']['sha256']) != (str(PLAN.relative_to(ROOT)), PLAN_SHA256):
+        raise ValueError('amendment A1 does not amend this plan')
+    plan['decision'].update(amendment['decision'])
+    plan['k24_reference']['sha256'] = list(amendment['p1_reference_sha256'])
+    plan['amendment'] = dict(id=amendment['id'], path=str(AMENDMENT.relative_to(ROOT)), sha256=AMENDMENT_SHA256)
+    return plan
 
 
 def plan_for_mode(plan, smoke=False):
@@ -140,6 +156,8 @@ def check_plan(plan, smoke=False):
             raise ValueError('validation cells differ from the parent plan')
         if plan['k24_reference']['cells'] != list(range(len(plan['population']['validation']))):
             raise ValueError('k24 reference cells differ from the validation cells')
+        if len(plan['k24_reference']['sha256']) != len(plan['k24_reference']['cells']):
+            raise ValueError('every k24 reference cell needs a bound SHA-256')
         used = {c['seed'] for name in ('train', 'validation', 'test') for c in parent['population'][name]}
         if {c['seed'] for c in plan['population']['test']} & used:
             raise ValueError('final-test seeds are not fresh')
@@ -172,6 +190,11 @@ def check_plan(plan, smoke=False):
     if not (0 < launch['internal_limit_s'] < launch['hard_limit_s']) \
             or not launch['command'].startswith('timeout -k 30 %d ' % launch['hard_limit_s']):
         raise ValueError('launch limits are inconsistent')
+    rule = plan['decision']
+    if (rule['safety_condition']['id'] != SAFETY_RULE or not 0 < rule['safety_condition']['alpha'] < 1
+            or rule['safety_condition']['events'] != ['crash', 'target_collision']
+            or set(rule['absolute_safety_caps']) != {'crash', 'target_collision'}):
+        raise ValueError('decision rule differs from amendment A1')
     return plan
 
 
@@ -235,12 +258,15 @@ def parity(record, reference, keys, diagnostic_keys=()):
 def audit(record, reward_cfg):
     """WT.reward_audit with the arm's exact term set, plus the search bounds (0 <= episode sum <= cap)."""
     search = reward_cfg.reward_version == 'simple_search_v1'
-    result = WT.reward_audit(record, term_names=OR.SIMPLE_SEARCH_TERMS if search else OR.SIMPLE_TERMS)
+    try:
+        result = WT.reward_audit(record, term_names=OR.SIMPLE_SEARCH_TERMS if search else OR.SIMPLE_TERMS)
+    except ValueError as error:
+        raise ValueError('INVALID_PARITY: P3 %s' % error) from error
     if search:
         valid = ~np.asarray(record['per_env']['prior_route_excluded'], bool)
         sums = np.asarray(record['reward_diagnostics']['per_env_terms']['search'], float)[valid]
         if not np.isfinite(sums).all() or sums.min() < 0 or sums.max() > reward_cfg.simple_search_cap + SEARCH_CAP_SLACK:
-            raise ValueError('search term outside [0, cap]')
+            raise ValueError('INVALID_PARITY: P3 search term outside [0, cap]')
         result['search_episode_sum'] = dict(min=float(sums.min()), max=float(sums.max()), mean=float(sums.mean()),
                                             positive=int((sums > 0).sum()),
                                             at_cap=int((sums >= reward_cfg.simple_search_cap - SEARCH_CAP_SLACK).sum()))
@@ -252,7 +278,10 @@ def outcome_name(code):
 
 
 def episodes(records):
-    """Per density, prior-route exclusions removed: success, outcome, ever detected, first detection time (s)."""
+    """Per density, prior-route exclusions removed: success, outcome, ever detected, first detection time (s).
+
+    A never-detected episode is NaN in a cell record in memory (the bench's tensor, via tolist) and None in its
+    RESULT.json (clean_nan). Both count as never detected and are stored as None."""
     out = {}
     for r in records:
         per = r['per_env']
@@ -260,33 +289,58 @@ def episodes(records):
         for i, excluded in enumerate(per['prior_route_excluded']):
             if excluded:
                 continue
+            t = per['t_first_det'][i]
+            seen = t is not None and bool(np.isfinite(t))
             d['success'].append(per['outcome'][i] == OR.SUCCESS)
             d['outcome'].append(per['outcome'][i])
-            d['detected'].append(per['t_first_det'][i] is not None)
-            d['t_first_det'].append(per['t_first_det'][i])
+            d['detected'].append(seen)
+            d['t_first_det'].append(float(t) if seen else None)
     return out
 
 
 def detection_times(times, horizon_s):
-    """Time to first detection; never-detected episodes are censored at the horizon."""
-    censored = np.asarray([horizon_s if t is None else t for t in times], float)
-    seen = np.asarray([t for t in times if t is not None], float)
+    """Time to first detection; never-detected episodes (None or non-finite) are censored at the horizon."""
+    found = [t is not None and bool(np.isfinite(t)) for t in times]
+    censored = np.asarray([t if f else horizon_s for t, f in zip(times, found)], float)
+    seen = np.asarray([t for t, f in zip(times, found) if f], float)
     return dict(n=len(times), detected=int(len(seen)), never_detected=len(times) - int(len(seen)),
                 censored_median_s=float(np.median(censored)) if len(times) else None,
                 censored_mean_s=float(censored.mean()) if len(times) else None,
                 detected_median_s=float(np.median(seen)) if len(seen) else None, horizon_s=horizon_s)
 
 
-def decide(final, stops, horizon_s):
-    """The plan's fixed DEV labels; everything else is reported, never decisive."""
+SAFETY_EVENTS = dict(crash=OR.CRASH, target_collision=OR.TARGET_COLLISION)
+
+
+def relative_safety(final, dens, alpha):
+    """Amendment A1: per density and event, SEARCH vs CTRL on the paired test episodes (exact two-sided McNemar).
+    SEARCH is less safe where SEARCH-only events > CTRL-only events with p < alpha."""
+    out = {}
+    for d in dens:
+        s, c = final['SEARCH']['episodes'][d]['outcome'], final['CTRL']['episodes'][d]['outcome']
+        for name, code in SAFETY_EVENTS.items():
+            test = RC.paired([o == code for o in s], [o == code for o in c])
+            test.update(search_rate=test['a'] / test['n'], ctrl_rate=test['b'] / test['n'],
+                        search_less_safe=test['only_a'] > test['only_b'] and test['mcnemar_exact_p'] < alpha)
+            out.setdefault(d, {})[name] = test
+    return out
+
+
+def decide(final, stops, horizon_s, rule):
+    """The plan's fixed DEV labels as amended by A1 (rule = plan['decision']); everything else is reported."""
     dens = sorted(final['SEARCH']['episodes'])
     pool = lambda name, key: sum((final[name]['episodes'][d][key] for d in dens), [])
     primary = RC.paired(pool('SEARCH', 'success'), pool('CTRL', 'success'))
-    safety = all(v['crash_rate'] <= .02 and v['target_collision_rate'] <= .02
-                 for v in final['SEARCH']['summary'].values())
+    relative = relative_safety(final, dens, rule['safety_condition']['alpha'])
+    less_safe = any(t['search_less_safe'] for per in relative.values() for t in per.values())
+    caps = rule['absolute_safety_caps']
+    absolute = {name: 'SAFETY_OK' if all(v['crash_rate'] <= caps['crash'] and
+                                         v['target_collision_rate'] <= caps['target_collision']
+                                         for v in final[name]['summary'].values()) else 'SAFETY_ABOVE_2PCT'
+                for name in final}
     better = primary['only_a'] > primary['only_b'] and primary['mcnemar_exact_p'] < .05
     worse = primary['only_b'] > primary['only_a'] and primary['mcnemar_exact_p'] < .05
-    label = ('SEARCH_BETTER_DEV' if safety else 'SEARCH_UNSAFE_DEV') if better else \
+    label = ('SEARCH_UNSAFE_DEV' if less_safe else 'SEARCH_BETTER_DEV') if better else \
         'SEARCH_WORSE_DEV' if worse else 'NO_DETECTED_DIFFERENCE_DEV'
     stopped = {arm: stop for arm, stop in stops.items() if stop}
     label += ''.join('+%s_STOPPED_K%02d' % (arm, stop['k']) for arm, stop in sorted(stopped.items()))
@@ -301,12 +355,15 @@ def decide(final, stops, horizon_s):
         outcome_counts={name: {d: {outcome_name(c): int(final[name]['episodes'][d]['outcome'].count(c))
                                    for c in sorted(set(final[name]['episodes'][d]['outcome']))}
                                for d in dens} for name in names})
-    return dict(label=label, primary=primary, search_safety_met=safety, arm_stops=stops,
+    return dict(label=label, primary=primary, safety_rule=rule['safety_condition']['id'],
+                search_less_safe_than_ctrl=less_safe, relative_safety=relative, absolute_safety=absolute,
+                arm_stops=stops,
                 per_density={d: RC.paired(final['SEARCH']['episodes'][d]['success'],
                                           final['CTRL']['episodes'][d]['success']) for d in dens},
                 vs_initial={arm: RC.paired(pool(arm, 'success'), pool('INITIAL', 'success')) for arm in ARMS},
                 mechanism=mechanism,
-                scope='DEV; one seed, one starting state, 12 updates per arm; label fixed by the plan before the run')
+                scope='DEV; one seed, one starting state, 12 updates per arm; label fixed by the plan and its '
+                      'pre-data amendment A1 before the run')
 
 
 # ----------------------------------------------------------------------------------------------- backend
@@ -370,14 +427,19 @@ def new_updater(plan, device):
 # ----------------------------------------------------------------------------------------------- runner
 class Runner:
     def __init__(self, plan, out, backend, *, device, make_updater, source_sha, plan_sha256, smoke=False,
-                 tb=None, after_event=None, k24_reference=None, initial_state=None):
-        """k24_reference / initial_state: CPU-test injections only; production uses the plan's."""
+                 tb=None, before_event=None, after_event=None, k24_reference=None, k24_reference_sha256=None,
+                 initial_state=None):
+        """k24_reference(_sha256) / initial_state: CPU-test injections only; production uses the plan's.
+        before_event(eid) runs before an event starts (time limit); after_event(eid) admits a finished event."""
         self.plan = check_plan(plan, smoke)
         self.out, self.backend, self.device = Path(out), backend, device
-        self.make_updater, self.tb, self.after_event = make_updater, tb, after_event
+        self.make_updater, self.tb = make_updater, tb
+        self.before_event, self.after_event = before_event, after_event
         self.source_sha, self.plan_sha256, self.smoke = source_sha, plan_sha256, smoke
         self.k24_reference = k24_reference if k24_reference is not None else (
             None if smoke else self.plan['k24_reference']['validation'])
+        self.k24_reference_sha256 = (k24_reference_sha256 if k24_reference is not None
+                                     else self.plan['k24_reference']['sha256'])
         self.initial_state = initial_state or self.plan['initial_state']
         self.events = events(self.plan)
         self.state_path = self.out / 'STATE.json'
@@ -393,14 +455,16 @@ class Runner:
     # -- state
     def start(self, resume):
         if resume:
-            for failure in self.out.glob('LAUNCH_*_ABORT.json'):
-                if json.loads(failure.read_text()).get('verdict') in ('INVALID_HOST', 'INVALID_SOURCE',
-                                                                      'INVALID_PARITY'):
-                    raise RuntimeError('an invalid host/source/parity voided this run; automatic resume is forbidden')
+            for failure in sorted(self.out.glob('LAUNCH_*_ABORT.json')):
+                verdict = str(json.loads(failure.read_text()).get('verdict'))
+                if verdict.startswith('INVALID_'):
+                    raise RuntimeError('%s in %s voided this run; automatic resume is forbidden'
+                                       % (verdict, failure.name))
             self.state = json.loads(self.state_path.read_text())
             if (self.state.get('format') != STATE_FORMAT or self.state['source_sha'] != self.source_sha
-                    or self.state['plan_sha256'] != self.plan_sha256 or self.state['smoke'] != self.smoke):
-                raise RuntimeError('resume requires exact source SHA, plan bytes and mode')
+                    or self.state['plan_sha256'] != self.plan_sha256 or self.state['smoke'] != self.smoke
+                    or self.state.get('amendment') != self.plan['amendment']):
+                raise RuntimeError('resume requires exact source SHA, plan and amendment bytes and mode')
             completed = self.state['completed']
             if completed != [RC.event_id(e) for e in self.events[:len(completed)]]:
                 raise RuntimeError('completed events are not a valid deterministic prefix')
@@ -417,16 +481,21 @@ class Runner:
             for arm in ARMS:
                 (self.out / arm).mkdir(exist_ok=False)
             init = self.initial_state
-            ref = dict(path=init['path'], sha256=init['sha256'], actor_digest=init['actor_digest'])
+            # Both arms load a copy inside the run folder, so the parent folder is not needed after the start.
+            local = self.out / ('initial_k%02d_state.pth' % init['k'])
+            SRD.disk_guard(self.out, os.path.getsize(init['path']) + 5_000_000)
+            shutil.copyfile(init['path'], local)
+            ref = dict(path=str(local), sha256=init['sha256'], actor_digest=init['actor_digest'])
             updater = self.make_updater()
-            RC.load_full(updater, ref)                                   # SHA-256 checked inside
+            RC.load_full(updater, ref)                                   # SHA-256 of the copy checked inside
             if RC.tensor_digest(updater.actor.state_dict()) != init['actor_digest']:
                 raise RuntimeError('initial actor digest differs from the plan')
             weights = self.save_weights(updater, self.out / ('initial_k%02d_weights.pth' % init['k']),
                                         arm='INITIAL', k=init['k'])
             self.state = dict(format=STATE_FORMAT, source_sha=self.source_sha, plan_sha256=self.plan_sha256,
-                              smoke=self.smoke, completed=[], skipped=[], event_seed={}, parity={}, final=None,
-                              initial=dict(state=ref, weights=weights),
+                              amendment=self.plan['amendment'], smoke=self.smoke, completed=[], skipped=[],
+                              event_seed={}, parity={}, final=None,
+                              initial=dict(state=ref, copied_from=init['path'], weights=weights),
                               arms={arm: dict(k=init['k'], checkpoint=ref, updates=[], history=[], stopped=None)
                                     for arm in ARMS})
             self.save_state()
@@ -459,6 +528,8 @@ class Runner:
             eid = RC.event_id(event)
             if eid in self.state['completed']:
                 continue
+            if self.before_event:
+                self.before_event(eid)                      # the time limit stops the run before an event starts
             kind, k, who = event
             started = time.monotonic()
             seed = event_seed(self.plan, event)
@@ -600,8 +671,12 @@ class Runner:
             cells = []
             for i in range(count):
                 reference = Path(self.k24_reference % i)
+                bound = self.k24_reference_sha256[i] if self.k24_reference_sha256 else None
+                if bound is None or SI.sha_file(reference) != bound:
+                    self.save_state()
+                    raise RuntimeError('INVALID_PARITY: P1 reference cell %d is not the record bound by SHA-256' % i)
                 own = load_record(self.out / 'CTRL' / (tag + '_%d' % i) / 'RESULT.json')
-                cells.append(dict(cell=i, reference=str(reference), reference_sha256=SI.sha_file(reference),
+                cells.append(dict(cell=i, reference=str(reference), reference_sha256=bound,
                                   **parity(own, load_record(reference), P1_KEYS, P1_DIAGNOSTIC_KEYS)))
             equal = all(c['equal'] for c in cells)
             check = dict(equal=equal, cells=cells, verdict='REPRODUCED' if equal else 'DIFFERS')
@@ -669,13 +744,35 @@ class Runner:
                                          cells=[dict(tag=r['tag'], scene_digest=r['scene_digest']) for r in records])
             final[name] = dict(weights=ref, **evaluated[digest])
         stops = {arm: a['stopped'] for arm, a in self.state['arms'].items()}
-        result = dict(policies=final, decision=decide(final, stops, self.plan['schedule']['steps'] * .1),
-                      verdict='COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW')
+        result = dict(policies=final, decision=decide(final, stops, self.plan['schedule']['steps'] * .1,
+                                                      self.plan['decision']),
+                      amendment=self.plan['amendment'], verdict='COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW')
         record = write_x(directory / 'final_test_RESULT.json', result)
         self.state['final'] = dict(record=record, label=result['decision']['label'])
 
 
 # ----------------------------------------------------------------------------------------------- main
+def abort_verdict(error, host_fault, source_equal):
+    """An abort's verdict: a host fault (or an unverifiable count) first, then a changed or unverifiable source,
+    then the error's own INVALID_* token; otherwise INCOMPLETE_DEV (resumable)."""
+    if host_fault is not False:
+        return 'INVALID_HOST'
+    if source_equal is not True:
+        return 'INVALID_SOURCE'
+    token = re.search(r'INVALID_[A-Z]+', error)
+    return token.group(0) if token else 'INCOMPLETE_DEV'
+
+
+def check_boot(out, launch, boot_id):
+    """The kernel fault count restarts at a reboot, so a fault that ended an earlier boot cannot be compared:
+    a launch after the first must run in the same boot as the one before it."""
+    if launch:
+        previous = json.loads((Path(out) / ('LAUNCH_%02d.json' % (launch - 1))).read_text()).get('boot_id')
+        if previous != boot_id:
+            raise RuntimeError('INVALID_HOST: the host rebooted since launch %02d (boot id %s, now %s); '
+                               'a person must review before any resume' % (launch - 1, previous, boot_id))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--out', required=True)
@@ -695,8 +792,9 @@ def main(argv=None):
     path = Path(args.plan).resolve()
     if path != PLAN or SI.sha_file(path) != PLAN_SHA256:
         raise ValueError('only the exact canonical committed plan is supported')
-    subprocess.run(['git', 'ls-files', '--error-unmatch', str(path.relative_to(ROOT))],
-                   cwd=ROOT, check=True, capture_output=True, timeout=30)
+    for bound in (path, AMENDMENT):
+        subprocess.run(['git', 'ls-files', '--error-unmatch', str(bound.relative_to(ROOT))],
+                       cwd=ROOT, check=True, capture_output=True, timeout=30)
     plan = check_plan(plan_for_mode(canonical_plan(), args.smoke), args.smoke)
     if args.pause_after_event and args.pause_after_event not in [RC.event_id(e) for e in events(plan)]:
         raise ValueError('unknown pause event')
@@ -715,9 +813,11 @@ def main(argv=None):
             raise RuntimeError('launch requires >=3.5 GB free disk')
         out.mkdir(parents=True, exist_ok=False)
     launch = len(list(out.glob('LAUNCH_[0-9][0-9].json')))
+    boot_id = BOOT_ID.read_text().strip()
+    check_boot(out, launch, boot_id)
     write_x(out / ('LAUNCH_%02d.json' % launch), dict(args=vars(args), plan=str(path), plan_sha256=PLAN_SHA256,
-            effective_plan=plan, source=source, pid=os.getpid(), runtime=runtime_fingerprint(), started=time.time(),
-            label='DEV'))
+            amendment=plan['amendment'], effective_plan=plan, source=source, pid=os.getpid(), boot_id=boot_id,
+            runtime=runtime_fingerprint(), started=time.time(), label='DEV'))
     manifest = SRD.source_manifest()
     before = SRD.kernel_snapshot(out / ('launch_%02d.before.kernel.log' % launch))
     SRD.ACTIVE_PREFETCH_STORE = PREP.PreparedSceneStore(ROOT, out,
@@ -738,10 +838,13 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, terminated)
     started = time.monotonic()
 
+    def time_left(eid):
+        # Checked before an event starts: an event that ends after the internal limit is still admitted.
+        if time.monotonic() - started > plan['launch']['internal_limit_s']:
+            raise TimeoutError('INCOMPLETE_DEV: launch time limit reached before %s (resumable)' % eid)
+
     def checked(eid):
         watchdog.assert_healthy()
-        if time.monotonic() - started > plan['launch']['internal_limit_s']:
-            raise TimeoutError('INCOMPLETE_DEV: launch time limit (resumable)')
         if SRD.source_manifest() != manifest or SI.source_state() != source:
             raise RuntimeError('INVALID_SOURCE: frozen source changed')
         if RC.compact_kernel_log(out / ('%s.%d.kernel.json' % (eid, launch))) != before:
@@ -754,7 +857,7 @@ def main(argv=None):
         SRD.status(out, verdict='RUNNING_DEV', pid=os.getpid(), launch=launch)
         runner = Runner(plan, out, backend, device=args.device, source_sha=source['sha'], plan_sha256=PLAN_SHA256,
                         smoke=args.smoke, tb=tb, make_updater=lambda: new_updater(plan, args.device),
-                        after_event=checked)
+                        before_event=time_left, after_event=checked)
         result = runner.run(resume=args.resume, pause_after_event=args.pause_after_event)
         checked('closed')
         after = SRD.kernel_snapshot(out / ('launch_%02d.after.kernel.log' % launch))
@@ -766,18 +869,17 @@ def main(argv=None):
         SRD.status(out, verdict=result['verdict'], pid=os.getpid(), launch=launch)
         return 0
     except BaseException as exc:
-        report = dict(error=repr(exc), verdict='INVALID_PARITY' if 'INVALID_PARITY' in repr(exc) else 'INCOMPLETE_DEV',
-                      launch=launch, watchdog_peak=watchdog.peak)
+        report = dict(error=repr(exc), launch=launch, watchdog_peak=watchdog.peak)
         try:
             report['kernel_after'] = SRD.kernel_snapshot(out / ('launch_%02d.error.kernel.log' % launch))
             report['host_fault'] = report['kernel_after'] != before
+        except Exception as check_error:                      # an unreadable fault count cannot clear the host
+            report['audit_error'], report['host_fault'] = repr(check_error), 'UNVERIFIED'
+        try:
             report['source_manifest_equal'] = SRD.source_manifest() == manifest
-            if report['host_fault']:
-                report['verdict'] = 'INVALID_HOST'
-            elif not report['source_manifest_equal']:
-                report['verdict'] = 'INVALID_SOURCE'
         except Exception as check_error:
-            report['audit_error'] = repr(check_error)
+            report['source_audit_error'], report['source_manifest_equal'] = repr(check_error), 'UNVERIFIED'
+        report['verdict'] = abort_verdict(repr(exc), report['host_fault'], report['source_manifest_equal'])
         write_x(out / ('LAUNCH_%02d_ABORT.json' % launch), report)
         SRD.status(out, verdict=report['verdict'], pid=os.getpid(), launch=launch, error=repr(exc))
         raise

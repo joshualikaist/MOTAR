@@ -1,0 +1,81 @@
+{
+ "id": "PLAN_SEARCH_REWARD_A1_2026-12-08",
+ "date": "2026-12-08",
+ "status": "PRE_DATA_AMENDMENT",
+ "label": "DEV",
+ "human": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A1_2026-12-08.md",
+ "amends": {
+  "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+  "sha256": "3ae2fd58b0d8ad86b080cda7b663979a6fffab55dd8e5e1becf736c5cf26662f",
+  "note": "plan bytes unchanged; tools/vnext_search_train.py merges the fields below at load, binds both SHA-256 values, and records the amendment in STATE.json and LAUNCH_xx.json"
+ },
+ "data_before_amendment": "CUDA smoke r1 only (8 environments, 120 steps, smoke seeds 149201-149499, none of the production seeds); no production event has run",
+ "reason": {
+  "review": "docs/evidence/vnext_search_reward_2026-12-08/REVIEW_r1.md",
+  "review_sources": {
+   "A": {
+    "path": "/home/fair/motar_tmp/vnext_search_reward_20261208/review_r1/REVIEW_A.md",
+    "sha256": "639ae77b6d9d7bf637e69e3358e8a7ce03694052334b45fac9afb0f3481414de"
+   },
+   "B": {
+    "path": "/home/fair/motar_tmp/vnext_search_reward_20261208/review_r1/REVIEW_B.md",
+    "sha256": "caa42ba1e0f6e514fa489846f75210dfeabfe4bd3822b581f80fd57d06b54c4c"
+   }
+  },
+  "findings": [
+   "A-2 (P1): the absolute 2 % CRASH/TC condition of SEARCH_BETTER_DEV is already failed by the starting policy (k24 validation TC 9/256 = 3.5 % at 170 bars and 10/256 = 3.9 % at 205 bars), so a SEARCH success gain would almost surely be labelled SEARCH_UNSAFE_DEV whatever SEARCH's safety relative to CTRL",
+   "A-1 and B-1 (P1): never-detected episodes were counted as detected in the mechanism metrics (NaN in memory, None on disk); fixed in code, the plan text is unchanged"
+  ]
+ },
+ "decision": {
+  "SEARCH_BETTER_DEV": "SEARCH-only successes > CTRL-only successes, exact two-sided McNemar p < 0.05 (unchanged), and SEARCH is not less safe than CTRL: at each density, for CRASH and for TARGET_COLLISION separately, it is not the case that SEARCH-only events > CTRL-only events with exact two-sided McNemar p < 0.05 on the paired final-test episodes",
+  "SEARCH_UNSAFE_DEV": "the success condition of SEARCH_BETTER_DEV holds but its relative safety condition fails",
+  "safety_condition": {
+   "id": "relative_paired_mcnemar_v1",
+   "events": [
+    "crash",
+    "target_collision"
+   ],
+   "per_density": true,
+   "alpha": 0.05,
+   "test": "exact two-sided McNemar on per-episode event indicators (outcome == CRASH, outcome == TARGET_COLLISION), SEARCH vs CTRL, prior-route exclusions removed; SEARCH is less safe when SEARCH-only > CTRL-only and p < alpha"
+  },
+  "absolute_safety_report": "per policy (INITIAL, CTRL, SEARCH) SAFETY_OK if CRASH <= 2 % and TC <= 2 % at each density, else SAFETY_ABOVE_2PCT; reported, not a condition of any label",
+  "absolute_safety_caps": {
+   "crash": 0.02,
+   "target_collision": 0.02
+  },
+  "relative_safety_reported": "per density, CRASH and TC: SEARCH and CTRL counts and rates, SEARCH - CTRL rate difference and the paired McNemar"
+ },
+ "p1_reference_sha256": [
+  "d1f7f42ebb86013282e1dbdba982b153a5d859ec7464534e81f4edb4a2f1861d",
+  "35181306f203f4263d19d7df7ade615cd2bec6632df4cd7daf15aff27bb5619e",
+  "1f43efdff6fef6f95bcc11c2016b048aee45187337dd7d53918e94f95a521090",
+  "31782fc16cbd222b7a7f7e09cd84fbbc3a3cec485beae0390aa75e07fece3ace"
+ ],
+ "unchanged": [
+  "question, arms, rewards (simple_v1 and simple_search_v1, k = 5, cap = 5), initial state, seeds, scenes, schedule, PPO, safety stop, resources and smoke block",
+  "primary comparison (pooled 1,024 paired final-test episodes, exact two-sided McNemar on success), SEARCH_WORSE_DEV and NO_DETECTED_DIFFERENCE_DEV",
+  "parity checks P1, P2 and P3 and the mechanism metrics listed in the plan"
+ ],
+ "limits": [
+  "The search term separates searching from spinning in place only weakly: in G0 the median never-detected eligible mass was SPIN 0.266, POLICY 0.311 and PLANNER 0.337 (DESIGN_ANALYSIS.json), so spinning earns about 85 % of the policy's median term. A null result, or a SEARCH policy that rotates more without finding more, is a property of this term, not evidence against search shaping in general",
+  "Yaw rate and path length per episode are not in the run's per-episode records (adding them would change the P1-compared per_env); they are NOT_RECORDED for this run. min_tdist (closest approach to the target) is recorded",
+  "At the end of the start-up SCAN the next 1 + command-delay steps still view poses set by the SCAN rotation and are paid: 0.010-0.016 per episode (review B, finding 2)",
+  "SEARCH forces a per-step device-to-host sync (the finiteness check); wall times of the two arms are not comparable",
+  "simple_k_search and simple_search_cap (5.0, 5.0) appear in every RewardConfig record, CTRL's included, where they are inert under simple_v1. Records written before 567e2728 have 43 reward-config keys, newer ones 45, so an exact config comparison against an older record now fails closed (for example tools/vnext_success_replay.py _check_continuation_cell when continuing an old run); this run's parity keys exclude config",
+  "P1 covers the deterministic evaluation path at k24 only; scene identity across arms after k25 is checked after the run by comparing scene_digest per (kind, k, cell)",
+  "One training seed and one starting state: a DEV signal, not evidence"
+ ],
+ "code_changes": [
+  "A-1/B-1: episodes() treats NaN (memory) and None (disk) as never detected; detection_times() ignores non-finite times",
+  "A-2: decide() implements relative_paired_mcnemar_v1 and reports absolute and relative safety",
+  "A-3: the internal time limit is checked before an event starts; an event that ends after it is admitted",
+  "A-4: the k24 full state is copied into the run folder and SHA-checked at start; both arms load the copy",
+  "A-5: an abort's verdict is the INVALID_* token of its error when present; resume is refused after any INVALID_* abort; P3 failures raise INVALID_PARITY; an unreadable kernel fault count gives INVALID_HOST and an unreadable source state INVALID_SOURCE",
+  "A-6: each launch records the kernel boot id; resume across a boot change is refused (INVALID_HOST)",
+  "A-7: the four P1 reference records are bound by SHA-256 (p1_reference_sha256) and checked before the comparison",
+  "A-8: the launch helper takes the reviewed commit and refuses any other HEAD (outside the repository)",
+  "B-6: bench test of the term magnitude on every row (min(k * max(mass, 0) if eligible else 0, cap - paid so far)), with mass > 0 on SCAN and post-detection rows"
+ ]
+}

@@ -35,7 +35,7 @@ experiment spec  tools/vnext_lab_specs/<name>.py (20-110 lines: actor, arms, ref
    │  (before 2026-12-08 each experiment had its own driver calling the chain below directly, e.g.
    │   ~/motar_tmp/.../run_port.py, docs/evidence/.../run_g0.py; those records are unchanged)
 └─ tools/vnext_watch_train.py      625   plan, reward/outcome/planner config, NativeBackend    CURRENT
-   (tools/vnext_search_train.py   795   two arms CTRL/SEARCH from the k24 state; subclasses its
+   (tools/vnext_search_train.py   897   two arms CTRL/SEARCH from the k24 state; subclasses its
     NativeBackend per arm and reuses its reward audit and watch metrics; D-2026-12-08-2)        CURRENT
    ├─ tools/vnext_reward_contrast.py 999 load_full, configure_resources, NativeBackend base    LIBRARY
    ├─ tools/vnext_success_replay.py 1233 cell() = one evaluation cell, PPORequester, guards    LIBRARY
