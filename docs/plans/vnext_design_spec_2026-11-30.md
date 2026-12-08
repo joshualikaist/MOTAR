@@ -1628,3 +1628,20 @@ recorded results keep the rule they were measured under, and comparisons across 
   replays logs recorded without the field with the gate off; the historical static ordering protocol in
   `tools/vnext_order_run.py` pins it off (its band/majority rule never used the gate). Bench results carry
   `safe_miss_closing_gate`.
+
+## 28. Amendment 2026-12-08: TARGET_COLLISION ≤10 %, the hard last line (D-2026-12-08-3)
+
+Appended note; §23.3 and §26 above stay as written. Authority: user decision D-2026-12-08-3. New plans only.
+
+- **Gate value.** §26 reads every "target contact ≤2 %" in §23.3 as TARGET_COLLISION (centre distance ≤0.30 m) ≤2 %.
+  That bar now reads **TARGET_COLLISION ≤10 %**, in the engineering teacher DEV gate and in the student acceptance
+  list. 10 % is a hard upper limit, not a target: no plan may allow more.
+- **Unchanged.**
+  - The TARGET_COLLISION definition (§25).
+  - The −15 terminal reward and the close-approach penalty (§26).
+  - The (0.30, 0.40] m contact rate, which is reported only.
+  - Every obstacle criterion: zero obstacle crashes in the teacher DEV gate; obstacle collision ≤5 %, filter-OFF
+    collision ≤10 % and intervention ≤10 % in the student acceptance list.
+- **Recorded bars.** Committed plans, preregistrations and results keep the bars they recorded. The search-reward DEV
+  run adopts the new bar through its pre-data amendment A2
+  (`docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.md`).

@@ -1,0 +1,67 @@
+{
+ "id": "PLAN_SEARCH_REWARD_A2_2026-12-08",
+ "date": "2026-12-08",
+ "status": "PRE_DATA_AMENDMENT",
+ "label": "DEV",
+ "human": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.md",
+ "amends": [
+  {
+   "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+   "sha256": "3ae2fd58b0d8ad86b080cda7b663979a6fffab55dd8e5e1becf736c5cf26662f"
+  },
+  {
+   "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A1_2026-12-08.json",
+   "sha256": "ecc50103bb693c49dcc1a63520baf860172105e3d3c8ee74db7b8d79114da341"
+  }
+ ],
+ "amends_note": "plan and A1 bytes unchanged; tools/vnext_search_train.py binds all three SHA-256 values, merges A1 then A2 at load, and records both amendments in STATE.json, LAUNCH_xx.json and final_test_RESULT.json",
+ "data_before_amendment": "CUDA smoke r1 (at 567e2728) and smoke r2 (at 641bdb06) only: 8 environments, 120 steps, smoke seeds 149201-149499, none of the production seeds; no production event has run. The caps are the user's (TARGET_COLLISION) and the plan's (CRASH); no run outcome informed them",
+ "reason": {
+  "user_decision": "D-2026-12-08-3 (docs/DECISIONS.md)",
+  "user_message_ko": "충돌 괜찮아. 어쩔수 없다. 저거는 한계가 있는거 같아. 10% 로 늘리고 생각하자. 진짜 마지노선(이건 규칙 수정)",
+  "user_message_en": "The collisions are fine. It can't be helped; that seems to be a limit. Let's raise it to 10 % and think from there. That is the real last line (this is a rule change).",
+  "context": "the user's reply to the agent's report that the k24 policy's target-collision rate (about 3.5-3.9 %) already exceeds the 2 % bar and that this experiment does not fix it",
+  "interpretation": "the TARGET_COLLISION bar (centre distance <= 0.30 m; D-2026-12-04-3, D-2026-12-04-4) rises from 2 % to 10 % and is a hard upper limit; the obstacle CRASH bar is unchanged because the message concerned target collisions only; this reading was stated to the user for correction",
+  "effect_on_A1": "A1 replaced the plan's absolute 2 % condition with a relative test only because the starting policy already failed the 2 % TC bar (review r1, finding A-2). Under the 10 % bar the starting policy is within both caps (k24 validation, the four P1 reference records bound by A1: CRASH 1/256 and TC 9/256 = 3.5 % at 170 bars, CRASH 1/256 and TC 10/256 = 3.9 % at 205 bars), so A2 restores the plan's absolute form with the user's TC value and keeps A1's relative test as a report"
+ },
+ "decision": {
+  "SEARCH_BETTER_DEV": "SEARCH-only successes > CTRL-only successes, exact two-sided McNemar p < 0.05 (unchanged), and at each density SEARCH's final-test CRASH rate <= 2 % (the plan's bar, unchanged) and TARGET_COLLISION rate <= 10 % (D-2026-12-08-3)",
+  "SEARCH_UNSAFE_DEV": "the success condition of SEARCH_BETTER_DEV holds but at some density SEARCH's CRASH rate > 2 % or TARGET_COLLISION rate > 10 %",
+  "safety_condition": {
+   "id": "absolute_caps_v2",
+   "policy": "SEARCH",
+   "events": [
+    "crash",
+    "target_collision"
+   ],
+   "per_density": true,
+   "test": "at each density, the rate of each event (outcome == CRASH, outcome == TARGET_COLLISION) over SEARCH's final-test episodes, prior-route exclusions removed, is at most its cap in absolute_safety_caps; a rate equal to the cap passes"
+  },
+  "absolute_safety_caps": {
+   "crash": 0.02,
+   "target_collision": 0.1
+  },
+  "absolute_safety_report": "per policy (INITIAL, CTRL, SEARCH): SAFETY_OK if both rates are within their caps at each density, else SAFETY_ABOVE_CAP, with the rates and the within-cap flags per density; only SEARCH's status enters a label",
+  "relative_safety_report": {
+   "id": "relative_paired_mcnemar_v1",
+   "decisive": false,
+   "alpha": 0.05,
+   "test": "amendment A1's test, reported only: at each density, for CRASH and TARGET_COLLISION separately, exact two-sided McNemar on per-episode event indicators, SEARCH vs CTRL, prior-route exclusions removed; search_less_safe when SEARCH-only > CTRL-only and p < alpha"
+  },
+  "relative_safety_reported": "per density, CRASH and TC: SEARCH and CTRL counts and rates, the SEARCH - CTRL rate difference and the paired McNemar of relative_safety_report; never a condition of any label"
+ },
+ "unchanged": [
+  "everything in the plan and in A1 not listed above: question, arms, rewards, initial state, seeds, scenes, schedule, PPO, the training-batch safety stop (a batch with CRASH or TC >= 10 % stops the arm before its update), resources, smoke block, the P1, P2 and P3 parity checks, the P1 reference hashes bound by A1, the mechanism metrics, and A1's limits and code changes",
+  "primary comparison (pooled 1,024 paired final-test episodes, exact two-sided McNemar on success, p < 0.05), SEARCH_WORSE_DEV and NO_DETECTED_DIFFERENCE_DEV"
+ ],
+ "limits": [
+  "The cap is absolute: SEARCH can be labelled SEARCH_BETTER_DEV with more target collisions than CTRL as long as its rate stays within 10 % at each density. relative_safety (reported) shows such a case and is read with the label",
+  "Committed plans, preregistrations and results keep the bars they recorded; D-2026-12-08-3 applies to this run through A2 and to plans written after it",
+  "Amended after the engineering-scale smoke runs r1 and r2 (smoke seeds, 8 environments, 120 steps); their outcomes did not inform the caps"
+ ],
+ "code_changes": [
+  "decide(): the decisive safety condition is absolute_caps_v2 on SEARCH; per policy SAFETY_OK or SAFETY_ABOVE_CAP with per-density rates and within-cap flags; A1's relative test is reported (search_less_safe_than_ctrl, relative_safety) and enters no label",
+  "canonical_plan(): binds A1 and A2 by SHA-256, checks that each amends the plan and the amendments before it and restates every decision field an earlier amendment set, merges them in order, takes the P1 reference hashes from A1, and records both amendments as plan['amendments']",
+  "check_plan(): the decision rule must be absolute_caps_v2 with caps crash 0.02 and target_collision 0.10 (SAFETY_CAPS), and the reported relative rule relative_paired_mcnemar_v1 with decisive false and 0 < alpha < 1"
+ ]
+}

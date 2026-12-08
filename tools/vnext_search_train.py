@@ -4,7 +4,9 @@
 CTRL = simple_v1; SEARCH = simple_search_v1 (simple_v1 plus a capped pre-detection search term,
 motar_vnext/outcome_reward.py). Plan, bound by SHA-256:
 docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json (human plan beside it), with its
-pre-data amendment PLAN_SEARCH_REWARD_A1_2026-12-08.json (relative safety condition, P1 reference hashes).
+pre-data amendments PLAN_SEARCH_REWARD_A1_2026-12-08.json (P1 reference hashes; a relative safety test) and
+PLAN_SEARCH_REWARD_A2_2026-12-08.json (D-2026-12-08-3: SEARCH within CRASH 2 % and TARGET_COLLISION 10 % at each
+density; A1's relative test reported only).
 
 One launch runs every event in order:
   CTRL validation k24 (parity P1: equals the recorded k24 validation), CTRL updates 25..36 with validation 30 and 36,
@@ -53,10 +55,17 @@ from motar_vnext.imitation import success_replay as SR
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / 'docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json'
 PLAN_SHA256 = '3ae2fd58b0d8ad86b080cda7b663979a6fffab55dd8e5e1becf736c5cf26662f'
-# Pre-data amendment A1 (review r1): relative safety condition, P1 reference hashes. The plan bytes are unchanged.
-AMENDMENT = ROOT / 'docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A1_2026-12-08.json'
-AMENDMENT_SHA256 = 'ecc50103bb693c49dcc1a63520baf860172105e3d3c8ee74db7b8d79114da341'
-SAFETY_RULE = 'relative_paired_mcnemar_v1'
+# Pre-data amendments, merged in this order at load; the plan bytes are unchanged. A1 (review r1): P1 reference
+# hashes and a relative safety test. A2 (user rule D-2026-12-08-3): absolute caps decide, A1's test is reported only.
+AMENDMENTS = (
+    ('A1', ROOT / 'docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A1_2026-12-08.json',
+     'ecc50103bb693c49dcc1a63520baf860172105e3d3c8ee74db7b8d79114da341'),
+    ('A2', ROOT / 'docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.json',
+     '570a258c8ba8e3fba39b9ffba4fa2fb4978afb063312a7e6f9b2d4b2bfa74f42'),
+)
+SAFETY_RULE = 'absolute_caps_v2'
+SAFETY_CAPS = dict(crash=0.02, target_collision=0.10)   # the plan's CRASH bar; TC: D-2026-12-08-3, the last line
+RELATIVE_RULE = 'relative_paired_mcnemar_v1'            # amendment A1's test, reported only since A2
 BOOT_ID = Path('/proc/sys/kernel/random/boot_id')
 STATE_FORMAT = 'vnext-search-reward-state-v1'
 ARMS = ('CTRL', 'SEARCH')
@@ -70,17 +79,30 @@ write_x = RC.write_x
 
 # ----------------------------------------------------------------------------------------------- plan
 def canonical_plan():
-    """The committed plan with the pre-data amendment A1 merged: its decision fields and the P1 reference hashes."""
+    """The committed plan with its pre-data amendments merged in order (A1, then A2): decision fields and the P1
+    reference hashes. Each amendment is bound by SHA-256, amends exactly the plan and the amendments before it, and
+    restates every decision field an earlier amendment set, so no superseded wording survives the merge."""
     if SI.sha_file(PLAN) != PLAN_SHA256:
         raise ValueError('canonical plan bytes changed; a dated amendment is required')
-    if SI.sha_file(AMENDMENT) != AMENDMENT_SHA256:
-        raise ValueError('amendment A1 bytes changed')
-    plan, amendment = json.loads(PLAN.read_text()), json.loads(AMENDMENT.read_text())
-    if (amendment['amends']['path'], amendment['amends']['sha256']) != (str(PLAN.relative_to(ROOT)), PLAN_SHA256):
-        raise ValueError('amendment A1 does not amend this plan')
-    plan['decision'].update(amendment['decision'])
-    plan['k24_reference']['sha256'] = list(amendment['p1_reference_sha256'])
-    plan['amendment'] = dict(id=amendment['id'], path=str(AMENDMENT.relative_to(ROOT)), sha256=AMENDMENT_SHA256)
+    plan = json.loads(PLAN.read_text())
+    bound, records, earlier = [(str(PLAN.relative_to(ROOT)), PLAN_SHA256)], [], set()
+    for name, path, sha in AMENDMENTS:
+        if SI.sha_file(path) != sha:
+            raise ValueError('amendment %s bytes changed' % name)
+        amendment = json.loads(path.read_text())
+        amends = amendment['amends'] if isinstance(amendment['amends'], list) else [amendment['amends']]
+        if amendment['id'] != path.stem or [(a['path'], a['sha256']) for a in amends] != bound:
+            raise ValueError('amendment %s does not amend the plan and the amendments before it' % name)
+        if not earlier <= set(amendment['decision']):
+            raise ValueError('amendment %s leaves earlier decision fields unrestated' % name)
+        plan['decision'].update(amendment['decision'])
+        if 'p1_reference_sha256' in amendment:
+            plan['k24_reference']['sha256'] = list(amendment['p1_reference_sha256'])
+        relative = str(path.relative_to(ROOT))
+        records.append(dict(id=amendment['id'], path=relative, sha256=sha))
+        bound.append((relative, sha))
+        earlier |= set(amendment['decision'])
+    plan['amendments'] = records
     return plan
 
 
@@ -191,10 +213,12 @@ def check_plan(plan, smoke=False):
             or not launch['command'].startswith('timeout -k 30 %d ' % launch['hard_limit_s']):
         raise ValueError('launch limits are inconsistent')
     rule = plan['decision']
-    if (rule['safety_condition']['id'] != SAFETY_RULE or not 0 < rule['safety_condition']['alpha'] < 1
-            or rule['safety_condition']['events'] != ['crash', 'target_collision']
-            or set(rule['absolute_safety_caps']) != {'crash', 'target_collision'}):
-        raise ValueError('decision rule differs from amendment A1')
+    condition, report = rule['safety_condition'], rule['relative_safety_report']
+    if (condition['id'] != SAFETY_RULE or condition['policy'] != 'SEARCH'
+            or condition['events'] != ['crash', 'target_collision'] or condition['per_density'] is not True
+            or rule['absolute_safety_caps'] != SAFETY_CAPS
+            or report['id'] != RELATIVE_RULE or report['decisive'] is not False or not 0 < report['alpha'] < 1):
+        raise ValueError('decision rule differs from amendment A2')
     return plan
 
 
@@ -313,8 +337,8 @@ SAFETY_EVENTS = dict(crash=OR.CRASH, target_collision=OR.TARGET_COLLISION)
 
 
 def relative_safety(final, dens, alpha):
-    """Amendment A1: per density and event, SEARCH vs CTRL on the paired test episodes (exact two-sided McNemar).
-    SEARCH is less safe where SEARCH-only events > CTRL-only events with p < alpha."""
+    """Amendment A1's test, reported only since A2: per density and event, SEARCH vs CTRL on the paired test
+    episodes (exact two-sided McNemar). SEARCH is less safe where SEARCH-only events > CTRL-only events, p < alpha."""
     out = {}
     for d in dens:
         s, c = final['SEARCH']['episodes'][d]['outcome'], final['CTRL']['episodes'][d]['outcome']
@@ -326,21 +350,34 @@ def relative_safety(final, dens, alpha):
     return out
 
 
+def absolute_safety(final, caps):
+    """Amendment A2 (absolute_caps_v2): per policy and density, the CRASH and TARGET_COLLISION rates of the test
+    episodes (prior-route exclusions removed, RC.density_summary) against their caps; a rate equal to its cap passes."""
+    by_density = {name: {d: dict(crash_rate=v['crash_rate'], target_collision_rate=v['target_collision_rate'],
+                                 crash_within_cap=v['crash_rate'] <= caps['crash'],
+                                 target_collision_within_cap=v['target_collision_rate'] <= caps['target_collision'])
+                         for d, v in final[name]['summary'].items()} for name in final}
+    status = {name: 'SAFETY_OK' if all(v['crash_within_cap'] and v['target_collision_within_cap']
+                                       for v in per.values()) else 'SAFETY_ABOVE_CAP'
+              for name, per in by_density.items()}
+    return status, by_density
+
+
 def decide(final, stops, horizon_s, rule):
-    """The plan's fixed DEV labels as amended by A1 (rule = plan['decision']); everything else is reported."""
+    """The plan's fixed DEV labels as amended by A1 and A2 (rule = plan['decision']); everything else is reported.
+    SEARCH_BETTER_DEV needs SEARCH within both absolute caps at each density; A1's relative test decides nothing."""
     dens = sorted(final['SEARCH']['episodes'])
+    if any(sorted(final[name]['summary']) != dens or sorted(final[name]['episodes']) != dens for name in final):
+        raise ValueError('every policy needs the same test densities')
     pool = lambda name, key: sum((final[name]['episodes'][d][key] for d in dens), [])
     primary = RC.paired(pool('SEARCH', 'success'), pool('CTRL', 'success'))
-    relative = relative_safety(final, dens, rule['safety_condition']['alpha'])
+    absolute, absolute_by_density = absolute_safety(final, rule['absolute_safety_caps'])
+    within_caps = absolute['SEARCH'] == 'SAFETY_OK'
+    relative = relative_safety(final, dens, rule['relative_safety_report']['alpha'])
     less_safe = any(t['search_less_safe'] for per in relative.values() for t in per.values())
-    caps = rule['absolute_safety_caps']
-    absolute = {name: 'SAFETY_OK' if all(v['crash_rate'] <= caps['crash'] and
-                                         v['target_collision_rate'] <= caps['target_collision']
-                                         for v in final[name]['summary'].values()) else 'SAFETY_ABOVE_2PCT'
-                for name in final}
     better = primary['only_a'] > primary['only_b'] and primary['mcnemar_exact_p'] < .05
     worse = primary['only_b'] > primary['only_a'] and primary['mcnemar_exact_p'] < .05
-    label = ('SEARCH_UNSAFE_DEV' if less_safe else 'SEARCH_BETTER_DEV') if better else \
+    label = ('SEARCH_BETTER_DEV' if within_caps else 'SEARCH_UNSAFE_DEV') if better else \
         'SEARCH_WORSE_DEV' if worse else 'NO_DETECTED_DIFFERENCE_DEV'
     stopped = {arm: stop for arm, stop in stops.items() if stop}
     label += ''.join('+%s_STOPPED_K%02d' % (arm, stop['k']) for arm, stop in sorted(stopped.items()))
@@ -356,14 +393,16 @@ def decide(final, stops, horizon_s, rule):
                                    for c in sorted(set(final[name]['episodes'][d]['outcome']))}
                                for d in dens} for name in names})
     return dict(label=label, primary=primary, safety_rule=rule['safety_condition']['id'],
-                search_less_safe_than_ctrl=less_safe, relative_safety=relative, absolute_safety=absolute,
-                arm_stops=stops,
+                safety_caps=rule['absolute_safety_caps'], search_within_caps=within_caps, absolute_safety=absolute,
+                absolute_safety_by_density=absolute_by_density,
+                relative_safety_rule=rule['relative_safety_report']['id'], relative_safety_decisive=False,
+                search_less_safe_than_ctrl=less_safe, relative_safety=relative, arm_stops=stops,
                 per_density={d: RC.paired(final['SEARCH']['episodes'][d]['success'],
                                           final['CTRL']['episodes'][d]['success']) for d in dens},
                 vs_initial={arm: RC.paired(pool(arm, 'success'), pool('INITIAL', 'success')) for arm in ARMS},
                 mechanism=mechanism,
                 scope='DEV; one seed, one starting state, 12 updates per arm; label fixed by the plan and its '
-                      'pre-data amendment A1 before the run')
+                      'pre-data amendments A1 and A2 before the run')
 
 
 # ----------------------------------------------------------------------------------------------- backend
@@ -463,7 +502,7 @@ class Runner:
             self.state = json.loads(self.state_path.read_text())
             if (self.state.get('format') != STATE_FORMAT or self.state['source_sha'] != self.source_sha
                     or self.state['plan_sha256'] != self.plan_sha256 or self.state['smoke'] != self.smoke
-                    or self.state.get('amendment') != self.plan['amendment']):
+                    or self.state.get('amendments') != self.plan['amendments']):
                 raise RuntimeError('resume requires exact source SHA, plan and amendment bytes and mode')
             completed = self.state['completed']
             if completed != [RC.event_id(e) for e in self.events[:len(completed)]]:
@@ -493,7 +532,7 @@ class Runner:
             weights = self.save_weights(updater, self.out / ('initial_k%02d_weights.pth' % init['k']),
                                         arm='INITIAL', k=init['k'])
             self.state = dict(format=STATE_FORMAT, source_sha=self.source_sha, plan_sha256=self.plan_sha256,
-                              amendment=self.plan['amendment'], smoke=self.smoke, completed=[], skipped=[],
+                              amendments=self.plan['amendments'], smoke=self.smoke, completed=[], skipped=[],
                               event_seed={}, parity={}, final=None,
                               initial=dict(state=ref, copied_from=init['path'], weights=weights),
                               arms={arm: dict(k=init['k'], checkpoint=ref, updates=[], history=[], stopped=None)
@@ -746,7 +785,7 @@ class Runner:
         stops = {arm: a['stopped'] for arm, a in self.state['arms'].items()}
         result = dict(policies=final, decision=decide(final, stops, self.plan['schedule']['steps'] * .1,
                                                       self.plan['decision']),
-                      amendment=self.plan['amendment'], verdict='COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW')
+                      amendments=self.plan['amendments'], verdict='COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW')
         record = write_x(directory / 'final_test_RESULT.json', result)
         self.state['final'] = dict(record=record, label=result['decision']['label'])
 
@@ -792,7 +831,7 @@ def main(argv=None):
     path = Path(args.plan).resolve()
     if path != PLAN or SI.sha_file(path) != PLAN_SHA256:
         raise ValueError('only the exact canonical committed plan is supported')
-    for bound in (path, AMENDMENT):
+    for bound in (path,) + tuple(amendment for _, amendment, _ in AMENDMENTS):
         subprocess.run(['git', 'ls-files', '--error-unmatch', str(bound.relative_to(ROOT))],
                        cwd=ROOT, check=True, capture_output=True, timeout=30)
     plan = check_plan(plan_for_mode(canonical_plan(), args.smoke), args.smoke)
@@ -816,7 +855,7 @@ def main(argv=None):
     boot_id = BOOT_ID.read_text().strip()
     check_boot(out, launch, boot_id)
     write_x(out / ('LAUNCH_%02d.json' % launch), dict(args=vars(args), plan=str(path), plan_sha256=PLAN_SHA256,
-            amendment=plan['amendment'], effective_plan=plan, source=source, pid=os.getpid(), boot_id=boot_id,
+            amendments=plan['amendments'], effective_plan=plan, source=source, pid=os.getpid(), boot_id=boot_id,
             runtime=runtime_fingerprint(), started=time.time(), label='DEV'))
     manifest = SRD.source_manifest()
     before = SRD.kernel_snapshot(out / ('launch_%02d.before.kernel.log' % launch))

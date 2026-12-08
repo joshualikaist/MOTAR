@@ -3834,3 +3834,76 @@ unchanged); tests 51/51.
   3. Review r2 of the amendment and fixes, in parallel with the smoke.
   4. `--family vnext`.
   5. Production `launch.sh run <sha>`, about 6.5 h.
+
+## 2026-12-08 — search reward package: smoke r2, the user's TARGET_COLLISION rule change (D-2026-12-08-3) and pre-data amendment A2
+
+- **Smoke r2** from `641bdb06` (clean), CUDA, `~/motar_tmp/vnext_search_reward_20261208/smoke_r2/`:
+  - leg 1 22:39–22:41, PAUSED_DEV after update_k25_SEARCH;
+  - leg 2 22:41–22:46, COMPLETE_DEV_NEEDS_INDEPENDENT_RESULTS_REVIEW;
+  - kernel faults 0 → 0 in both legs; watchdog peak GPU 1,228 MB, RSS 1.74 GiB.
+- **Never-detected counts now equal the `None` entries on disk** (`check_detect.py`, 0 mismatches):
+
+  | record | decision | on disk |
+  | --- | --- | --- |
+  | final INITIAL / CTRL / SEARCH | 16 / 15 / 15 | 16 / 15 / 15 |
+  | validation k24 CTRL, 170 / 205 bars | 2 / 6 | 2 / 6 |
+  | validation k26 CTRL, 170 / 205 bars | 3 / 5 | 3 / 5 |
+  | validation k26 SEARCH, 170 / 205 bars | 3 / 6 | 3 / 6 |
+
+  - The k24 → smoke r1 comparison had shown 0 for every row.
+  - The detected-only median first-detection time is now a number (3.55–3.60 s), where it had been `null`.
+- **The fixes change no computation.** All 40 cell records of smoke r1 (`567e2728`) and smoke r2 (`641bdb06`) are equal
+  on the P1 keys (per_env, scene, observation and critic digests, native returns and terms). Every update's final
+  KL is equal, and so are the primary, per-density and vs-initial tests and the label (NO_DETECTED_DIFFERENCE_DEV at
+  smoke scale).
+- **New records present:**
+  - amendment A1 (`ecc50103…`) in STATE.json and final_test_RESULT.json;
+  - the decision's `safety_rule`, `relative_safety` and `absolute_safety`;
+  - both arms loaded `initial_k24_state.pth` inside the run folder (copied from `run_r2`);
+  - `boot_id` in both LAUNCH files;
+  - P2 equal; scene digests equal across arms for all 6 shared cells (`analyze_run.py`).
+- **`tools/run_tests.py --family vnext` on `641bdb06`** (CPU, cores 0-3,6-11, 22:46–23:01): 895 tests, 894 s,
+  1 failure, the pre-existing design-page test (`test_vnext_design_page`); kernel faults 0 → 0. The worktree stayed
+  clean, with no untracked files (`family_vnext_641bdb06.log` in the unit folder).
+- **User rule change, D-2026-12-08-3.** The agent reported that the k24 policy's target-collision rate already
+  exceeds the 2 % bar and that this experiment does not fix it. Recounted from the four P1 reference records
+  (`RC.density_summary`): k24 validation TC 9/256 = 3.5 % at 170 bars and 10/256 = 3.9 % at 205 bars; CRASH 1/256 at
+  both. The user replied: "충돌 괜찮아. 어쩔수 없다. 저거는 한계가 있는거 같아. 10% 로 늘리고 생각하자. 진짜 마지노선(이건 규칙 수정)".
+  - Reading, stated to the user for correction: the TARGET_COLLISION bar rises from 2 % to 10 % and is the hard last
+    line; obstacle bars are unchanged.
+  - Recorded in `docs/DECISIONS.md`: D-2026-12-08-3, with index rows for D-2026-12-08-1 to -3 (the first two were
+    missing). D-2026-12-04-4 is marked superseded in part (the 2 % value only).
+  - The design spec gets an appended note, §28. Committed plans and results keep their recorded bars.
+- **Pre-data amendment A2** (`docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.json`,
+  SHA-256 `570a258c…4f42`, human version beside it):
+  - `SEARCH_BETTER_DEV` keeps its success condition and now needs SEARCH CRASH ≤ 2 % (the plan's bar) and TC ≤ 10 % at
+    each density (`absolute_caps_v2`); otherwise `SEARCH_UNSAFE_DEV`.
+  - Per policy the decision reports `SAFETY_OK` or `SAFETY_ABOVE_CAP` with per-density rates and within-cap flags.
+  - A1's relative test is reported only (`decisive: false`).
+- **Driver changes** (`tools/vnext_search_train.py`, 936 lines):
+  - `AMENDMENTS` (A1, A2) are bound by SHA-256 and merged in order. Each must amend exactly the plan and the
+    amendments before it, and must restate every decision field an earlier amendment set.
+  - `plan['amendments']` replaces `plan['amendment']` in STATE.json, LAUNCH_xx.json and final_test_RESULT.json.
+  - `check_plan` pins `SAFETY_CAPS` (0.02, 0.10) and both rule ids.
+  - `decide()` refuses policies whose test densities differ.
+- **Offline recomputation of smoke r2's decision under A2.**
+  - The label is unchanged: NO_DETECTED_DIFFERENCE_DEV.
+  - The primary test, the mechanism metrics and the relative tests equal the recorded ones.
+  - All three policies are `SAFETY_OK`. SEARCH and INITIAL have TC 1/16 = 6.25 % at 170 bars, at smoke scale.
+- **Hash abbreviation.** A1's Markdown abbreviates the plan hash as `3ae2fd58…6f`. The full value ends `…662f`; A2
+  notes this, and A1 stays unchanged.
+- **Tests** (CPU, cores 0-3,6-23, `nice`, 24 GB address cap; kernel faults 0 → 0):
+
+  | Test file | Result | What it covers |
+  | --- | --- | --- |
+  | `test_vnext_search_train` | 17 OK | Plan contract: the merge, a changed byte in each amendment, wrong order, missing A1, code constants that disagree with A2. Decision labels at 200 episodes: rates at and above their caps, two densities, the reported relative test, non-SEARCH policies above a cap, a density mismatch. |
+  | `test_vnext_search_reward` | 8 OK | unchanged |
+  | `test_experiment_index` | 9 OK | on the staged tree |
+
+- **Review r2.** An Opus 5.5 reviewer (fresh context, read-only) is reviewing `641bdb06`, and was still running at
+  this commit. The A2 delta goes to the same reviewer. Its copy will be committed as `REVIEW_r2.md`.
+- **Next:**
+  1. Smoke r3 of this commit, with resume.
+  2. Review r2, including the A2 delta; fix any P1 findings.
+  3. Commit the review copy.
+  4. Production `launch.sh run <reviewed sha>`, about 6.5 h.

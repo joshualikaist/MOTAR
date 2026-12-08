@@ -80,7 +80,7 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-04-1 | Target generator v5 = WM-0 v4 + H1 data repair, scope-limited acceptance; H11 becomes a disclosed limit |  |
 | D-2026-12-04-2 | vNext success hold uses relative speed ≤ 0.3 m/s; contact is reported, not a failure; target flies smooth pre-planned routes; v5 adopted for the NMF | amended by D-2026-12-04-3 |
 | D-2026-12-04-3 | Vehicle–target collision fails at centre distance ≤ 0.30 m (replaced by the measured vehicle size) |  |
-| D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m |  |
+| D-2026-12-04-4 | Hold restart on contact, target-collision gate ≤ 2 %, −15 collision reward, small penalty inside 0.40 m | partly superseded: the 2 % gate value by D-2026-12-08-3 (TARGET_COLLISION ≤ 10 %) |
 | D-2026-12-04-5 | Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept |  |
 | D-2026-12-04-6 | All training runs on the GPU; evaluation may run on the CPU; the vNext bench/teacher gets a GPU-batched path | amended the same day: evaluation also defaults to the GPU (note below) |
 | D-2026-12-04-7 | SAFE_MISS does not end an episode while the drone is still closing on the target |  |
@@ -90,6 +90,9 @@ explicitly; the entry text is authoritative. Add a row when you add a decision.
 | D-2026-12-07-1 | Stop after eighth-batch assessment; redesign reward before further learning |  |
 | D-2026-12-07-2 | New vNext success rule watch_v1 (GT, whole target body in frame, 0.40–0.80 m, cumulative 1 s; no relative-speed rule) and a simplified reward; old STOP-HOLD line stopped; latch use decided after evaluation | amends D-2026-12-04-2 and D-2026-12-02-2 for new runs |
 | D-2026-12-07-3 | STOP-HOLD latch OFF for watch_v1 training (`PlannerConfig.stop_hold_latch=False`); global default unchanged | completes the latch question left open by D-2026-12-07-2 |
+| D-2026-12-08-1 | User reports allowance voluntarily; proceed with watch_v1 training |  |
+| D-2026-12-08-2 | Publish vnext/dev to main; add a search reward and run one simple DEV experiment |  |
+| D-2026-12-08-3 | TARGET_COLLISION bar raised from 2 % to 10 %, the hard last line; obstacle bars unchanged | supersedes the 2 % value of D-2026-12-04-4 item 2 |
 
 ## D-2026-10-19-2 — Beads for TODOs, Claude-Mem for reference memory
 
@@ -1256,6 +1259,8 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
      not to close in (the safety filter stays an auxiliary backstop, user rule of 2026-11-25). It must stay well below
      the success reward and the −15 collision reward; its value is set in the reward design and recorded.
 - **Reversal.** A user decision.
+- **Superseded in part (2026-12-08).** The 2 % value of item 2 is now 10 % (D-2026-12-08-3); the definition
+  (TARGET_COLLISION, centre distance ≤ 0.30 m) and items 1, 3 and 4 stay.
 
 ## D-2026-12-04-5 — Repository cleanup 2026-12-04: guide documents follow the vNext line, indexes, WORKLOG frozen by month; B1-R kept
 
@@ -1462,3 +1467,33 @@ stop remains3GB. All still-authorized CPU work resumes without a new GPU/push/me
   `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.md` (+ `.json`).
 - Scope: DEV (D-2026-12-03-1): CPU tests, CUDA smoke with resume, one Opus 5.5 pre-launch review, launch; results
   labelled DEV and reviewed independently. Not a gate; rule set C stays off; no further push or main merge.
+
+## D-2026-12-08-3 — TARGET_COLLISION bar raised from 2 % to 10 %, the hard last line
+
+- **Source (user, 2026-12-08).** In reply to the agent's report that the k24 watch_v1 policy's target-collision rate
+  (about 3.5–3.9 %) already exceeds the 2 % bar and that the search-reward experiment does not fix it:
+  "충돌 괜찮아. 어쩔수 없다. 저거는 한계가 있는거 같아. 10% 로 늘리고 생각하자. 진짜 마지노선(이건 규칙 수정)"
+  (the collisions are fine; it can't be helped, that seems to be a limit; let's raise it to 10 % and think from there;
+  that is the real last line — this is a rule change).
+- **Decision.**
+  1. The target-collision bar of D-2026-12-04-4 item 2 is now **TARGET_COLLISION (centre distance ≤ 0.30 m) ≤ 10 %**,
+     replacing ≤ 2 %. It applies to the teacher DEV gate and the student acceptance list of spec §23.3, and to any plan
+     that gates on target collisions. 10 % is the hard upper limit: no plan may allow more.
+  2. Unchanged:
+     - the TARGET_COLLISION definition (≤ 0.30 m, D-2026-12-04-3);
+     - the −15 terminal reward and the close-approach penalty (D-2026-12-04-4 items 3 and 4);
+     - the (0.30, 0.40] m contact rate, which is reported only;
+     - every obstacle bar: zero obstacle crashes in the teacher DEV gate; obstacle collision ≤ 5 %, filter-OFF
+       collision ≤ 10 % and intervention ≤ 10 % in the student acceptance list; CRASH ≤ 2 % in the search-reward plan.
+
+     The message concerned target collisions only; this reading was stated to the user for correction.
+  3. Committed plans, preregistrations and results keep the bars they recorded; new plans use ≤ 10 %.
+  4. The search-reward DEV run (D-2026-12-08-2) adopts the new bar before any production data, through its pre-data
+     amendment A2 ([`PLAN_SEARCH_REWARD_A2_2026-12-08.md`](evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.md)).
+     `SEARCH_BETTER_DEV` needs SEARCH CRASH ≤ 2 % and TC ≤ 10 % at each density. Amendment A1's test relative to CTRL
+     is reported only.
+- **Reason.** The k24 watch_v1 policy already sits above 2 % (k24 validation TC 9/256 = 3.5 % at 170 bars and
+  10/256 = 3.9 % at 205 bars), and the user judges this a limit of the current setup rather than a failure to gate on.
+- **Supersedes** the 2 % value in D-2026-12-04-4 item 2; its definition stays. The design spec records it in an
+  appended note (§28).
+- **Reversal.** A user decision.

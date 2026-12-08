@@ -197,19 +197,48 @@ class SearchTrainTest(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 S.check_plan(bad)
         for section in ('ppo', 'resources', 'seeds', 'schedule', 'arms', 'common', 'search_term', 'launch',
-                        'decision', 'k24_reference', 'amendment'):
+                        'decision', 'k24_reference'):
             for key in plan[section]:
                 bad = copy.deepcopy(plan); bad[section][key] = None
                 with self.subTest(section=section, key=key), self.assertRaises(ValueError):
                     S.check_plan(bad)
+        for i, record in enumerate(plan['amendments']):
+            for key in record:
+                bad = copy.deepcopy(plan); bad['amendments'][i][key] = None
+                with self.subTest(amendment=i, key=key), self.assertRaises(ValueError):
+                    S.check_plan(bad)
         self.assertIs(S.check_plan(self.plan, True), self.plan)
-        # Amendment A1 is merged at load and bound by SHA-256; the plan bytes themselves are unchanged.
-        self.assertEqual(plan['amendment']['sha256'], S.AMENDMENT_SHA256)
-        self.assertEqual(plan['decision']['safety_condition']['id'], 'relative_paired_mcnemar_v1')
+        # Amendments A1 and A2 are merged at load in order, each bound by SHA-256; the plan bytes are unchanged.
+        self.assertEqual([(a['id'], a['sha256']) for a in plan['amendments']],
+                         [(path.stem, sha) for _, path, sha in S.AMENDMENTS])
+        self.assertEqual([a['id'] for a in plan['amendments']],
+                         ['PLAN_SEARCH_REWARD_A1_2026-12-08', 'PLAN_SEARCH_REWARD_A2_2026-12-08'])
+        self.assertNotIn('amendments', json.loads(S.PLAN.read_text()))
+        a1, a2 = (json.loads(path.read_text()) for _, path, _ in S.AMENDMENTS)
+        self.assertEqual(plan['k24_reference']['sha256'], a1['p1_reference_sha256'])
         self.assertEqual(len(plan['k24_reference']['sha256']), 4)
-        self.assertNotIn('amendment', json.loads(S.PLAN.read_text()))
-        with patch.object(S, 'AMENDMENT_SHA256', '0' * 64), self.assertRaisesRegex(ValueError, 'amendment'):
-            S.canonical_plan()
+        # A2 (D-2026-12-08-3) restates every decision field A1 set: absolute caps decide, A1's test is reported.
+        self.assertTrue(set(a1['decision']) <= set(a2['decision']))
+        self.assertEqual({k: plan['decision'][k] for k in a2['decision']}, a2['decision'])
+        self.assertEqual(plan['decision']['safety_condition']['id'], 'absolute_caps_v2')
+        self.assertEqual(plan['decision']['absolute_safety_caps'], dict(crash=.02, target_collision=.10))
+        self.assertEqual(plan['decision']['relative_safety_report']['id'], 'relative_paired_mcnemar_v1')
+        self.assertIs(plan['decision']['relative_safety_report']['decisive'], False)
+        # Tamper controls: a changed byte in either amendment, the wrong order, a missing A1, and code constants
+        # that disagree with A2 all fail closed.
+        for i in range(len(S.AMENDMENTS)):
+            bad = list(S.AMENDMENTS); bad[i] = bad[i][:2] + ('0' * 64,)
+            with self.subTest(tampered=i), patch.object(S, 'AMENDMENTS', tuple(bad)), \
+                    self.assertRaisesRegex(ValueError, 'amendment A%d bytes changed' % (i + 1)):
+                S.canonical_plan()
+        for order in (S.AMENDMENTS[::-1], S.AMENDMENTS[1:]):
+            with patch.object(S, 'AMENDMENTS', order), self.assertRaisesRegex(ValueError, 'amendment A2 does not'):
+                S.canonical_plan()
+        for name, value in (('SAFETY_CAPS', dict(crash=.02, target_collision=.02)),
+                            ('SAFETY_RULE', 'relative_paired_mcnemar_v1'), ('RELATIVE_RULE', 'absolute_caps_v2')):
+            with self.subTest(constant=name), patch.object(S, name, value), \
+                    self.assertRaisesRegex(ValueError, 'decision rule differs from amendment A2'):
+                S.check_plan(self.plan, True)
         with self.assertRaises(ValueError):
             S.check_plan(self.plan, False)
         smoke_seeds = {c['seed'] for name in ('train', 'validation', 'test') for c in self.plan['population'][name]}
@@ -360,10 +389,20 @@ class SearchTrainTest(unittest.TestCase):
             self.assertEqual(mechanism['first_detection'][name]['never_detected'], never, name)
         self.assertEqual(final_record['policies']['SEARCH']['weights']['actor_digest'],
                          state['arms']['SEARCH']['checkpoint']['actor_digest'])
-        # Amendment A1 decision fields: relative safety per density and event, absolute status per policy.
-        self.assertEqual(final_record['amendment']['sha256'], S.AMENDMENT_SHA256)
-        self.assertEqual(decision['safety_rule'], 'relative_paired_mcnemar_v1')
+        # Amendment A2 decision fields: absolute caps per policy and density decide, A1's relative test is reported.
+        self.assertEqual(final_record['amendments'], self.plan['amendments'])
+        self.assertEqual(decision['safety_rule'], 'absolute_caps_v2')
+        self.assertEqual(decision['safety_caps'], dict(crash=.02, target_collision=.10))
         self.assertEqual(set(decision['absolute_safety']), {'INITIAL', 'CTRL', 'SEARCH'})
+        self.assertEqual(decision['search_within_caps'], decision['absolute_safety']['SEARCH'] == 'SAFETY_OK')
+        for name, per in decision['absolute_safety_by_density'].items():
+            self.assertEqual(set(per), set(decision['per_density']), name)
+            for d, v in per.items():
+                summary = final_record['policies'][name]['summary'][d]
+                self.assertEqual((v['crash_rate'], v['target_collision_rate']),
+                                 (summary['crash_rate'], summary['target_collision_rate']))
+        self.assertEqual(decision['relative_safety_rule'], 'relative_paired_mcnemar_v1')
+        self.assertIs(decision['relative_safety_decisive'], False)
         self.assertEqual({d: set(v) for d, v in decision['relative_safety'].items()},
                          {d: {'crash', 'target_collision'} for d in decision['per_density']})
         # Both arms start from a SHA-checked copy of the initial state inside the run folder.
@@ -371,7 +410,7 @@ class SearchTrainTest(unittest.TestCase):
         self.assertEqual(copy_ref['path'], str(out / 'initial_k24_state.pth'))
         self.assertEqual(RC.SI.sha_file(copy_ref['path']), self.initial['sha256'])
         self.assertEqual(state['initial']['copied_from'], self.initial['path'])
-        self.assertEqual(state['amendment'], self.plan['amendment'])
+        self.assertEqual(state['amendments'], self.plan['amendments'])
         # Rotation: superseded own states removed, current states and the initial copy kept.
         for arm in S.ARMS:
             self.assertFalse((out / arm / ('update_k25_%s_state.pth' % arm)).exists())
@@ -535,15 +574,22 @@ class SearchTrainTest(unittest.TestCase):
     def test_decision_labels(self):
         rule = self.plan['decision']
 
-        def policy(success, crash=0., tc=0., detected=True, events=None):
-            """events: {episode index: outcome code}, e.g. a CRASH in place of a timeout."""
+        def policy(success, detected=True, events=None, bars='170'):
+            """events: {episode index: outcome code} in place of a timeout, e.g. a CRASH. The summary rates are
+            counted from the outcomes, as RC.density_summary does."""
             outcome = [OR.SUCCESS if s else OR.TIMEOUT for s in success]
             for i, code in (events or {}).items():
+                self.assertEqual(outcome[i], OR.TIMEOUT)
                 outcome[i] = code
             ok = [o == OR.SUCCESS for o in outcome]
-            return dict(summary={'170': dict(crash_rate=crash, target_collision_rate=tc)},
-                        episodes={'170': dict(success=ok, outcome=outcome, detected=[detected or s for s in ok],
-                                              t_first_det=[2. if (detected or s) else None for s in ok])})
+            rate = lambda code: outcome.count(code) / len(outcome)
+            return dict(summary={bars: dict(crash_rate=rate(OR.CRASH),
+                                            target_collision_rate=rate(OR.TARGET_COLLISION))},
+                        episodes={bars: dict(success=ok, outcome=outcome, detected=[detected or s for s in ok],
+                                             t_first_det=[2. if (detected or s) else None for s in ok])})
+
+        def join(*parts):
+            return {key: {d: v for part in parts for d, v in part[key].items()} for key in ('summary', 'episodes')}
         win, lose = [True] * 20, [False] * 20
         final = dict(INITIAL=policy(lose, detected=False), CTRL=policy(lose, detected=False), SEARCH=policy(win))
         stops = dict(CTRL=None, SEARCH=None)
@@ -553,38 +599,68 @@ class SearchTrainTest(unittest.TestCase):
         self.assertEqual(result['mechanism']['never_detected_timeouts'], dict(INITIAL=20, CTRL=20, SEARCH=0))
         self.assertEqual(result['mechanism']['first_detection']['CTRL']['censored_median_s'], 60.)
         self.assertEqual(result['mechanism']['outcome_counts']['SEARCH'], {'170': {'success': 20}})
+        self.assertEqual(result['safety_rule'], 'absolute_caps_v2')
+        self.assertTrue(result['search_within_caps'])
         self.assertEqual(result['absolute_safety'], dict(INITIAL='SAFETY_OK', CTRL='SAFETY_OK', SEARCH='SAFETY_OK'))
         self.assertFalse(result['search_less_safe_than_ctrl'])
-        # A1: the absolute 2 % bar alone no longer decides. Above 2 % but no more events than CTRL: still better.
-        final['SEARCH']['summary']['170']['target_collision_rate'] = .03
-        final['CTRL']['summary']['170']['target_collision_rate'] = .03
-        result = S.decide(final, stops, 60., rule)
-        self.assertEqual(result['label'], 'SEARCH_BETTER_DEV')
-        self.assertEqual(result['absolute_safety']['SEARCH'], 'SAFETY_ABOVE_2PCT')
-        self.assertEqual(result['absolute_safety']['CTRL'], 'SAFETY_ABOVE_2PCT')
-        # Significantly more crashes or target collisions than CTRL (10 vs 0 discordant, p = 0.002): unsafe.
-        more_s, more_c = [True] * 20 + [False] * 20, [False] * 40
-        for event, code in (('crash', OR.CRASH), ('target_collision', OR.TARGET_COLLISION)):
-            final = dict(INITIAL=policy(more_c), CTRL=policy(more_c),
-                         SEARCH=policy(more_s, events={i: code for i in range(20, 30)}))
+        # A2 (D-2026-12-08-3): SEARCH within CRASH 2 % and TC 10 % at each density decides; a rate at its cap
+        # passes. 200 episodes per density: SEARCH 100 successes, CTRL none; events replace SEARCH timeouts.
+        half, none = [True] * 100 + [False] * 100, [False] * 200
+        events = lambda crash, tc: {**{100 + i: OR.CRASH for i in range(crash)},
+                                    **{150 + i: OR.TARGET_COLLISION for i in range(tc)}}
+        for crash, tc, label in ((0, 7, 'SEARCH_BETTER_DEV'),      # TC 3.5 %, about k24's level: failed the 2 % bar
+                                 (4, 20, 'SEARCH_BETTER_DEV'),     # both rates at their caps, 2 % and 10 %
+                                 (0, 21, 'SEARCH_UNSAFE_DEV'),     # TC 10.5 %
+                                 (5, 0, 'SEARCH_UNSAFE_DEV')):     # CRASH 2.5 %
+            final = dict(INITIAL=policy(none), CTRL=policy(none), SEARCH=policy(half, events=events(crash, tc)))
             result = S.decide(final, stops, 60., rule)
-            with self.subTest(event=event):
-                self.assertEqual(result['label'], 'SEARCH_UNSAFE_DEV')
-                test = result['relative_safety']['170'][event]
-                self.assertEqual((test['only_a'], test['only_b']), (10, 0))
-                self.assertAlmostEqual(test['mcnemar_exact_p'], 2. ** -9)
-                self.assertTrue(test['search_less_safe'])
-                self.assertEqual((test['search_rate'], test['ctrl_rate']), (.25, 0.))
-        # A non-significant excess (3 vs 0 discordant, p = 0.25) does not make SEARCH less safe.
-        final['SEARCH'] = policy(more_s, events={i: OR.TARGET_COLLISION for i in range(20, 23)})
+            with self.subTest(crash=crash, tc=tc):
+                self.assertEqual(result['label'], label)
+                self.assertEqual(result['search_within_caps'], label == 'SEARCH_BETTER_DEV')
+                self.assertEqual(result['absolute_safety']['SEARCH'],
+                                 'SAFETY_OK' if label == 'SEARCH_BETTER_DEV' else 'SAFETY_ABOVE_CAP')
+                v = result['absolute_safety_by_density']['SEARCH']['170']
+                self.assertEqual((v['crash_rate'], v['target_collision_rate']), (crash / 200, tc / 200))
+                self.assertEqual((v['crash_within_cap'], v['target_collision_within_cap']), (crash <= 4, tc <= 20))
+        # A1's relative test is reported only: 10 vs 0 more target collisions (p = 2^-9) within the cap stays better.
+        final = dict(INITIAL=policy(none), CTRL=policy(none), SEARCH=policy(half, events=events(0, 10)))
         result = S.decide(final, stops, 60., rule)
         self.assertEqual(result['label'], 'SEARCH_BETTER_DEV')
-        self.assertFalse(result['relative_safety']['170']['target_collision']['search_less_safe'])
-        # Fewer events than CTRL is never "less safe" (the test is directional).
-        final['SEARCH'], final['CTRL'] = policy(more_s), policy(more_c, events={i: OR.CRASH for i in range(20, 30)})
-        self.assertEqual(S.decide(final, stops, 60., rule)['label'], 'SEARCH_BETTER_DEV')
-        # The unchanged labels.
+        test = result['relative_safety']['170']['target_collision']
+        self.assertEqual((test['only_a'], test['only_b']), (10, 0))
+        self.assertAlmostEqual(test['mcnemar_exact_p'], 2. ** -9)
+        self.assertEqual((test['search_rate'], test['ctrl_rate']), (.05, 0.))
+        self.assertTrue(test['search_less_safe'])
+        self.assertTrue(result['search_less_safe_than_ctrl'])
+        self.assertIs(result['relative_safety_decisive'], False)
+        self.assertFalse(result['relative_safety']['170']['crash']['search_less_safe'])
+        # The relative test stays directional: fewer events than CTRL never count against SEARCH.
+        final['SEARCH'], final['CTRL'] = policy(half), policy(none, events=events(10, 0))
+        self.assertFalse(S.decide(final, stops, 60., rule)['search_less_safe_than_ctrl'])
+        # Every density counts: within the caps at 170 bars but TC 10.5 % at 205 bars is unsafe.
+        final = dict(INITIAL=join(policy(none), policy(none, bars='205')),
+                     CTRL=join(policy(none), policy(none, bars='205')),
+                     SEARCH=join(policy(half), policy(half, events=events(0, 21), bars='205')))
+        result = S.decide(final, stops, 60., rule)
+        self.assertEqual(result['label'], 'SEARCH_UNSAFE_DEV')
+        self.assertEqual({d: v['target_collision_within_cap']
+                          for d, v in result['absolute_safety_by_density']['SEARCH'].items()},
+                         {'170': True, '205': False})
+        # A policy other than SEARCH above a cap is reported and decides nothing.
+        final = dict(INITIAL=policy(none, events=events(0, 40)), CTRL=policy(none, events=events(5, 0)),
+                     SEARCH=policy(half))
+        result = S.decide(final, stops, 60., rule)
+        self.assertEqual(result['label'], 'SEARCH_BETTER_DEV')
+        self.assertEqual(result['absolute_safety'],
+                         dict(INITIAL='SAFETY_ABOVE_CAP', CTRL='SAFETY_ABOVE_CAP', SEARCH='SAFETY_OK'))
+        # Policies with different test densities fail closed.
+        final['CTRL'] = join(policy(none), policy(none, bars='205'))
+        with self.assertRaisesRegex(ValueError, 'same test densities'):
+            S.decide(final, stops, 60., rule)
+        # The unchanged labels; the caps belong to SEARCH_BETTER_DEV only.
         final = dict(INITIAL=policy(lose), CTRL=policy(win), SEARCH=policy(lose))
+        self.assertEqual(S.decide(final, stops, 60., rule)['label'], 'SEARCH_WORSE_DEV')
+        final['SEARCH'] = policy(lose, events={i: OR.TARGET_COLLISION for i in range(10)})
         self.assertEqual(S.decide(final, stops, 60., rule)['label'], 'SEARCH_WORSE_DEV')
         final['SEARCH'] = policy(win)
         self.assertEqual(S.decide(final, dict(CTRL=dict(k=27), SEARCH=None), 60., rule)['label'],
