@@ -3970,3 +3970,38 @@ unchanged); tests 51/51.
      PID, log and start time go in the handoff outside the repository, then in the results entry.
   2. After the run: `analyze_run.py`, an independent results review with the reporting duties above, and the results
      record.
+
+## 2026-12-09 — Search-reward DEV run: NO_DETECTED_DIFFERENCE_DEV (review PASS_WITH_LIMITS); cleanup, site and N1 code committed
+
+- **Run:** one launch of `launch.sh run f3d9279e…` from `3906587a`, 2026-12-08 23:51 to 2026-12-09 06:23 KST (6.54 h),
+  PID 2975642/2975643, log `~/motar_tmp/vnext_search_reward_20261208/run_20261208_235128.log`. All 30 events
+  completed; no resume, rollback or safety stop; source clean at every event; kernel fault count 0 before and after.
+  Side CPU work used cores 16-23 only (cleanup, N1, Gazebo and site units in `~/motar_tmp`).
+- **Final test** (1,024 paired episodes on fresh seeds; 3 excluded at 205 bars for every policy):
+
+  | Policy | Success 170 | Success 205 | CRASH 170/205 | TC 170/205 | Obstacle + target 170/205 |
+  |---|---|---|---|---|---|
+  | k24 start | 303/512 | 327/509 | 2/1 | 9/14 | 2.15 % / 2.95 % |
+  | CTRL k36 | 324/512 | 335/509 | 1/1 | 15/12 | 3.13 % / 2.55 % |
+  | SEARCH k36 | 320/512 | 335/509 | 1/1 | 12/9 | 2.54 % / 1.96 % |
+
+  - Primary: SEARCH 655 vs CTRL 659 of 1,021, discordant 109/113, exact McNemar p = 0.840. Label
+    **NO_DETECTED_DIFFERENCE_DEV**. SEARCH did not have more successes than CTRL; SEARCH is within the user's caps
+    (A2); A1's relative test finds SEARCH not less safe (TC p = 0.648 at each density, CRASH p = 1.0).
+  - Combined reading (D-2026-12-09-1): every policy ≤ 3.13 % at each density; same label. The bench does not record
+    which obstacle a CRASH hit.
+  - Hypothesis "a capped pre-detection search reward raises success" rejected for this setting: measured 655 vs 659.
+    Never-detected episodes: SEARCH 195, CTRL 176 (p = 0.151). The search term averaged 0.65–0.79 per episode, half
+    the plan's estimate, and about half of the first detections happen in the start-up scan for every policy.
+- **Independent results review:** one Opus 5.5 reviewer, fresh context, recomputed from the per-episode records:
+  **PASS_WITH_LIMITS**, label equal to the driver's. Copy: `REVIEW_r3.md`.
+- **Records:** `docs/evidence/vnext_search_reward_2026-12-08/RESULT_SEARCH_REWARD_2026-12-09.md`,
+  `final_test_RESULT.json` (unchanged copy, sha256 `02481809…`), `REVIEW_r3.md`. Front page result slot filled.
+- **Commits before this entry (same session, after the run ended):** `5436dab6` cleanup (agent rules, docs,
+  D-2026-12-09-1..4, gateway 2.0 m/s, single-thread family runs); `446e298a` bilingual front page; `815822f7` N1
+  evaluation code (reviewed scratch series, byte-identical port). Before commit, the cleanup series ran module by
+  module in a scratch copy: 900 tests, the same 21 environmental failure ids as its baseline.
+- **Moving obstacles (D-2026-12-09-4):** the training and test scenes of this run contain two moving obstacles (code
+  default since `b643a89b`). New plans set `moving_obstacles = 0`; unit N1 measures CTRL k36 with 2 vs 0.
+- **Next:** N1 launch commit (plan, family suite), one CUDA smoke with resume, the N1 evaluation, its analysis and a
+  report with decision 2 (next training settings); then publication of `vnext/dev` to `main` (front page).

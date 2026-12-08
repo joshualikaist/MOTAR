@@ -1147,7 +1147,8 @@ family that is in the test's scope.
 - **Policy:** new lineage (D-2026-11-30-1). It does not replace Frozen Policy F, and S3-W is a historical reference only.
 - **Status:** the current state and the running unit are in [`PROJECT_STATE.md`](PROJECT_STATE.md) (*Now*).
   Latest closed records: watch_v1 PPO to k24 (DEV, INCOMPLETE_DEV, independent review PASS_WITH_LIMITS) and
-  search_v1 G0 (**G0_HOLD**). The search-reward DEV run started on 2026-12-08 at 23:51 KST. watch_v1 success rates
+  search_v1 G0 (**G0_HOLD**) and the search-reward DEV run (**NO_DETECTED_DIFFERENCE_DEV**, independent results
+  review PASS_WITH_LIMITS, 2026-12-09). watch_v1 success rates
   are not compared with STOP-HOLD rates (D-2026-12-07-2). The old-definition raw data (Tier 1 and Tier 2A) were
   deleted on 2026-12-07 at the user's request (WORKLOG); records that cite them keep their SHA-256 bindings. The
   status text this entry replaced, with every earlier verdict, is kept unchanged in
@@ -1237,6 +1238,7 @@ family that is in the test's scope.
   - → `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A1_2026-12-08.md` (with `PLAN_SEARCH_REWARD_A1_2026-12-08.json` and `REVIEW_r1.md`: pre-data amendment after pre-launch review r1, two Opus 5.5 reviewers, both GO_WITH_FIXES; the safety condition of SEARCH_BETTER_DEV becomes relative to CTRL (paired McNemar per density for CRASH and TC; the absolute 2 % bar, already failed at k24, is reported per policy), the P1 reference records are bound by SHA-256, and the driver fixes are listed)
   - → `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.md` (with `PLAN_SEARCH_REWARD_A2_2026-12-08.json`: pre-data amendment after the user's rule change D-2026-12-08-3, TARGET_COLLISION bar 2 % → 10 %, the hard last line; SEARCH_BETTER_DEV needs SEARCH CRASH ≤ 2 % and TC ≤ 10 % at each density (`absolute_caps_v2`); A1's relative test is reported only; smoke r1/r2 at engineering scale were the only data before it)
   - → `docs/evidence/vnext_search_reward_2026-12-08/REVIEW_r2.md` (pre-launch review r2, one Opus 5.5 reviewer: `641bdb06` (A1 and the round-1 fixes) GO and the A2 delta `641bdb06..f3d9279e` GO, both without P1; smoke r3 of `f3d9279e` equals smoke r2 in all 40 cells; the production run launches the reviewed `f3d9279e` code from a docs-only HEAD)
+  - → `docs/evidence/vnext_search_reward_2026-12-08/RESULT_SEARCH_REWARD_2026-12-09.md` (with `final_test_RESULT.json`, the driver's final-test record copied unchanged, and `REVIEW_r3.md`, the independent results review, one Opus 5.5 reviewer, PASS_WITH_LIMITS: DEV label **NO_DETECTED_DIFFERENCE_DEV**; SEARCH 655 vs CTRL 659 of 1,021 paired episodes, exact McNemar p = 0.840; every policy within A2's caps and under the 10 % combined bar of D-2026-12-09-1; scenes contain two moving obstacles, removed for new plans by D-2026-12-09-4)
 - **Compare with:** `camera-only`, `sitl-transfer`, `boia`, `q02-reacquisition`
 - **Members:** `docs/plans/vnext_design_spec_2026-11-30.md`, `docs/evidence/vnext_2026-11-30/`,
   `docs/plans/prereg_vnext_x1_v1_2026-11-30.md`, `docs/plans/prereg_vnext_x1_v1_amendment1_2026-11-30.md`,

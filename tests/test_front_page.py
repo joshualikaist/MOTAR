@@ -5,7 +5,7 @@
 (b) every value of the record is re-derived here from its source, without the generator's code;
 (c) every number on the page is a display string of the record, and every English text has a Korean twin with the
     same numbers and verdict labels;
-(d) the search-reward result slot shows 'pending' until its record exists, and the page makes no flight or
+(d) the search-reward result slot shows its record's label ('pending' without the record), and the page makes no flight or
     state-of-the-art claim.
 Each check has a negative control that must fail on a tampered copy. CPU only.
 """
@@ -182,7 +182,7 @@ class LangParser(HTMLParser):
 FORBIDDEN = [r'state of the art result', r'state-of-the-art result', r'\bsota\b', r'outperform', r'better than',
              r'superior to', r'flew autonomously', r'flight-validated', r'flight validated', r'real-flight success',
              r'successful (?:real )?flight', r'guarantees? safety', r'provably safe', r'best-in-class']
-REQUIRED = ['no real-flight claim', 'no state-of-the-art claim', 'simulation', 'pending', 'not_run', 'dev']
+REQUIRED = ['no real-flight claim', 'no state-of-the-art claim', 'simulation', 'not_run', 'dev']
 
 
 def claim_errors(page):
@@ -301,28 +301,27 @@ class FrontPageTest(unittest.TestCase):
             self.assertIn(part, js)
 
     # (d) ----------------------------------------------------------------------------------------------------------
-    def test_search_reward_slot_is_pending_until_its_record_exists(self):
+    def test_search_reward_slot_shows_the_label_of_its_record(self):
         slot = self.rec['pending']['search_reward']
-        self.assertFalse((ROOT / slot['path']).exists(), 'record exists: rebuild the page and review the slot')
-        cell = re.search(r'<span data-slot="search_reward"[^>]*>(.*?)</span></td>', self.page).group(1)
+        path = ROOT / slot['path']
+        label = json.loads(path.read_text(encoding='utf-8'))['decision']['label']
+        cell = re.search(r'<span data-slot="search_reward"[^>]*>(.*?)</td>', self.page).group(1)
+        self.assertIn(label, cell)
+        self.assertNotIn('pending', cell)
+        self.assertIn(f'data-record="{slot["path"]}"', self.page)
+        # Control: without the record the slot says pending and shows no number.
+        with tempfile.TemporaryDirectory() as tmp:
+            built = self.gen.build(slot_paths={'search_reward': Path(tmp) / 'missing.json'})
+        cell = re.search(r'<span data-slot="search_reward"[^>]*>(.*?)</td>', built).group(1)
         self.assertIn('pending', cell)
         self.assertIn('대기 중', cell)
         self.assertEqual(NUMBER.findall(visible_text(cell)), [])
-        self.assertIn(f'data-record="{slot["path"]}"', self.page)
-        # Positive control: once the run record exists, the slot shows its label and no longer says pending.
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'final_test_RESULT.json'
-            path.write_text(json.dumps({'decision': {'label': 'NO_DETECTED_DIFFERENCE_DEV'}}))
-            built = self.gen.build(slot_paths={'search_reward': path})
-        cell = re.search(r'<span data-slot="search_reward"[^>]*>(.*?)</span></td>', built).group(1)
-        self.assertIn('NO_DETECTED_DIFFERENCE_DEV', cell)
-        self.assertNotIn('pending', cell)
 
     def test_no_flight_or_state_of_the_art_claim(self):
         self.assertEqual(claim_errors(self.page), [])
         self.assertTrue(claim_errors(self.page.replace('The policy in use,', 'State-of-the-art result: the policy,')))
         self.assertTrue(claim_errors(self.page.replace('No real-flight claim', 'Real-flight success')))
-        self.assertTrue(claim_errors(self.page.replace('pending', 'done')))
+        self.assertTrue(claim_errors(self.page.replace('NOT_RUN', 'done').replace('not_run', 'done')))
 
     def test_earlier_line_verdicts_are_in_their_records(self):
         section = self.page.split('id="history"', 1)[1].split('</section>', 1)[0]

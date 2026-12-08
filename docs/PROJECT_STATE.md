@@ -5,30 +5,23 @@ Where MOTAR stands now, in at most 140 lines. It is not a log: history is in [`H
 [`EVIDENCE.md`](EVIDENCE.md). Every status below names its record. Where this file and a record disagree, the record
 is right; where it and a [`DECISIONS.md`](DECISIONS.md) entry disagree, the entry is right.
 
-**Last verified:** 2026-12-09 KST against `vnext/dev` `3906587a`, the run handoff named below and the decisions
-through D-2026-12-09-4. The search-reward run was still running then; its outcome is in the WORKLOG entries written
-after it ended. DECISIONS index rows dated after this line are newer than this file.
+**Last verified:** 2026-12-09 KST against `vnext/dev` `815822f7` and the decisions through D-2026-12-09-4, after
+the search-reward result was recorded. DECISIONS index rows dated after this line are newer than this file.
 
 ## Now
 
 - **Line:** MOTAR vNext, OAK-D RGB-D camera + VIO, no LiDAR (D-2026-11-30-1). Branch `vnext/dev`, worktree
   `/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext`.
-- **Last launched run:** the search-reward DEV run (D-2026-12-08-2), CTRL `simple_v1` versus SEARCH
-  `simple_search_v1`, both continuing from k24, 12 updates each, then a final test on fresh seeds. Launched
-  2026-12-08 23:51 KST from the docs-only HEAD `3906587a` (reviewed code `f3d9279e`); hard limit 32,400 s.
-  - Plan: `docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.md` with amendments A1 and A2.
-    Its label needs SEARCH CRASH ≤ 2 % and TARGET_COLLISION ≤ 10 % at each density (A2, D-2026-12-08-3).
-  - Run handoff: `~/motar_tmp/vnext_search_reward_20261208/HANDOFF_RUN_2026-12-08.json`; output
-    `~/motar_tmp/vnext_search_reward_20261208/run/`.
-  - After the run: `analyze_run.py`, an independent results review with the reporting duties listed in the run
-    handoff, the results record, the EXPERIMENTS lineage and a WORKLOG entry. The record also gives the combined
-    collision reading and the split by what was hit (D-2026-12-09-1).
-  - While any run is active, the source freeze applies ([`AGENTS.md`](../AGENTS.md), *While a GPU run or a guarded
-    runner is active*).
+- **Next run:** unit N1 (DEV evaluation, no training): episode length 60→120 s, an evaluation-only search-speed floor,
+  and CTRL k36 with moving obstacles 2 vs 0 (D-2026-12-09-4). Code `815822f7`; plan committed with its launch.
 - **Current policy:** the watch_v1 student after 24 PPO updates (k24),
   `~/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_state.pth`, SHA-256 `79cde655…6972`, actor digest
   `34e306fa…6b27`.
 - **Last closed units:**
+  - search-reward DEV run (D-2026-12-08-2): **NO_DETECTED_DIFFERENCE_DEV**, independent results review
+    PASS_WITH_LIMITS. SEARCH 655 vs CTRL 659 of 1,021 paired episodes (p = 0.840); obstacle + target collisions
+    ≤ 3.13 % for every policy at each density.
+    [`RESULT_SEARCH_REWARD_2026-12-09.md`](evidence/vnext_search_reward_2026-12-08/RESULT_SEARCH_REWARD_2026-12-09.md)
   - watch_v1 PPO to k24 (DEV): fixed-validation success 205/512 (40.0 %) → 320/512 (62.5 %). At k24, 170 / 205
     bars: TARGET_COLLISION 9/256 and 10/256, CRASH 1/256 and 1/256. Independent review PASS_WITH_LIMITS;
     INCOMPLETE_DEV (user stop at 24 of 48 updates; final test NOT_RUN).
@@ -41,8 +34,8 @@ after it ended. DECISIONS index rows dated after this line are newer than this f
 - **Waiting for the user:** the next step after G0_HOLD (RESULT_G0, "Next options"); whether new plans keep the
   per-class obstacle bars of spec §23.3 (teacher DEV gate: zero obstacle crashes; student acceptance: obstacle
   collision ≤ 5 %) under the combined bar of D-2026-12-09-1; any further push or merge into `main`.
-- **Before the next GPU run (D-2026-12-09-1):** the shared helpers that hard-code 2 % take their caps from the plan,
-  and the bench records which obstacle class gave a crash.
+- **Before the next training run (D-2026-12-09-1):** the shared helpers that hard-code 2 % take their caps from the
+  plan. The bench records the obstacle class of a crash since `815822f7` (`crash_class`).
 
 ## Rules in force
 

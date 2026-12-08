@@ -258,9 +258,25 @@ def build(rec=None, root=ROOT, slot_paths=None):
              + p('Spinning in place left fewer targets undetected than either moving searcher.',
                  '제자리 회전이 이동하는 두 탐색 방식보다 미탐지 표적을 적게 남겼습니다.', 'note'))
 
-    sr = sub('Running: search-reward DEV run', '진행 중: 탐색 보상 DEV 실행',
-             'Asks whether a capped search reward, paid before the first detection, helps when training continues from the same k24 state.',
-             '첫 탐지 전에 상한이 있는 탐색 보상을 주면, 같은 k24 상태에서 이어 학습할 때 도움이 되는지 확인합니다.',
+    sr_res = ev + 'vnext_search_reward_2026-12-08/RESULT_SEARCH_REWARD_2026-12-09.md'
+    sr_rows = []
+    for k, a, d in (('i', 'k24', ('start', '시작점')), ('c', 'CTRL', ('k36, no search reward', 'k36, 탐색 보상 없음')),
+                    ('s', 'SEARCH', ('k36, search reward', 'k36, 탐색 보상'))):
+        for b in ('170', '205'):
+            sr_rows.append([f'{a} · {t(*d)}', b, V[f'sr_n_{b}'], V[f'sr_{k}_succ_{b}'], V[f'sr_{k}_crash_{b}'],
+                            V[f'sr_{k}_tc_{b}'], f'{V[f"sr_{k}_col_{b}"]} ({V[f"sr_{k}_col_{b}_pct"]} %)'])
+        sr_rows.append([f'{a} · {t(*d)}', t('both', '합계'), V['sr_n'], f'{V[f"sr_{k}_succ"]} ({V[f"sr_{k}_succ_pct"]} %)',
+                        '—', '—', '—'])
+    sr = sub('Closed: search-reward DEV run', '종료: 탐색 보상 DEV 실행',
+             'Asked whether a capped search reward, paid before the first detection, helps when training continues from the same k24 state. It did not change success.',
+             '첫 탐지 전에 상한이 있는 탐색 보상을 주면, 같은 k24 상태에서 이어 학습할 때 도움이 되는지 확인했습니다. 성공률은 달라지지 않았습니다.',
+             table('Final test, episodes per row', '최종 시험(행별 에피소드 수)',
+                   [('Policy', '정책'), ('Bars', '장애물 수'), ('Episodes', '에피소드'), ('Success', '성공'), 'CRASH',
+                    'TARGET_COLLISION', ('Obstacle + target', '장애물 + 표적')],
+                   sr_rows, num_cols=(1, 2, 3, 4, 5, 6))
+             + p(f'SEARCH vs CTRL on the same episodes: p = {V["sr_p"]} (paired). Every policy stays under the {V["collision_bar"]} % collision bar. Independent review: {V["sr_review"]}.',
+                 f'같은 에피소드에서 SEARCH와 CTRL 비교: p = {V["sr_p"]} (짝지은 검정). 모든 정책이 충돌 기준 {V["collision_bar"]} % 아래입니다. 독립 검토: {V["sr_review"]}.', 'note')
+             +
              table('Run design', '실행 설계', [('Item', '항목'), ('Setting', '설정')], [
                  [('Arms', '비교 대상'), f'CTRL <code>{V["sr_ctrl_reward"]}</code> · SEARCH <code>{V["sr_search_reward"]}</code>'],
                  [('Start', '시작점'), t(f'k{V["sr_start_k"]}, both arms', f'k{V["sr_start_k"]}, 두 조건 동일')],
@@ -272,12 +288,12 @@ def build(rec=None, root=ROOT, slot_paths=None):
                   t(f'SEARCH CRASH ≤ {V["sr_cap_crash"]} % and TARGET_COLLISION ≤ {V["sr_cap_tc"]} % at each density (amendment A2)',
                     f'밀도별 SEARCH CRASH ≤ {V["sr_cap_crash"]} %, TARGET_COLLISION ≤ {V["sr_cap_tc"]} % (수정안 A2)')],
                  [('Class', '분류'), f'{tag(V["sr_label"])} {t("plan " + V["sr_plan_date"], "계획 " + V["sr_plan_date"])} · <a href="{sr_plan}">{t("plan", "계획서")}</a>'],
-                 [('Result label', '결과 라벨'), pending_cell(rec, root, slot_paths)],
+                 [('Result label', '결과 라벨'), pending_cell(rec, root, slot_paths) + f' · <a href="{sr_res}">{t("result", "결과")}</a>'],
              ]))
 
     status = section('status', 'Current status', '현재 상태',
-                     'The policy in use, the last closed results and the run in progress.',
-                     '현재 쓰는 정책, 최근 종료된 결과, 진행 중인 실행입니다.', k24 + g0 + sr)
+                     'The policy in use, the k24 checks and the last closed results.',
+                     '현재 쓰는 정책, k24 점검 결과, 최근 종료된 결과입니다.', k24 + g0 + sr)
 
     dec = '../DECISIONS.md'
     rules = section('rules', 'Rules in force', '적용 중인 규칙',

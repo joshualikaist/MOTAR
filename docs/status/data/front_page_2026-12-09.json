@@ -1040,6 +1040,486 @@
    },
    "value": "SUPERIOR",
    "display": "SUPERIOR"
+  },
+  "sr_n_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.per_density.170.n"
+   },
+   "value": 512,
+   "display": "512",
+   "decimals": 0
+  },
+  "sr_n_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.per_density.205.n"
+   },
+   "value": 509,
+   "display": "509",
+   "decimals": 0
+  },
+  "sr_n": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_n_170",
+     "sr_n_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 1021,
+   "display": "1,021",
+   "thousands": true
+  },
+  "sr_i_succ_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.INITIAL.170.success"
+   },
+   "value": 303,
+   "display": "303",
+   "decimals": 0
+  },
+  "sr_i_crash_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.INITIAL.170.crash"
+   },
+   "value": 2,
+   "display": "2",
+   "decimals": 0
+  },
+  "sr_i_tc_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.INITIAL.170.target_collision"
+   },
+   "value": 9,
+   "display": "9",
+   "decimals": 0
+  },
+  "sr_i_col_170": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_i_crash_170",
+     "sr_i_tc_170"
+    ]
+   },
+   "decimals": 0,
+   "value": 11,
+   "display": "11"
+  },
+  "sr_i_col_170_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_i_col_170",
+     "sr_n_170"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.021484375,
+   "display": "2.1",
+   "scale": 100
+  },
+  "sr_i_succ_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.INITIAL.205.success"
+   },
+   "value": 327,
+   "display": "327",
+   "decimals": 0
+  },
+  "sr_i_crash_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.INITIAL.205.crash"
+   },
+   "value": 1,
+   "display": "1",
+   "decimals": 0
+  },
+  "sr_i_tc_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.INITIAL.205.target_collision"
+   },
+   "value": 14,
+   "display": "14",
+   "decimals": 0
+  },
+  "sr_i_col_205": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_i_crash_205",
+     "sr_i_tc_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 15,
+   "display": "15"
+  },
+  "sr_i_col_205_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_i_col_205",
+     "sr_n_205"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.029469548133595286,
+   "display": "2.9",
+   "scale": 100
+  },
+  "sr_i_succ": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_i_succ_170",
+     "sr_i_succ_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 630,
+   "display": "630",
+   "thousands": true
+  },
+  "sr_i_succ_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_i_succ",
+     "sr_n"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.6170421155729677,
+   "display": "61.7",
+   "scale": 100
+  },
+  "sr_c_succ_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.CTRL.170.success"
+   },
+   "value": 324,
+   "display": "324",
+   "decimals": 0
+  },
+  "sr_c_crash_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.CTRL.170.crash"
+   },
+   "value": 1,
+   "display": "1",
+   "decimals": 0
+  },
+  "sr_c_tc_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.CTRL.170.target_collision"
+   },
+   "value": 15,
+   "display": "15",
+   "decimals": 0
+  },
+  "sr_c_col_170": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_c_crash_170",
+     "sr_c_tc_170"
+    ]
+   },
+   "decimals": 0,
+   "value": 16,
+   "display": "16"
+  },
+  "sr_c_col_170_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_c_col_170",
+     "sr_n_170"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.03125,
+   "display": "3.1",
+   "scale": 100
+  },
+  "sr_c_succ_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.CTRL.205.success"
+   },
+   "value": 335,
+   "display": "335",
+   "decimals": 0
+  },
+  "sr_c_crash_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.CTRL.205.crash"
+   },
+   "value": 1,
+   "display": "1",
+   "decimals": 0
+  },
+  "sr_c_tc_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.CTRL.205.target_collision"
+   },
+   "value": 12,
+   "display": "12",
+   "decimals": 0
+  },
+  "sr_c_col_205": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_c_crash_205",
+     "sr_c_tc_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 13,
+   "display": "13"
+  },
+  "sr_c_col_205_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_c_col_205",
+     "sr_n_205"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.025540275049115914,
+   "display": "2.6",
+   "scale": 100
+  },
+  "sr_c_succ": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_c_succ_170",
+     "sr_c_succ_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 659,
+   "display": "659",
+   "thousands": true
+  },
+  "sr_c_succ_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_c_succ",
+     "sr_n"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.6454456415279138,
+   "display": "64.5",
+   "scale": 100
+  },
+  "sr_s_succ_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.SEARCH.170.success"
+   },
+   "value": 320,
+   "display": "320",
+   "decimals": 0
+  },
+  "sr_s_crash_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.SEARCH.170.crash"
+   },
+   "value": 1,
+   "display": "1",
+   "decimals": 0
+  },
+  "sr_s_tc_170": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.SEARCH.170.target_collision"
+   },
+   "value": 12,
+   "display": "12",
+   "decimals": 0
+  },
+  "sr_s_col_170": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_s_crash_170",
+     "sr_s_tc_170"
+    ]
+   },
+   "decimals": 0,
+   "value": 13,
+   "display": "13"
+  },
+  "sr_s_col_170_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_s_col_170",
+     "sr_n_170"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.025390625,
+   "display": "2.5",
+   "scale": 100
+  },
+  "sr_s_succ_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.SEARCH.205.success"
+   },
+   "value": 335,
+   "display": "335",
+   "decimals": 0
+  },
+  "sr_s_crash_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.SEARCH.205.crash"
+   },
+   "value": 1,
+   "display": "1",
+   "decimals": 0
+  },
+  "sr_s_tc_205": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.mechanism.outcome_counts.SEARCH.205.target_collision"
+   },
+   "value": 9,
+   "display": "9",
+   "decimals": 0
+  },
+  "sr_s_col_205": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_s_crash_205",
+     "sr_s_tc_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 10,
+   "display": "10"
+  },
+  "sr_s_col_205_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_s_col_205",
+     "sr_n_205"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.019646365422396856,
+   "display": "2.0",
+   "scale": 100
+  },
+  "sr_s_succ": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "sr_s_succ_170",
+     "sr_s_succ_205"
+    ]
+   },
+   "decimals": 0,
+   "value": 655,
+   "display": "655",
+   "thousands": true
+  },
+  "sr_s_succ_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "sr_s_succ",
+     "sr_n"
+    ]
+   },
+   "decimals": 1,
+   "value": 0.6415279138099902,
+   "display": "64.2",
+   "scale": 100
+  },
+  "sr_p": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+    "key": "decision.primary.mcnemar_exact_p"
+   },
+   "value": 0.8404844778946271,
+   "display": "0.84",
+   "decimals": 2
+  },
+  "sr_review": {
+   "source": {
+    "kind": "text",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/REVIEW_r3.md",
+    "quote": "## Verdict: PASS_WITH_LIMITS",
+    "regex": "Verdict: (\\w+)"
+   },
+   "value": "PASS_WITH_LIMITS",
+   "display": "PASS_WITH_LIMITS"
   }
  }
 }
