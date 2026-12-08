@@ -7,6 +7,10 @@ tree. Commands for everyday checks are in [`docs/OPERATIONS.md`](../docs/OPERATI
 is a name-based guess; the experiment family in [`docs/EXPERIMENTS.md`](../docs/EXPERIMENTS.md) that cites it
 is authoritative.
 
+What the current vNext line actually runs, and which `vnext_*` files are current, library, idle or finished, is in
+[`docs/CODE_MAP.md`](../docs/CODE_MAP.md). The "vNext (current)" list below is the 2026-12-04 name index. New vNext
+evaluation experiments are spec files in [`vnext_lab_specs/`](vnext_lab_specs/__init__.py) run by `vnext_lab.py`.
+
 ## Historical runners: do not re-run
 
 These files name a worktree removed or a branch deleted on 2026-12-04 (found by scanning their text), so

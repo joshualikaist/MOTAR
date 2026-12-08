@@ -330,6 +330,14 @@ class TestProfilesTest(unittest.TestCase):
             self.assertIn("CUDA", reason, entry)
         self.assertNotIn("skip themselves", read("docs/OPERATIONS.md") + read("docs/REPRODUCIBILITY.md"))
 
+    def test_families_name_existing_tests(self):
+        import run_tests
+        for family, spec in run_tests.FAMILIES.items():
+            self.assertTrue(list((ROOT / "tests").glob(spec["pattern"])), family)
+            for module in spec["modules"]:
+                self.assertTrue((ROOT / "tests" / (module + ".py")).is_file(), (family, module))
+            self.assertIn("--family " + family, read("docs/OPERATIONS.md"), family)
+
 
 class DesignTokensTest(unittest.TestCase):
     """One palette: DESIGN_SYSTEM.md, the site stylesheet and the figure generator agree."""

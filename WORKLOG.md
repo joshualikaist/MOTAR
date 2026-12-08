@@ -3603,3 +3603,53 @@ unchanged); tests 51/51.
   4f3327c2…224f.
 - Next (user decision): yaw-coverage search (spin out-detects the searchers), detection-range sensitivity, or belief
   repair; fresh-scene confirmation of rule set C still pending.
+
+## 2026-12-08 — Code map, fast vNext test selection, and one experiment runner (tools/vnext_lab.py) (DEV)
+
+- User request: make the files readable, consolidate how existing experiments run, and explain the review time;
+  then "실험 통합하고, 그 다음에 커밋 승인할게". Read-only inventory (three subagents) of `tools/`, `tests/`,
+  `motar_vnext/` and `~/motar_tmp/vnext_*`. No file was moved or deleted.
+- New `docs/CODE_MAP.md`: what a vNext experiment runs (about 19,500 lines over 40 files), `motar_vnext/` by layer,
+  `tools/vnext_*` by status (CURRENT, LIBRARY, IDLE, FINISHED), duplication, legacy families and their pins, tests,
+  external experiment folders, a note for reviewers. Linked from `tools/README.md`.
+- `tools/run_tests.py --family vnext`: imports only `test_vnext_*` plus 11 guard tests (`FAMILIES`); `PROFILES`
+  unchanged; the stale GPU_REQUIRED check covers the loaded modules only; `docs/OPERATIONS.md` calls it a fast check,
+  not the gate; `test_canonical_docs` checks the family names existing files. First run (CPU, 0-3,6-11, nice 10,
+  24 GB cap, kernel 0 → 0): 844 tests, 818 s, 1 failure, the pre-existing
+  `test_vnext_design_page.test_record_values_equal_their_sources` (three SITL quotes not found in WORKLOG.md since
+  the 12-04 split). Log `~/motar_tmp/code_consolidation_20261208/family_vnext.log`.
+- New `tools/vnext_lab.py` + `tools/vnext_lab_specs/` + `tests/test_vnext_lab.py` (26 CPU tests): an evaluation
+  experiment on a trained actor is a spec (actor, arms with cells, planner/filter overrides, command policy /
+  planner / spin, references, must-match parity, read-only recorders); the runner owns the source/spec/output
+  checks, guards, scene store, actor digest, cell loop, parity, kernel counts and LAB_SUMMARY.json. Specs for the
+  k24 harness family: `k24_port_check`, `k24_rule_ab` (committed flags instead of the first run's in-process
+  wrappers; B and C0 not yet run with flags), `k24_contact_replay`, `search_v1_g0`. The old drivers and their
+  records are unchanged.
+- DEV check (run plan `~/motar_tmp/vnext_lab_check_20261208/RUN_PLAN.md` + 2 addenda, written before each launch).
+  Source: a detached check worktree at 4b68ff48 (`.../src`, 624 MB) with local WIP commits 77e4cb96, 1e057fda,
+  44a2cbed (on no branch, never pushed). CUDA, kernel faults 0 → 0 in every round; cells 168-231 s each.
+
+  | Round | Runner sha256 | Cells | Strict comparison with the old drivers' cells |
+  | --- | --- | --- | --- |
+  | 1 (77e4cb96) | acf1b6e5… | port OFF_0, ON_0-3; G0 POLICY/PLANNER/SPIN_0; replay 0 | 9/9 REPRODUCED, `COMPARE.json` 3207e0e7…bc4a |
+  | 2 (1e057fda) | cbe5d7b0… | same 9 | 9/9 REPRODUCED, `COMPARE_r2.json` 3d65f78a…8911 |
+  | 3 (44a2cbed) | 243649e4…c08c | port OFF_0, ON_0 | 2/2 REPRODUCED, `COMPARE_r3.json` 878e923f…e2e |
+
+  Strict = per_env, scene/observation/critic digests, table, returns, every other RESULT.json key except timing,
+  pid, cache identity, the telemetry path, the V3 tag and the three rule-port config fields at their OFF defaults
+  (the contact replay ran at 04a0b74a, before 78f32ef4 added them); telemetry, G0_REC and native arrays byte-equal.
+  Built-in parity as recorded: ON_1 vs DEV arm C differs in one env (the known SCAN handoff), report-only. Every
+  round: all four smokes SMOKE_DONE, unit tests pass. `--family vnext` on the round-3 tree (same bytes as this
+  commit except WORKLOG): 870 tests, 790 s, 1 failure (the pre-existing design-page test), kernel 0 → 0
+  (`family_vnext_wip3.log` in the check folder).
+- Independent reviews (Claude Opus 5.5, fresh context, read-only), `review_r1..r3/REVIEW.md` in the check folder:
+  r1 PASS_WITH_FIXES (no P1; P2 patch restore on recorder failure, --arms/--cells could skip parity, spec not bound
+  to the clean tree, output not checked against worktrees, run() control flow untested), 9.7 min / 37 tool uses;
+  r2 PASS_WITH_FIXES (P2 unreadable final kernel count still COMPLETE), 8.9 min / 36; r3 PASS_WITH_FIXES (P3 only),
+  6.2 min / 27. All confirm the cell computation path unchanged across rounds. Open P3 (not fixed, so the committed
+  bytes are the round-3 bytes): G exception text replaced by the host-fault reason in LAB_SUMMARY; H a failed
+  end-of-run source read is labelled SOURCE_CHANGED (still exit 3); compare.py masks all of `preparation` and
+  compares JSON by value. Review time before: G0 pre-run r1 16 min / 52, r2 12 min / 39 (bespoke drivers).
+- Next (user decision): the check worktree (624 MB, receipts cite its path) — lock or remove; the open P3 items;
+  archiving the 11 unreferenced tools (reviewed plan); `~/motar_tmp` disk proposal (/ at 92 %); the design-page
+  test failure.

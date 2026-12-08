@@ -4,6 +4,11 @@
     python -B tools/run_tests.py                          # PUBLIC_CPU, the documented default
     python -B tools/run_tests.py --profile GPU_REQUIRED   # only the tests that need a CUDA device
     python -B tools/run_tests.py --profile FULL_RESEARCH  # everything; needs a CUDA device
+    python -B tools/run_tests.py --family vnext           # fast check: vNext tests plus their guards
+
+--family imports only that family's test files (FAMILIES below) and applies the profile to them. It is a
+quick check while working on one line, not the gate: "0 failures" for a commit to main or a publication
+still means the whole PUBLIC_CPU suite.
 
 PUBLIC_CPU hides the CUDA device and runs every test except those listed in GPU_REQUIRED, which are
 reported as excluded rather than failed. No test or assertion is changed. The profile only chooses
@@ -39,6 +44,22 @@ GPU_REQUIRED = {
         "N1 of the student run plan (2026-12-05): batched perturbation twin of the imitation collector on CUDA",
 }
 PROFILES = ("PUBLIC_CPU", "GPU_REQUIRED", "FULL_RESEARCH")
+
+# Named subsets for a fast check. "pattern" selects test files by name; "modules" adds tests outside the
+# pattern that guard code the family imports, or the repository rules every commit must keep.
+FAMILIES = {
+    "vnext": {
+        "pattern": "test_vnext_*.py",
+        "modules": (
+            # code the vNext chain imports (docs/CODE_MAP.md section 7)
+            "test_quiet_rl_io", "test_navrl_import_origin", "test_training_safety", "test_ppo_update_safety",
+            "test_navrl_speed_governor", "test_navrl_governor_lateral_knobs", "test_navrl_target_route_planner",
+            "test_runtime_fingerprint",
+            # repository rules
+            "test_branch_policy", "test_experiment_index", "test_canonical_docs",
+        ),
+    },
+}
 
 
 def required_env(profile):
@@ -80,6 +101,15 @@ def select(profile, tests):
     return chosen, excluded
 
 
+def discover(family):
+    loader = unittest.defaultTestLoader
+    if family is None:
+        return list(flatten(loader.discover(str(TESTS), pattern="test_*.py", top_level_dir=str(TESTS))))
+    spec = FAMILIES[family]
+    suite = loader.discover(str(TESTS), pattern=spec["pattern"], top_level_dir=str(TESTS))
+    return list(flatten(suite)) + list(flatten(loader.loadTestsFromNames(spec["modules"])))
+
+
 def regroup(tests):
     """Rebuild class-level suites so setUpClass and tearDownClass still run once per class."""
     suite = unittest.TestSuite()
@@ -91,6 +121,8 @@ def regroup(tests):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--profile", choices=PROFILES, default="PUBLIC_CPU")
+    parser.add_argument("--family", choices=sorted(FAMILIES),
+                        help="import and run only this family's tests (a fast check, not the gate)")
     parser.add_argument("--list", action="store_true", help="print the selected test ids and exit")
     args = parser.parse_args(argv)
 
@@ -101,6 +133,8 @@ def main(argv=None):
         os.execve(sys.executable, [sys.executable, "-B", __file__] + list(argv or sys.argv[1:]), env)
 
     report = {"profile": args.profile}
+    if args.family:
+        report["family"] = args.family
     if args.profile != "PUBLIC_CPU" and not cuda_available():
         report.update(status="SKIPPED_NO_CUDA" if args.profile == "GPU_REQUIRED" else "REFUSED_NO_CUDA",
                       not_run=sorted(GPU_REQUIRED), reasons=GPU_REQUIRED)
@@ -112,9 +146,11 @@ def main(argv=None):
     os.chdir(ROOT)
     sys.path[0] = str(ROOT)
     sys.path.insert(1, str(TESTS))
-    discovered = list(flatten(unittest.defaultTestLoader.discover(str(TESTS), pattern="test_*.py",
-                                                                  top_level_dir=str(TESTS))))
-    stale = [e for e in GPU_REQUIRED if not any(matches(t.id(), e) for t in discovered)]
+    discovered = discover(args.family)
+    loaded = {t.id().split(".")[0] for t in discovered}
+    # A family run checks only the GPU_REQUIRED entries of the modules it loaded.
+    stale = [e for e in GPU_REQUIRED if (args.family is None or e.split(".")[0] in loaded)
+             and not any(matches(t.id(), e) for t in discovered)]
     if stale:
         print(json.dumps({"profile": args.profile, "status": "FAIL", "stale_gpu_required_entries": stale},
                          indent=2))

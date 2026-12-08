@@ -85,6 +85,13 @@ python -B tools/run_tests.py
 # The CUDA-only tests (GPU_REQUIRED), and everything at once (FULL_RESEARCH, which refuses without a GPU)
 python -B tools/run_tests.py --profile GPU_REQUIRED
 python -B tools/run_tests.py --profile FULL_RESEARCH
+# Fast check while working on the vNext line: only test_vnext_* plus the guard tests named in
+# tools/run_tests.py FAMILIES (about 13 min instead of about 30). Not the gate: a commit to main or a
+# publication still needs the whole PUBLIC_CPU run above.
+python -B tools/run_tests.py --family vnext
+
+# Show a vNext experiment spec (tools/vnext_lab_specs/) without running it; running one is a GPU run (section 7)
+PYTHONPATH=$PWD python -B tools/vnext_lab.py k24_port_check --list
 
 # Declared public surfaces: README, links, status manifests, title and subtitle
 python -B tools/check_public_docs.py            # add --schema inside the docs/CI environment
@@ -153,6 +160,11 @@ These rules exist because breaking them has voided runs before (see `results/VOI
   - During an evaluation it is allowed only after the load-invariance test T-LOAD reads LOAD_INVARIANT.
 - Evaluate a frozen policy only through its recorded contract; `tools/audits/check_eval_condition_contract.py`
   refuses a mismatched condition. HEAD defaults do **not** reproduce the ep25000 training contract of policy F.
+- vNext evaluation experiments on a trained actor run through one runner, with one spec file per experiment in
+  `tools/vnext_lab_specs/`. A run needs a clean tree at `--head`, a committed spec and an output folder outside every
+  Git worktree; the launcher adds the caps (`timeout -k`, `prlimit`, `taskset`, `nice`):
+  `PYTHONPATH=$PWD python -B tools/vnext_lab.py <spec> --out ~/motar_tmp/<unit>/run --head $(git rev-parse HEAD)`.
+  `--smoke` (32 envs, 60 steps, folder `smoke*`) checks a new spec and is never evidence.
 - TensorBoard for this repository: `tensorboard --logdir aerial_gym/rl_training/rl_games/runs --port 6009`.
 - After the run ends and its results are validated, record its numbers and paths in
   [`WORKLOG.md`](../WORKLOG.md) and make a separate local result commit.
