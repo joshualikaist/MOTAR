@@ -2,7 +2,7 @@
  * In-page browser validation probe for the MOTAR GT tracking preview.
  *
  * Injected ONLY when the local validation server is asked for
- * docs/status/index.html?probe=1. It is never part of the published page.
+ * docs/status/archive-2026-12-09.html?probe=1. It is never part of the published page.
  * It drives the real controls, samples real frame timings, and POSTs a JSON
  * report back to the validation server.
  *

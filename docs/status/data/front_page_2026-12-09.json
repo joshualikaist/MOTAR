@@ -1,0 +1,1045 @@
+{
+ "schema": "motar_front_page_v1",
+ "date": "2026-12-09",
+ "page": "docs/status/index.html",
+ "generator": "tools/build_front_page.py",
+ "test": "tests/test_front_page.py",
+ "rule": "Every number on the front page is the display string of one value below. Each value names its source: a key of a committed JSON record, a code default read with ast, or a quoted line of a committed prose record with the regex that extracts it. tools/build_front_page.py --refresh rewrites value and display from the sources; the test re-derives both independently.",
+ "pending": {
+  "search_reward": {
+   "path": "docs/evidence/vnext_search_reward_2026-12-08/final_test_RESULT.json",
+   "key": "decision.label",
+   "note": "the search-reward DEV run's final-test record, copied unchanged into the evidence folder after the run; until it exists the page shows 'pending' and no number"
+  }
+ },
+ "values": {
+  "k24_plan_updates": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.json",
+    "key": "schedule.updates"
+   },
+   "decimals": 0,
+   "value": 48,
+   "display": "48"
+  },
+  "k24_updates": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "budget_amendment.updates"
+   },
+   "decimals": 0,
+   "value": 24,
+   "display": "24"
+  },
+  "k24_review": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "review.verdict"
+   },
+   "value": "PASS_WITH_LIMITS",
+   "display": "PASS_WITH_LIMITS"
+  },
+  "k24_stop_label": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "budget_amendment.raw_stop_label"
+   },
+   "value": "INCOMPLETE_DEV",
+   "display": "INCOMPLETE_DEV"
+  },
+  "k24_final_test": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "formal_original48_final_test"
+   },
+   "value": "NOT_RUN",
+   "display": "NOT_RUN"
+  },
+  "bars_low": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.json",
+    "key": "population.validation.0.bars"
+   },
+   "decimals": 0,
+   "value": 170,
+   "display": "170"
+  },
+  "bars_high": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/PLAN_WATCH_V1_TRAIN_2026-12-07.json",
+    "key": "population.validation.2.bars"
+   },
+   "decimals": 0,
+   "value": 205,
+   "display": "205"
+  },
+  "k24_u0_170_n": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.170.n"
+   },
+   "decimals": 0,
+   "value": 256,
+   "display": "256"
+  },
+  "k24_u0_170_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.170.success"
+   },
+   "decimals": 0,
+   "value": 104,
+   "display": "104"
+  },
+  "k24_u0_170_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.170.target_collision"
+   },
+   "decimals": 0,
+   "value": 8,
+   "display": "8"
+  },
+  "k24_u0_170_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.170.crash"
+   },
+   "decimals": 0,
+   "value": 0,
+   "display": "0"
+  },
+  "k24_u0_170_success_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "k24_u0_170_success",
+     "k24_u0_170_n"
+    ]
+   },
+   "decimals": 1,
+   "scale": 100,
+   "value": 0.40625,
+   "display": "40.6"
+  },
+  "k24_u0_205_n": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.205.n"
+   },
+   "decimals": 0,
+   "value": 256,
+   "display": "256"
+  },
+  "k24_u0_205_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.205.success"
+   },
+   "decimals": 0,
+   "value": 101,
+   "display": "101"
+  },
+  "k24_u0_205_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.205.target_collision"
+   },
+   "decimals": 0,
+   "value": 1,
+   "display": "1"
+  },
+  "k24_u0_205_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.0.205.crash"
+   },
+   "decimals": 0,
+   "value": 0,
+   "display": "0"
+  },
+  "k24_u0_205_success_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "k24_u0_205_success",
+     "k24_u0_205_n"
+    ]
+   },
+   "decimals": 1,
+   "scale": 100,
+   "value": 0.39453125,
+   "display": "39.5"
+  },
+  "k24_u0_all_n": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u0_170_n",
+     "k24_u0_205_n"
+    ]
+   },
+   "decimals": 0,
+   "value": 512,
+   "display": "512"
+  },
+  "k24_u0_all_success": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u0_170_success",
+     "k24_u0_205_success"
+    ]
+   },
+   "decimals": 0,
+   "value": 205,
+   "display": "205"
+  },
+  "k24_u0_all_tc": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u0_170_tc",
+     "k24_u0_205_tc"
+    ]
+   },
+   "decimals": 0,
+   "value": 9,
+   "display": "9"
+  },
+  "k24_u0_all_crash": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u0_170_crash",
+     "k24_u0_205_crash"
+    ]
+   },
+   "decimals": 0,
+   "value": 0,
+   "display": "0"
+  },
+  "k24_u0_all_success_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "k24_u0_all_success",
+     "k24_u0_all_n"
+    ]
+   },
+   "decimals": 1,
+   "scale": 100,
+   "value": 0.400390625,
+   "display": "40.0"
+  },
+  "k24_u24_170_n": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.170.n"
+   },
+   "decimals": 0,
+   "value": 256,
+   "display": "256"
+  },
+  "k24_u24_170_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.170.success"
+   },
+   "decimals": 0,
+   "value": 157,
+   "display": "157"
+  },
+  "k24_u24_170_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.170.target_collision"
+   },
+   "decimals": 0,
+   "value": 9,
+   "display": "9"
+  },
+  "k24_u24_170_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.170.crash"
+   },
+   "decimals": 0,
+   "value": 1,
+   "display": "1"
+  },
+  "k24_u24_170_success_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "k24_u24_170_success",
+     "k24_u24_170_n"
+    ]
+   },
+   "decimals": 1,
+   "scale": 100,
+   "value": 0.61328125,
+   "display": "61.3"
+  },
+  "k24_u24_205_n": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.205.n"
+   },
+   "decimals": 0,
+   "value": 256,
+   "display": "256"
+  },
+  "k24_u24_205_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.205.success"
+   },
+   "decimals": 0,
+   "value": 163,
+   "display": "163"
+  },
+  "k24_u24_205_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.205.target_collision"
+   },
+   "decimals": 0,
+   "value": 10,
+   "display": "10"
+  },
+  "k24_u24_205_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_2026-11-30/student_imitation/RESULT_WATCH_V1_K24_2026-12-08.json",
+    "key": "counts.24.205.crash"
+   },
+   "decimals": 0,
+   "value": 1,
+   "display": "1"
+  },
+  "k24_u24_205_success_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "k24_u24_205_success",
+     "k24_u24_205_n"
+    ]
+   },
+   "decimals": 1,
+   "scale": 100,
+   "value": 0.63671875,
+   "display": "63.7"
+  },
+  "k24_u24_all_n": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u24_170_n",
+     "k24_u24_205_n"
+    ]
+   },
+   "decimals": 0,
+   "value": 512,
+   "display": "512"
+  },
+  "k24_u24_all_success": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u24_170_success",
+     "k24_u24_205_success"
+    ]
+   },
+   "decimals": 0,
+   "value": 320,
+   "display": "320"
+  },
+  "k24_u24_all_tc": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u24_170_tc",
+     "k24_u24_205_tc"
+    ]
+   },
+   "decimals": 0,
+   "value": 19,
+   "display": "19"
+  },
+  "k24_u24_all_crash": {
+   "source": {
+    "kind": "derived",
+    "op": "add",
+    "of": [
+     "k24_u24_170_crash",
+     "k24_u24_205_crash"
+    ]
+   },
+   "decimals": 0,
+   "value": 2,
+   "display": "2"
+  },
+  "k24_u24_all_success_pct": {
+   "source": {
+    "kind": "derived",
+    "op": "ratio",
+    "of": [
+     "k24_u24_all_success",
+     "k24_u24_all_n"
+    ]
+   },
+   "decimals": 1,
+   "scale": 100,
+   "value": 0.625,
+   "display": "62.5"
+  },
+  "g0_verdict": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "verdict"
+   },
+   "value": "G0_HOLD",
+   "display": "G0_HOLD"
+  },
+  "g0_eta": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C1_calibration.eta_star"
+   },
+   "decimals": 2,
+   "value": 3.7774249836709193,
+   "display": "3.78"
+  },
+  "g0_eta_lo": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "constants.eta_grid.0"
+   },
+   "decimals": 2,
+   "value": 0.25,
+   "display": "0.25"
+  },
+  "g0_eta_hi": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "constants.eta_grid.4"
+   },
+   "decimals": 0,
+   "value": 4.0,
+   "display": "4"
+  },
+  "g0_c1_in_range": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C1_calibration.in_range"
+   },
+   "value": true,
+   "display": "true"
+  },
+  "g0_auc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C2_discrimination.auc"
+   },
+   "decimals": 3,
+   "value": 0.5502092160783006,
+   "display": "0.550"
+  },
+  "g0_auc_ci_lo": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C2_discrimination.auc_ci95.0"
+   },
+   "decimals": 3,
+   "value": 0.5137207692923984,
+   "display": "0.514"
+  },
+  "g0_auc_ci_hi": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C2_discrimination.auc_ci95.1"
+   },
+   "decimals": 3,
+   "value": 0.5876961208826654,
+   "display": "0.588"
+  },
+  "g0_auc_min": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "constants.auc_min"
+   },
+   "decimals": 2,
+   "value": 0.7,
+   "display": "0.70"
+  },
+  "g0_auc_lo_min": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "constants.auc_lo_min"
+   },
+   "decimals": 2,
+   "value": 0.6,
+   "display": "0.60"
+  },
+  "g0_c2_pass": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C2_discrimination.pass_"
+   },
+   "value": false,
+   "display": "false"
+  },
+  "g0_c3_tested": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C3_belief.tested"
+   },
+   "value": false,
+   "display": "false"
+  },
+  "g0_c4_status": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "C4_known_bad.status"
+   },
+   "value": "NOT_INFORMATIVE",
+   "display": "NOT_INFORMATIVE"
+  },
+  "g0_review": {
+   "source": {
+    "kind": "text",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/RESULT_G0_2026-12-08.md",
+    "quote": "Independent results review: NOT_RUN.",
+    "regex": "review: ([A-Z_]+)\\."
+   },
+   "value": "NOT_RUN",
+   "display": "NOT_RUN"
+  },
+  "g0_policy_episodes": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.POLICY.det_range.episodes"
+   },
+   "decimals": 0,
+   "value": 512,
+   "display": "512"
+  },
+  "g0_policy_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.POLICY.det_range.outcomes.success",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 336,
+   "display": "336"
+  },
+  "g0_policy_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.POLICY.det_range.outcomes.target_collision",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 7,
+   "display": "7"
+  },
+  "g0_policy_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.POLICY.det_range.outcomes.crash",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 2,
+   "display": "2"
+  },
+  "g0_policy_never": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.POLICY.det_range.never_detected_timeouts"
+   },
+   "decimals": 0,
+   "value": 90,
+   "display": "90"
+  },
+  "g0_planner_episodes": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.PLANNER.det_range.episodes"
+   },
+   "decimals": 0,
+   "value": 512,
+   "display": "512"
+  },
+  "g0_planner_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.PLANNER.det_range.outcomes.success",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 76,
+   "display": "76"
+  },
+  "g0_planner_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.PLANNER.det_range.outcomes.target_collision",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 2,
+   "display": "2"
+  },
+  "g0_planner_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.PLANNER.det_range.outcomes.crash",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 6,
+   "display": "6"
+  },
+  "g0_planner_never": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.PLANNER.det_range.never_detected_timeouts"
+   },
+   "decimals": 0,
+   "value": 96,
+   "display": "96"
+  },
+  "g0_spin_episodes": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.SPIN.det_range.episodes"
+   },
+   "decimals": 0,
+   "value": 512,
+   "display": "512"
+  },
+  "g0_spin_success": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.SPIN.det_range.outcomes.success",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 0,
+   "display": "0"
+  },
+  "g0_spin_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.SPIN.det_range.outcomes.target_collision",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 12,
+   "display": "12"
+  },
+  "g0_spin_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.SPIN.det_range.outcomes.crash",
+    "missing": 0,
+    "note": "the outcome counter omits outcomes with no episode"
+   },
+   "decimals": 0,
+   "value": 0,
+   "display": "0"
+  },
+  "g0_spin_never": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_v1_g0_2026-12-08/G0_ANALYSIS.json",
+    "key": "describe.SPIN.det_range.never_detected_timeouts"
+   },
+   "decimals": 0,
+   "value": 67,
+   "display": "67"
+  },
+  "sr_label": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "label"
+   },
+   "value": "DEV",
+   "display": "DEV"
+  },
+  "sr_plan_date": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "date"
+   },
+   "value": "2026-12-08",
+   "display": "2026-12-08"
+  },
+  "sr_ctrl_reward": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "arms.CTRL.reward.reward_version"
+   },
+   "value": "simple_v1",
+   "display": "simple_v1"
+  },
+  "sr_search_reward": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "arms.SEARCH.reward.reward_version"
+   },
+   "value": "simple_search_v1",
+   "display": "simple_search_v1"
+  },
+  "sr_start_k": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "initial_state.k"
+   },
+   "decimals": 0,
+   "value": 24,
+   "display": "24"
+  },
+  "sr_first": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "schedule.first_update"
+   },
+   "decimals": 0,
+   "value": 25,
+   "display": "25"
+  },
+  "sr_last": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "schedule.last_update"
+   },
+   "decimals": 0,
+   "value": 36,
+   "display": "36"
+  },
+  "sr_updates": {
+   "source": {
+    "kind": "derived",
+    "op": "span",
+    "of": [
+     "sr_first",
+     "sr_last"
+    ]
+   },
+   "decimals": 0,
+   "value": 12,
+   "display": "12"
+  },
+  "sr_test_episodes": {
+   "source": {
+    "kind": "json_regex",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_2026-12-08.json",
+    "key": "decision.primary",
+    "regex": "pooled ([\\d,]+) paired episodes"
+   },
+   "decimals": 0,
+   "thousands": true,
+   "value": 1024,
+   "display": "1,024"
+  },
+  "sr_cap_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.json",
+    "key": "decision.absolute_safety_caps.crash"
+   },
+   "decimals": 0,
+   "scale": 100,
+   "value": 0.02,
+   "display": "2"
+  },
+  "sr_cap_tc": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/vnext_search_reward_2026-12-08/PLAN_SEARCH_REWARD_A2_2026-12-08.json",
+    "key": "decision.absolute_safety_caps.target_collision"
+   },
+   "decimals": 0,
+   "scale": 100,
+   "value": 0.1,
+   "display": "10"
+  },
+  "watch_r_min": {
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "watch_r_min_m"
+   },
+   "decimals": 2,
+   "value": 0.4,
+   "display": "0.40"
+  },
+  "watch_r_max": {
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "watch_r_max_m"
+   },
+   "decimals": 2,
+   "value": 0.8,
+   "display": "0.80"
+  },
+  "watch_s": {
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "watch_s"
+   },
+   "decimals": 0,
+   "value": 1.0,
+   "display": "1"
+  },
+  "tc_r": {
+   "source": {
+    "kind": "py_default",
+    "path": "motar_vnext/outcome_reward.py",
+    "class": "OutcomeConfig",
+    "field": "target_collision_r_m"
+   },
+   "decimals": 2,
+   "value": 0.3,
+   "display": "0.30"
+  },
+  "gw_vxy": {
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "vxy_max"
+   },
+   "decimals": 1,
+   "value": 2.0,
+   "display": "2.0"
+  },
+  "gw_vz": {
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "vz_max"
+   },
+   "decimals": 1,
+   "value": 0.5,
+   "display": "0.5"
+  },
+  "gw_yaw": {
+   "source": {
+    "kind": "py_default",
+    "path": "ros1/motar_vnext_ros/scripts/cmd_gateway.py",
+    "class": "GatewayCore",
+    "function": "__init__",
+    "arg": "yaw_rate_max",
+    "call": "math.radians"
+   },
+   "decimals": 0,
+   "value": 90.0,
+   "display": "90"
+  },
+  "collision_bar": {
+   "source": {
+    "kind": "text",
+    "path": "docs/DECISIONS.md",
+    "quote": "Collision bar: obstacle and target collisions together ≤ 10 %",
+    "regex": "together ≤ (\\d+) %"
+   },
+   "decimals": 0,
+   "value": 10,
+   "display": "10"
+  },
+  "target_v_min": {
+   "source": {
+    "kind": "text",
+    "path": "docs/DECISIONS.md",
+    "quote": "vNext target is a MOVING drone (1.0–1.5 m/s, GT-planned collision-free flight); our max speed 2.0 m/s",
+    "regex": "\\((\\d+\\.\\d+)–"
+   },
+   "decimals": 1,
+   "value": 1.0,
+   "display": "1.0"
+  },
+  "target_v_max": {
+   "source": {
+    "kind": "text",
+    "path": "docs/DECISIONS.md",
+    "quote": "vNext target is a MOVING drone (1.0–1.5 m/s, GT-planned collision-free flight); our max speed 2.0 m/s",
+    "regex": "–(\\d+\\.\\d+) m/s"
+   },
+   "decimals": 1,
+   "value": 1.5,
+   "display": "1.5"
+  },
+  "own_v_max": {
+   "source": {
+    "kind": "text",
+    "path": "docs/DECISIONS.md",
+    "quote": "vNext target is a MOVING drone (1.0–1.5 m/s, GT-planned collision-free flight); our max speed 2.0 m/s",
+    "regex": "max speed (\\d+\\.\\d+) m/s"
+   },
+   "decimals": 1,
+   "value": 2.0,
+   "display": "2.0"
+  },
+  "cam_w_crash": {
+   "source": {
+    "kind": "json",
+    "path": "docs/status/data/camonly-status.json",
+    "key": "display.w_crash"
+   },
+   "value": "25.4 %",
+   "display": "25.4 %"
+  },
+  "cam_q1": {
+   "source": {
+    "kind": "json",
+    "path": "docs/status/data/camonly-status.json",
+    "key": "labels.q1_label"
+   },
+   "value": "BAR_NOT_MET_POINT",
+   "display": "BAR_NOT_MET_POINT"
+  },
+  "cam_w_s0": {
+   "source": {
+    "kind": "json",
+    "path": "docs/status/data/camonly-status.json",
+    "key": "labels.w_minus_s0_status"
+   },
+   "value": "NO_IMPROVEMENT",
+   "display": "NO_IMPROVEMENT"
+  },
+  "cam_pointer": {
+   "source": {
+    "kind": "json",
+    "path": "docs/status/data/camonly-status.json",
+    "key": "labels.pointer"
+   },
+   "value": "STRUCTURAL_NEXT",
+   "display": "STRUCTURAL_NEXT"
+  },
+  "cam_review": {
+   "source": {
+    "kind": "json",
+    "path": "docs/status/data/camonly-status.json",
+    "key": "labels.results_review"
+   },
+   "value": "PASS_WITH_LIMITS",
+   "display": "PASS_WITH_LIMITS"
+  },
+  "cam_runtime_review": {
+   "source": {
+    "kind": "json",
+    "path": "docs/status/data/camonly-status.json",
+    "key": "labels.runtime_review"
+   },
+   "value": "GO",
+   "display": "GO"
+  },
+  "b1r_reading_pn": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/b1r_v1/analysis_summary.json",
+    "key": "contrasts.0.reading"
+   },
+   "value": "SUPERIOR",
+   "display": "SUPERIOR"
+  },
+  "b1r_reading_pp": {
+   "source": {
+    "kind": "json",
+    "path": "docs/evidence/b1r_v1/analysis_summary.json",
+    "key": "contrasts.1.reading"
+   },
+   "value": "SUPERIOR",
+   "display": "SUPERIOR"
+  }
+ }
+}

@@ -27,7 +27,7 @@ TASK_CONFIG = ROOT / "aerial_gym/config/task_config/navrl_task_config.py"
 NAVRL_TASK = ROOT / "aerial_gym/task/navrl_task/navrl_task.py"
 V2_LAUNCHER = ROOT / "aerial_gym/rl_training/rl_games/train_navrl_v2_search.sh"
 SNAPSHOT_TOOL = ROOT / "tools/update_status_snapshot.py"
-INDEX = ROOT / "docs/status/index.html"
+INDEX = ROOT / "docs/status/archive-2026-12-09.html"
 
 
 def read(path):

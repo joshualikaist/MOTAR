@@ -72,7 +72,7 @@ class ResearchOverviewTest(unittest.TestCase):
         for number in (1, 3, 4, 5, 6, 7, 8, 9):
             self.assertIn(f'Figure {number}.', self.text)
         self.assertIn('Figure T1.', self.text)
-        self.assertIn('index.html#demo', self.text)
+        self.assertIn('archive-2026-12-09.html#demo', self.text)
         for image in self.page.images:
             self.assertGreater(len(image.get('alt','')), 15)
         self.assertIn('본문 바로가기', self.text)
@@ -117,13 +117,14 @@ class ResearchOverviewTest(unittest.TestCase):
                 self.assertTrue((ROOT / link[len(prefix):]).exists(), link)
 
     def test_viewer_dom_and_script_order_preserved(self):
+        self.project = (SITE / 'archive-2026-12-09.html').read_text()  # the front page until 2026-12-09
         # The frozen browser preview (GT_BROWSER_EPISODE_V1) is embedded on the project page.
-        index = Page(self.index)
+        index = Page(self.project)
         archive = Page((SITE / 'archive-2026-09-13.html').read_text())
         for name in archive.ids:
             if name == 'stage' or name.startswith(('hud-','sl-','lbl-','btn-','cb-','sel-')):
                 self.assertIn(name, index.ids)
-        self.assertIn('id="motion-mode-note"', self.index)
+        self.assertIn('id="motion-mode-note"', self.project)
         def strip_ver(src):
             return src.split('?')[0]
         current = [s for s in index.scripts if 'status_manifest' not in s]
@@ -131,13 +132,13 @@ class ResearchOverviewTest(unittest.TestCase):
         self.assertTrue(any('arena_demo_planner.js' in s for s in current))
         shared = [strip_ver(s) for s in current if 'arena_demo_planner' not in s]
         self.assertEqual(shared, archive_scripts)
-        self.assertIn('value="gt-free-roam" selected', self.index)
-        self.assertIn('value="gt-route-track" selected', self.index)
-        self.assertIn('value="routed-preview"', self.index)
-        self.assertIn('BROWSER GT PREVIEW', self.index)
-        self.assertIn('NOT PPO · NOT PHYSX · NOT RESEARCH EVIDENCE', self.index)
-        self.assertIn('NOT PhysX/PPO', self.index)
-        self.assertIn('browser-only visualization', self.index.lower())
+        self.assertIn('value="gt-free-roam" selected', self.project)
+        self.assertIn('value="gt-route-track" selected', self.project)
+        self.assertIn('value="routed-preview"', self.project)
+        self.assertIn('BROWSER GT PREVIEW', self.project)
+        self.assertIn('NOT PPO · NOT PHYSX · NOT RESEARCH EVIDENCE', self.project)
+        self.assertIn('NOT PhysX/PPO', self.project)
+        self.assertIn('browser-only visualization', self.project.lower())
         # The detailed page no longer loads the WebGL stack.
         self.assertFalse(any('three.min.js' in s for s in self.page.scripts))
 

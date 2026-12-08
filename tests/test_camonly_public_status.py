@@ -1,7 +1,7 @@
 """Camera-only line on the public surfaces: every number and verdict is bound to its committed record.
 
 docs/status/data/camonly-status.json is rebuilt from the evidence records by
-tools/build_camonly_public_status.py; README.md, docs/status/index.html, docs/status/evidence.html and
+tools/build_camonly_public_status.py; README.md, docs/status/archive-2026-12-09.html (the front page until 2026-12-09), docs/status/evidence.html and
 docs/EVIDENCE.md must quote its display strings and verdict labels. CPU only, no simulator.
 """
 import copy
@@ -17,7 +17,7 @@ import build_camonly_public_status as build  # noqa: E402
 import check_public_docs as docs  # noqa: E402
 
 STATUS = ROOT / "docs/status/data/camonly-status.json"
-SURFACES = ("README.md", "docs/status/index.html", "docs/status/evidence.html", "docs/EVIDENCE.md")
+SURFACES = ("README.md", "docs/status/archive-2026-12-09.html", "docs/status/evidence.html", "docs/EVIDENCE.md")
 # Display keys every surface must carry (the core reading of CAM-S3-E and the outdoor limits).
 CORE = ("w_crash", "w_capture", "s0_crash", "w_crash_wilson", "w_minus_s0_crash", "w_minus_s0_crash_ci",
         "c2_total", "outdoor_ground_1p5", "outdoor_sky_phantom", "w_minus_s0_crash_seedblock_ci",

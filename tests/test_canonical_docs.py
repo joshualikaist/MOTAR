@@ -178,7 +178,7 @@ class EvidencePageTest(unittest.TestCase):
         oob = [audit["exploratory"]["arm_density"]["B-PN|%d" % b]["LEGACY_STEP_WINDOW_crash_causes"]["out_of_bounds_share"]
                for b in (70, 115, 160, 205)]
         self.assertEqual((round(100 * min(oob)), round(100 * max(oob))), (34, 84))
-        site = read("docs/status/index.html")
+        site = read("docs/status/archive-2026-12-09.html")
         for phrase in ("Pure pursuit is the obstacle-relevant comparison", "partly arena exits",
                        "each controller uses its own online inputs", "not a physical capture", "NOT_ANALYSED"):
             self.assertIn(phrase, site)
@@ -298,7 +298,7 @@ class ClaimConsistencyTest(unittest.TestCase):
         row = next(r for r in json_record("docs/quantitative_positioning_registry.json")["internal_motar"]
                    if r["id"] == "safety_filter_geometry")
         self.assertEqual(row["seed_level_ci95_pp"], [round(seed_t["lo"], 4), round(seed_t["hi"], 4)])
-        for path in ("README.md", "docs/EVIDENCE.md", "docs/status/index.html"):
+        for path in ("README.md", "docs/EVIDENCE.md", "docs/status/archive-2026-12-09.html"):
             self.assertIn("[−2.42, −0.57]", read(path), path)
 
     def test_headline_intervals_state_their_unit(self):

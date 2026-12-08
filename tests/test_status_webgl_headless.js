@@ -29,7 +29,7 @@ const mime = {
 };
 const server = http.createServer(function (request, response) {
   const relative = decodeURIComponent(request.url.split('?')[0]).replace(/^\/+/, '');
-  const file = path.resolve(repo, relative || 'docs/status/index.html');
+  const file = path.resolve(repo, relative || 'docs/status/archive-2026-12-09.html');
   if (!(file === repo || file.startsWith(repo + path.sep)) || !fs.existsSync(file)) {
     response.writeHead(404); response.end('not found'); return;
   }
@@ -39,7 +39,7 @@ const server = http.createServer(function (request, response) {
 
 server.listen(0, '127.0.0.1', function () {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'motar-webgl-'));
-  const url = `http://127.0.0.1:${server.address().port}/docs/status/index.html`;
+  const url = `http://127.0.0.1:${server.address().port}/docs/status/archive-2026-12-09.html`;
   const child = spawn(chrome, [
     '--headless=new', '--no-sandbox', '--disable-dev-shm-usage',
     '--use-gl=angle', '--use-angle=swiftshader',

@@ -109,7 +109,7 @@ vehicle. Q01-V2 parity is qualified; Q02-A passed review with identity limitatio
 independent review and are on HOLD; Q04 is design only (G5 HOLD). Actual occlusion accuracy is NOT VALIDATED and
 persistent same-target identity is NOT CONFIRMED. The latest research PUBLIC_CPU receipt is 3,177 run,
 0 failures, 10 skips and 4 errors (aggregate FAIL). [Progress and limitations](docs/research/boia-progress.md) ·
-[Source-bound evidence](docs/status/data/boia-progress.json) · [Website section](docs/status/index.html#boia).
+[Source-bound evidence](docs/status/data/boia-progress.json) · [Website section](docs/status/evidence.html#boia).
 
 ## Repository Structure
 

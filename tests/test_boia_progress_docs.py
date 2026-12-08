@@ -28,7 +28,7 @@ class BOIAProgressDocs(unittest.TestCase):
         cls.data = json.loads((ROOT / 'docs/status/data/boia-progress.json').read_text())
         cls.readme = (ROOT / 'README.md').read_text()
         cls.pages = {name: (ROOT / 'docs/status' / name).read_text()
-                     for name in ('index.html', 'evidence.html')}
+                     for name in ('archive-2026-12-09.html', 'evidence.html')}
 
     def test_claims_have_pinned_source_metadata_and_no_unpublished_public_links(self):
         for source in self.data['sources'].values():
@@ -101,8 +101,8 @@ class BOIAProgressDocs(unittest.TestCase):
             self.assertIn('Independent review FAIL', text)
             self.assertIn('HOLD', text)
         self.assertIn('D0 HOLD', self.pages['evidence.html'])
-        self.assertIn('Design only', self.pages['index.html'])
-        self.assertIn('REACQUIRE PROPOSAL — PLANNED; no online command', self.pages['index.html'])
+        self.assertIn('Design only', self.pages['archive-2026-12-09.html'])
+        self.assertIn('REACQUIRE PROPOSAL — PLANNED; no online command', self.pages['archive-2026-12-09.html'])
 
     def test_assets_anchors_and_relative_html_links_exist(self):
         for name, text in self.pages.items():
@@ -125,7 +125,7 @@ class BOIAProgressDocs(unittest.TestCase):
         for text in self.pages.values():
             self.assertIn('https://github.com/joshualikaist/MOTAR-public', text)
             self.assertIn('local', text)
-        landing = self.pages['index.html']
+        landing = self.pages['archive-2026-12-09.html']
         for phrase in ('BROWSER GT PREVIEW', 'NOT PPO', 'NOT PHYSX', 'id="demo"'):
             self.assertIn(phrase, landing)
 

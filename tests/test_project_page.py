@@ -33,7 +33,7 @@ class Page(HTMLParser):
 class ProjectPageTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pages={p:(SITE/p).read_text() for p in ['index.html','evidence.html','figures.html']}
+        cls.pages={p:(SITE/p).read_text() for p in ['archive-2026-12-09.html','evidence.html','figures.html']}
         cls.m=record('docs/assets/paper/redesign-2026-10-22/manifest.json')
 
     def test_accessibility_links_and_unique_anchors(self):
@@ -49,7 +49,7 @@ class ProjectPageTest(unittest.TestCase):
             for image in p.images:self.assertGreater(len(image.get('alt','')),40)
 
     def test_legacy_illustrations_are_replaced_on_current_pages(self):
-        for name in ['index.html','figures.html']:
+        for name in ['archive-2026-12-09.html','figures.html']:
             p=Page(self.pages[name]);self.assertEqual(len(p.images),6,name)
             self.assertEqual([x['src'].split('/')[-1] for x in p.images],[f['id']+'.svg' for f in self.m['figures']])
             for old in ['../assets/paper/final/','../assets/paper/overview-2026-09-13/']:self.assertNotIn(old,self.pages[name])
@@ -118,15 +118,15 @@ class ProjectPageTest(unittest.TestCase):
     def test_gt_firewall_and_shadow_boundary(self):
         g=self.m['graph'];self.assertFalse(g['boia_applies_action'])
         self.assertFalse(any('gt' in p.lower() for edge in g['baseline_edges'] for p in edge))
-        for name in ['index.html','evidence.html']:
+        for name in ['archive-2026-12-09.html','evidence.html']:
             for word in ['ORACLE_TRUE_POSE_RASTER','NOT VALIDATED','NOT CONFIRMED','G5 HOLD','shadow-only','Independent review FAIL']:self.assertIn(word,self.pages[name],name)
-        self.assertIn('previous actor action, with XY updated after the governor',self.pages['index.html'])
-        self.assertNotIn('previous applied-action information',self.pages['index.html'])
+        self.assertIn('previous actor action, with XY updated after the governor',self.pages['archive-2026-12-09.html'])
+        self.assertNotIn('previous applied-action information',self.pages['archive-2026-12-09.html'])
 
     def test_browser_gt_appendix_is_separate(self):
-        demo=self.pages['index.html'].split('<section class="demo" id="demo"')[1]
+        demo=self.pages['archive-2026-12-09.html'].split('<section class="demo" id="demo"')[1]
         for phrase in ['BROWSER GT PREVIEW','NOT PPO','NOT PHYSX','None of the results above depend on it']:self.assertIn(phrase,demo)
-        self.assertNotIn('id="arena"',self.pages['index.html'].split('<section class="demo"')[0])
+        self.assertNotIn('id="arena"',self.pages['archive-2026-12-09.html'].split('<section class="demo"')[0])
 
     def test_visual_accessibility_rules(self):
         css=(SITE/'publication.css').read_text()

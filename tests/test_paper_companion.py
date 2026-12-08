@@ -120,7 +120,7 @@ class PaperCompanionTest(unittest.TestCase):
             self.assertEqual(public_docs.local_link_errors(path.read_text(), path, ROOT), [])
 
     def test_readme_and_site_expose_current_review_artifacts(self):
-        for path in (ROOT / "README.md", ROOT / "docs/status/index.html", ROOT / "docs/status/evidence.html"):
+        for path in (ROOT / "README.md", ROOT / "docs/status/archive-2026-12-09.html", ROOT / "docs/status/evidence.html"):
             text = path.read_text()
             self.assertIn(PAPER.relative_to(ROOT).as_posix(), text)
             # Unpublished drafts are named as local-only, never linked.

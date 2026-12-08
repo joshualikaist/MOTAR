@@ -440,7 +440,7 @@ class VnextDesignPageTest(unittest.TestCase):
         for name in ('index.html', 'figures.html', 'evidence.html', 'field-2026-11-26.html', 'vnext-design.html'):
             navs[name] = re.sub(r'\s+', '', NAV.search((SITE / name).read_text(encoding='utf-8')).group(1))
         self.assertEqual(len(set(navs.values())), 1, navs)
-        self.assertIn('<ahref="vnext-design.html">vNextdesign</a>', navs['index.html'])
+        self.assertIn('<ahref="vnext-design.html"><spanlang="en">vNextdesign</span>', navs['index.html'])
 
     def test_local_links_resolve(self):
         hrefs = re.findall(r'href="([^"#?]+)(?:[#?][^"]*)?"', self.page)

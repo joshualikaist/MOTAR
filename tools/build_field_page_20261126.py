@@ -121,11 +121,12 @@ is reported as not reproducible.</p>
 <a href="{TREE}/EXCLUDED.json">EXCLUDED.json</a>): sampled raw RGB-D frames, the drone-stop photographs, PX4 flight
 logs and colour photographs. They stay with the research team.</p></div></section>
 </main>'''
-    nav = ('<a href="index.html#camera-only">Camera-only</a><a href="field-2026-11-26.html">Field data</a>'
-           '<a href="vnext-design.html">vNext design</a>'
-           '<a href="index.html#system">System</a><a href="index.html#representation">Representation</a>'
-           '<a href="index.html#target-motion">Results</a><a href="index.html#boia">BOIA</a>'
-           '<a href="figures.html">Figures</a><a href="evidence.html">Evidence</a>')
+    nav = ('<a href="index.html"><span lang="en">Overview</span><span lang="ko">개요</span></a>'
+           '<a href="vnext-design.html"><span lang="en">vNext design</span><span lang="ko">vNext 설계</span></a>'
+           '<a href="field-2026-11-26.html"><span lang="en">Field data</span><span lang="ko">현장 데이터</span></a>'
+           '<a href="archive-2026-12-09.html"><span lang="en">Policy F</span><span lang="ko">Policy F</span></a>'
+           '<a href="figures.html"><span lang="en">Figures</span><span lang="ko">그림</span></a>'
+           '<a href="evidence.html"><span lang="en">Evidence</span><span lang="ko">근거</span></a>')
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="MOTAR field data: hand-held OAK-D depth recordings of 26 November 2026, their invalid-depth statistics and an offline obstacle-scan replay, with a script to re-run the checks.">

@@ -4,7 +4,7 @@
  * and mobile viewports.
  *
  * Serves the repository over loopback, injects tools/browser_validation/probe.js
- * into docs/status/index.html ONLY for the ?probe=1 request (the published file
+ * into docs/status/archive-2026-12-09.html ONLY for the ?probe=1 request (the published file
  * is never modified), runs each viewport for the full duration, and collects the
  * probe's JSON report.
  *
@@ -92,7 +92,7 @@ const server = http.createServer(function (request, response) {
   const query = new URLSearchParams(url[1] || '');
   if (url[0] === '/__frame') {
     const w = Number(query.get('w')), h = Number(query.get('h'));
-    const inner = '/docs/status/index.html?probe=1&seconds='
+    const inner = '/docs/status/archive-2026-12-09.html?probe=1&seconds='
       + encodeURIComponent(query.get('seconds') || '65')
       + '&label=' + encodeURIComponent(query.get('label') || 'framed');
     response.writeHead(200, {'content-type': MIME['.html']});
@@ -104,7 +104,7 @@ const server = http.createServer(function (request, response) {
     return;
   }
   const relative = decodeURIComponent(url[0]).replace(/^\/+/, '');
-  const file = path.resolve(repo, relative || 'docs/status/index.html');
+  const file = path.resolve(repo, relative || 'docs/status/archive-2026-12-09.html');
   if (!(file === repo || file.startsWith(repo + path.sep)) || !fs.existsSync(file)
       || fs.statSync(file).isDirectory()) {
     requestLog.push({url: request.url, status: 404});
@@ -132,7 +132,7 @@ function runViewport(port, viewport) {
     const url = framed
       ? `http://127.0.0.1:${port}/__frame?w=${viewport.w}&h=${viewport.h}`
         + `&seconds=${SECONDS}&label=${viewport.label}`
-      : `http://127.0.0.1:${port}/docs/status/index.html`
+      : `http://127.0.0.1:${port}/docs/status/archive-2026-12-09.html`
         + `?probe=1&seconds=${SECONDS}&label=${viewport.label}`;
     const args = [
       '--headless=new', '--no-sandbox', '--disable-dev-shm-usage',

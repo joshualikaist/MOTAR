@@ -17,7 +17,7 @@ The proposed path is Frozen PPO tracking → target observation loss → sensor 
 target belief → local obstacle representation and candidate reacquisition planning →
 intervention timing → CONTINUE or REACQUIRE PROPOSAL. Current validation is shadow-only;
 utility remains ABSTAIN and proposals do not command the vehicle. See the
-[website schematic](../status/index.html#boia).
+[website schematic](../status/figures.html#figure-6).
 
 ## Milestones and current gate
 
