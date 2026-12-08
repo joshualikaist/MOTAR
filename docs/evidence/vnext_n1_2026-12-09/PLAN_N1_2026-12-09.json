@@ -1,0 +1,207 @@
+{
+ "schema": "vnext_n1_eval_plan_v1",
+ "id": "PLAN_N1_2026-12-09",
+ "label": "DEV",
+ "status": "LAUNCH_COMMITTED",
+ "status_rule": "DEV plan (D-2026-12-09-3): committed with the launch after review r1 GO_WITH_FIXES (REVIEW_r1.md) and the r2 diff review (REVIEW_r2.md, plan-text fixes only, applied).",
+ "date": "2026-12-09",
+ "human_plan": "PLAN_N1_2026-12-09.md",
+ "question": "For the final policies of the search-reward run (CTRL_k36, SEARCH_k36) on its 512 deterministic validation episodes: (1) how does watch_v1 success grow when episodes last up to 120 s (success by 60, 75, 90, 120 s), and (2) does an evaluation-only minimum search speed of 1.2 m/s (SEARCH and RE_SEARCH modes only, before the safety filter) raise success without pushing the combined collision rate above 10 %? (3) user decision 2026-12-09 (training environment = fixed vertical bars + density only; the 2 moving obstacles are removed): is CTRL_k36 at 60 s, no floor, on the same 512 scenes, worse with moving obstacles 0 (off) than with 2 (on), in success or collisions per density, or above the 10 % collision bar, i.e. is a retrain needed?",
+ "background": "the policies search at about 0.7 m/s (cap 2.0); an offline projection put success at 62.5 % at 60 s and about 78 % at 90 s; N1 measures it",
+ "code": {
+  "runner": "tools/vnext_lab.py (actor kind 'weights', plan 'search_reward_v1', per-arm actor / episode_s / search_speed_floor_mps, launch parameters, --resume); per-arm moving_obstacles / moving_obstacle_draws",
+  "spec": "tools/vnext_lab_specs/n1_episode_length.py (preparation_timeout_s 2400 through Experiment.resources)",
+  "analysis": "tools/vnext_n1_analyse.py",
+  "bench": "motar_vnext/bench.py and bench_batched.py: search_speed_floor (default None = off), crash_class, path_m; moving_obstacle_draws (draw-only moving obstacles: same scene and draws as obstacles on, not simulated)",
+  "commit": "815822f7 (byte-identical port of the reviewed scratch diff 25b95ff..2421d8a)",
+  "cell_records": "per_env_extra: path_m, crash_class, route_fail_step, t_success, tape_sha256, tape_prefix_sha256 (first 600 steps); vnext_hold_diagnosis whole-result digests and the NativeCapture npz gain crash_class and path_m; the tape digests are only in per_env_extra"
+ },
+ "policies": {
+  "CTRL_k36": "weights of the search-reward run, CTRL arm after update 36: path, sha256 and actor_digest from <run_dir>/CTRL/validation_k36_CTRL_VALIDATION.json 'weights'",
+  "SEARCH_k36": "the same for SEARCH (<run_dir>/SEARCH/validation_k36_SEARCH_VALIDATION.json)",
+  "K24": "reference: the k24 full PPO state both arms started from (tools/vnext_lab_specs K24_ACTOR, digest 34e306fa...)",
+  "stopped_arm": "if an arm safety-stopped before k36 it has no k36 weights or validation record; the spec must then be amended before launch (open question)"
+ },
+ "conditions": {
+  "episode_s": [
+   60,
+   120
+  ],
+  "search_speed_floor_mps": [
+   null,
+   1.2
+  ],
+  "arms": [
+   "CTRL_60_M2 (moving obstacles 2; must equal the run's validation_k36_CTRL cells; 'on' side (b) of Q3)",
+   "SEARCH_60_M2 (moving obstacles 2; must equal validation_k36_SEARCH)",
+   "CTRL_60 (moving obstacles 0; 'off' side (a) of Q3; prefix check against CTRL_120)",
+   "CTRL_120",
+   "SEARCH_120",
+   "CTRL_120_F12",
+   "SEARCH_120_F12",
+   "K24_120"
+  ],
+  "rules": "plan search_reward_v1: watch_v1 outcome (watch_los corners), stop_hold_latch false, filter R6, scan on, recover off, rule set C OFF; deterministic actions; simple_v1 reward for every policy (rewards do not change outcomes)",
+  "moving_obstacles": {
+   "evaluation_arms": 0,
+   "moving_obstacle_draws": 2,
+   "parity_arms": 2
+  }
+ },
+ "scenes": {
+  "validation": [
+   {
+    "seed": 142001,
+    "bars": 170,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 142001,
+    "bars": 170,
+    "n": 128,
+    "offset": 128
+   },
+   {
+    "seed": 142002,
+    "bars": 205,
+    "n": 128,
+    "offset": 0
+   },
+   {
+    "seed": 142002,
+    "bars": 205,
+    "n": 128,
+    "offset": 128
+   }
+  ],
+  "episodes": 512,
+  "source": "PLAN_SEARCH_REWARD_2026-12-08.json population.validation (equal to the watch_v1 parent's)",
+  "long_tape": "120 s scenes are prepared with a 1,200-step target tape; the tape is generated step by step, so its first 601 points equal the 60 s tape (tests/test_vnext_n1_eval.py)",
+  "route_failures_probe": "CPU probe 2026-12-09: 0 of 512 target routes fail within 1,200 steps (INVALID_EXCLUSIONS limit 2 % per cell)"
+ },
+ "validity": {
+  "prefix_equivalence": "same scene and seed: the first 600 steps of a 120 s episode equal the 60 s episode (target tape, RNG streams, observations, actions, outcomes before 60 s); CPU test on the production cell path; on GPU the analysis compares CTRL_60 (moving obstacles 0) with the first 60 s of CTRL_120 (target route digests, outcomes by 60 s and the first 600 telemetry rows: alive, mode, detected, commands, observation hashes)",
+  "parity": "CTRL_60_M2 and SEARCH_60_M2 are must-match arms against the run's own validation_k36 cells (per_env, scene_digest, observation_digest); a mismatch stops the run (PARITY_FAILED)",
+  "exclusion_by_T": "the cell excludes an episode whose route fail step <= its steps (ROUTE_FAIL); at T the analysis applies the same rule to the T-prefix of the tape, which records failures only at steps < T/dt, so the episode is excluded at T when its fail step < T/dt; at the arm's horizon this equals the cell rule and is checked against the recorded per-episode outcome",
+  "moving_obstacles_off": "counter mode keys every draw by name, so the dynobs_* draws shift nothing else; with moving_obstacles 0 alone the target route changes (planned around the obstacles' swept boxes); moving_obstacle_draws 2 keeps it: CPU tests show static bars, target start, route tape and records, start pose and later draws bit-identical (counter mode, reference bench incl. the shared realism generator seed+10,000,003, and batched legacy)",
+  "moving_obstacles_off_probe": "CPU probe 2026-12-09 (600 steps): moving_obstacles 0 alone keeps bars, target start, start pose, phase and start visibility in all 512 episodes, but 222 of 512 target routes (58/52/58/54 per cell) diverge from the obstacles-on route within 60 s (median first divergence 14-27 s); moving_obstacle_draws 2: 0 of 512 episodes differ on all 4 cells (bars, target start, start pose, phase, start visibility, route tape P/V and fail steps equal; 600 steps, counter mode)",
+  "route_pairing": "every cell records per-episode SHA-256 digests of its target tape (tape_sha256) and of its first 600 steps (tape_prefix_sha256); the analysis requires equal prefix digests across all arms (CTRL_60_M2 vs CTRL_60, SEARCH_60_M2 vs the 0-obstacle SEARCH arms) and 120 s prefix digests equal to the 60 s digests; a mismatch makes the Q3 comparison INVALID_PAIRING, the speed reading INVALID_PAIRING, or the prefix section INVALID"
+ },
+ "measures": {
+  "success_by_T": "T = 60, 75, 90, 120 s; a success counts only if its success time <= T; per density and pooled, exact 95 % CI",
+  "first_sighting": "Kaplan-Meier time to first detection (censored at the episode end); sighted by 10..120 s and median",
+  "path": "path_m = sum over alive steps of |v_xy| x dt (true velocity); mean, quantiles, mean speed",
+  "collision": "CRASH + TARGET_COLLISION per density at each T against the 10 % bar (D-2026-12-09-1), exact 95 % CI; CRASH split by crash_class (pillar, floor, ceiling, moving_obstacle; no wall surfaces); TC separate; also the rate without moving_obstacle crashes",
+  "paired": "same episodes: exact McNemar p (two-sided and both one-sided) and the Newcombe hybrid score 95 % interval for a paired difference (Newcombe 1998, method 10): floor vs none per policy; SEARCH vs CTRL per condition; success and collision, at each T",
+  "search_speed": "mean requested and applied horizontal speed over alive SEARCH / RE_SEARCH steps (telemetry)",
+  "moving_obstacles": "a = CTRL_60 (off) vs b = CTRL_60_M2 (on) at T = 60 s, per density and pooled, for success, combined collision and combined collision without moving_obstacle crashes: difference a - b, discordant counts, exact McNemar p (two-sided, one-sided each way), Newcombe hybrid score 95 % interval (method 10)",
+  "resolution": "n = 256 per density: 10 % (20 %) discordant success pairs split evenly give about +-3.9 pp (-5.8/+5.0 pp); 6 (12) discordant collision pairs split evenly give about +-2.3 pp (+-3.0 pp)"
+ },
+ "reading_rules_dev": {
+  "nature": "descriptive DEV labels fixed before data; they suggest the next training setting and decide nothing",
+  "episode_length": "per policy, pooled, no floor: gain = success_by_120 - success_by_60. gain < 3 pp -> LENGTH_NO_GAIN_KEEP_60S; otherwise TRAIN_EPISODE_<T>S for the smallest T in {75, 90, 120} with success_by_T >= success_by_120 - 0.25 x gain (captures at least 75 % of the gain); suffix _COLLISION_ABOVE_BAR if the combined collision rate by T exceeds 10 % at either density",
+  "speed_incentive": "per policy at T = 120, floor vs none, pooled: floor-only > none-only successes and exact McNemar p < 0.05 -> SPEED_INCENTIVE_SUPPORTED (a training speed incentive is worth a run), or SPEED_FLOOR_UNSAFE if the floor arm's combined collision rate exceeds 10 % at either density; none-only > floor-only with p < 0.05 -> SPEED_FLOOR_HARMS; otherwise SPEED_NO_DETECTED_EFFECT",
+  "also_reported": [
+   "the floor comparison (floor vs none) at every T from the 120 s arms, as paired tables; no label at T < 120",
+   "SEARCH vs CTRL per condition",
+   "K24 at 120 s"
+  ],
+  "retrain": {
+   "arms": "a = off = CTRL_60, b = on = CTRL_60_M2; T = 60 s; each density separately (the pooled row is not used)",
+   "alpha_one_sided": 0.05,
+   "success_margin": 0.05,
+   "collision_margin": 0.03,
+   "collision_bar": 0.1,
+   "INVALID_PAIRING": "target route digests of a and b differ or are missing",
+   "RETRAIN_INDICATED": "at either density, off is significantly worse by one-sided exact McNemar (lower success, higher combined collision, or higher combined collision without moving_obstacle crashes), or CTRL_60's combined collision rate is above the 10 % bar (D-2026-12-09-1); reasons listed",
+   "NO_DEGRADATION_DETECTED": "not indicated and, at both densities, the Newcombe 95 % lower bound of the success difference >= -0.05 and the upper bound of both collision differences <= +0.03",
+   "INCONCLUSIVE": "otherwise; the bounds outside their margins are listed",
+   "fixed": "margins and alpha fixed before any data"
+  }
+ },
+ "resources": {
+  "GPU_jobs": 1,
+  "when": "after the search-reward training run has finished (its weights do not exist before)",
+  "affinity": "0-3,6-11 main; preparation 12-15 (plan resources); never 4/5",
+  "kernel": "vnext_lab records the kernel fault count before and after every attempt and every cell; any increase -> HOST_FAULT (not resumable); check the journal and the offline CPU list before launch",
+  "estimate_s": 9200,
+  "estimate_source": "run_r2 validation 578 s per 4 cells at 600 steps: 2 parity arms x 4 cells x 145 s + 5 long arms x 4 cells x about 290 s + 8 scene preparations (60 s: about 60 s each; 120 s: 100-280 s each on 4 CPU workers, probe); + CTRL_60 (moving obstacles 0): 4 cells x 145 s + 4 preparations ; +500 s margin: a single-worker probe took 1,431 s to prepare cell 142002/205/128 (r2 review)",
+  "hard_limit_s": 18000,
+  "disk": "about 0.3 GB (telemetry about 7.5 MB per 120 s cell incl. observation hashes, prepared scenes, records); launch requires >= 3.5 GB free",
+  "preparation_timeout_s": 2400
+ },
+ "launch": {
+  "command": "timeout -k 30 18000 nice -n 10 taskset -c 0-3,6-11 prlimit --as=60000000000 env PYTHONPATH=<worktree> PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 /home/fair/miniconda3/envs/aerialgym/bin/python -B tools/vnext_lab.py n1_episode_length --out /home/fair/motar_tmp/vnext_n1_20261209/run --head <committed HEAD> --param run_dir=/home/fair/motar_tmp/vnext_search_reward_20261208/run --param ctrl_weights=<path> --param ctrl_sha256=<sha256> --param ctrl_digest=<actor_digest> --param search_weights=<path> --param search_sha256=<sha256> --param search_digest=<actor_digest>",
+  "resume": "same command plus --resume (status RUNNING or ERROR only; same spec bytes, description, parameters and source; completed cells are kept after a SHA-256 check)",
+  "analysis": "python -B tools/vnext_n1_analyse.py /home/fair/motar_tmp/vnext_n1_20261209/run --out /home/fair/motar_tmp/vnext_n1_20261209/analysis (CPU)",
+  "preconditions_after_port": [
+   "the ported diff equals the scratch diff 25b95ff..2421d8a (N1.patch)",
+   "on the ported head, test_vnext_n1_eval, test_vnext_n1_analyse and test_vnext_lab pass",
+   "on the ported head, test_canonical_docs, test_experiment_index, test_vnext_design_page and test_vnext_search_memory show the same failure ids as on the head before the port",
+   "the search-reward run's STATE shows both arms reached k36 (no safety stop); otherwise the spec is amended first"
+  ],
+  "parameters": {
+   "run_dir": "/home/fair/motar_tmp/vnext_search_reward_20261208/run",
+   "ctrl_weights": "/home/fair/motar_tmp/vnext_search_reward_20261208/run/CTRL/validation_k36_CTRL_weights.pth",
+   "ctrl_sha256": "9d0197cb6d0f9ab7b6baffbd55d3e5bda7b7cfc7914c50caee95bcc5eee047af",
+   "ctrl_digest": "a40c3feefb7e6ae4f39e1422c6b5e1acadde4a16f04143ae58b0d9408a1e0259",
+   "search_weights": "/home/fair/motar_tmp/vnext_search_reward_20261208/run/SEARCH/validation_k36_SEARCH_weights.pth",
+   "search_sha256": "be35c7c76902c57ff7c682036039c412abef57eabcba8bf53645dac7e0649272",
+   "search_digest": "5e173e73d57ed530bb293c87c93cc683327113bda4f6f8d422ac26d62f669372"
+  }
+ },
+ "smoke": {
+  "purpose": "one CUDA engineering smoke of every arm and of resume; not evidence",
+  "command": "the launch command with --smoke --smoke-steps 700 --out /home/fair/motar_tmp/vnext_n1_20261209/smoke_r1 (first cell of each arm, 32 environments, 700 steps; no parity)",
+  "resume_check": "start it under timeout -k 5 600 so it is cut mid-run, then rerun with --resume: status SMOKE_DONE, no completed cell rerun, partial cell renamed *.aborted_*",
+  "after": "run the analysis on the smoke folder: every smoke arm runs 700 steps, so only T = 60 s is analysed; the prefix section must read EQUAL; this proves the plumbing only (32 environments of the first cell), not the full-size prefix equivalence"
+ },
+ "outputs": {
+  "root": "/home/fair/motar_tmp/vnext_n1_20261209",
+  "run": "/home/fair/motar_tmp/vnext_n1_20261209/run (LAB_SUMMARY.json, cells_<ARM>/<ARM>_<i>/RESULT.json, telemetry.npz)",
+  "smoke": "/home/fair/motar_tmp/vnext_n1_20261209/smoke_r1",
+  "analysis": "/home/fair/motar_tmp/vnext_n1_20261209/analysis (N1_ANALYSIS.json, N1_ANALYSIS.md)"
+ },
+ "limits": [
+  "DEV, one run's final policies, one validation population (the run's model-selection cells, not fresh test scenes)",
+  "the 1.2 m/s floor is an evaluation-only intervention on the policy's request; it shows whether faster search pays off, not what a speed-trained policy would do",
+  "success by T < 120 s from the 120 s arms rests on prefix equivalence: tested on CPU and checked on GPU by CTRL_60 vs the first 60 s of CTRL_120",
+  "the policies were trained on 60 s episodes; behaviour after 60 s is out of their training horizon",
+  "Q3 tests the trained CTRL policy without moving obstacles; it does not show what a policy trained without them would do; per density (n = 256) it resolves differences of a few percentage points (see measures.resolution); larger discordance gives INCONCLUSIVE",
+  "RETRAIN_INDICATED combines up to six one-sided tests and the bar test, so under no effect it fires more often than 5 % (at most about 26 %, less because the measures are correlated); the rule errs toward retraining",
+  "collision without moving-obstacle crashes: a pair whose on arm ended on a moving obstacle counts as no event for on, while the off arm keeps flying and may later hit a bar; this leans slightly toward off worse"
+ ],
+ "environment": {
+  "rule": "every element listed; nothing from an unlisted default; full effective BenchConfig per density in N1_BENCH_CONFIG.json (120 s evaluation arm; 60 s arms differ only in episode_s, parity arms only in moving_obstacles 2 / draws 0)",
+  "arena": "40 x 40 m (arena_half_m 20), floor z = 0, no ceiling, no walls; out of bounds |x| or |y| > 20 m, z < 0.2 m, z > 2.9 m",
+  "static_obstacles": "fixed vertical bars, height 3.0 m, radius 0.10-0.15 m, uniform positions, 1.2 m clear radius around the start",
+  "density": {
+   "170": "seed 142001, 2 cells x 128",
+   "205": "seed 142002, 2 cells x 128"
+  },
+  "moving_obstacles": 0,
+  "moving_obstacle_draws": 2,
+  "moving_obstacles_parity_arms": {
+   "count": 2,
+   "placement": "centre uniform in the arena 2 m inside each edge, at least 2 m from the vehicle start and clear of the target start",
+   "motion": "x = centre + 0.6 m sin(0.25 t + phase), phase uniform in [0, 2 pi) (max 0.15 m/s)",
+   "shape": "realism.MovingObstacles: 0.3 m half-width boxes, 3 m tall; simulated by the bench as bars of radius 0.3 m, 3 m tall, for depth and collision (crash_class moving_obstacle)",
+   "route_keepout": "target route avoids each obstacle's swept box, half width 0.95 m"
+  },
+  "target": "identical quadrotor (width 0.165-0.222 m, wobble 5 deg), rendered in depth (target_quad on), GT-planned route, speed 1.0-1.5 m/s, a_max 1.0 m/s2, tracking margin 0.75 m, start distance 5-15 m",
+  "vehicle_start": "(0, 0, 1.5 m), yaw uniform in (-pi, pi]",
+  "vehicle_randomisation": "tau_v 0.15-0.35 s, action delay 1-2 steps, a_max 6 m/s2, tau_yaw 0.1 s, radius 0.18 m; no gain randomisation; ego drift 0, jump rate 0",
+  "sensor": "depth 78 x 58 (downsample 8); top_invalid_frac 19/468 (rows 0-18 of the 468-row field image) = top 2 of 58 rows at policy resolution; blob invalid p 0.10, background 30 m, sky false depth p 0.027 above sin 0.17; detector range scale 0.862-1.160, det range 10 m, fp rate 0; depth_target_range on (target range from the central 3 x 3 depth samples in the detection box, within 30 % of the size-based range)",
+  "control": "dt 0.1 s, 5 substeps, command frame H, planner A (v_search 1.2 m/s, scan on, recover off, STOP-HOLD latch off), safety filter R6 with speed cap 2.0 m/s (fixed_cap_mps), yaw cap 90 deg/s",
+  "outcome": "watch_v1: SUCCESS after watch_s 1.0 s cumulative (not consecutive) watching; watching = range 0.4-0.8 m, box inside the image with 8 px margin, line of sight to the target corners clear (watch_los corners); watch_near_m 1.0 diagnostics only; CRASH on any obstacle contact, TARGET_COLLISION r 0.3 m, rule set C OFF",
+  "episode_s": [
+   60,
+   120
+  ],
+  "dt_s": 0.1,
+  "actions": "deterministic",
+  "target_start_visibility": "hidden 'occluded': start candidates whose line of sight from the vehicle is blocked by a bar are preferred (then out of view, then any clear candidate)",
+  "collision_bar": "combined collision <= 10 % per density (D-2026-12-09-1)"
+ }
+}

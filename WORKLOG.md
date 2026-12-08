@@ -4005,3 +4005,24 @@ unchanged); tests 51/51.
   default since `b643a89b`). New plans set `moving_obstacles = 0`; unit N1 measures CTRL k36 with 2 vs 0.
 - **Next:** N1 launch commit (plan, family suite), one CUDA smoke with resume, the N1 evaluation, its analysis and a
   report with decision 2 (next training settings); then publication of `vnext/dev` to `main` (front page).
+
+## 2026-12-09 — N1 launch commit: episode length, search-speed floor, moving obstacles 2 vs 0 (DEV evaluation)
+
+- **Plan:** `docs/evidence/vnext_n1_2026-12-09/PLAN_N1_2026-12-09.md` (+ JSON, `N1_BENCH_CONFIG.json`). Arms:
+  CTRL_60_M2 and SEARCH_60_M2 (parity with the run's validation_k36 cells, moving obstacles 2); CTRL_60 (moving
+  obstacles 0, draw-only, paired with CTRL_60_M2); CTRL/SEARCH_120; CTRL/SEARCH_120_F12 (1.2 m/s floor); K24_120.
+  Scenes: the run's 4 validation cells (512 episodes), deterministic actions. Every element of the environment is
+  listed in the plan (D-2026-12-09-4 rule).
+- **Review (D-2026-12-09-3):** r1 one Opus 5.5 reviewer GO_WITH_FIXES (P1: the retrain rule ignored direction; P2: CI
+  method, environment card, run-time route pairing, reference-bench test, port checks); fixes in the scratch series,
+  r2 diff review GO_WITH_FIXES with plan-text fixes only, applied. Copies `REVIEW_r1.md`, `REVIEW_r2.md`.
+- **Port checks:** `815822f7` code files byte-identical to the reviewed scratch head `2421d8a`; `run_tests.py --family
+  vnext` at `815822f7`: PASS, 939 tests, 0 failures, 1,186 s (log `~/motar_tmp/publish_20261209/family_815822f7.log`);
+  this includes `test_vnext_n1_eval`, `test_vnext_n1_analyse`, `test_vnext_lab`, `test_experiment_index`,
+  `test_canonical_docs`, `test_vnext_design_page` and `test_vnext_search_memory`. Both search-reward arms reached k36
+  (no safety stop).
+- **Run:** one GPU job, cores 0-3 and 6-11 (preparation 12-15), never 4/5; `timeout -k 30 18000`; estimate about
+  9,200 s; output `~/motar_tmp/vnext_n1_20261209/`. First one CUDA smoke with resume (`smoke_r1`). No side CPU work
+  during the evaluation (route planning runs on the CPU). The tree is frozen until the run ends.
+- **Next:** smoke, evaluation, `tools/vnext_n1_analyse.py`, an independent results review, the result record and a
+  report (decision 2: next training settings).
