@@ -5,19 +5,23 @@ Where MOTAR stands now, in at most 140 lines. It is not a log: history is in [`H
 [`EVIDENCE.md`](EVIDENCE.md). Every status below names its record. Where this file and a record disagree, the record
 is right; where it and a [`DECISIONS.md`](DECISIONS.md) entry disagree, the entry is right.
 
-**Last verified:** 2026-12-09 KST against `vnext/dev` `815822f7` and the decisions through D-2026-12-09-4, after
-the search-reward result was recorded. DECISIONS index rows dated after this line are newer than this file.
+**Last verified:** 2026-12-09 KST against `vnext/dev` `a7ac3e34` and the decisions through D-2026-12-09-4, after
+the N1 result was recorded. DECISIONS index rows dated after this line are newer than this file.
 
 ## Now
 
 - **Line:** MOTAR vNext, OAK-D RGB-D camera + VIO, no LiDAR (D-2026-11-30-1). Branch `vnext/dev`, worktree
   `/home/fair/workspaces/aerial_gym_ws/src/MOTAR-vnext`.
-- **Next run:** unit N1 (DEV evaluation, no training): episode length 60→120 s, an evaluation-only search-speed floor,
-  and CTRL k36 with moving obstacles 2 vs 0 (D-2026-12-09-4). Code `815822f7`; plan committed with its launch.
+- **Next run:** none launched. The next training setting waits for the user's choice of the mission time budget
+  (60 s or 120 s). N1 suggests 120 s episodes, no speed floor and no search reward, with moving obstacles 0.
 - **Current policy:** the watch_v1 student after 24 PPO updates (k24),
   `~/motar_tmp/vnext_watch_train_20261208/run_r2/W/update_k24_W_state.pth`, SHA-256 `79cde655…6972`, actor digest
   `34e306fa…6b27`.
 - **Last closed units:**
+  - unit N1 (DEV evaluation of the k36 policies, no training): **TRAIN_EPISODE_120S** (CTRL success 65.2 % at 60 s,
+    85.7 % at 120 s), **SPEED_NO_DETECTED_EFFECT** (1.2 m/s floor), moving obstacles off **NO_DEGRADATION_DETECTED**
+    (CTRL, 60 s). Independent results review PASS_WITH_LIMITS.
+    [`RESULT_N1_2026-12-09.md`](evidence/vnext_n1_2026-12-09/RESULT_N1_2026-12-09.md)
   - search-reward DEV run (D-2026-12-08-2): **NO_DETECTED_DIFFERENCE_DEV**, independent results review
     PASS_WITH_LIMITS. SEARCH 655 vs CTRL 659 of 1,021 paired episodes (p = 0.840); obstacle + target collisions
     ≤ 3.13 % for every policy at each density.
@@ -31,9 +35,10 @@ the search-reward result was recorded. DECISIONS index rows dated after this lin
   - search_v1 G0: **G0_HOLD**; independent results review NOT_RUN.
     [`RESULT_G0_2026-12-08.md`](evidence/vnext_search_v1_g0_2026-12-08/RESULT_G0_2026-12-08.md)
   - Publication: GitHub `main` = `7dcf34f2`, pushed 2026-12-08 21:09 KST (D-2026-12-08-2).
-- **Waiting for the user:** the next step after G0_HOLD (RESULT_G0, "Next options"); whether new plans keep the
-  per-class obstacle bars of spec §23.3 (teacher DEV gate: zero obstacle crashes; student acceptance: obstacle
-  collision ≤ 5 %) under the combined bar of D-2026-12-09-1; any further push or merge into `main`.
+- **Waiting for the user:** the mission time budget for the next training (60 s or 120 s; RESULT_N1); the next
+  step after G0_HOLD (RESULT_G0, "Next options"); whether new plans keep the per-class obstacle bars of spec §23.3
+  (teacher DEV gate: zero obstacle crashes; student acceptance: obstacle collision ≤ 5 %) under the combined bar of
+  D-2026-12-09-1; any further push or merge into `main`.
 - **Before the next training run (D-2026-12-09-1):** the shared helpers that hard-code 2 % take their caps from the
   plan. The bench records the obstacle class of a crash since `815822f7` (`crash_class`).
 

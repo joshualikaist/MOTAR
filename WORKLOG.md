@@ -4026,3 +4026,36 @@ unchanged); tests 51/51.
   during the evaluation (route planning runs on the CPU). The tree is frozen until the run ends.
 - **Next:** smoke, evaluation, `tools/vnext_n1_analyse.py`, an independent results review, the result record and a
   report (decision 2: next training settings).
+
+## 2026-12-09 — N1 result: TRAIN_EPISODE_120S, SPEED_NO_DETECTED_EFFECT, NO_DEGRADATION_DETECTED (DEV evaluation)
+
+- **Run:** launched 07:09:23 KST from `a7ac3e34` (clean), one commit after the launch commit `d9e6a9f9`. That commit
+  changes only the analysis (3 lines in `tools/vnext_n1_analyse.py`, 13 in its test; the run executes neither). Its
+  diff review r3 returned GO at 07:10:43, after the launch and before the analysis. Smokes at `d9e6a9f9`:
+  `smoke_r1` finished inside its 600 s cut, so `smoke_r2` was cut at 240 s and resumed; both read EQUAL. The run
+  ended at 09:22: COMPLETE, 32 cells of 128 episodes, kernel fault count 0 before and after. The 8 parity cells equal
+  the search-reward run's `validation_k36` records, and the route pairing and the prefix check read EQUAL.
+- **Results** (512 validation episodes per arm, deterministic actions; `RESULT_N1_2026-12-09.md`):
+
+  | Question | Measured | DEV label |
+  |---|---|---|
+  | Episode length | success at 60 / 75 / 90 / 120 s: CTRL 65.2 / 72.3 / 78.9 / 85.7 %, SEARCH 64.6 / 70.7 / 76.8 / 85.4 %, K24 63.5 / 72.9 / 76.6 / 84.8 % | TRAIN_EPISODE_120S (CTRL, SEARCH) |
+  | Speed floor 1.2 m/s (120 s, pooled) | CTRL 426 vs 439 (p = 0.187), SEARCH 430 vs 437 (p = 0.551); at 60 s CTRL 306 vs 334 (p = 0.022, no label) | SPEED_NO_DETECTED_EFFECT |
+  | Moving obstacles off vs on (CTRL, 60 s) | success 168 vs 160 (170 bars), 166 vs 162 (205); collision 8 vs 10, 13 vs 12; bounds within −5 / +3 pp | NO_DEGRADATION_DETECTED |
+
+  Combined collision is at most 5.9 % per density in every arm; 1 CRASH in 4,096 episodes (pillar). SEARCH vs CTRL:
+  no paired difference at any T.
+- **Not supported:** "a 1.2 m/s evaluation-only search floor raises success": measured 426 vs 439 (CTRL) and 430 vs
+  437 (SEARCH) at 120 s, and fewer CTRL successes at 60 s.
+- **Review:** results review r4, one Opus 5.5 reviewer, PASS_WITH_LIMITS: 0 differences in 2,541 recomputed values,
+  no P1. P2-1: the analyser computes Newcombe method 8 although the plan and output name method 10; method 10 moves
+  any bound by at most 0.16 pp and changes no label (Beads `motar-5la.49`). P2-2: 120 s is the top of the tested
+  range and the policies were trained on 60 s. P2-3: the floor's 60 s loss for CTRL is reported beside its label.
+- **Reported to the user (Korean):** the search-reward conclusion (search reward not adopted), then the N1 results.
+- **Decision:** none taken. Open for the user: the mission time budget of the next training (60 s or 120 s).
+- **Files:** `docs/evidence/vnext_n1_2026-12-09/` adds `RESULT_N1_2026-12-09.md`, `N1_ANALYSIS.md` (analyser output),
+  `REVIEW_r3.md` and `REVIEW_r4.md` (unchanged copies). Outside Git: `~/motar_tmp/vnext_n1_20261209/` (`run/`,
+  `analysis/`, `review_results/`, `smoke_r1/`, `smoke_r2/`, `launch.sh`, `run_20261209_070923.log`).
+- **Next:** publication of `vnext/dev` to `main` (front page, user request) through the guarded `daily_publish`
+  checks; then the next training plan, with every element of the environment listed, once the user has chosen the
+  time budget.
