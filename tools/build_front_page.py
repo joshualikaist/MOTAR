@@ -191,6 +191,7 @@ def build(rec=None, root=ROOT, slot_paths=None):
     hero = f'''<header class="hero" id="top">
 <p class="eyebrow">{t("Robotics research · simulation study", "로보틱스 연구 · 시뮬레이션 연구")}</p>
 <h1>MOTAR</h1>
+<p class="more"><a href="k48-review.html"><span lang="en">Latest PPO results and design rationale →</span><span lang="ko">최신 PPO 성적과 설계 근거 보기 →</span></a></p>
 <p class="expansion">Moving Object Tracking And Rendezvous</p>
 <p class="subtitle">{t("Reinforcement Learning for UAV Tracking and Close Approach in Random Obstacle Fields",
                        "무작위 장애물 환경에서 UAV 추적과 근접 접근을 위한 강화학습")}</p>

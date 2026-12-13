@@ -1,0 +1,568 @@
+{
+ "Plan": {
+  "side": 40.0,
+  "seconds": 120.0,
+  "bars": [
+   170,
+   205
+  ]
+ },
+ "T120": {
+  "decision": {
+   "primary": {
+    "a": 887,
+    "b": 878,
+    "diff": 0.008797653958944282,
+    "mcnemar_exact_p": 0.5259245063255021,
+    "n": 1023,
+    "only_a": 84,
+    "only_b": 75
+   }
+  }
+ },
+ "PPO": {
+  "by_policy": {
+   "CTRL": {
+    "170": {
+     "conditions": {
+      "measured_v1": {
+       "counts": {
+        "detected_timeout": 143,
+        "never_detected_timeout": 107,
+        "obstacle_crash": 23,
+        "out_of_bounds": 0,
+        "success": 198,
+        "target_collision": 41
+       }
+      },
+      "native": {
+       "counts": {
+        "detected_timeout": 23,
+        "never_detected_timeout": 25,
+        "obstacle_crash": 0,
+        "out_of_bounds": 0,
+        "success": 451,
+        "target_collision": 13
+       }
+      }
+     }
+    },
+    "205": {
+     "conditions": {
+      "measured_v1": {
+       "counts": {
+        "detected_timeout": 153,
+        "never_detected_timeout": 103,
+        "obstacle_crash": 32,
+        "out_of_bounds": 0,
+        "success": 172,
+        "target_collision": 51
+       }
+      },
+      "native": {
+       "counts": {
+        "detected_timeout": 23,
+        "never_detected_timeout": 37,
+        "obstacle_crash": 0,
+        "out_of_bounds": 0,
+        "success": 436,
+        "target_collision": 15
+       }
+      }
+     }
+    },
+    "all": {
+     "conditions": {
+      "measured_v1": {
+       "counts": {
+        "detected_timeout": 296,
+        "never_detected_timeout": 210,
+        "obstacle_crash": 55,
+        "out_of_bounds": 0,
+        "success": 370,
+        "target_collision": 92
+       }
+      },
+      "native": {
+       "counts": {
+        "detected_timeout": 46,
+        "never_detected_timeout": 62,
+        "obstacle_crash": 0,
+        "out_of_bounds": 0,
+        "success": 887,
+        "target_collision": 28
+       }
+      }
+     }
+    }
+   },
+   "INITIAL": {
+    "170": {
+     "conditions": {
+      "measured_v1": {
+       "counts": {
+        "detected_timeout": 163,
+        "never_detected_timeout": 108,
+        "obstacle_crash": 36,
+        "out_of_bounds": 0,
+        "success": 169,
+        "target_collision": 36
+       }
+      },
+      "native": {
+       "counts": {
+        "detected_timeout": 29,
+        "never_detected_timeout": 28,
+        "obstacle_crash": 0,
+        "out_of_bounds": 0,
+        "success": 440,
+        "target_collision": 15
+       }
+      }
+     }
+    },
+    "205": {
+     "conditions": {
+      "measured_v1": {
+       "counts": {
+        "detected_timeout": 166,
+        "never_detected_timeout": 105,
+        "obstacle_crash": 39,
+        "out_of_bounds": 0,
+        "success": 161,
+        "target_collision": 40
+       }
+      },
+      "native": {
+       "counts": {
+        "detected_timeout": 16,
+        "never_detected_timeout": 37,
+        "obstacle_crash": 2,
+        "out_of_bounds": 0,
+        "success": 438,
+        "target_collision": 18
+       }
+      }
+     }
+    },
+    "all": {
+     "conditions": {
+      "measured_v1": {
+       "counts": {
+        "detected_timeout": 329,
+        "never_detected_timeout": 213,
+        "obstacle_crash": 75,
+        "out_of_bounds": 0,
+        "success": 330,
+        "target_collision": 76
+       }
+      },
+      "native": {
+       "counts": {
+        "detected_timeout": 45,
+        "never_detected_timeout": 65,
+        "obstacle_crash": 2,
+        "out_of_bounds": 0,
+        "success": 878,
+        "target_collision": 33
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "Latency": {
+  "comparisons": {
+   "NATIVE_vs_A": {
+    "170": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 143,
+        "never_detected_timeout": 107,
+        "obstacle_crash": 23,
+        "out_of_bounds": 0,
+        "success": 198,
+        "target_collision": 41
+       }
+      },
+      "NATIVE": {
+       "counts": {
+        "detected_timeout": 140,
+        "never_detected_timeout": 94,
+        "obstacle_crash": 15,
+        "out_of_bounds": 0,
+        "success": 232,
+        "target_collision": 31
+       }
+      }
+     }
+    },
+    "205": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 153,
+        "never_detected_timeout": 103,
+        "obstacle_crash": 32,
+        "out_of_bounds": 0,
+        "success": 172,
+        "target_collision": 51
+       }
+      },
+      "NATIVE": {
+       "counts": {
+        "detected_timeout": 137,
+        "never_detected_timeout": 96,
+        "obstacle_crash": 19,
+        "out_of_bounds": 0,
+        "success": 232,
+        "target_collision": 27
+       }
+      }
+     }
+    },
+    "all": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 296,
+        "never_detected_timeout": 210,
+        "obstacle_crash": 55,
+        "out_of_bounds": 0,
+        "success": 370,
+        "target_collision": 92
+       }
+      },
+      "NATIVE": {
+       "counts": {
+        "detected_timeout": 277,
+        "never_detected_timeout": 190,
+        "obstacle_crash": 34,
+        "out_of_bounds": 0,
+        "success": 464,
+        "target_collision": 58
+       }
+      }
+     }
+    }
+   },
+   "TEN_vs_A": {
+    "170": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 143,
+        "never_detected_timeout": 107,
+        "obstacle_crash": 23,
+        "out_of_bounds": 0,
+        "success": 198,
+        "target_collision": 41
+       }
+      },
+      "TEN": {
+       "counts": {
+        "detected_timeout": 157,
+        "never_detected_timeout": 103,
+        "obstacle_crash": 12,
+        "out_of_bounds": 0,
+        "success": 216,
+        "target_collision": 24
+       }
+      }
+     }
+    },
+    "205": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 153,
+        "never_detected_timeout": 103,
+        "obstacle_crash": 32,
+        "out_of_bounds": 0,
+        "success": 172,
+        "target_collision": 51
+       }
+      },
+      "TEN": {
+       "counts": {
+        "detected_timeout": 147,
+        "never_detected_timeout": 96,
+        "obstacle_crash": 12,
+        "out_of_bounds": 0,
+        "success": 231,
+        "target_collision": 25
+       }
+      }
+     }
+    },
+    "all": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 296,
+        "never_detected_timeout": 210,
+        "obstacle_crash": 55,
+        "out_of_bounds": 0,
+        "success": 370,
+        "target_collision": 92
+       }
+      },
+      "TEN": {
+       "counts": {
+        "detected_timeout": 304,
+        "never_detected_timeout": 199,
+        "obstacle_crash": 24,
+        "out_of_bounds": 0,
+        "success": 447,
+        "target_collision": 49
+       }
+      }
+     }
+    }
+   },
+   "TEN_vs_ZERO": {
+    "170": {
+     "conditions": {
+      "TEN": {
+       "counts": {
+        "detected_timeout": 157,
+        "never_detected_timeout": 103,
+        "obstacle_crash": 12,
+        "out_of_bounds": 0,
+        "success": 216,
+        "target_collision": 24
+       }
+      },
+      "ZERO": {
+       "counts": {
+        "detected_timeout": 149,
+        "never_detected_timeout": 112,
+        "obstacle_crash": 10,
+        "out_of_bounds": 0,
+        "success": 220,
+        "target_collision": 21
+       }
+      }
+     }
+    },
+    "205": {
+     "conditions": {
+      "TEN": {
+       "counts": {
+        "detected_timeout": 147,
+        "never_detected_timeout": 96,
+        "obstacle_crash": 12,
+        "out_of_bounds": 0,
+        "success": 231,
+        "target_collision": 25
+       }
+      },
+      "ZERO": {
+       "counts": {
+        "detected_timeout": 141,
+        "never_detected_timeout": 95,
+        "obstacle_crash": 15,
+        "out_of_bounds": 0,
+        "success": 229,
+        "target_collision": 31
+       }
+      }
+     }
+    },
+    "all": {
+     "conditions": {
+      "TEN": {
+       "counts": {
+        "detected_timeout": 304,
+        "never_detected_timeout": 199,
+        "obstacle_crash": 24,
+        "out_of_bounds": 0,
+        "success": 447,
+        "target_collision": 49
+       }
+      },
+      "ZERO": {
+       "counts": {
+        "detected_timeout": 290,
+        "never_detected_timeout": 207,
+        "obstacle_crash": 25,
+        "out_of_bounds": 0,
+        "success": 449,
+        "target_collision": 52
+       }
+      }
+     }
+    }
+   },
+   "ZERO_vs_A": {
+    "170": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 143,
+        "never_detected_timeout": 107,
+        "obstacle_crash": 23,
+        "out_of_bounds": 0,
+        "success": 198,
+        "target_collision": 41
+       }
+      },
+      "ZERO": {
+       "counts": {
+        "detected_timeout": 149,
+        "never_detected_timeout": 112,
+        "obstacle_crash": 10,
+        "out_of_bounds": 0,
+        "success": 220,
+        "target_collision": 21
+       }
+      }
+     }
+    },
+    "205": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 153,
+        "never_detected_timeout": 103,
+        "obstacle_crash": 32,
+        "out_of_bounds": 0,
+        "success": 172,
+        "target_collision": 51
+       }
+      },
+      "ZERO": {
+       "counts": {
+        "detected_timeout": 141,
+        "never_detected_timeout": 95,
+        "obstacle_crash": 15,
+        "out_of_bounds": 0,
+        "success": 229,
+        "target_collision": 31
+       }
+      }
+     }
+    },
+    "all": {
+     "conditions": {
+      "A": {
+       "counts": {
+        "detected_timeout": 296,
+        "never_detected_timeout": 210,
+        "obstacle_crash": 55,
+        "out_of_bounds": 0,
+        "success": 370,
+        "target_collision": 92
+       }
+      },
+      "ZERO": {
+       "counts": {
+        "detected_timeout": 290,
+        "never_detected_timeout": 207,
+        "obstacle_crash": 25,
+        "out_of_bounds": 0,
+        "success": 449,
+        "target_collision": 52
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "Frames": {
+  "boxed": 33,
+  "high": 21,
+  "inside": 1
+ },
+ "Replay": {
+  "rows": [
+   {
+    "scene": 2,
+    "camera": "cams2a_rgbd_cpu_v1",
+    "outcome": "success",
+    "accepted": true,
+    "first": true
+   },
+   {
+    "scene": 1,
+    "camera": "cams2a_rgbd_cpu_v1",
+    "outcome": "success",
+    "accepted": true,
+    "first": true
+   },
+   {
+    "scene": 0,
+    "camera": "cams2a_rgbd_cpu_v1",
+    "outcome": "success",
+    "accepted": true,
+    "first": true
+   },
+   {
+    "scene": 2,
+    "camera": "cams2a_rgbd_cpu_v1_phone04",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 1,
+    "camera": "cams2a_rgbd_cpu_v1_phone04",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 0,
+    "camera": "cams2a_rgbd_cpu_v1_phone04",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 2,
+    "camera": "cams2a_rgbd_cpu_v1_phone05",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 1,
+    "camera": "cams2a_rgbd_cpu_v1_phone05",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 0,
+    "camera": "cams2a_rgbd_cpu_v1_phone05",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 2,
+    "camera": "cams2a_rgbd_cpu_v1_phone07",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 1,
+    "camera": "cams2a_rgbd_cpu_v1_phone07",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   },
+   {
+    "scene": 0,
+    "camera": "cams2a_rgbd_cpu_v1_phone07",
+    "outcome": "timeout",
+    "accepted": false,
+    "first": false
+   }
+  ]
+ }
+}

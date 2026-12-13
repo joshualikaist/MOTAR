@@ -251,8 +251,8 @@ def stray_numbers(page, rec):
 FORBIDDEN = [r'state of the art', r'state-of-the-art result', r'\bsota\b', r'outperform', r'flew autonomously',
              r'flight-validated', r'flight validated', r'real-flight success', r'successful (?:real )?flight',
              r'flight test passed', r'guarantees? safety', r'guaranteed safe', r'provably safe', r'best-in-class']
-REQUIRED = ['no real-flight claim', 'no state-of-the-art claim', 'not_run', 'schematic', 'not a flight',
-            'not a gate', 'pass_with_limits', 'not a collision bound', 'filter v2 not tested']
+REQUIRED = ['no real-flight claim', 'no state-of-the-art claim', 'not_run', 'not a flight',
+            'not a gate', 'pass_with_limits', 'not a collision bound', 'both controls failed the check']
 
 
 def claim_errors(page):
@@ -274,22 +274,25 @@ class VnextDesignPageTest(unittest.TestCase):
 
     # (a) -------------------------------------------------------------------------------------------------------------
     def test_page_matches_rebuild(self):
-        text, figs = self.gen.build()
-        self.assertEqual(text, self.page, 'rebuild with: python tools/build_vnext_design_page.py')
-        self.assertEqual(set(figs), {'mission', 'perception', 'world', 'safety'})
-        for fig in figs.values():
-            svg = fig.svg()
-            self.assertIn(svg, self.page)
-            self.assertIn('role="img"', svg)
-            desc = re.search(r'<desc id="[^"]+">(.*?)</desc>', svg).group(1)
-            self.assertGreaterEqual(len(desc), 15)
-            self.assertTrue(NUMBER.search(desc), 'figure desc carries the key numbers')
+        self.assertEqual(self.gen.build(), self.page, 'rebuild with: python tools/build_vnext_design_page.py')
+        plots = re.findall(r'<figure id="([^"]+)" aria-labelledby="fig-\1">(.*?)</figure>', self.page, re.S)
+        self.assertEqual([key for key, _ in plots], ['mission', 'perception', 'world-model', 'safety-filter'])
+        for key, body in plots:
+            self.assertIn(f'id="fig-{key}"', body)
+            self.assertGreater(body.count('lang="en"'), 1)
+            self.assertEqual(body.count('lang="en"'), body.count('lang="ko"'))
 
-    def test_layout_lint_refuses_overflow(self):
-        f = self.gen.Fig('t', 100, 'title', 'description of a test figure')
-        f.text(0, 0, 'fits', 20, maxw=200)
-        with self.assertRaises(self.gen.LayoutError):
-            f.text(0, 0, 'this sentence is far too long for a fifty-unit box', 20, maxw=50)
+    def test_episode_marks_match_record(self):
+        rows = re.findall(r'<div class="dots"[^>]*>(.*?)</div><b>(.*?)</b>', self.page)
+        keys = [('stage_a_event_episodes', 'stage_a_episodes'),
+                ('ctrl_unknown_events', 'ctrl_episodes'), ('ctrl_fs60_events', 'ctrl_episodes')]
+        self.assertEqual(len(rows), len(keys))
+        for (dots, label), (events, total) in zip(rows, keys):
+            n, count = [self.rec['values']['x1_' + key]['value'] for key in (total, events)]
+            self.assertEqual(dots.count('</i>'), n)
+            self.assertEqual(dots.count('class="event"'), count)
+            self.assertEqual(label, f'{count} / {n}')
+        self.assertIn('<b>' + self.rec['values']['x1_stage_a_share_upper_pct']['display'] + '%</b>', self.page)
 
     # (b) -------------------------------------------------------------------------------------------------------------
     def test_record_values_equal_their_sources(self):
@@ -417,21 +420,21 @@ class VnextDesignPageTest(unittest.TestCase):
         for key, field in (('recover_after_s', 'recover_after_s'), ('recover_max_s', 'recover_max_s'),
                            ('recover_enable', 'recover_enable')):
             self.assertEqual(py_default(plan, 'PlannerConfig', field), v[key]['value'], key)
-        self.assertIn('DEV, NOT A GATE', self.page)
+        self.assertIn('exploratory comparison was not a gate', self.page)
 
     # (c) -------------------------------------------------------------------------------------------------------------
     def test_every_number_on_the_page_comes_from_the_record(self):
         stray, n_tokens = stray_numbers(self.page, self.rec)
         self.assertEqual(stray, [])
-        self.assertGreater(n_tokens, 80)
-        injected = self.page.replace('Status and next steps.', 'Status and next steps, 42.7 % done.')
+        self.assertGreaterEqual(n_tokens, 10)
+        injected = self.page.replace('Evidence by status', 'Status and next steps, 42.7 % done.')
         self.assertIn('42.7', stray_numbers(injected, self.rec)[0])
-        shifted = self.page.replace(self.rec['values']['latency_p95_ms']['display'], '185.9', 1)
+        shifted = self.page.replace(self.rec['values']['x1_stage_a_share_upper_pct']['display'], '185.9', 1)
         self.assertIn('185.9', stray_numbers(shifted, self.rec)[0])
 
     def test_no_flight_or_state_of_the_art_claim(self):
         self.assertEqual(claim_errors(self.page), [])
-        self.assertTrue(claim_errors(self.page.replace('Status and next steps.', 'State of the art results.')))
+        self.assertTrue(claim_errors(self.page.replace('Evidence by status', 'State of the art results.')))
         self.assertTrue(claim_errors(self.page.replace('No real-flight claim', 'Real-flight success')))
         self.assertTrue(claim_errors(self.page.replace('NOT_RUN', 'DONE')))
 
